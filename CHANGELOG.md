@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0-dev.2 — 2026-12-16
+
+- Authorize the exact development hostname one.jasperitfl.com alongside LAN hosts. Validate Host before static responses and reject wildcard or malformed configuration. Seed a persistent, root-managed extra-hosts file only when absent. See docs/DEVELOPMENT.md for edits, recovery and the future administration boundary.
+- Preserve HTTPS, same-origin CSRF, secure host-only cookies, local binding and forwarded header restrictions. No routing, DNS, tunnel, production mode or database changes.
+- Verified clean frontend build, pg_virtualenv -v 18 bash scripts/test.sh (43 passed, 30.679 s) and pg_virtualenv -v 18 bash scripts/browser.sh (23 passed, 1.5 min) on the development VM. Includes explicit host boundaries, external-host login/session/logout and CSRF tests in isolation. Live tunnel and installation verification tracked separately. Stage 3 acceptance still pending.
+
 ## 0.3.0-dev.1 — 2026-12-16
 
 - Stage 3 native Files and Forms, customer-linked collections and profile imagery. Responsive card/list navigation, folder uploads, progress, cancellation, retries, batch operations, archive, recycle bin and protected restore. Forms reuse PDF history, favorites and multipage print preparation.

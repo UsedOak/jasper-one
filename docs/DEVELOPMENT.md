@@ -71,3 +71,20 @@ This checks original and thumbnail hashes against PostgreSQL. Untracked blocks c
 For coordinated recovery stop new work, quiesce the service and capture the database including grants, sequences and ledgers, private objects including thumbnails, protected configuration, keys and exact build together. Use independently encrypted storage outside the SSD. Restore to an isolated VM with external writes disabled. Verify ownership, schema, permissions, customer/file associations, hashes, version history, sample downloads, previews and audit continuity before enabling writes. A database dump, delivery ZIP or thumbnail alone cannot recover the application. Independent restoration remains untested.
 
 On a disposable test cluster the browser script generates artwork and PDFs only in a fresh temporary directory. CAPTURE=1 enables synthetic screenshots in frontend/test-results. The test role must not have update, delete or truncate rights on file history. Never run synthetic workflows against installed data.
+
+## Remote development hostname · 0.3.0-dev.2
+
+The owner manages the existing HTTPS tunnel. Use https://one.jasperitfl.com or the original LAN endpoint https://192.168.0.140:8443. The origin must receive HTTPS and the original Host. No public routing, forwarding-header trust, DNS, certificate, bind or production-mode changes are made by the hostname configuration. The LAN certificate remains local. An allowed hostname alone does not restrict who can reach the login page.
+
+The installer regenerates the LAN base (assigned IP, jasper-one and localhost) and sets JASPER_HOSTS_FILE to /etc/jasper-one/extra-hosts. On first installation only, it copies scripts/extra-hosts containing one.jasperitfl.com. Subsequent updates and reinstalls keep the operator file intact. Include that file in the independent configuration backup and restore it on a replacement disk. Do not edit development.env for persistent additions.
+
+To change the list, use sudoedit /etc/jasper-one/extra-hosts. Keep root ownership and mode 0644. Use one exact ASCII hostname per line. Blank lines and whole-line # comments are ignored. No wildcards, leading dots, ports, paths, URLs or shell syntax. An empty file leaves LAN access only. Validate before restart with the following command on this VM.
+
+```sh
+python3 /opt/jasper-one/backend/core/hosts.py 192.168.0.140,jasper-one,localhost /etc/jasper-one/extra-hosts
+sudo systemctl restart jasper-one
+```
+
+Run the restart only if validation succeeds. A missing configured file or invalid entry fails startup. To roll back, restore the last valid file and revalidate. Recheck LAN and remote /api/session, login, authenticated overview and logout. Browser cookies are Secure, HttpOnly, SameSite Strict and host-only. Separate sign-in is expected for each origin. Never share session cookies between origins or broaden CSRF trusted origins to fix a Host error.
+
+Future System Administration should reuse core.hosts.allowed_hosts, display the immutable LAN base separately, and require audited owner review before a narrowly privileged, atomic configuration update with validation, restart, health verification and rollback. The current runtime cannot edit the file. No generic shell or network controls are exposed.

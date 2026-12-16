@@ -67,3 +67,7 @@ Modular monolith, transactional inbox/outbox, exact activation inclusive boundar
 ## 2026-12-15 development evidence
 
 O02 development preflight passed. Owner confirmed a full independent VM backup. Verified VM identity, Ubuntu release, Python, PostgreSQL and application stack on the authorized host. Restore not rehearsed. Stage 1 uses development-only self-signed LAN HTTPS on port 8443 with local CLI enrollment. No production routing decision or change to O01. See changelog and development runbook.
+
+## 2026-12-16 · Stage 3 development access
+
+D22. Owner authorized one.jasperitfl.com as an exact additional HTTPS hostname for development only. Preserve LAN access and persist other exact hostnames in a validated operator configuration file across upgrades and reinstallations. System Administration may later manage this list through a controlled service boundary. No wildcard hosts, cross-origin CSRF exceptions, external network changes or production activation. Stage 3 acceptance remains pending.

@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from .hosts import allowed_hosts
 
 ROOT = Path(__file__).resolve().parents[2]
 if os.environ.get("JASPER_MODE") != "development":
@@ -7,9 +8,7 @@ if os.environ.get("JASPER_MODE") != "development":
 SECRET_KEY = os.environ["JASPER_SECRET"]
 if len(SECRET_KEY) < 50:
     raise RuntimeError("Invalid development secret")
-ALLOWED_HOSTS = os.environ["JASPER_HOSTS"].split(",")
-if "*" in ALLOWED_HOSTS:
-    raise RuntimeError("Explicit hosts required")
+ALLOWED_HOSTS = allowed_hosts(os.environ["JASPER_HOSTS"], os.getenv("JASPER_HOSTS_FILE"))
 VERSION = (ROOT / "VERSION").read_text().strip()
 BUILD = os.getenv("JASPER_BUILD", "working tree")
 ROOT_URLCONF = "core.urls"

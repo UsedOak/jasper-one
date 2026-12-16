@@ -13,6 +13,13 @@ build=${3:-$(git rev-parse HEAD)}
 app=/opt/jasper-one
 etc=/etc/jasper-one
 sudo -v
+# Keep operator-managed additions independent of the regenerated service environment.
+hosts="$etc/extra-hosts"
+sudo install -d -m 755 "$etc"
+if ! sudo test -e "$hosts"; then
+    sudo install -o root -g root -m 644 scripts/extra-hosts "$hosts"
+fi
+python3 backend/core/hosts.py "$bind,jasper-one,localhost" "$hosts"
 sudo apt-get update -q
 sudo apt-get install -qy --no-install-recommends python3.14-venv postgresql-18 nodejs npm restic libseccomp2 openssl ca-certificates curl
 python3 -c 'import sys; assert sys.version_info[:2] == (3,14)'
@@ -40,7 +47,7 @@ sudo "$app/venv/bin/pip" check
 if ! sudo test -f "$etc/secret"; then
     sudo bash -c 'umask 077; openssl rand -hex 48 > /etc/jasper-one/secret'
 fi
-sudo bash -c 'umask 077; printf "JASPER_MODE=development\nJASPER_SECRET=%s\nJASPER_HOSTS=%s,jasper-one,localhost\nJASPER_BIND=%s\nJASPER_BUILD=%s\n" "$(cat /etc/jasper-one/secret)" "$1" "$1" "$2" > /etc/jasper-one/development.env' _ "$bind" "$build"
+sudo bash -c 'umask 077; printf "JASPER_MODE=development\nJASPER_SECRET=%s\nJASPER_HOSTS=%s,jasper-one,localhost\nJASPER_HOSTS_FILE=/etc/jasper-one/extra-hosts\nJASPER_BIND=%s\nJASPER_BUILD=%s\n" "$(cat /etc/jasper-one/secret)" "$1" "$1" "$2" > /etc/jasper-one/development.env' _ "$bind" "$build"
 if ! sudo test -f "$etc/tls.key"; then
     sudo openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$etc/tls.key"
     sudo chmod 600 "$etc/tls.key"
