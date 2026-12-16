@@ -1,0 +1,114 @@
+import uuid
+from django.conf import settings
+from django.db import models
+from django.db.models.expressions import RawSQL
+
+RELATIONSHIPS = ["Lead", "Prospect", "Onboarding", "Client", "Former Client",
+                 "Archived", "Do Not Engage"]
+STAGES = ["New Inquiry", "Consultation", "Scope Development", "Quote Sent",
+          "Agreement Pending", "Accepted", "Converted", "Lost", "Deferred"]
+KINDS = ["Business", "Individual"]
+
+
+def choice(values):
+    return models.CharField(max_length=32, choices=[(v, v) for v in values])
+
+
+class Identity(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        abstract = True
+
+
+class Customer(Identity):
+    serial = models.BigIntegerField(unique=True, editable=False,
+        db_default=RawSQL("nextval('customers_number_seq')", ()))
+    version = models.PositiveBigIntegerField(default=1, editable=False)
+    updated = models.DateTimeField(auto_now=True)
+    name = models.CharField(max_length=180, db_index=True)
+    kind = choice(KINDS)
+    status = choice(RELATIONSHIPS)
+    legal_name = models.CharField(max_length=200, blank=True)
+    industry = models.CharField(max_length=120, blank=True)
+    website = models.URLField(blank=True)
+    email = models.EmailField(blank=True)
+    phone = models.CharField(max_length=40, blank=True)
+    source = models.CharField(max_length=120, blank=True)
+    preferences = models.CharField(max_length=500, blank=True)
+    tags = models.CharField(max_length=250, blank=True)
+    notes = models.TextField(max_length=4000, blank=True)
+    contacts = models.ManyToManyField("Person", through="Contact", related_name="customers")
+
+    @property
+    def number(self):
+        return f"CUS-{self.serial:06d}"
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(status__in=RELATIONSHIPS), name="customer_status"),
+            models.CheckConstraint(condition=models.Q(kind__in=KINDS), name="customer_kind"),
+            models.CheckConstraint(condition=models.Q(serial__gt=0), name="positive_customer_number"),
+        ]
+
+
+class Person(Identity):
+    name = models.CharField(max_length=160)
+    email = models.EmailField(blank=True)
+    phone = models.CharField(max_length=40, blank=True)
+
+
+class Related(Identity):
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT)
+    archived = models.BooleanField(default=False)
+    notes = models.TextField(max_length=2000, blank=True)
+
+    class Meta:
+        abstract = True
+
+
+class Contact(Related):
+    person = models.ForeignKey(Person, on_delete=models.PROTECT)
+    role = models.CharField(max_length=100, blank=True)
+    billing = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["customer", "person"], name="one_contact_link")]
+
+
+class Location(Related):
+    name = models.CharField(max_length=160)
+    address = models.CharField(max_length=240)
+    city = models.CharField(max_length=120, blank=True)
+    region = models.CharField(max_length=100, blank=True)
+    postal = models.CharField(max_length=24, blank=True)
+    country = models.CharField(max_length=100, blank=True)
+    billing = models.BooleanField(default=False)
+
+
+class Opportunity(Related):
+    name = models.CharField(max_length=180)
+    stage = choice(STAGES)
+    value = models.DecimalField(max_digits=14, decimal_places=2, blank=True, null=True)
+    next_step = models.CharField(max_length=300, blank=True)
+    follow_up = models.DateField(blank=True, null=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(stage__in=STAGES), name="opportunity_stage"),
+            models.CheckConstraint(condition=models.Q(value__gte=0), name="nonnegative_estimate"),
+        ]
+
+
+class Activity(Identity):
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    subject = models.UUIDField()
+    action = models.CharField(max_length=60)
+    version = models.PositiveBigIntegerField()
+    changes = models.JSONField(default=dict)
+    reason = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["customer", "version"], name="customer_revision")]

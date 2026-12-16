@@ -45,6 +45,10 @@ The owner approved the foundational design and physically verified mobile format
 
 O03 customer decisions resolved. Recovered the approved relationship labels Lead, Prospect, Onboarding, Client, Former Client, Archived, Do Not Engage. Owner confirmed permanent CUS- identifiers with at least six digits and manual opportunity stages New Inquiry, Consultation, Scope Development, Quote Sent, Agreement Pending, Accepted, Converted, Lost, Deferred. No automatic transitions or downstream business actions. Project, asset and order enumerations remain open.
 
+## Stage 2 boundaries — 2026-12-15
+
+O03 customer numbering, relationship names and manual opportunity stages are resolved above. Open for review before implementation: duplicate merge survivorship and conflict handling, required business-specific fields beyond identity and stage, automated transitions, follow-up deadlines, currency defaults and restrictions on actions for Archived or Do Not Engage. These statuses currently flag records and never initiate outreach. No contact methods are invoked automatically. Controlled merging remains pending.
+
 ## Proposed engineering safeguards / delegated implementation details
 
 Modular monolith, transactional inbox/outbox, exact activation inclusive boundary, safe path conventions, CSS component tokens, test matrix, installer structure and staged order are implementation guidance; confirm compatibility and document changes. They do not override business requirements. No optional/future feature becomes v1 scope without owner approval. No automatic customer portal roadmap commitment.

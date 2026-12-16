@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0-dev.1 — 2026-12-15
+
+- Stage 2 customer directory, search and filters, customer workspaces, seven relationship statuses, shared contacts and billing roles, locations, pipeline, manual opportunities, follow-up dates and contextual timeline. Collapsible mobile menu, desktop cards and both themes. Separate from the demonstration dashboard.
+- New customers/0001 migration, permanent UUID and CUS- sequence, duplicate review, version conflicts, parent-scoped edits, role grants and append-only activity for the web role. No destructive migration, external writes or seeded live records. See docs/modules/CUSTOMERS.md for scope and limitations.
+- Verified previous revision 96c405f deployed with one retained owner, ICU collation and healthy HTTPS. Hosted run 49691790363 passed.
+- Verified on development VM with clean source export. npm ci --ignore-scripts and npm run build passed. pg_virtualenv -v 18 bash scripts/test.sh passed 18 tests including validation, shared changes, authorization, stable identities and independent stages. Fixed two protected-field validation errors found in the initial run. pg_virtualenv -v 18 bash scripts/browser.sh passed 10 Chromium scenarios with restricted database permissions, including directory, pipeline, profile, archive/restore and timeline at five sizes. Reviewed phone and desktop screenshots. git diff --cached --check and targeted secret scan passed.
+- Stage 2 deployment and hosted CI pending at commit time. No physical Stage 2 iOS sign-off, independent restore or production activation. Controlled merge, final business policies and later module links remain open.
+
 ## 0.1.0-dev.2 — 2026-12-15
 
 - Owner approved the foundational interface and physically checked mobile formatting for dev.1. Recorded customer identity and opportunity decisions.

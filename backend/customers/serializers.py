@@ -1,0 +1,67 @@
+from rest_framework import serializers
+from .models import Customer, Person, Contact, Location, Opportunity, Activity
+
+
+class Strict(serializers.ModelSerializer):
+    def to_internal_value(self, data):
+        if not isinstance(data, dict):
+            raise serializers.ValidationError({"detail":"Expected an object."})
+        if set(data) - {f.field_name for f in self._writable_fields}:
+            raise serializers.ValidationError({"detail":"Unsupported or protected field."})
+        return super().to_internal_value(data)
+
+
+class Profile(Strict):
+    class Meta:
+        model = Customer
+        fields = ["id", "number", "version", "created", "updated", "name", "kind", "status",
+                  "legal_name", "industry", "website", "email", "phone", "source", "preferences",
+                  "tags", "notes"]
+
+    def validate_website(self, value):
+        if value and not value.lower().startswith(("https://", "http://")):
+            raise serializers.ValidationError("Use an HTTP or HTTPS URL.")
+        return value
+
+
+class PersonData(Strict):
+    class Meta:
+        model = Person
+        fields = ["id", "name", "email", "phone"]
+
+
+class ContactData(Strict):
+    person = PersonData(read_only=True)
+    shared = serializers.SerializerMethodField()
+
+    def get_shared(self, record):
+        return record.person.customers.count() > 1
+
+    class Meta:
+        model = Contact
+        fields = ["id", "person", "shared", "role", "billing", "archived", "notes"]
+        validators = []  # Customer is scoped by URL. The service verifies the pair.
+
+
+class SiteData(Strict):
+    class Meta:
+        model = Location
+        fields = ["id", "name", "address", "city", "region", "postal", "country",
+                  "billing", "notes", "archived"]
+
+
+class DealData(Strict):
+    value = serializers.DecimalField(max_digits=14, decimal_places=2, required=False,
+                                     allow_null=True, min_value=0)
+
+    class Meta:
+        model = Opportunity
+        fields = ["id", "name", "stage", "value", "next_step", "follow_up", "notes", "archived"]
+
+
+class History(serializers.ModelSerializer):
+    actor = serializers.CharField(source="actor.username")
+
+    class Meta:
+        model = Activity
+        fields = ["id", "created", "actor", "subject", "version", "action", "changes", "reason"]

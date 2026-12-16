@@ -42,6 +42,10 @@ pg_virtualenv -v 18 bash scripts/browser.sh
 
 Tests create ephemeral owner credentials. The browser suite delegates database access to the same grants as the installed service. TLS verification bypass is confined to the disposable localhost test server. Set CAPTURE=1 for synthetic dashboard screenshots under frontend/test-results.
 
+## Customer schema
+
+Migration customers/0001 creates six tables and a sequence. The normal installer applies schema and runtime grants. Sequence gaps are expected after aborted transactions. Never reset it on a populated database. Restore the sequence and relations with the same database. Check the sequence high-water mark and audit revisions before resuming writes. No production import or fixture seeding. No automatic rollback of populated tables. The customer activity ledger is append-only for the runtime role, subject to the same privileged-user caveat as the authentication ledger.
+
 ## Failure and recovery
 
 Check systemctl status jasper-one and journalctl -u jasper-one locally, redacting private details. Startup readiness can retry while workers initialize. On failure stop, inspect the error, verify database state and backup, and rerun the same reviewed revision if safe. Installation is not an atomic upgrade. Do not downgrade schemas, recreate the database, delete keys or overwrite storage as a repair. Restore only to an isolated environment with owner approval. This build does not manage backups, key rotation, release rollback, external tamper evidence or production upgrades. Changing the IP or renewing the development certificate requires a separately reviewed operation.

@@ -1,12 +1,14 @@
 import {useState, useEffect, type FormEvent} from 'react'
 import {createRoot} from 'react-dom/client'
-import {BrowserRouter, Routes, Route, NavLink} from 'react-router-dom'
+import {BrowserRouter, Routes, Route, NavLink, useLocation} from 'react-router-dom'
 import {QueryClient, QueryClientProvider, useQuery} from '@tanstack/react-query'
 import {ArrowRight, Eye, EyeOff, Moon, Sun, LayoutDashboard, Cpu, LogOut, Globe,
   Network, KeyRound, UserRound, ChevronDown, ShieldCheck, Layers3, Database} from 'lucide-react'
 import '@fontsource-variable/inter/index.css'
 import './style.css'
 import {Button} from './Button'
+import {Customers} from './Customers'
+import {Users,Menu,X} from 'lucide-react'
 
 type Session = {csrf:string, user:string|null}
 type Project = {title:string, client:string, type:string, stage:string, due:string}
@@ -125,6 +127,9 @@ function System({data}:{data:Data}){
 function Workspace({session}:{session:Session}){
   const info=useQuery({queryKey:['overview'],queryFn:()=>request<Data>('overview'),refetchInterval:60000})
   const [failed,setFailed]=useState(false)
+  const [open,setOpen]=useState(false)
+  const locationKey=useLocation().key
+  useEffect(()=>setOpen(false),[locationKey])
   async function leave(){
     try {
       const signedOut=await request<Session>('logout',session.csrf)
@@ -134,8 +139,12 @@ function Workspace({session}:{session:Session}){
     } catch {setFailed(true)}
   }
   return <div className="shell">
-    <aside><Brand/><nav>
+    <aside className={open?'expanded':''}><Brand/>
+      <div className="menuToggle"><Button aria-expanded={open} aria-controls="navigation" onClick={()=>setOpen(!open)}>
+        {open?<X/>:<Menu/>} Menu</Button></div>
+      <nav id="navigation">
       <NavLink end to="/"><LayoutDashboard/>Overview</NavLink>
+      <NavLink to="/customers"><Users/>Customers</NavLink>
       <NavLink to="/system"><Cpu/>System</NavLink>
     </nav><Button onClick={leave} aria-label="Sign out"><LogOut/><span>Sign out</span></Button></aside>
     <main className="content">
@@ -143,6 +152,8 @@ function Workspace({session}:{session:Session}){
       {failed && <p role="alert">Sign-out failed. Reconnect and try again.</p>}
       {info.isError?<Retry/>:info.data?<Routes>
         <Route path="/" element={<Dashboard data={info.data}/>}/>
+        <Route path="/customers" element={<Customers csrf={session.csrf}/>}/>
+        <Route path="/customers/:id" element={<Customers csrf={session.csrf}/>}/>
         <Route path="/system" element={<System data={info.data}/>}/>
       </Routes>:<p role="status">Loading workspace…</p>}
     </main>

@@ -1,0 +1,116 @@
+.menuToggle{display:none}
+.crm{overflow-wrap:anywhere;padding-bottom:env(safe-area-inset-bottom)}
+.crm .heading,.crm .filters,.crm .pager,.crm .profile,.crm .tabs,.crm footer,.crm .back,.crm .metrics button,.crm .reach a,.crm .follow{display:flex;align-items:center;gap:12px}
+.crm .heading{justify-content:space-between;margin-bottom:22px;flex-wrap:wrap}
+.crm .heading h1,.crm .profile h1{margin:6px 0}
+.crm button.w-full{width:auto;padding-inline:18px}
+.crm .filters{flex-wrap:wrap}
+.crm .filters>*{flex:1;min-width:170px}
+.crm .filters .search{flex:2;display:flex;align-items:center;gap:10px;color:var(--muted);font-weight:400}
+.crm input,.crm select,.crm textarea,.crm .search{background:var(--surface);border:1px solid var(--edge);border-radius:12px;min-height:48px;width:100%;font-size:16px;font-weight:450;color:var(--ink);padding:10px 12px;min-width:0}
+.crm textarea{resize:vertical;min-height:90px}
+.crm .search input{border:none;padding:0;min-height:24px;background:transparent}
+.crm input:focus-visible,.crm select:focus-visible,.crm textarea:focus-visible,.crm .search:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.crm .search input:focus-visible{outline:none}
+.crm .count{margin:20px 0 12px;font-size:14px}
+.crm .blank{text-align:center;padding:clamp(32px,7vw,86px) 16px}
+.crm .blank>svg{color:var(--accent);width:42px;height:42px;margin:0 auto 16px}
+.crm .blank p{margin:12px auto;max-width:420px}
+.crm .blank button,.crm .back,.crm .reach a,.crm dd a,.crm [role=alert] a{color:var(--accent)}
+.crm .gridCards,.crm .summaryGrid,.crm .metrics{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:18px}
+.crm .customerCard,.crm .subcard{display:flex;flex-direction:column;gap:6px}
+.crm .customerCard:hover,.crm .metrics button:hover,.crm .follow:hover{border-color:var(--accent)}
+.crm .avatar{display:grid;place-items:center;flex-shrink:0;width:50px;height:50px;border-radius:15px;background:var(--soft);color:var(--accent)}
+.crm .avatar svg{width:26px;height:26px}
+.crm .badge{display:inline-flex;align-items:center;gap:7px;background:var(--soft);color:var(--accent);font-size:13px;font-weight:620;padding:5px 10px;border-radius:9px}
+.crm .badge:before{content:'';background:currentColor;width:7px;height:7px;border-radius:50%}
+.crm .badge:is([data-state="Client"],[data-state="Accepted"],[data-state="Converted"]){background:#d7f6eb;color:#04634b}
+.dark .crm .badge:is([data-state="Client"],[data-state="Accepted"],[data-state="Converted"]){background:#0e403b;color:#71ebcd}
+.crm .badge:is([data-state="Archived"],[data-state="Former Client"],[data-state="Lost"]){color:var(--muted);background:var(--bg)}
+.crm .badge[data-state="Do Not Engage"],.crm .notice{background:#ffe3e5;color:#982239}
+.dark .crm .badge[data-state="Do Not Engage"],.dark .crm .notice{background:#501e2d;color:#ffbac4}
+.crm .notice{margin-top:14px;padding:14px;border-radius:12px}
+.crm footer{border-top:1px solid var(--edge);padding-top:14px;margin-top:14px;justify-content:space-between;flex-wrap:wrap}
+.crm .customerCard footer{color:var(--muted);font-size:13px;letter-spacing:.04em}
+.crm .pager{margin-top:16px;justify-content:center}
+.crm .back,.crm .reach a{min-height:44px;font-weight:560}
+.crm .back{width:fit-content;margin-bottom:10px}
+.crm .profile{gap:20px;flex-wrap:wrap}
+.crm .profile h1{font-size:clamp(24px,3vw,36px);margin:10px 0}
+.crm .profile .avatar{width:64px;height:64px;border-radius:19px}
+.crm .profile>div{flex:1;min-width:150px}
+.crm .profile button,.crm .relatedHead button:first-of-type{margin-left:auto}
+.crm .tabs{flex-wrap:wrap;margin:18px 0;gap:4px}
+.crm .tabs button{font-size:14px}
+.crm .metrics{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:18px}
+.crm .metrics button{font-weight:550;text-align:left;padding:18px;gap:8px}
+.crm .metrics button svg{color:var(--accent)}
+.crm .metrics b{margin-left:auto;font-size:20px}
+.crm .summaryGrid{grid-template-columns:1.1fr 1fr;align-items:start}
+.crm .sideStack{display:grid;gap:18px;min-width:0}
+.crm .summaryGrid h2{margin-bottom:12px}
+.crm dd,.crm .subcard p{white-space:pre-wrap}
+.crm dt{flex-shrink:0}
+.crm .follow{width:100%;border:1px solid var(--edge);padding:12px;text-align:left;border-radius:12px;margin-top:8px}
+.crm .follow svg,.crm .timeline svg{color:var(--accent)}
+.crm .timeline li{display:flex;gap:14px;padding:18px 0;border-bottom:1px solid var(--edge)}
+.crm .timeline small,.crm .follow small{margin-top:6px;display:block}
+.crm .timeline p{font-size:14px}
+.crm .relatedHead,.crm .subcard header{flex-wrap:wrap;margin-bottom:18px}
+.crm .subcard header{justify-content:start}
+.crm .subcard footer{padding-top:6px}
+.crm dialog{margin:auto;color:var(--ink);background:var(--surface);border:1px solid var(--edge);border-radius:22px;width:min(680px,95vw);max-height:90dvh;overscroll-behavior:contain;box-shadow:0 18px 90px #0004}
+.crm dialog::backdrop{background:#020c2099;backdrop-filter:blur(5px)}
+body:has(dialog[open]){overflow:hidden}
+.crm dialog form{width:auto;padding:0 24px}
+.crm dialog header,.crm dialog footer{position:sticky;z-index:1;top:0;background:var(--surface);padding-block:12px}
+.crm dialog footer{bottom:0;top:auto;justify-content:end}
+.crm dialog h2{font-size:24px;margin:0}
+.crm dialog p{margin-bottom:14px;font-size:14px}
+.crm dialog label{display:block;margin-bottom:16px}
+.crm dialog :is(textarea,input,select){display:block;margin-top:6px;background:var(--bg)}
+.crm dialog .editGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
+.crm dialog .check{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer}
+.crm dialog input[type=checkbox]{min-height:auto;width:20px;height:20px;flex:none;margin:0}
+.crm dialog .lookup{display:grid;gap:8px;padding:16px 0}
+.crm dialog .lookup button{justify-content:start;text-align:left}
+@media(max-width:1060px){
+.crm .summaryGrid{grid-template-columns:1fr}
+.crm .metrics button svg{display:none}
+.crm .metrics button{padding:12px}
+}
+@media(max-width:800px){
+.shell aside{flex-wrap:wrap;padding-right:68px;justify-content:space-between}
+.shell .menuToggle{display:block}
+.shell aside nav{display:none;order:3;width:100%}
+.shell aside.expanded nav{display:grid}
+.shell aside nav a svg{display:block}
+.shell .account{margin-bottom:6px}
+.crm .tabs{gap:2px}
+.crm .tabs button{padding-inline:10px}
+}
+@media(max-width:650px){
+.crm .filters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.crm .filters .search{grid-column:1/-1}
+.crm .filters>*{min-width:0;font-size:14px}
+.crm .metrics,.crm dialog .editGrid{grid-template-columns:1fr;gap:0}
+.crm .metrics{gap:8px}
+.crm .metrics button{padding:10px 16px}
+.crm .metrics button svg{display:block}
+.crm .profile{gap:10px}
+.crm .profile .avatar{width:48px;height:48px}
+.crm .profile button{margin:0}
+.crm dialog form{padding-inline:16px}
+.crm dialog footer{gap:4px}
+.crm .relatedHead{justify-content:start}
+.crm button.w-full{padding-inline:12px}
+.crm .tabs{display:grid;grid-template-columns:1fr 1fr}
+.crm .tabs button{justify-content:start}
+.crm .heading h1{font-size:29px}
+}
+
+.crm .subcard:target{border-color:var(--accent);box-shadow:0 0 0 3px var(--soft)}
+.crm .customerCard header{flex-wrap:wrap}
+.crm .customerCard footer span{padding-block:4px}
+.crm .tabs button,.shell aside button,.shell nav a,.theme button{min-height:44px}
+.crm .customerCard:focus-visible{outline:3px solid var(--accent);outline-offset:3px}

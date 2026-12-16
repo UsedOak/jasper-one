@@ -1,0 +1,241 @@
+from uuid import UUID
+from django.db import connection, transaction
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
+from rest_framework.decorators import api_view, permission_classes, parser_classes
+from rest_framework.exceptions import APIException, ValidationError
+from rest_framework.parsers import JSONParser
+from rest_framework.permissions import BasePermission
+from rest_framework.response import Response
+
+from .models import (Customer, Person, Location, Opportunity, Contact, Activity,
+                     KINDS, RELATIONSHIPS, STAGES)
+from .serializers import Profile, PersonData, ContactData, SiteData, DealData, History
+
+CHILDREN = {"contacts": (Contact, ContactData, "Contact"),
+            "locations": (Location, SiteData, "Location"),
+            "opportunities": (Opportunity, DealData, "Opportunity")}
+
+
+class Owner(BasePermission):
+    def has_permission(self, request, view):
+        u = request.user
+        return u.is_active and u.is_staff and u.is_superuser
+
+
+class Conflict(APIException):
+    status_code = 409
+
+
+def checked(form):
+    form.is_valid(raise_exception=True)
+    return form
+
+
+def audit(customer, actor, subject, action, changes, reason="", initial=False):
+    if not initial:
+        customer.version += 1
+        customer.save(update_fields=["version", "updated"])
+    Activity.objects.create(customer=customer, actor=actor, subject=subject,
+                            action=action, version=customer.version,
+                            changes=changes, reason=reason)
+
+
+def delta(before, after):
+    # Never copy contact details, addresses, free text or notes into audit metadata.
+    result = {}
+    for key, value in after.items():
+        if key not in ("id", "created", "updated", "version", "number", "shared") and before.get(key) != value:
+            result[key] = [before.get(key), value] if key in (
+                "status", "stage", "kind", "archived", "billing") else True
+    return result
+
+
+def duplicate(form, reason):
+    data = form.validated_data
+    record = form.instance
+    name = data.get("name", getattr(record, "name", ""))
+    email = data.get("email", getattr(record, "email", ""))
+    if record and name == record.name and email == record.email:
+        return
+    match = Q(name__iexact=name)
+    if email:
+        match |= Q(email__iexact=email)
+    candidates = Customer.objects.filter(match)
+    if record:
+        candidates = candidates.exclude(pk=record.pk)
+    existing = candidates.order_by("serial").first()
+    if existing and not reason:
+        raise Conflict({"duplicate": existing.number, "id": str(existing.id),
+                        "detail": "Similar customer found. Review it or explain why these are different."})
+
+
+def directory(request):
+    q = request.query_params.get("q", "").strip()
+    if len(q) > 180 or "\x00" in q:
+        raise ValidationError("Invalid search.")
+    status = request.query_params.get("status", "")
+    stage = request.query_params.get("stage", "")
+    try:
+        page = int(request.query_params.get("page", "1"))
+        if not 1 <= page <= 1000000:
+            raise ValueError
+    except ValueError:
+        raise ValidationError("Invalid page.")
+    records = Customer.objects.all()
+    if status:
+        records = records.filter(status=status)
+    if stage:
+        records = records.filter(opportunity__stage=stage, opportunity__archived=False)
+    if q:
+        match = Q()
+        for key in ("name", "email", "phone", "legal_name", "tags", "contacts__name",
+                    "contacts__email", "contacts__phone", "location__city", "location__address",
+                    "location__name", "opportunity__name"):
+            match |= Q(**{key + "__icontains": q})
+        code = q.upper().removeprefix("CUS-")
+        if code.isdecimal() and len(code) <= 18:
+            match |= Q(serial=int(code))
+        records = records.filter(match)
+    records = records.distinct().order_by("name", "serial")
+    offset = (page-1)*24
+    if request.query_params.get("view") == "pipeline":
+        deals = Opportunity.objects.filter(customer__in=records, archived=False).select_related("customer")
+        if stage:
+            deals = deals.filter(stage=stage)
+        deals = deals.order_by("follow_up", "customer__name", "id")
+        return Response({"count": deals.count(), "page": page, "items": [],
+                         "pipeline": [{"id": o.id, "customer": o.customer_id,
+                                       "client": o.customer.name, "number": o.customer.number,
+                                       "status": o.customer.status, "name": o.name,
+                                       "stage": o.stage, "value": str(o.value) if o.value is not None else None, "next_step": o.next_step,
+                                       "follow_up": o.follow_up}
+                                      for o in deals[offset:offset+24]],
+                         "statuses": RELATIONSHIPS, "stages": STAGES, "kinds": KINDS})
+    return Response({"count": records.count(), "page": page,
+                     "items": [{"id": c.id, "name": c.name, "number": c.number,
+                                "kind": c.kind, "status": c.status, "email": c.email,
+                                "phone": c.phone, "industry": c.industry}
+                               for c in records[offset:offset+24]],
+                     "statuses": RELATIONSHIPS, "stages": STAGES, "kinds": KINDS})
+
+
+def detail(customer):
+    data = dict(Profile(customer).data)
+    data.update(statuses=RELATIONSHIPS, stages=STAGES, kinds=KINDS)
+    for key, (model, serializer, _) in CHILDREN.items():
+        rows = model.objects.filter(customer=customer).order_by("archived", "created")
+        if model is Contact:
+            rows = rows.select_related("person").prefetch_related("person__customers")
+        data[key] = serializer(rows, many=True).data
+    data["activity"] = History(customer.activity_set.select_related("actor")
+                               .order_by("-version"), many=True).data
+    return Response(data)
+
+
+def contact_change(customer, record, data, request, reason):
+    attributes = data.pop("person", None)
+    link = data.pop("link", None)
+    form = checked(ContactData(record, data=data, partial=bool(record)))
+    if link is not None:
+        if record or attributes is not None:
+            raise ValidationError("Choose a single existing contact to link.")
+        try:
+            identity = UUID(str(link))
+        except ValueError:
+            raise ValidationError("Invalid contact link.")
+        person = get_object_or_404(Person, pk=identity)
+        if Contact.objects.filter(customer=customer, person=person).exists():
+            raise Conflict("This contact is already linked. Check archived contacts.")
+    elif attributes is not None:
+        person = record.person if record else None
+        person_form = checked(PersonData(person, data=attributes, partial=bool(record)))
+        old = PersonData(person).data if person else {}
+        if record and person.customers.count() > 1 and any(
+                getattr(person, k) != v for k, v in person_form.validated_data.items()):
+            if request.data.get("confirm_shared") is not True:
+                raise Conflict("Confirm this shared contact edit for all linked customers.")
+        person = person_form.save()
+        changed = delta(old, PersonData(person).data)
+        if record and changed:
+            for peer in person.contact_set.exclude(customer=customer).select_related("customer"):
+                audit(peer.customer, request.user, peer.id, "Shared contact updated", changed, reason)
+    elif record:
+        person = record.person
+    else:
+        raise ValidationError("A contact name or existing link is required.")
+    return form.save(customer=customer, person=person)
+
+
+@api_view(["GET"])
+@permission_classes([Owner])
+def people(request):
+    q = request.query_params.get("q", "").strip()
+    if not 1 <= len(q) <= 160 or "\x00" in q:
+        return Response([])
+    matches = Person.objects.filter(Q(name__icontains=q) | Q(email__icontains=q))
+    return Response(PersonData(matches.order_by("name", "id")[:20], many=True).data)
+
+
+@api_view(["GET", "POST", "PATCH"])
+@permission_classes([Owner])
+@parser_classes([JSONParser])
+@transaction.atomic
+def customers(request, customer_id=None, group=None, child_id=None):
+    if request.method == "GET":
+        if group:
+            return Response(status=405)
+        if not customer_id:
+            return directory(request)
+        return detail(get_object_or_404(Customer, pk=customer_id))
+    if (group and group not in CHILDREN) or (request.method == "PATCH") != bool(
+            child_id if group else customer_id):
+        return Response(status=405)
+    payload = request.data
+    if not isinstance(payload, dict) or not isinstance(payload.get("data"), dict):
+        raise ValidationError("Invalid change.")
+    data = payload["data"].copy()
+    reason = payload.get("reason", "")
+    if not isinstance(reason, str) or len(reason) > 500 or "\x00" in reason:
+        raise ValidationError("Invalid reason.")
+    reason = reason.strip()
+    # Single-operator writes: serialize duplicate checks and shared-person fan-out.
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_xact_lock(7102, 1)")
+    if not customer_id:
+        form = checked(Profile(data=data))
+        duplicate(form, reason)
+        customer = form.save()
+        audit(customer, request.user, customer.id, "Customer created",
+              delta({}, Profile(customer).data), reason, initial=True)
+        return Response(Profile(customer).data, status=201)
+    customer = get_object_or_404(Customer.objects.select_for_update(), pk=customer_id)
+    if payload.get("version") != customer.version:
+        raise Conflict("This workspace changed. Reload before saving.")
+    if not group:
+        before = Profile(customer).data
+        form = checked(Profile(customer, data=data, partial=True))
+        duplicate(form, reason)
+        form.save()
+        changes = delta(before, Profile(customer).data)
+        label = "Relationship changed" if "status" in changes else "Customer updated"
+        subject = customer.id
+    else:
+        model, serializer, label = CHILDREN[group]
+        record = get_object_or_404(model, customer=customer, pk=child_id) if child_id else None
+        before = serializer(record).data if record else {}
+        if model is Contact:
+            record = contact_change(customer, record, data, request, reason)
+        else:
+            record = checked(serializer(record, data=data, partial=bool(record))).save(customer=customer)
+        changes = delta(before, serializer(record).data)
+        subject = record.id
+        if not child_id:
+            label += " added"
+        elif "archived" in changes:
+            label += " archived" if record.archived else " restored"
+        else:
+            label += " updated"
+    if changes:
+        audit(customer, request.user, subject, label, changes, reason)
+    return detail(customer)

@@ -15,6 +15,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from .models import Attempt, Event
+from customers.api import customers, people
 
 
 @require_GET
@@ -109,6 +110,11 @@ def overview(request):
 
 
 urlpatterns = [
+    path("customers", index), path("customers/<uuid:customer_id>", lambda request, customer_id: index(request)),
+    path("api/people", people), path("api/customers", customers),
+    path("api/customers/<uuid:customer_id>", customers),
+    path("api/customers/<uuid:customer_id>/<str:group>", customers),
+    path("api/customers/<uuid:customer_id>/<str:group>/<uuid:child_id>", customers),
     path("", index), path("system", index), path("healthz", health),
     path("api/session", session), path("api/login", sign_in),
     path("api/logout", sign_out), path("api/overview", overview),

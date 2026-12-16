@@ -14,7 +14,7 @@ VERSION = (ROOT / "VERSION").read_text().strip()
 BUILD = os.getenv("JASPER_BUILD", "working tree")
 ROOT_URLCONF = "core.urls"
 INSTALLED_APPS = ["django.contrib.contenttypes", "django.contrib.auth",
-                  "django.contrib.sessions", "rest_framework", "core"]
+                  "django.contrib.sessions", "rest_framework", "core", "customers"]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "core.middleware.Headers",
