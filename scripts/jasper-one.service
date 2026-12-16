@@ -1,0 +1,25 @@
+[Unit]
+Description=Jasper One development console
+After=network.target postgresql@18-main.service
+Wants=postgresql@18-main.service
+
+[Service]
+User=jasperone
+Group=jasperone
+WorkingDirectory=/opt/jasper-one/backend
+EnvironmentFile=/etc/jasper-one/development.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+LoadCredential=tls.key:/etc/jasper-one/tls.key
+ExecStart=/opt/jasper-one/venv/bin/gunicorn --bind ${JASPER_BIND}:8443 --workers 2 --keyfile %d/tls.key --certfile /etc/jasper-one/tls.crt --forwarded-allow-ips= core.wsgi:application
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateDevices=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_UNIX
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

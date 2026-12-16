@@ -1,0 +1,47 @@
+# Development VM runbook
+
+This build accepts only the dedicated, backed-up jasper-one development VM. Use a clean Ubuntu Server 26.04.1 LTS amd64 host with working Ubuntu repositories, Git, sudo, an assigned LAN IPv4 address and no conflicting roles, paths or services. Confirm the independent full VM backup first. The installer uses Ubuntu security updates within the supported series. It checks Python 3.14, Node 22.12+ within 22.x and PostgreSQL 18. Python dependencies and npm packages are pinned. Installation needs network access to Ubuntu, PyPI and npm.
+
+## Installation
+
+Check out the private repository at the reviewed revision using owner-authorized access or transfer its verified clean tree. Never place access tokens in URLs. From that tree run as an ordinary sudo user, replacing the placeholders locally.
+
+```bash
+git status --porcelain
+git rev-parse HEAD
+bash install.sh --backup-confirmed <assigned-ipv4>
+```
+
+For an exact exported tree without .git supply the full verified commit SHA as third argument. Never label an edited tree as a commit. Internal test archives use candidate- followed by the first twelve SHA256 hex digits. Re-run the same revision with the same address. The script installs OS dependencies, builds as the calling user, provisions local peer roles and a database, migrates, grants runtime rights, prepares development TLS and enables systemd. The web process cannot create owners or modify historical audit rows. Local database owners and root are trusted. Build files in /opt/jasper-one, configuration and TLS keys in /etc/jasper-one, reserved file storage in /var/lib/jasper-one and database in the native 18/main cluster. No external live storage.
+
+## First use
+
+```bash
+sudo /opt/jasper-one/manage owner jarrett
+openssl x509 -in /etc/jasper-one/tls.crt -noout -fingerprint -sha256
+systemctl is-active jasper-one
+curl --cacert /etc/jasper-one/tls.crt https://<assigned-ipv4>:8443/healthz
+```
+
+Use a new development-only password at the private terminal prompt (14–1024 characters). Compare the self-signed certificate fingerprint out of band before trusting the development site at that HTTPS address. Certificate lifetime is one year. No external routing. For local recovery use the same owner command with --reset and the existing username. Reset invalidates password-bound sessions on next use. No password defaults or automatic account creation. Failed logins have a ten-minute window with five failures per account or twenty per source. Sessions end at browser close or after eight hours. Do not use production data.
+
+## Verification
+
+In an isolated source checkout on the development host after installing dependencies, run the following. Browser libraries are test-only. The PostgreSQL harness checks for a disposable 18/regress data directory before provisioning fixtures.
+
+```bash
+python3.14 -m venv .venv
+source .venv/bin/activate
+pip install -r backend/requirements.txt
+(cd frontend && npm ci --ignore-scripts && npm run build && npm audit --omit=dev)
+sudo apt-get install -y --no-install-recommends libatk1.0-0t64 libatk-bridge2.0-0t64 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 libatspi2.0-0t64 fonts-liberation
+(cd frontend && npx playwright install chromium --only-shell)
+pg_virtualenv -v 18 bash scripts/test.sh
+pg_virtualenv -v 18 bash scripts/browser.sh
+```
+
+Tests create ephemeral owner credentials. The browser suite delegates database access to the same grants as the installed service. TLS verification bypass is confined to the disposable localhost test server. Set CAPTURE=1 for synthetic dashboard screenshots under frontend/test-results.
+
+## Failure and recovery
+
+Check systemctl status jasper-one and journalctl -u jasper-one locally, redacting private details. Startup readiness can retry while workers initialize. On failure stop, inspect the error, verify database state and backup, and rerun the same reviewed revision if safe. Installation is not an atomic upgrade. Do not downgrade schemas, recreate the database, delete keys or overwrite storage as a repair. Restore only to an isolated environment with owner approval. This build does not manage backups, key rotation, release rollback, external tamper evidence or production upgrades. Changing the IP or renewing the development certificate requires a separately reviewed operation.

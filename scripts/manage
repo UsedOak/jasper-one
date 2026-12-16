@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+cd /opt/jasper-one/backend
+[[ ${1:-} == owner ]] || exit 1
+set -a
+source /etc/jasper-one/development.env
+set +a
+exec runuser -u jaspermigrate --preserve-environment -- ../venv/bin/python manage.py "$@"

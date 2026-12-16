@@ -1,0 +1,55 @@
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+if os.environ.get("JASPER_MODE") != "development":
+    raise RuntimeError("This build is restricted to development.")
+SECRET_KEY = os.environ["JASPER_SECRET"]
+if len(SECRET_KEY) < 50:
+    raise RuntimeError("Invalid development secret")
+ALLOWED_HOSTS = os.environ["JASPER_HOSTS"].split(",")
+if "*" in ALLOWED_HOSTS:
+    raise RuntimeError("Explicit hosts required")
+VERSION = (ROOT / "VERSION").read_text().strip()
+BUILD = os.getenv("JASPER_BUILD", "working tree")
+ROOT_URLCONF = "core.urls"
+INSTALLED_APPS = ["django.contrib.contenttypes", "django.contrib.auth",
+                  "django.contrib.sessions", "rest_framework", "core"]
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "core.middleware.Headers",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+WHITENOISE_ROOT = ROOT / "frontend/dist"
+DATABASES = {"default": {"ENGINE": "django.db.backends.postgresql",
+                         "NAME": "jasperone", "OPTIONS": {"connect_timeout": 4}}}
+USE_TZ = True
+TIME_ZONE = "UTC"
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
+SESSION_COOKIE_SAMESITE = CSRF_COOKIE_SAMESITE = "Strict"
+CSRF_COOKIE_HTTPONLY = True
+SESSION_COOKIE_AGE = 8 * 3600
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+SECURE_SSL_REDIRECT = True
+SECURE_HSTS_SECONDS = 0  # self-signed LAN development certificate
+SECURE_REFERRER_POLICY = "same-origin"
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAdminUser"],
+}
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation." + name}
+    for name in ["UserAttributeSimilarityValidator", "CommonPasswordValidator",
+                 "NumericPasswordValidator"]
+] + [{"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+      "OPTIONS": {"min_length": 14}}]
+LOGGING = {"version": 1, "disable_existing_loggers": False,
+           "handlers": {"console": {"class": "logging.StreamHandler"}},
+           "loggers": {"django": {"handlers": ["console"], "propagate": False,
+                                  "level": "WARNING"}}}

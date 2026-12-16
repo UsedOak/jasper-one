@@ -1,0 +1,28 @@
+name: Application core
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.1'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-18
+          python -m pip install -r backend/requirements.txt
+          python -m pip check
+      - working-directory: frontend
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          npx playwright install --with-deps chromium --only-shell
+      - run: |
+          pg_virtualenv -v 18 bash scripts/test.sh
+          pg_virtualenv -v 18 bash scripts/browser.sh

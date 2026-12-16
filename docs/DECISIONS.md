@@ -42,3 +42,8 @@ Baseline consolidated 2026-12-15 from project planning and available summaries. 
 ## Proposed engineering safeguards / delegated implementation details
 
 Modular monolith, transactional inbox/outbox, exact activation inclusive boundary, safe path conventions, CSS component tokens, test matrix, installer structure and staged order are implementation guidance; confirm compatibility and document changes. They do not override business requirements. No optional/future feature becomes v1 scope without owner approval. No automatic customer portal roadmap commitment.
+
+
+## 2026-12-15 development evidence
+
+O02 development preflight passed. Owner confirmed a full independent VM backup. Verified VM identity, Ubuntu release, Python, PostgreSQL and application stack on the authorized host. Restore not rehearsed. Stage 1 uses development-only self-signed LAN HTTPS on port 8443 with local CLI enrollment. No production routing decision or change to O01. See changelog and development runbook.

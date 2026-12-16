@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.0-dev.1 — 2026-12-15
+
+### Implemented
+- Development-only native Ubuntu installer, local PostgreSQL 18 peer roles, Django 5.2/DRF, Gunicorn TLS service and static React shell. Core migration 0001 adds throttling and append-only-for-runtime authentication events alongside Django auth/session migrations.
+- Interactive owner creation/reset, CSRF, secure cookies, password validation, rate limits, restricted APIs, sign-out. Responsive light/dark sign-in, synthetic task and project overview, filter/expand controls and live version/database details. Basic readiness and CI definition.
+
+### Verified on the development VM
+- Owner confirmed completed independent VM backup. Host and resources inspected. Python 3.14.4, Django 5.2.20, DRF 3.18.3, PostgreSQL 18.7, Gunicorn 27.0.1, Node 22.22.1, npm 9.2.0. pip check clean. npm audit --omit=dev reported zero locally. npm ci --ignore-scripts and npm run build passed on VM.
+- pg_virtualenv -v 18 bash scripts/test.sh passed seven tests after correcting same-origin test requests and a POST session response bug. pg_virtualenv -v 18 bash scripts/browser.sh passed five Chromium sizes (320×640, 390×844, 768×1024, 1024×768, 1440×900) with restricted runtime grants. Visual review of login and phone/desktop dashboard. Inter font import corrected during build.
+- bash install.sh --backup-confirmed with local IP and candidate identifier succeeded twice after dependency preflight. Existing 16 migration rows retained, no migrations pending. systemctl is-active jasper-one and pinned HTTPS /healthz passed. Rejected sign-in recorded on installed database. git diff --cached --check and targeted secret inspection passed.
+
+### Deployment and limitations
+- Development candidate installed. First owner password remains owner-controlled. See docs/DEVELOPMENT.md for verification and recovery. No production deployment. Fresh OS replay on a second VM, hosted CI result, physical iOS/Safari, owner acceptance, independent restore, complete audit protection and Development Center history pending. No business modules, live integrations, passkeys, MFA or offline PWA implementation.
+
 ## Planning baseline — 2026-12-15 (pre-development)
 
 ### Added

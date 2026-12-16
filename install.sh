@@ -1,0 +1,63 @@
+#!/bin/bash
+# Development VM only. Invoke as the SSH user with sudo privileges.
+set -euo pipefail
+cd "$(dirname "$0")"
+source /etc/os-release
+[[ $ID == ubuntu && $VERSION_ID == 26.04 && $(uname -m) == x86_64 &&
+   $(hostname -s) == jasper-one && $EUID != 0 &&
+   ${1:-} == --backup-confirmed ]] || { echo 'Expected backed-up Jasper One development VM'; exit 1; }
+bind=${2:?Supply the assigned development IPv4 address}
+[[ $bind =~ ^[0-9.]+$ ]] && hostname -I | tr ' ' '\n' | grep -Fxq "$bind" || exit 1
+build=${3:-$(git rev-parse HEAD)}
+[[ $build =~ ^[0-9a-f]{40}$ || $build =~ ^candidate-[0-9a-f]{12}$ ]] || exit 1
+app=/opt/jasper-one
+etc=/etc/jasper-one
+sudo -v
+sudo apt-get update -q
+sudo apt-get install -qy --no-install-recommends python3.14-venv postgresql-18 nodejs npm restic openssl ca-certificates curl
+python3 -c 'import sys; assert sys.version_info[:2] == (3,14)'
+node -e 'let [a,b]=process.versions.node.split(".").map(Number); if(a!==22||b<12) process.exit(1)'
+sudo systemctl enable --now postgresql@18-main
+db() { sudo -u postgres psql -X -v ON_ERROR_STOP=1 "$@"; }
+[[ $(db -Atc 'show server_version_num') == 18???? ]]
+(cd frontend && npm ci --ignore-scripts --no-fund --no-audit && npm run build)
+for role in jasperone jaspermigrate; do
+    id "$role" &>/dev/null || sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin "$role"
+    if [[ $(db -Atc "SELECT 1 FROM pg_roles WHERE rolname='$role'") != 1 ]]; then
+        sudo -u postgres createuser "$role"
+    fi
+done
+if [[ $(db -Atc "SELECT 1 FROM pg_database WHERE datname='jasperone'") != 1 ]]; then
+    sudo -u postgres createdb -O jaspermigrate jasperone
+fi
+[[ $(db -Atc "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname='jasperone'") == jaspermigrate ]]
+db -d jasperone -c 'REVOKE ALL ON DATABASE jasperone FROM PUBLIC; GRANT CONNECT ON DATABASE jasperone TO jasperone;'
+sudo install -d -m 755 "$app" "$app/frontend" "$etc"
+sudo install -d -o jasperone -g jasperone -m 700 /var/lib/jasper-one
+sudo python3.14 -m venv "$app/venv"
+sudo "$app/venv/bin/pip" install --only-binary=:all: -r backend/requirements.txt
+sudo "$app/venv/bin/pip" check
+if ! sudo test -f "$etc/secret"; then
+    sudo bash -c 'umask 077; openssl rand -hex 48 > /etc/jasper-one/secret'
+fi
+sudo bash -c 'umask 077; printf "JASPER_MODE=development\nJASPER_SECRET=%s\nJASPER_HOSTS=%s,jasper-one,localhost\nJASPER_BIND=%s\nJASPER_BUILD=%s\n" "$(cat /etc/jasper-one/secret)" "$1" "$1" "$2" > /etc/jasper-one/development.env' _ "$bind" "$build"
+if ! sudo test -f "$etc/tls.key"; then
+    sudo openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$etc/tls.key"
+    sudo chmod 600 "$etc/tls.key"
+fi
+if ! sudo test -f "$etc/tls.crt"; then
+    sudo openssl req -x509 -key "$etc/tls.key" -days 365 -subj /CN=jasper-one -addext "subjectAltName=IP:$bind,DNS:jasper-one" -out "$etc/tls.crt"
+fi
+openssl x509 -in "$etc/tls.crt" -noout -fingerprint -sha256
+if systemctl is-active -q jasper-one.service; then sudo systemctl stop jasper-one.service; fi
+sudo cp -R backend VERSION "$app/"
+sudo cp -R frontend/dist "$app/frontend/"
+sudo install -m 750 scripts/manage "$app/manage"
+sudo -u jaspermigrate bash -c 'export JASPER_MODE=development JASPER_HOSTS=localhost JASPER_SECRET="$(openssl rand -hex 40)"; cd /opt/jasper-one; venv/bin/python backend/manage.py migrate --noinput'
+db -d jasperone < scripts/runtime.sql
+sudo install -m 644 scripts/jasper-one.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable jasper-one
+sudo systemctl restart jasper-one
+curl --retry 6 --retry-connrefused --cacert "$etc/tls.crt" -fsS "https://$bind:8443/healthz"
+echo 'Use sudo /opt/jasper-one/manage owner USERNAME for initial setup.'
