@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0-dev.2 — customer QA handoff of 2026-12-15
+
+- JO-01 / JO-03. Independent scrolling editor body, focused server feedback with a visible recovery link, and labeled invalid fields with accessible error descriptions. Draft values remain in the form.
+- JO-02. New child records start blank with a visible parent reference. Contact email and phone can be copied explicitly into empty fields. Edits still load the selected record.
+- JO-04. Browser and API validate optional customer and contact numbers. Legacy invalid phone text is displayed without a dial link. No automatic database cleanup.
+- JO-05 / JO-06. Stack narrow filters and preserve search text in private history state. Browser searches send text via a protected POST body. Corrected a race when typing immediately after switching views. Updated the pipeline search label and hint.
+- Normalize comma-separated tags, preserve first spelling, display USD and US English dates, and keep date-only follow-ups independent of time zone.
+- Tested on the development VM using isolated PostgreSQL 18 clusters. npm ci --ignore-scripts and npm run build passed. pg_virtualenv -v 18 bash scripts/test.sh passed 21 tests. CAPTURE=1 pg_virtualenv -v 18 bash scripts/browser.sh passed 16 Chromium scenarios including pointer and keyboard duplicate rejections at 1280×800, 768×1024, 390×844 and 320×700, label and alert geometry, rapid view changes, related-record prefill, history after edits, empty-result filters, and UTC−08 / UTC+14 date checks. Reviewed desktop and phone screenshots. No schema migration. The retained fixture was checked read-only. Hosted CI and deployment pending at commit time. Mobile software keyboards, physical iOS devices and screen readers require separate review.
+
 ## 0.2.0-dev.1 — 2026-12-15
 
 - Stage 2 customer directory, search and filters, customer workspaces, seven relationship statuses, shared contacts and billing roles, locations, pipeline, manual opportunities, follow-up dates and contextual timeline. Collapsible mobile menu, desktop cards and both themes. Separate from the demonstration dashboard.

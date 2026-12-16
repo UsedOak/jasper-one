@@ -121,3 +121,32 @@ class WorkspaceTests(TestCase):
                 self.assertEqual(self.client.get(path, secure=True).status_code, 403)
             self.assertEqual(self.client.patch(self.url, {}, format="json", secure=True).status_code, 403)
         self.assertEqual(Customer.objects.count(), 1)
+
+    def test_phones_and_tags(self):
+        for phone in ("abc", "+( )-.", "123-A", "++44 123", "1+234"):
+            self.change({"phone": phone}, code=400)
+            self.change({"person":{"name":"Fictional person","phone":phone}}, "/contacts", 400)
+        for phone in ("", "(352) 555-0142", "+44 20 7946 0958"):
+            self.assertEqual(self.change({"phone":phone})["phone"], phone)
+            contacts = self.change({"person":{"name":"Fictional person","phone":phone}}, "/contacts")
+            self.assertEqual(contacts["contacts"][-1]["person"]["phone"], phone)
+        result = self.change({"tags":" QA, QA, coastal , qa, ,Coastal, Web "})
+        self.assertEqual(result["tags"], "QA, coastal, Web")
+        self.assertEqual(self.get()["tags"], "QA, coastal, Web")
+
+    def test_private_search(self):
+        url = self.base + "/search?status=Lead"
+        response = self.client.post(url, {"q":"Fictional"}, format="json", secure=True)
+        self.assertEqual(response.json()["count"], 1)
+        response = self.client.post(url, {"q":"absent"}, format="json", secure=True)
+        self.assertEqual(response.json()["count"], 0)
+        self.assertEqual(Activity.objects.count(), 1)
+        self.client.logout()
+        self.assertEqual(self.client.post(url, {"q":"Fictional"}, format="json", secure=True).status_code, 403)
+
+    def test_required_child_identity(self):
+        for group, data in [("contacts", {"person":{"email":"example@example.test"}}),
+                            ("locations", {"address":"Example"}),
+                            ("opportunities", {"stage":"Consultation"})]:
+            self.change(data, "/"+group, 400)
+        self.assertEqual(self.get()["version"], 1)

@@ -1,6 +1,6 @@
-import {useEffect, useRef, useState, type FormEvent} from 'react'
+import {useEffect, useLayoutEffect, useRef, useState, type FormEvent} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
-import {Link, useNavigate, useParams, useSearchParams} from 'react-router-dom'
+import {Link, useLocation, useNavigate, useParams, useSearchParams} from 'react-router-dom'
 import {Archive, ArrowLeft, ArrowRight, Building2, CalendarDays, ChevronRight, History,
   Mail, MapPin, Pencil, Phone, Plus, RotateCcw, Search, Target, UserRound, Users, X} from 'lucide-react'
 import {Button} from './Button'
@@ -52,10 +52,22 @@ function Badge({status}:{status:string}){
 function Avatar({card}:{card:Card}){
   return <span className="avatar">{card.kind==='Individual'?<UserRound/>:<Building2/>}</span>
 }
+const businessLocale='en-US'
+const currency=new Intl.NumberFormat(businessLocale,{style:'currency',currency:'USD'})
+const calendar=new Intl.DateTimeFormat(businessLocale,{timeZone:'UTC'})
+const dateOnly=(iso:string)=>calendar.format(new Date(iso+'T00:00:00Z'))
+
+function dialTarget(phone:string){
+  const value=phone.trim()
+  if(!/^\+?[0-9().\s-]+$/.test(value))return ''
+  const digits=value.replace(/[^0-9]/g,'')
+  return digits.length>=3&&digits.length<=15?(value.startsWith('+')?'+':'')+digits:''
+}
 function Reach({item}:{item:{email?:string,phone?:string}}){
+  const dial=dialTarget(item.phone||'')
   return <div className="reach">
     {item.email && <a href={'mailto:'+item.email}><Mail/>{item.email}</a>}
-    {item.phone && <a href={'tel:'+item.phone.replace(/[^+0-9]/g,'')}><Phone/>{item.phone}</a>}
+    {dial?<a href={'tel:'+dial}><Phone/>{item.phone}</a>:item.phone&&<p>{item.phone}</p>}
   </div>
 }
 function Choices({values}:{values:string[]}){
@@ -69,19 +81,28 @@ export function Customers({csrf}:{csrf:string}){
   </div>
 }
 function DirectoryView({csrf}:{csrf:string}){
-  const [filters,setFilters]=useSearchParams()
-  const [query,setQuery]=useState('')
+  const [paramsFromHistory,setFilters]=useSearchParams()
+  const location=useLocation()
+  // Keep keystrokes and rapid filter changes synchronous while navigation commits.
+  const [{filters,query},setView]=useState(()=>({
+    filters:paramsFromHistory,query:String(location.state?.customerSearch||'')
+  }))
+  function replaceView(next:URLSearchParams,search:string){
+    setView({filters:next,query:search})
+    setFilters(next,{replace:true,state:{customerSearch:search}})
+  }
   const [adding,add]=useState(false)
   const pipeline=filters.get("view")==="pipeline"
   const params=new URLSearchParams(filters)
-  if(query) params.set('q',query)
-  const listing=useQuery({queryKey:['directory',params.toString()],queryFn:()=>api<Directory>('customers?'+params),
+  const listing=useQuery({queryKey:['directory',params.toString(),query],queryFn:()=>query?
+    api<Directory>('customers/search?'+params,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf},
+      body:JSON.stringify({q:query})}):api<Directory>('customers?'+params),
     placeholderData:last=>last, retry:false})
-  function filter(key:string,value:string){
+  function filter(key:string,value:string,search=query){
     const next=new URLSearchParams(filters)
     if(key!=='page') next.delete('page')
     if(value) next.set(key,value);else next.delete(key)
-    setFilters(next,{replace:true})
+    replaceView(next,search)
   }
   const data=listing.data
   if(listing.isError)return <Failure error={listing.error}/>
@@ -95,8 +116,8 @@ function DirectoryView({csrf}:{csrf:string}){
       <Button aria-pressed={pipeline} onClick={()=>filter('view','pipeline')}><Target/>Pipeline</Button>
     </div>
     <div className="filters">
-      <label className="search"><Search/><input aria-label="Search customers" type="search" value={query} maxLength={180}
-        onChange={e=>{setQuery(e.target.value);filter('page','')}} placeholder="Name, number, contact or location"/></label>
+      <label className="search"><Search/><input aria-label={pipeline?'Search customers and opportunities':'Search customers'} type="search" value={query} maxLength={180}
+        onChange={e=>{filter('page','',e.target.value)}} placeholder={pipeline?'Customer or opportunity':'Name, contact or ID'}/></label>
       <select aria-label="Relationship filter" value={filters.get('status')||''} onChange={e=>filter('status',e.target.value)}>
         <option value="">All relationships</option><Choices values={data.statuses}/></select>
       <select aria-label="Opportunity filter" value={filters.get('stage')||''} onChange={e=>filter('stage',e.target.value)}>
@@ -106,15 +127,15 @@ function DirectoryView({csrf}:{csrf:string}){
     {listing.isPlaceholderData?null:data.count===0?<div className="panel blank"><Users/>
       <h2>{pipeline?'No matching opportunities':query||filters.size?'No matching customers':'Add your first customer'}</h2>
       <p>{pipeline?'Add opportunities inside a customer workspace or adjust the filters.':query||filters.size?'Try another name or clear your filters.':'Use fictional records here. Each customer gets a permanent number and a workspace.'}</p>
-      {pipeline?<Button onClick={()=>{setQuery('');setFilters({})}}>Open directory</Button>:query||filters.size?<Button onClick={()=>{setQuery('');setFilters({})}}>Clear filters</Button>:
+      {pipeline?<Button onClick={()=>{replaceView(new URLSearchParams(),'')}}>Open directory</Button>:query||filters.size?<Button onClick={()=>{replaceView(new URLSearchParams(),'')}}>Clear filters</Button>:
       <Button onClick={()=>add(true)}><Plus/>Create customer</Button>}
     </div>:data.pipeline?<div className="gridCards">{data.pipeline.map(d=>
       <Link className="panel customerCard" key={d.id} to={'/customers/'+d.customer+'?tab=opportunities#'+d.id}>
         <header><Badge status={d.stage}/><Target/></header><h2>{d.name}</h2>
         <p>{d.client} · {d.status}</p>
-        {d.value&&<p>Estimate · {d.value}</p>}
+        {d.value&&<p>Estimate · {currency.format(Number(d.value))}</p>}
         {d.next_step&&<p>{d.next_step}</p>}
-        <footer><span>{d.follow_up?'Follow up · '+d.follow_up:'No follow-up date'}</span><ChevronRight/></footer>
+        <footer><span>{d.follow_up?'Follow up · '+dateOnly(d.follow_up):'No follow-up date'}</span><ChevronRight/></footer>
       </Link>)}</div>:<div className="gridCards">{data.items.map(c=><Link className="panel customerCard" key={c.id} to={'/customers/'+c.id}>
       <header><Avatar card={c}/><Badge status={c.status}/></header>
       <h2>{c.name}</h2><p>{c.industry||c.kind}</p>
@@ -157,13 +178,13 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
       <div className="summaryGrid"><section className="panel"><h2>Customer details</h2><Reach item={c}/>
         <dl>{Object.entries({'Legal name':c.legal_name,Industry:c.industry,Website:c.website,
           Source:c.source,Preferences:c.preferences,Tags:c.tags,'Internal notes':c.notes,
-          Created:new Date(c.created).toLocaleDateString()}).filter(([,v])=>v).map(([k,v])=>
+          Created:new Date(c.created).toLocaleDateString(businessLocale)}).filter(([,v])=>v).map(([k,v])=>
           <div key={k}><dt>{k}</dt><dd>{k==='Website'?<a href={v} target="_blank" rel="noreferrer">{v}</a>:v}</dd></div>)}</dl>
       </section>
       <div className="sideStack">
         <section className="panel"><h2>Follow-ups</h2>
           {next.length?next.map(item=><button key={item.id} className="follow" onClick={()=>edit({group:'opportunities',row:item})}>
-            <CalendarDays/><span>{item.name}<small>{item.follow_up} · {item.next_step||item.stage}</small></span></button>):<p>No follow-ups scheduled.</p>}
+            <CalendarDays/><span>{item.name}<small>{dateOnly(item.follow_up!)} · {item.next_step||item.stage}</small></span></button>):<p>No follow-ups scheduled.</p>}
         </section>
         <section className="panel"><h2>Recent activity</h2><Timeline c={c} limit={3}/>
           <Button onClick={()=>changeTab('activity')}>All activity <ArrowRight/></Button></section>
@@ -190,8 +211,8 @@ function Related({group,rows,edit}:{group:Group,rows:Child[],edit:(e:Editor)=>vo
       <h2>{row.person?.name||row.name}</h2>
       {row.person&&<><p>{row.role}</p><Reach item={row.person}/></>}
       {row.address&&<p>{[row.address,row.city,row.region,row.postal,row.country].filter(Boolean).join(', ')}</p>}
-      {row.value&&<p>Estimate · {row.value}</p>}
-      {row.next_step&&<p>{row.next_step}</p>}{row.follow_up&&<small><CalendarDays/>{row.follow_up}</small>}
+      {row.value&&<p>Estimate · {currency.format(Number(row.value))}</p>}
+      {row.next_step&&<p>{row.next_step}</p>}{row.follow_up&&<small><CalendarDays/>{dateOnly(row.follow_up)}</small>}
       {row.notes&&<p>{row.notes}</p>}
       <footer>{!archived&&<Button onClick={()=>edit({group,row})}><Pencil/>Edit</Button>}
         <Button onClick={()=>edit({group,row,archive:true})}>{archived?<RotateCcw/>:<Archive/>}{archived?'Restore':'Archive'}</Button></footer>
@@ -208,7 +229,7 @@ function Timeline({c,limit}:{c:Workspace,limit?:number}){
         <p key={k}>{k==='status'?'Relationship':k==='stage'?'Stage':k==='kind'?'Type':'Billing'} · {String(v[0])} → {String(v[1])}</p>:null)}
       {!limit&&<p>{Object.keys(event.changes).filter(k=>event.changes[k]===true) .map(k=>k.replaceAll('_',' ')).join(', ')}</p>}
       {event.reason&&<p>{event.reason}</p>}
-      <small>{new Date(event.created).toLocaleString()} · {event.actor} · #{event.version}</small></div></li>
+      <small>{new Date(event.created).toLocaleString(businessLocale)} · {event.actor} · #{event.version}</small></div></li>
   })}</ol>
 }
 
@@ -221,7 +242,7 @@ const fields:Record<Editor['group'],Field[]>={
   contacts:[['name','Full name','required',160],...common,['role','Role','text',100],['billing','Billing contact','check']],
   locations:[['name','Location name','required',160],['address','Street address','required',240],['city','City','text',120],
     ['region','State or region','text',100],['postal','Postal code','text',24],['country','Country','text',100],['billing','Billing address','check']],
-  opportunities:[['name','Opportunity name','required',180],['stage','Stage','stages'],['value','Estimated value','number'],
+  opportunities:[['name','Opportunity name','required',180],['stage','Stage','stages'],['value','Estimated value (USD)','number'],
     ['next_step','Next step','text',300],['follow_up','Follow-up date','date']]
 }
 
@@ -238,7 +259,46 @@ function EditDialog({options,csrf,customer,editor,close}:{options:Options,csrf:s
   const people=useQuery({queryKey:['people',term],queryFn:()=>api<Person[]>('people?q='+encodeURIComponent(term)),
     enabled:linking&&!!term.trim(),retry:false})
   const {row,group,archive}=editor
-  const previous:Record<string,unknown>=row?{...row,...row.person}:{...customer}
+  const previous:Record<string,unknown>=row?{...row,...row.person}:group==='profile'?{...customer}:{}
+  const [errors,setErrors]=useState<Record<string,string>>({})
+  const [feedback,setFeedback]=useState<{name?:string}>({})
+  const notice=useRef<HTMLDivElement>(null)
+  useLayoutEffect(()=>{
+    const field=feedback.name ? dialog.current?.querySelector<HTMLElement>('[name="'+feedback.name+'"]') : null
+    const target=field||notice.current
+    if(!target)return
+    target.focus({preventScroll:true})
+    const box=field?.closest('label')||target
+    box.scrollIntoView({block:'center',behavior:'instant'})
+  },[feedback])
+  function reject(problem:Issue){
+    setIssue(problem)
+    setFeedback({})
+  }
+  function copyDetails(){
+    const form=dialog.current!.querySelector('form')!
+    for(const name of ['email','phone'] as const){
+      const input=form.elements.namedItem(name) as HTMLInputElement
+      if(!input.value.trim()) input.value=customer?.[name]||''
+    }
+    setErrors({})
+  }
+  function validate(form:HTMLFormElement){
+    const problems:Record<string,string>={}
+    for(const input of form.querySelectorAll<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>('input, select, textarea')){
+      const value=input.value.trim()
+      if(input.required&&!value)problems[input.name]='This field is required.'
+      else if(input.name==='phone' && value && !dialTarget(value))
+        problems.phone='Enter a phone number with 3 to 15 digits. Use + for international numbers.'
+      else if(input.name==='website' && value && !/^https?:\/\//i.test(value))
+        problems.website='Enter a website starting with https:// or http://.'
+      else if(!input.validity.valid)problems[input.name]=input.validationMessage
+    }
+    setErrors(problems)
+    const first=Object.keys(problems)[0]
+    if(first) setFeedback({name:first})
+    return !first
+  }
   const title=archive?(row?.archived?'Restore':'Archive'):row||(customer&&group==='profile')?'Edit':customer?'Add':'New'
   useEffect(()=>{
     const el=dialog.current!
@@ -247,7 +307,7 @@ function EditDialog({options,csrf,customer,editor,close}:{options:Options,csrf:s
   },[])
   async function save(e:FormEvent<HTMLFormElement>){
     e.preventDefault()
-    if(busy)return
+    if(busy||!validate(e.currentTarget))return
     const form=new FormData(e.currentTarget)
     const data:Record<string,unknown>={}
     const reason=String(form.get('reason')||'')
@@ -261,7 +321,7 @@ function EditDialog({options,csrf,customer,editor,close}:{options:Options,csrf:s
       data.notes=form.get('notes')
       if(group==='contacts'){
         if(linking){
-          if(!link){setIssue({detail:'Select an existing contact first.'});return}
+          if(!link){reject({detail:'Select an existing contact first.'});return}
           data.link=link.id
         }else{
           data.person={name:data.name,email:data.email,phone:data.phone}
@@ -281,18 +341,32 @@ function EditDialog({options,csrf,customer,editor,close}:{options:Options,csrf:s
       close()
       if(!customer)nav('/customers/'+result.id)
     }catch(error){
-      setIssue({...(error as Issue),detail:message(error)})
+      reject({...(error as Issue),detail:message(error)})
       setBusy(false)
-      requestAnimationFrame(()=>dialog.current?.querySelector('[role=alert]')?.scrollIntoView({block:'nearest'}))
+
     }
   }
   return <dialog ref={dialog} aria-labelledby="editor-title" onCancel={e=>{e.preventDefault();if(!busy)close()}}>
-    <form onSubmit={save}>
+    <form noValidate onSubmit={save} onInput={e=>{
+      const key=(e.target as HTMLInputElement).name
+      if(errors[key])setErrors(current=>{const next={...current};delete next[key];return next})
+    }}>
       <header><h2 id="editor-title">{title} {labels[group]}</h2>
         <Button type="button" disabled={busy} aria-label="Close" onClick={close}><X/></Button></header>
+      <div className="editorBody">
+      {issue&&<div className="feedback" role="alert" tabIndex={-1} ref={notice}>
+        {issue.detail}
+        {issue.id&&<Link to={'/customers/'+issue.id} onClick={close}>Open {issue.duplicate}</Link>}
+      </div>}
+      {issue?.duplicate&&<label>Reason for separate records<input name="reason" required maxLength={500}
+        aria-invalid={!!errors.reason} aria-describedby={errors.reason?'error-reason':undefined}/>
+        {errors.reason&&<span className="fieldError" id="error-reason">{errors.reason}</span>}</label>}
       {archive?<p>{title} {row?.person?.name||row?.name}? Its activity history will remain available.</p>:<>
         <p>Development only. Use fictional details and keep credentials out of notes.</p>
-        {group==='contacts'&&!row&&<Button type="button" onClick={()=>setLinking(!linking)}>{linking?'Enter a new contact':'Link an existing contact'}</Button>}
+        {customer&&group!=='profile'&&<p className="parentRef">{customer.number} · {customer.name}</p>}
+        {group==='contacts'&&!row&&!linking&&(customer?.email||customer?.phone)&&
+          <Button type="button" onClick={copyDetails}>Copy customer email and phone</Button>}
+        {group==='contacts'&&!row&&<Button type="button" onClick={()=>{setLinking(!linking);setIssue(undefined);setErrors({})}}>{linking?'Enter a new contact':'Link an existing contact'}</Button>}
         {linking&&<div className="lookup">
           <label>Find contact<input type="search" maxLength={160} value={term} onChange={e=>{setTerm(e.target.value);setLink(undefined)}}/></label>
           {people.isFetching&&<p>Searching…</p>}{people.isError&&<p role="alert">{message(people.error)}</p>}
@@ -305,18 +379,19 @@ function EditDialog({options,csrf,customer,editor,close}:{options:Options,csrf:s
           const value=String(previous[key]??'')
           if(type==='check')return <label className="check" key={key}><input name={key} type="checkbox" defaultChecked={!!previous[key]}/>{label}</label>
           const list=type==='kinds'||type==='statuses'||type==='stages'?options[type]:null
+          const accessibility={'aria-invalid':!!errors[key],'aria-describedby':errors[key]?'error-'+key:undefined}
           return <label key={key}>{label}{list||type==='required'?' *':''}
-            {list?<select name={key} required defaultValue={value}><option value="">Select…</option><Choices values={list}/></select>:
-            type==='area'?<textarea name={key} maxLength={max} defaultValue={value}/>:
-            <input name={key} required={type==='required'} type={type==='required'?'text':type}
+            {list?<select {...accessibility} name={key} required defaultValue={value}><option value="">Select…</option><Choices values={list}/></select>:
+            type==='area'?<textarea {...accessibility} name={key} maxLength={max} defaultValue={value}/>:
+            <input {...accessibility} name={key} required={type==='required'} type={type==='required'?'text':type}
               defaultValue={value} maxLength={max} min={type==='number'?0:undefined} step={type==='number'?'.01':undefined}/>}
+            {errors[key]&&<span className="fieldError" id={'error-'+key}>{errors[key]}</span>}
           </label>
         })}</div>
         <label>Internal notes<textarea name="notes" maxLength={group==='profile'?4000:2000} defaultValue={String(previous.notes||'')}/></label>
         {row?.shared&&<label className="check"><input type="checkbox" name="shared"/>Apply name, email or phone changes to all linked customers</label>}
       </>}
-      {issue&&<div role="alert">{issue.detail} {issue.id&&<Link to={'/customers/'+issue.id} onClick={close}>Open {issue.duplicate}</Link>}</div>}
-      {issue?.duplicate&&<label>Reason for separate records<input name="reason" required maxLength={500}/></label>}
+      </div>
       <footer><Button type="button" disabled={busy} onClick={close}>Cancel</Button>
         <Button variant="primary" disabled={busy}>{busy?'Saving…':archive?title:'Save '+labels[group]}</Button></footer>
     </form>

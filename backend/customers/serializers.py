@@ -1,3 +1,4 @@
+import re
 from rest_framework import serializers
 from .models import Customer, Person, Contact, Location, Opportunity, Activity
 
@@ -11,7 +12,28 @@ class Strict(serializers.ModelSerializer):
         return super().to_internal_value(data)
 
 
-class Profile(Strict):
+class PhoneFields(Strict):
+    def validate_phone(self, value):
+        if not value:
+            return value
+        digits = re.sub(r"[^0-9]", "", value)
+        if not re.fullmatch(r"\+?[0-9().\s-]+", value) or not 3 <= len(digits) <= 15:
+            raise serializers.ValidationError("Enter a phone number with 3 to 15 digits.")
+        return value
+
+
+class Profile(PhoneFields):
+    def validate_tags(self, value):
+        unique = {}
+        for part in value.split(","):
+            tag = part.strip()
+            if tag:
+                unique.setdefault(tag.casefold(), tag)
+        result = ", ".join(unique.values())
+        if len(result) > 250:
+            raise serializers.ValidationError("Formatted tags must fit within 250 characters.")
+        return result
+
     class Meta:
         model = Customer
         fields = ["id", "number", "version", "created", "updated", "name", "kind", "status",
@@ -24,7 +46,7 @@ class Profile(Strict):
         return value
 
 
-class PersonData(Strict):
+class PersonData(PhoneFields):
     class Meta:
         model = Person
         fields = ["id", "name", "email", "phone"]

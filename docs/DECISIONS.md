@@ -47,7 +47,11 @@ O03 customer decisions resolved. Recovered the approved relationship labels Lead
 
 ## Stage 2 boundaries — 2026-12-15
 
-O03 customer numbering, relationship names and manual opportunity stages are resolved above. Open for review before implementation: duplicate merge survivorship and conflict handling, required business-specific fields beyond identity and stage, automated transitions, follow-up deadlines, currency defaults and restrictions on actions for Archived or Do Not Engage. These statuses currently flag records and never initiate outreach. No contact methods are invoked automatically. Controlled merging remains pending.
+O03 customer numbering, relationship names and manual opportunity stages are resolved above. Open for review before implementation: duplicate merge survivorship and conflict handling, required business-specific fields beyond identity and stage, automated transitions, follow-up deadlines and restrictions on actions for Archived or Do Not Engage. These statuses currently flag records and never initiate outreach. No contact methods are invoked automatically. Controlled merging remains pending.
+
+## Browser QA — owner decision for 0.2.0-dev.2
+
+The owner selected USD and US English for estimates and dates. This is display formatting only. No exchange rates, amount conversion or billing writes. Follow-ups are calendar dates and must retain their calendar day regardless of the viewer's time zone. The locale and currency are current defaults until Business Settings is implemented.
 
 ## Proposed engineering safeguards / delegated implementation details
 

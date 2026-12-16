@@ -71,7 +71,10 @@ def duplicate(form, reason):
 
 
 def directory(request):
-    q = request.query_params.get("q", "").strip()
+    params = request.data if request.method == "POST" else request.query_params
+    if not hasattr(params, "get") or not isinstance(params.get("q", ""), str):
+        raise ValidationError("Invalid search.")
+    q = params.get("q", "").strip()
     if len(q) > 180 or "\x00" in q:
         raise ValidationError("Invalid search.")
     status = request.query_params.get("status", "")
@@ -165,6 +168,13 @@ def contact_change(customer, record, data, request, reason):
     else:
         raise ValidationError("A contact name or existing link is required.")
     return form.save(customer=customer, person=person)
+
+
+@api_view(["POST"])
+@permission_classes([Owner])
+@parser_classes([JSONParser])
+def search(request):
+    return directory(request)
 
 
 @api_view(["GET"])
