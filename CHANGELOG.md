@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-dev.1 — reproducibility follow-up, 2026-12-15
+
+- Commit 621c065 deployed from a verified LF export. Pinned HTTPS readiness passed, same rejection audit UUID survived reinstallation and no owner was pre-created. First Windows archive with CRLF failed at Bash option parsing before installation. Enforce LF in Git. No schema changes.
+- Hosted workflow run 49688272057 stopped before tests because Ubuntu 24.04 lacked postgresql-18. Add checksum-pinned PostgreSQL repository key, Noble PGDG packages and isolated Python environment to CI only. Update action runtimes. Ubuntu 26.04 VM uses its existing repositories. Local archive syntax checked. Hosted rerun pending at commit time.
+
 ## 0.1.0-dev.1 — 2026-12-15
 
 ### Implemented

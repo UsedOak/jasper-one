@@ -6,16 +6,22 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.14'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22.22.1'
       - run: |
+          curl -fsS https://www.postgresql.org/media/keys/ACCC4CF8.asc -o pgdg.asc
+          echo '0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76  pgdg.asc' | sha256sum -c -
+          sudo install -m 644 pgdg.asc /usr/share/keyrings/pgdg.asc
+          echo 'deb [signed-by=/usr/share/keyrings/pgdg.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main' | sudo tee /etc/apt/sources.list.d/jasper-ci.list
           sudo apt-get update
           sudo apt-get install -y postgresql-18
+          python -m venv .venv
+          source .venv/bin/activate
           python -m pip install -r backend/requirements.txt
           python -m pip check
       - working-directory: frontend
@@ -24,5 +30,6 @@ jobs:
           npm run build
           npx playwright install --with-deps chromium --only-shell
       - run: |
+          source .venv/bin/activate
           pg_virtualenv -v 18 bash scripts/test.sh
           pg_virtualenv -v 18 bash scripts/browser.sh
