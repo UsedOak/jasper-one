@@ -22,6 +22,9 @@ Baseline consolidated 2026-12-15 from project planning and available summaries. 
 | D14 | Internal encrypted vault approved; no customer portal credential subsystem or customer secret intake. No real secrets in dev. |
 | D15 | Native PostgreSQL universal search, metadata-only file search, no secrets, responsive PWA, field tools, push. |
 | D16 | No time tracking, procurement or hardware resale accounting. No customer-facing installation or service reports. |
+| D17 | USD exclusively throughout Jasper One. No currency selector, exchange rates, conversion or multicurrency support, including Business Settings. |
+| D18 | Controlled manual merges require conflict review, retained identifiers and history. Relationship changes stay manual until verified workflow automation exists. |
+| D19 | Do Not Engage requires prominent red indicators, audited manual changes and restrictions on automated outreach, new opportunities and new work authorization. Preserve existing obligations. Hide archived customers from default views and retain search, direct access and restoration. |
 
 ## Resolve before affected implementation
 
@@ -45,13 +48,14 @@ The owner approved the foundational design and physically verified mobile format
 
 O03 customer decisions resolved. Recovered the approved relationship labels Lead, Prospect, Onboarding, Client, Former Client, Archived, Do Not Engage. Owner confirmed permanent CUS- identifiers with at least six digits and manual opportunity stages New Inquiry, Consultation, Scope Development, Quote Sent, Agreement Pending, Accepted, Converted, Lost, Deferred. No automatic transitions or downstream business actions. Project, asset and order enumerations remain open.
 
-## Stage 2 boundaries — 2026-12-15
+## 2026-12-16 owner decisions — Stage 2, 0.2.0-dev.3
 
-O03 customer numbering, relationship names and manual opportunity stages are resolved above. Open for review before implementation: duplicate merge survivorship and conflict handling, required business-specific fields beyond identity and stage, automated transitions, follow-up deadlines and restrictions on actions for Archived or Do Not Engage. These statuses currently flag records and never initiate outreach. No contact methods are invoked automatically. Controlled merging remains pending.
+D17–D19 correct the incomplete Stage 2 handoff and supersede the earlier configurable currency wording. US English is the display locale. Calendar-only dates retain their day in every time zone. All money is USD. No financial integration writes are enabled.
 
-## Browser QA — owner decision for 0.2.0-dev.2
-
-The owner selected USD and US English for estimates and dates. This is display formatting only. No exchange rates, amount conversion or billing writes. Follow-ups are calendar dates and must retain their calendar day regardless of the viewer's time zone. The locale and currency are current defaults until Business Settings is implemented.
+- Websites accept shorthand host names, paths, queries and fragments. Normalize omitted schemes to HTTPS before validation, retain explicit HTTP(S), never add www and never contact the site to validate input. Future availability checks still need separate egress safeguards.
+- The operator picks the surviving customer, previews the duplicate, resolves conflicts and records a reason. No implicit merge. Keep both identifiers, prior values, activity and links. If either record is Do Not Engage the restriction survives. Lifting it requires a separate audited manual decision.
+- Relationship changes are manual. Do Not Engage and Archived behavior is specified in docs/modules/CUSTOMERS.md. Cross-module checks are mandatory before enabling new work or automated communications. Status and opportunity stages never authorize work by themselves.
+- Business-specific required fields beyond the current minimum and follow-up deadline rules remain open. Stage 3 is on hold pending explicit owner authorization.
 
 ## Proposed engineering safeguards / delegated implementation details
 

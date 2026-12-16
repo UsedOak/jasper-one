@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0-dev.3 — 2026-12-16
+
+- Stage 2 corrections only. Reusable client and server website normalization before validation, offline scheme and address checks, explicit HTTP(S) and URL component preservation. Documented USD as exclusive across Jasper One, with no currency controls or conversion.
+- Owner-only merge preview and confirmation, explicit field and shared-contact choices, stale preview protection, reason and dual activity events. Permanent retired aliases resolve through successive merges. Keep both profiles, prior shared-link values, record IDs and combined historical timelines. No installed records merged by development tests.
+- Manual relationships. Require written reasons for restriction changes, keep Do Not Engage through merges and block new opportunities in the UI and API. Existing commitments remain visible. Automated outreach and new authorization gates are documented for future modules. Hide archived customers by default and support direct access, search, explicit filtering and manual restoration.
+- customers/0002_merge adds an append-only-for-runtime merge ledger. No existing customer backfill or record rewrite. See docs/DEVELOPMENT.md for permissions and recovery. No automatic undo or destructive rollback.
+- VM verification on clean source exports: npm ci --ignore-scripts and npm run build passed. pg_virtualenv -v 18 bash scripts/test.sh passed 28 backend tests. pg_virtualenv -v 18 bash scripts/browser.sh passed 18 Chromium tests on isolated records after correcting a test locator. Phone and desktop review prompted an additional confirmation visibility check. Rebuilt UI and reran both policy scenarios with this assertion. git diff --cached --check and targeted secret inspection passed.
+- Hosted checks, deployed build verification and owner acceptance pending at commit time. No physical mobile sign-off for this revision. No production integrations or Stage 3 work.
+
 ## 0.2.0-dev.2 — customer QA handoff of 2026-12-15
 
 - JO-01 / JO-03. Independent scrolling editor body, focused server feedback with a visible recovery link, and labeled invalid fields with accessible error descriptions. Draft values remain in the form.

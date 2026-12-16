@@ -1,0 +1,113 @@
+"""Owner-directed mergers. Both steps share the customer write lock."""
+import re
+from django.core import signing
+from django.db import connection, transaction
+from django.shortcuts import get_object_or_404
+from rest_framework.decorators import api_view, permission_classes, parser_classes
+from rest_framework.exceptions import ValidationError
+from rest_framework.parsers import JSONParser
+from rest_framework.response import Response
+
+from .api import Owner, Conflict, audit, checked, delta, detail
+from .models import Customer, Contact, Location, Opportunity, Merge
+from .policy import DNE
+from .serializers import Profile
+
+SALT = "customers.merge.v1"
+LINK_FIELDS = ("role", "billing", "notes", "archived")
+
+
+def links(customer):
+    return {r.person_id: r for r in customer.contact_set.select_related("person")}
+
+
+def link_values(row):
+    return {field: getattr(row, field) for field in LINK_FIELDS}
+
+
+def plan(target, source):
+    keep, retire = dict(Profile(target).data), dict(Profile(source).data)
+    fields = {}
+    changed = {}
+    for key, field in Profile().fields.items():
+        if field.read_only or keep[key] == retire[key]:
+            continue
+        if key == "status" and DNE in (keep[key], retire[key]):
+            changed[key] = DNE
+        elif not keep[key] or not retire[key]:
+            changed[key] = keep[key] or retire[key]
+        else:
+            fields[key] = {"keep": keep[key], "retire": retire[key]}
+    existing, incoming = links(target), links(source)
+    overlap = {}
+    for person in existing.keys() & incoming.keys():
+        old, new = existing[person], incoming[person]
+        key = "contact-" + str(person)
+        overlap[key] = {"name": old.person.name, "keep": link_values(old), "retire": link_values(new),
+                        "ids": [str(old.pk), str(new.pk)]}
+        if link_values(old) != link_values(new):
+            fields[key] = overlap[key]
+    move = {"contacts": [str(row.pk) for p, row in incoming.items() if p not in existing],
+            "locations": [str(x) for x in source.location_set.values_list("pk", flat=True)],
+            "opportunities": [str(x) for x in source.opportunity_set.values_list("pk", flat=True)]}
+    return {"keep": keep, "retire": retire, "conflicts": fields, "automatic": changed,
+            "overlap": overlap, "move": move, "restricted": DNE in (source.status, target.status)}
+
+
+@api_view(["POST"])
+@permission_classes([Owner])
+@parser_classes([JSONParser])
+@transaction.atomic
+def merge(request, customer_id):
+    data = request.data
+    if not isinstance(data, dict):
+        raise ValidationError("Invalid merge request.")
+    match = re.fullmatch(r"CUS-([0-9]{6,19})", str(data.get("source", "")).strip().upper())
+    if not match or int(match[1]) > 9223372036854775807:
+        raise ValidationError("Enter the duplicate customer number, such as CUS-000042.")
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_xact_lock(7102, 1)")
+    active = Customer.objects.select_for_update()
+    target = get_object_or_404(active, pk=customer_id)
+    source = get_object_or_404(active, serial=int(match[1]))
+    if target.pk == source.pk or hasattr(source, "retirement") or hasattr(target, "retirement"):
+        raise Conflict("Select two distinct customers that have not already been merged.")
+    if data.get("version") != target.version:
+        raise Conflict("The destination changed. Reload the workspace.")
+    binding = [request.user.pk, str(target.pk), target.version, str(source.pk), source.version]
+    preview = plan(target, source)
+    if data.get("action") == "preview":
+        return Response({**preview, "token": signing.dumps(binding, salt=SALT)})
+    if data.get("action") != "confirm" or data.get("confirmed") is not True:
+        raise ValidationError("Explicit confirmation is required.")
+    try:
+        original = signing.loads(str(data.get("token", "")), salt=SALT, max_age=900)
+    except signing.BadSignature:
+        original = None
+    if original != binding:
+        raise Conflict("The preview is stale or invalid. Preview the merge again.")
+    reason = data.get("reason")
+    if not isinstance(reason, str) or not reason.strip() or len(reason) > 500 or "\x00" in reason:
+        raise ValidationError("A reason of up to 500 characters is required.")
+    reason = reason.strip()
+    choices = data.get("choices")
+    conflicts = preview["conflicts"]
+    if (not isinstance(choices, dict) or choices.keys() != conflicts.keys()
+            or any(v not in ("keep", "retire") for v in choices.values())):
+        raise ValidationError("Resolve every conflict using a listed option.")
+    updates = dict(preview["automatic"])
+    for key, side in choices.items():
+        if key not in preview["overlap"]:
+            updates[key] = conflicts[key][side]
+    checked(Profile(target, data=updates, partial=True)).save()
+    for key, shared in preview["overlap"].items():
+        if choices.get(key) == "retire":
+            Contact.objects.filter(pk=shared["ids"][0], customer=target).update(**shared["retire"])
+    for model, group in [(Contact, "contacts"), (Location, "locations"), (Opportunity, "opportunities")]:
+        model.objects.filter(customer=source, pk__in=preview["move"][group]).update(customer=target)
+    Merge.objects.create(source=source, target=target, actor=request.user, reason=reason,
+                         snapshot={**preview, "choices": choices})
+    audit(source, request.user, target.pk, "Retired into " + target.number, {}, reason)
+    audit(target, request.user, source.pk, "Merged " + source.number,
+          delta(preview["keep"], Profile(target).data), reason)
+    return detail(target)

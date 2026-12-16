@@ -126,3 +126,27 @@ body:has(dialog[open]){overflow:hidden}
 .crm .customerCard footer span{padding-block:4px}
 .crm .tabs button,.shell aside button,.shell nav a,.theme button{min-height:44px}
 .crm .customerCard:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+
+.crm .profile .profileActions{flex:0 1 auto;display:flex;flex-wrap:wrap;gap:6px}
+.crm .profileActions button{margin:0}
+.crm .restricted{border:1px solid currentColor;border-left-width:5px;font-weight:550}
+.crm .restricted strong{display:block;font-size:18px;margin-bottom:5px}
+.crm .badge[data-state="Do Not Engage"]{color:white;background:#b12438}
+.dark .crm .badge[data-state="Do Not Engage"]{color:white;background:#ac2037}
+.crm .mergeGrid{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));margin-block:12px}
+.crm .mergeDialog input[type=radio]{min-height:auto;width:20px;height:20px;flex:none;margin:0}
+.crm .mergeDialog label.check{border:1px solid var(--edge);padding:12px;border-radius:12px;margin:0}
+.crm .mergeDialog label.check:has(:checked){background:var(--soft);border-color:var(--accent)}
+.crm .mergeDialog h3,.crm .mergeHistory h3{font-size:17px;letter-spacing:-.01em;margin-block:12px}
+.crm .mergeDialog .notice{margin-block:12px}
+.crm .mergeDialog fieldset{min-width:0}
+.crm .mergeDialog legend{font-weight:600}
+.crm .mergeHistory{margin-top:14px;padding:12px 18px}
+.crm .mergeHistory summary{border-top:0;color:var(--accent);font-weight:600;min-height:44px}
+.crm .mergeHistory p{padding:0;margin-bottom:10px;white-space:pre-wrap}
+.crm .profileActions button:disabled,.crm .relatedHead button:disabled{cursor:not-allowed}
+@media(max-width:650px){.crm .mergeGrid{grid-template-columns:minmax(0,1fr)}}
+
+.crm .mergeRestriction{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px;font-weight:600}
+.crm .mergeDialog label.check small{justify-content:flex-start;margin:0 0 4px}
+.crm .mergeDialog label.check span{min-width:0}

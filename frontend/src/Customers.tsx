@@ -5,6 +5,7 @@ import {Archive, ArrowLeft, ArrowRight, Building2, CalendarDays, ChevronRight, H
   Mail, MapPin, Pencil, Phone, Plus, RotateCcw, Search, Target, UserRound, Users, X} from 'lucide-react'
 import {Button} from './Button'
 import './customers.css'
+import {normalizeWebsite} from './website'
 
 type Options={statuses:string[],kinds:string[],stages:string[]}
 type Card={id:string,name:string,number:string,status:string,kind:string,email:string,phone:string,industry:string}
@@ -14,14 +15,19 @@ type Child={id:string,name:string,archived:boolean,person?:Person,shared?:boolea
   stage?:string,value?:string,next_step?:string,follow_up?:string}
 type Group='contacts'|'locations'|'opportunities'
 type Tab='summary'|Group|'activity'
-type Event={id:string,version:number,actor:string,created:string,action:string,reason:string,subject:string,
+type Event={id:string,origin:string,version:number,actor:string,created:string,action:string,reason:string,subject:string,
   changes:Record<string,true|[string|null,string]>}
+type Comparison={name?:string,keep:unknown,retire:unknown}
+type Plan={keep:Card,retire:Card,restricted:boolean,automatic:Record<string,string>,
+  conflicts:Record<string,Comparison>,move:Record<string,string[]>,overlap:Record<string,Comparison>}
+type Merged={source:string,target:string,created:string,reason:string,actor:string,snapshot:Plan & {choices:Record<string,string>}}
 type Workspace=Card & Options & Record<Group,Child[]> & {version:number,notes:string,legal_name:string,
-  preferences:string,website:string,source:string,tags:string,activity:Event[],created:string}
+  preferences:string,website:string,source:string,tags:string,activity:Event[],merges:Merged[],created:string}
 type Deal=Pick<Child,'name'|'id'|'value'|'next_step'|'follow_up'> & {customer:string,client:string,number:string,stage:string,status:string}
 type Directory=Options & {items:Card[],count:number,page:number,pipeline?:Deal[]}
 type Editor={group:'profile'|Group,row?:Child,archive?:boolean}
 type Issue={detail:string,id?:string,duplicate?:string}
+const DNE='Do Not Engage'
 const labels={profile:'customer',contacts:'contact',locations:'location',opportunities:'opportunity'}
 const tabs:Tab[]=['summary','contacts','locations','opportunities','activity']
 const titles={summary:'Overview',contacts:'Contacts',locations:'Locations',opportunities:'Opportunities',activity:'Activity'}
@@ -36,7 +42,7 @@ function describe(data:unknown):string {
 async function api<T>(url:string, options:RequestInit={}):Promise<T>{
   const result=await fetch('/api/'+url,{...options,cache:'no-store',signal:AbortSignal.timeout(15000)})
   const json=await result.json().catch(()=>null)
-  if(result.status===403) throw {detail:'Access denied or session expired. Reload and sign in again.'}
+  if(result.status===403 && !json?.detail?.startsWith('This customer is restricted')) throw {detail:'Access denied or session expired. Reload and sign in again.'}
   if(!result.ok || !json) throw json?.detail ? json : {detail:describe(json)}
   return json
 }
@@ -132,7 +138,7 @@ function DirectoryView({csrf}:{csrf:string}){
     </div>:data.pipeline?<div className="gridCards">{data.pipeline.map(d=>
       <Link className="panel customerCard" key={d.id} to={'/customers/'+d.customer+'?tab=opportunities#'+d.id}>
         <header><Badge status={d.stage}/><Target/></header><h2>{d.name}</h2>
-        <p>{d.client} · {d.status}</p>
+        <p>{d.client}</p><div><Badge status={d.status}/></div>
         {d.value&&<p>Estimate · {currency.format(Number(d.value))}</p>}
         {d.next_step&&<p>{d.next_step}</p>}
         <footer><span>{d.follow_up?'Follow up · '+dateOnly(d.follow_up):'No follow-up date'}</span><ChevronRight/></footer>
@@ -152,9 +158,14 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
   const [params,setParams]=useSearchParams()
   const tab=tabs.find(t=>t===params.get('tab'))||'summary'
   const [editor,edit]=useState<Editor>()
+  const [merging,setMerging]=useState(false)
+  const nav=useNavigate()
   const record=useQuery({queryKey:['customer',id],queryFn:()=>api<Workspace>('customers/'+id),retry:false,
-    refetchOnWindowFocus:!editor})
+    refetchOnWindowFocus:!editor&&!merging})
   const c=record.data
+  useEffect(()=>{
+    if(c&&c.id!==id)nav('/customers/'+c.id+location.search+location.hash,{replace:true})
+  },[c,id,nav])
   const changeTab=(key:Tab)=>setParams({tab:key},{replace:true})
   if(record.isError)return <><Link to="/customers">Back to customers</Link><Failure error={record.error}/></>
   if(!c)return <p role="status">Loading customer…</p>
@@ -164,9 +175,16 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
     <section className="panel profile">
       <Avatar card={c}/><div><p className="eyebrow">{c.number} · {c.kind}</p><h1>{c.name}</h1>
       <Badge status={c.status}/></div>
-      <Button onClick={()=>edit({group:'profile'})}><Pencil/>Edit customer</Button>
+      <div className="profileActions">
+        <Button onClick={()=>edit({group:'profile'})}><Pencil/>{c.status==='Archived'?'Restore or edit':'Edit customer'}</Button>
+        <Button onClick={()=>setMerging(true)}>Merge duplicate</Button>
+      </div>
     </section>
-    {['Archived','Do Not Engage'].includes(c.status)&&<div className="notice">Relationship marked {c.status}. Review before taking action.</div>}
+    {c.status===DNE&&<div className="notice restricted" role="alert"><strong>Do Not Engage</strong>
+      No automated outreach, new opportunities or new work authorization. Existing commitments and history remain available.</div>}
+    {c.status==='Archived'&&<div className="notice">Relationship marked Archived. Choose Restore or edit and select a new relationship to restore.</div>}
+    {c.merges.length>0&&<MergeHistory records={c.merges}/>}
+    {merging&&<MergeDialog customer={c} csrf={csrf} close={()=>setMerging(false)}/>}
     <div className="tabs">{tabs.map(key=><Button key={key} aria-pressed={tab===key}
        onClick={()=>changeTab(key)}>{titles[key]}</Button>)}</div>
     {tab==='summary'?<>
@@ -189,12 +207,12 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
         <section className="panel"><h2>Recent activity</h2><Timeline c={c} limit={3}/>
           <Button onClick={()=>changeTab('activity')}>All activity <ArrowRight/></Button></section>
       </div></div></>:tab==='activity'?<section className="panel"><h2>Activity timeline</h2><Timeline c={c}/></section>:
-      <Related key={tab} group={tab} rows={c[tab]} edit={edit}/>}
+      <Related restricted={c.status===DNE} key={tab} group={tab} rows={c[tab]} edit={edit}/>}
     {editor&&<EditDialog options={c} csrf={csrf} customer={c} editor={editor} close={()=>edit(undefined)}/>}
   </>
 }
 
-function Related({group,rows,edit}:{group:Group,rows:Child[],edit:(e:Editor)=>void}){
+function Related({group,rows,edit,restricted}:{restricted:boolean,group:Group,rows:Child[],edit:(e:Editor)=>void}){
   const [archived,show]=useState(false)
   useEffect(()=>{document.getElementById(location.hash.slice(1))?.scrollIntoView({block:'nearest'})},[])
   const active=rows.filter(r=>r.archived===archived)
@@ -202,7 +220,7 @@ function Related({group,rows,edit}:{group:Group,rows:Child[],edit:(e:Editor)=>vo
   return <>
     <header className="relatedHead"><h2>{titles[group]} · {active.length}</h2>
       <Button aria-pressed={archived} onClick={()=>show(!archived)}>{archived?'Show current':'Show archived'}</Button>
-      <Button variant="primary" onClick={()=>edit({group})}><Plus/>Add {labels[group]}</Button>
+      <Button disabled={restricted&&group==='opportunities'} variant="primary" onClick={()=>edit({group})}><Plus/>Add {labels[group]}</Button>
     </header>
     {!active.length&&<div className="panel blank"><Icon/><p>No {archived?'archived ':''}{group}.</p></div>}
     <div className="gridCards">{active.map(row=><section className="panel subcard" id={row.id} key={row.id}>
@@ -229,7 +247,7 @@ function Timeline({c,limit}:{c:Workspace,limit?:number}){
         <p key={k}>{k==='status'?'Relationship':k==='stage'?'Stage':k==='kind'?'Type':'Billing'} · {String(v[0])} → {String(v[1])}</p>:null)}
       {!limit&&<p>{Object.keys(event.changes).filter(k=>event.changes[k]===true) .map(k=>k.replaceAll('_',' ')).join(', ')}</p>}
       {event.reason&&<p>{event.reason}</p>}
-      <small>{new Date(event.created).toLocaleString(businessLocale)} · {event.actor} · #{event.version}</small></div></li>
+      <small>{new Date(event.created).toLocaleString(businessLocale)} · {event.actor} · {event.origin} #{event.version}</small></div></li>
   })}</ol>
 }
 
@@ -237,7 +255,7 @@ type Field=[string,string,string?,number?]
 const common:Field[]=[['email','Email','email',254],['phone','Phone','tel',40]]
 const fields:Record<Editor['group'],Field[]>={
   profile:[['name','Display name','required',180],['kind','Customer type','kinds'],['status','Relationship','statuses'],
-    ['legal_name','Legal name','text',200],...common,['website','Website','url',200],['industry','Industry','text',120],
+    ['legal_name','Legal name','text',200],...common,['website','Website','website',200],['industry','Industry','text',120],
     ['source','Acquisition source','text',120],['tags','Tags','text',250],['preferences','Contact preferences','area',500]],
   contacts:[['name','Full name','required',160],...common,['role','Role','text',100],['billing','Billing contact','check']],
   locations:[['name','Location name','required',160],['address','Street address','required',240],['city','City','text',120],
@@ -256,6 +274,9 @@ function EditDialog({options,csrf,customer,editor,close}:{options:Options,csrf:s
   const [term,setTerm]=useState('')
   const [link,setLink]=useState<Person>()
   const [version]=useState(customer?.version)
+  const [relationship,setRelationship]=useState(customer?.status||'')
+  const restrictedChange=editor.group==='profile' && relationship!==customer?.status &&
+    (relationship===DNE||customer?.status===DNE)
   const people=useQuery({queryKey:['people',term],queryFn:()=>api<Person[]>('people?q='+encodeURIComponent(term)),
     enabled:linking&&!!term.trim(),retry:false})
   const {row,group,archive}=editor
@@ -290,8 +311,11 @@ function EditDialog({options,csrf,customer,editor,close}:{options:Options,csrf:s
       if(input.required&&!value)problems[input.name]='This field is required.'
       else if(input.name==='phone' && value && !dialTarget(value))
         problems.phone='Enter a phone number with 3 to 15 digits. Use + for international numbers.'
-      else if(input.name==='website' && value && !/^https?:\/\//i.test(value))
-        problems.website='Enter a website starting with https:// or http://.'
+      else if(input.name==='website' && value){
+        const normalized=normalizeWebsite(value)
+        if(!normalized) problems.website='Enter a valid website, such as example.com or https://example.com.'
+        else input.value=normalized
+      }
       else if(!input.validity.valid)problems[input.name]=input.validationMessage
     }
     setErrors(problems)
@@ -310,7 +334,7 @@ function EditDialog({options,csrf,customer,editor,close}:{options:Options,csrf:s
     if(busy||!validate(e.currentTarget))return
     const form=new FormData(e.currentTarget)
     const data:Record<string,unknown>={}
-    const reason=String(form.get('reason')||'')
+    const reason=String(form.get('reason')||'').trim()
     if(archive)data.archived=!row?.archived
     else{
       for(const [name,,type] of fields[group]){
@@ -334,7 +358,7 @@ function EditDialog({options,csrf,customer,editor,close}:{options:Options,csrf:s
     try{
       const result=await api<Workspace>(path,{method:row||(customer&&group==='profile')?'PATCH':'POST',
         headers:{'Content-Type':'application/json','X-CSRFToken':csrf},
-        body:JSON.stringify({version,data,reason,confirm_shared:form.has('shared')})})
+        body:JSON.stringify({version,data,reason,confirm_duplicate:!!issue?.duplicate,confirm_shared:form.has('shared')})})
       if(customer) cache.setQueryData(['customer',customer.id],result)
       void cache.invalidateQueries({queryKey:['directory']})
       void cache.invalidateQueries({queryKey:['people']})
@@ -358,7 +382,7 @@ function EditDialog({options,csrf,customer,editor,close}:{options:Options,csrf:s
         {issue.detail}
         {issue.id&&<Link to={'/customers/'+issue.id} onClick={close}>Open {issue.duplicate}</Link>}
       </div>}
-      {issue?.duplicate&&<label>Reason for separate records<input name="reason" required maxLength={500}
+      {(issue?.duplicate||restrictedChange)&&<label key={issue?.duplicate||"restriction"}>{issue?.duplicate?'Reason for separate records':'Reason for Do Not Engage change'}<input name="reason" required maxLength={500}
         aria-invalid={!!errors.reason} aria-describedby={errors.reason?'error-reason':undefined}/>
         {errors.reason&&<span className="fieldError" id="error-reason">{errors.reason}</span>}</label>}
       {archive?<p>{title} {row?.person?.name||row?.name}? Its activity history will remain available.</p>:<>
@@ -381,9 +405,11 @@ function EditDialog({options,csrf,customer,editor,close}:{options:Options,csrf:s
           const list=type==='kinds'||type==='statuses'||type==='stages'?options[type]:null
           const accessibility={'aria-invalid':!!errors[key],'aria-describedby':errors[key]?'error-'+key:undefined}
           return <label key={key}>{label}{list||type==='required'?' *':''}
-            {list?<select {...accessibility} name={key} required defaultValue={value}><option value="">Select…</option><Choices values={list}/></select>:
+            {list?<select {...accessibility} name={key} required defaultValue={value}
+              onChange={key==='status'?e=>setRelationship(e.target.value):undefined}><option value="">Select…</option><Choices values={list}/></select>:
             type==='area'?<textarea {...accessibility} name={key} maxLength={max} defaultValue={value}/>:
-            <input {...accessibility} name={key} required={type==='required'} type={type==='required'?'text':type}
+            <input {...accessibility} name={key} required={type==='required'} type={type==='required'||type==='website'?'text':type}
+              inputMode={type==='website'?'url':undefined}
               defaultValue={value} maxLength={max} min={type==='number'?0:undefined} step={type==='number'?'.01':undefined}/>}
             {errors[key]&&<span className="fieldError" id={'error-'+key}>{errors[key]}</span>}
           </label>
@@ -394,6 +420,108 @@ function EditDialog({options,csrf,customer,editor,close}:{options:Options,csrf:s
       </div>
       <footer><Button type="button" disabled={busy} onClick={close}>Cancel</Button>
         <Button variant="primary" disabled={busy}>{busy?'Saving…':archive?title:'Save '+labels[group]}</Button></footer>
+    </form>
+  </dialog>
+}
+
+function fieldTitle(key:string){
+  return fields.profile.find(([name])=>name===key)?.[1]||key
+}
+
+function describeValue(value:unknown):string{
+  if(value&&typeof value==='object')return Object.entries(value)
+    .map(([k,v])=>fieldTitle(k)+' · '+(v===''?'None':String(v))).join(' / ')
+  return String(value??'')
+}
+
+function MergeHistory({records}:{records:Merged[]}){
+  return <details className="panel mergeHistory"><summary><History/>Merged identifiers · {records.map(r=>r.source).join(', ')}</summary>
+    {records.map(r=><details key={r.source}>
+      <summary>{r.source} → {r.target} · {new Date(r.created).toLocaleString(businessLocale)}</summary>
+      <p>{r.actor} · {r.reason}</p>
+      <h3>Profiles before merge</h3>
+      <div className="mergeGrid">{[r.snapshot.keep,r.snapshot.retire].map(profile=>
+        <div key={profile.id}><strong>{profile.number}</strong>
+          {Object.entries(profile).filter(([key,value])=>value&&fields.profile.some(([name])=>name===key)||key==='notes'&&value)
+            .map(([key,value])=><p key={key}>{fieldTitle(key)} · {String(value)}</p>)}
+        </div>)}</div>
+      {Object.entries(r.snapshot.conflicts).map(([key,conflict])=>
+        <p key={key}>{conflict.name||fieldTitle(key)} · Chose {r.snapshot.choices[key]==='keep'?r.target:r.source}</p>)}
+      {Object.entries(r.snapshot.overlap).map(([key,link])=><div key={key}>
+        <strong>{link.name}</strong><p>{r.target} · {describeValue(link.keep)}</p>
+        <p>{r.source} · {describeValue(link.retire)}</p></div>)}
+    </details>)}
+  </details>
+}
+
+function MergeDialog({customer,csrf,close}:{customer:Workspace,csrf:string,close:()=>void}){
+  const el=useRef<HTMLDialogElement>(null)
+  const [preview,setPreview]=useState<Plan & {token:string}>()
+  const [busy,setBusy]=useState(false)
+  const [failure,setFailure]=useState('')
+  const cache=useQueryClient()
+  useEffect(()=>{
+    const dialog=el.current!
+    dialog.showModal()
+    return ()=>dialog.close()
+  },[])
+  async function submit(event:FormEvent<HTMLFormElement>){
+    event.preventDefault()
+    if(busy)return
+    const form=new FormData(event.currentTarget)
+    const action=preview?'confirm':'preview'
+    const body:Record<string,unknown>={action,source:preview?.retire.number||form.get('source'),version:customer.version}
+    if(preview)Object.assign(body,{token:preview.token,reason:form.get('reason'),
+      confirmed:form.has('confirmed'),choices:Object.fromEntries(Object.keys(preview.conflicts).map(k=>[k,form.get(k)]))})
+    setBusy(true)
+    setFailure('')
+    try{
+      const result=await api<Workspace & Plan & {token:string}>('customers/'+customer.id+'/merge',{
+        method:'POST',body:JSON.stringify(body),headers:{'X-CSRFToken':csrf,'Content-Type':'application/json'}})
+      if(!preview){
+        setPreview(result)
+        requestAnimationFrame(()=>el.current?.querySelector<HTMLElement>('.mergeReview')?.focus())
+      }else{
+        cache.removeQueries({queryKey:['customer',preview.retire.id]})
+        cache.setQueryData(['customer',customer.id],result)
+        void cache.invalidateQueries({queryKey:['directory']})
+        close()
+      }
+    }catch(error){
+      setFailure(message(error))
+      requestAnimationFrame(()=>el.current?.querySelector<HTMLElement>('[role=alert]')?.focus())
+    }finally{setBusy(false)}
+  }
+  return <dialog ref={el} className="mergeDialog" aria-labelledby="mergeTitle" onCancel={e=>{e.preventDefault();if(!busy)close()}}>
+    <form onSubmit={submit}>
+      <header><h2 id="mergeTitle">{preview?'Review merge':'Merge duplicate'}</h2>
+        <Button type="button" disabled={busy} aria-label="Close" onClick={close}><X/></Button></header>
+      <div className="editorBody">
+        {failure&&<div role="alert" tabIndex={-1} className="feedback">{failure}</div>}
+        <h3>Keep {customer.number} · {customer.name}</h3>
+        {!preview?<><p>Enter the other customer’s permanent number. Previewing saves no changes.</p>
+          <label>Duplicate customer number<input name="source" placeholder="CUS-000042" required maxLength={23}/></label></>:<>
+          <h3 className="mergeReview" tabIndex={-1}>Retire {preview.retire.number} · {preview.retire.name}</h3>
+          <p>The retired number and old links will open {customer.number}. Both profiles and histories will be preserved.</p>
+          {preview.restricted&&<div className="notice restricted">Do Not Engage will remain in force.</div>}
+          <p>Move {preview.move.contacts.length} contact links, {preview.move.locations.length} locations and {preview.move.opportunities.length} opportunities, including archived records. Shared contacts combined · {Object.keys(preview.overlap).length}.</p>
+          {Object.entries(preview.automatic).map(([key,value])=><p key={key}>{fieldTitle(key)} · {value}</p>)}
+          {Object.entries(preview.conflicts).map(([key,conflict])=><fieldset key={key}>
+            <legend>{conflict.name?'Contact link · '+conflict.name:fieldTitle(key)}</legend>
+            <div className="mergeGrid">{(['keep','retire'] as const).map(side=>
+              <label className="check" key={side}>
+                <input type="radio" name={key} value={side} required/>
+                <span><small>{preview[side].number}</small>{describeValue(conflict[side])}</span>
+              </label>)}</div></fieldset>)}
+          <label>Merge reason<textarea required name="reason" maxLength={500}/></label>
+          {preview.restricted&&<div className="mergeRestriction"><Badge status={DNE}/> Restriction preserved after merge</div>}
+          <label className="check"><input type="checkbox" name="confirmed" required
+            onChange={event=>event.currentTarget.closest('label')?.scrollIntoView({block:'nearest',behavior:'instant'})}/>
+            I confirm permanent retirement of {preview.retire.number}. No automatic undo.</label>
+        </>}
+      </div>
+      <footer><Button type="button" disabled={busy} onClick={close}>Cancel</Button>
+        <Button variant="primary" disabled={busy}>{busy?'Working…':preview?'Confirm merge':'Preview merge'}</Button></footer>
     </form>
   </dialog>
 }

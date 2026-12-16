@@ -112,3 +112,15 @@ class Activity(Identity):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["customer", "version"], name="customer_revision")]
+
+class Merge(Identity):
+    """Immutable retirement edge and the exact pre-merge values for review."""
+    source = models.OneToOneField(Customer, on_delete=models.PROTECT, related_name="retirement")
+    target = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="absorbed")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    reason = models.CharField(max_length=500)
+    snapshot = models.JSONField()
+
+    class Meta:
+        constraints = [models.CheckConstraint(
+            condition=~models.Q(source=models.F("target")), name="merge_distinct_customers")]

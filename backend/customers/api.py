@@ -8,8 +8,9 @@ from rest_framework.parsers import JSONParser
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
-from .models import (Customer, Person, Location, Opportunity, Contact, Activity,
+from .models import (Customer, Person, Location, Opportunity, Contact, Activity, Merge,
                      KINDS, RELATIONSHIPS, STAGES)
+from .policy import DNE, require_manual_change, require_new_business
 from .serializers import Profile, PersonData, ContactData, SiteData, DealData, History
 
 CHILDREN = {"contacts": (Contact, ContactData, "Contact"),
@@ -51,6 +52,12 @@ def delta(before, after):
     return result
 
 
+def survivor(customer):
+    while hasattr(customer, "retirement"):
+        customer = customer.retirement.target
+    return customer
+
+
 def duplicate(form, reason):
     data = form.validated_data
     record = form.instance
@@ -64,7 +71,8 @@ def duplicate(form, reason):
     candidates = Customer.objects.filter(match)
     if record:
         candidates = candidates.exclude(pk=record.pk)
-    existing = candidates.order_by("serial").first()
+    existing = next((s for candidate in candidates.order_by("serial")
+                     if (s := survivor(candidate)) != record), None)
     if existing and not reason:
         raise Conflict({"duplicate": existing.number, "id": str(existing.id),
                         "detail": "Similar customer found. Review it or explain why these are different."})
@@ -85,7 +93,9 @@ def directory(request):
             raise ValueError
     except ValueError:
         raise ValidationError("Invalid page.")
-    records = Customer.objects.all()
+    records = Customer.objects.filter(retirement__isnull=True)
+    if not status and not q:
+        records = records.exclude(status="Archived")
     if status:
         records = records.filter(status=status)
     if stage:
@@ -99,7 +109,8 @@ def directory(request):
         code = q.upper().removeprefix("CUS-")
         if code.isdecimal() and len(code) <= 18:
             match |= Q(serial=int(code))
-        records = records.filter(match)
+        retired = Customer.objects.filter(match, retirement__isnull=False).distinct()
+        records = records.filter(match | Q(pk__in={survivor(row).pk for row in retired}))
     records = records.distinct().order_by("name", "serial")
     offset = (page-1)*24
     if request.query_params.get("view") == "pipeline":
@@ -124,15 +135,27 @@ def directory(request):
 
 
 def detail(customer):
+    customer = survivor(customer)
     data = dict(Profile(customer).data)
+    data["merges"] = []
+    family = {customer.pk}
+    frontier = family
+    while frontier:
+        edges = list(Merge.objects.filter(target_id__in=frontier).select_related("source", "target", "actor"))
+        frontier = {edge.source_id for edge in edges} - family
+        family.update(frontier)
+        for edge in edges:
+            data["merges"].append({"source": edge.source.number, "target": edge.target.number,
+                                   "created": edge.created, "actor": edge.actor.username,
+                                   "reason": edge.reason, "snapshot": edge.snapshot})
     data.update(statuses=RELATIONSHIPS, stages=STAGES, kinds=KINDS)
     for key, (model, serializer, _) in CHILDREN.items():
         rows = model.objects.filter(customer=customer).order_by("archived", "created")
         if model is Contact:
             rows = rows.select_related("person").prefetch_related("person__customers")
         data[key] = serializer(rows, many=True).data
-    data["activity"] = History(customer.activity_set.select_related("actor")
-                               .order_by("-version"), many=True).data
+    data["activity"] = History(Activity.objects.filter(customer_id__in=family).select_related("actor", "customer")
+                               .order_by("-created", "-version"), many=True).data
     return Response(data)
 
 
@@ -154,14 +177,14 @@ def contact_change(customer, record, data, request, reason):
         person = record.person if record else None
         person_form = checked(PersonData(person, data=attributes, partial=bool(record)))
         old = PersonData(person).data if person else {}
-        if record and person.customers.count() > 1 and any(
+        if record and person.customers.filter(retirement__isnull=True).count() > 1 and any(
                 getattr(person, k) != v for k, v in person_form.validated_data.items()):
             if request.data.get("confirm_shared") is not True:
                 raise Conflict("Confirm this shared contact edit for all linked customers.")
         person = person_form.save()
         changed = delta(old, PersonData(person).data)
         if record and changed:
-            for peer in person.contact_set.exclude(customer=customer).select_related("customer"):
+            for peer in person.contact_set.filter(customer__retirement__isnull=True).exclude(customer=customer).select_related("customer"):
                 audit(peer.customer, request.user, peer.id, "Shared contact updated", changed, reason)
     elif record:
         person = record.person
@@ -214,24 +237,32 @@ def customers(request, customer_id=None, group=None, child_id=None):
         cursor.execute("SELECT pg_advisory_xact_lock(7102, 1)")
     if not customer_id:
         form = checked(Profile(data=data))
-        duplicate(form, reason)
+        require_manual_change(None, form.validated_data["status"], reason)
+        duplicate(form, reason if form.validated_data["status"] != DNE or payload.get("confirm_duplicate") is True else "")
         customer = form.save()
         audit(customer, request.user, customer.id, "Customer created",
               delta({}, Profile(customer).data), reason, initial=True)
         return Response(Profile(customer).data, status=201)
     customer = get_object_or_404(Customer.objects.select_for_update(), pk=customer_id)
+    if hasattr(customer, "retirement"):
+        raise Conflict("This identifier is retired. Reload to open the surviving customer.")
     if payload.get("version") != customer.version:
         raise Conflict("This workspace changed. Reload before saving.")
     if not group:
         before = Profile(customer).data
         form = checked(Profile(customer, data=data, partial=True))
-        duplicate(form, reason)
+        proposed = form.validated_data.get("status", customer.status)
+        require_manual_change(customer.status, proposed, reason)
+        restricted_change = proposed != customer.status and DNE in (customer.status, proposed)
+        duplicate(form, reason if not restricted_change or payload.get("confirm_duplicate") is True else "")
         form.save()
         changes = delta(before, Profile(customer).data)
         label = "Relationship changed" if "status" in changes else "Customer updated"
         subject = customer.id
     else:
         model, serializer, label = CHILDREN[group]
+        if model is Opportunity and not child_id:
+            require_new_business(customer)
         record = get_object_or_404(model, customer=customer, pk=child_id) if child_id else None
         before = serializer(record).data if record else {}
         if model is Contact:

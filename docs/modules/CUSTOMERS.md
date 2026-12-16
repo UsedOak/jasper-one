@@ -2,7 +2,7 @@
 
 Development only. Use fictional information. The example dashboard is independent of saved customers. Visit /customers for the searchable directory and sales pipeline. On narrow screens use Menu. Individual and business records share a permanent UUID and a unique CUS- number with at least six digits. Never reassign either. The database blocks changes to both. Archiving uses the relationship field. Archived and Do Not Engage remain clearly labeled and searchable.
 
-Choose a display name, type and relationship. Exact case-insensitive name or email matches offer a review link and require a written explanation to save a separate record. This is a duplicate warning, not a comprehensive matching algorithm. No automatic merging or creation from external data. Do not store passwords, financial credentials or private configurations in text fields.
+Choose a display name, type and relationship. Exact case-insensitive name or email matches offer a review link and require a written explanation to save a separate record. This is a duplicate warning, not a comprehensive matching algorithm. Merges require the owner’s explicit preview and confirmation. No automatic merging or creation from external data. Do not store passwords, financial credentials or private configurations in text fields.
 
 ## Relationships
 
@@ -22,3 +22,17 @@ The dialog body scrolls independently. Validation focuses the first invalid fiel
 Django session, owner authorization and CSRF for writes. GET /api/customers accepts q, status, stage, page and view=pipeline. Pages hold 24 records. POST accepts a data object plus optional reason. GET or PATCH /api/customers/{uuid} reads or edits a profile. Append /contacts, /locations or /opportunities for POST, and append the child UUID for PATCH. Each edit requires the current customer version at the envelope level alongside data. The server scopes every child to its parent. Contact writes use a nested person or the link UUID from /api/people?q=, with explicit confirm_shared for shared identity changes.
 
 The current development scope excludes attachments, live integrations, downstream modules and real financial processing. The API returns the full individual timeline. Pagination of large histories and high-volume performance qualification remain future work.
+
+## Manual policy and retirement
+
+Choose Merge duplicate on the workspace that should survive. Enter the duplicate's CUS- number, review the identities and transfer counts, choose a value for every conflicting profile field or shared contact link, give a reason and confirm. An empty field can take the other profile's populated value. Do Not Engage on either profile is mandatory on the result. Preview and confirmation are separate owner-only, CSRF-protected POST operations at /api/customers/{survivor}/merge. A signed 15-minute preview binds the operator, both identities and both revisions. Refresh after conflicts. The transaction serializes against customer writes. No automatic undo.
+
+All locations and opportunities keep their IDs. The same person linked to both customers gets one working link, with the historical source link retained. Differing contact roles, flags or notes require choosing one link as a unit. The immutable-for-runtime merge ledger retains both prior profiles, shared link values, transferred IDs, choices, reason, actor and timestamp. Treat these snapshots as private customer data. The activity feed combines both histories without rewriting their original actors, timestamps or customer versions. Old UUIDs and retired numbers resolve to the final survivor across multiple merges. Retired identifiers reject writes and cannot be assigned to new records.
+
+Archived customers are excluded by default. Search by name or number or filter by Archived. Open Restore or edit and choose a relationship manually. Entering or leaving Do Not Engage requires a reason recorded with the transition. Existing obligations, history and existing opportunity maintenance remain available. The server checks new opportunity creation and the UI highlights restricted profiles and pipeline entries in red.
+
+Future modules must resolve retired IDs before access, register their associations with the merge plan and test preservation before release. Check customers.policy.require_new_business against fresh canonical state at each new authorization, automated outreach enqueue and send, including retries and scheduled jobs. Fail closed on an unresolved customer. Preserve legitimate existing obligations and history. Stage changes alone never authorize work. No outreach or work authorization engine runs in Stage 2.
+
+## Websites
+
+Use frontend/src/website.ts and backend/core/websites.py for website entry. Trim surrounding whitespace, prepend https:// only for shorthand input and keep the explicit scheme, hostname, path, query and fragment. No implicit www, DNS, HTTP requests or availability claims. Userinfo and unsafe schemes are rejected. Future network access requires separate host, redirect and egress controls.

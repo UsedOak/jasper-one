@@ -1,5 +1,6 @@
 import re
 from rest_framework import serializers
+from core.websites import WebsiteField
 from .models import Customer, Person, Contact, Location, Opportunity, Activity
 
 
@@ -23,6 +24,8 @@ class PhoneFields(Strict):
 
 
 class Profile(PhoneFields):
+    website = WebsiteField(required=False, allow_blank=True, max_length=200)
+
     def validate_tags(self, value):
         unique = {}
         for part in value.split(","):
@@ -40,11 +43,6 @@ class Profile(PhoneFields):
                   "legal_name", "industry", "website", "email", "phone", "source", "preferences",
                   "tags", "notes"]
 
-    def validate_website(self, value):
-        if value and not value.lower().startswith(("https://", "http://")):
-            raise serializers.ValidationError("Use an HTTP or HTTPS URL.")
-        return value
-
 
 class PersonData(PhoneFields):
     class Meta:
@@ -57,7 +55,7 @@ class ContactData(Strict):
     shared = serializers.SerializerMethodField()
 
     def get_shared(self, record):
-        return record.person.customers.count() > 1
+        return record.person.customers.filter(retirement__isnull=True).count() > 1
 
     class Meta:
         model = Contact
@@ -83,7 +81,8 @@ class DealData(Strict):
 
 class History(serializers.ModelSerializer):
     actor = serializers.CharField(source="actor.username")
+    origin = serializers.CharField(source="customer.number")
 
     class Meta:
         model = Activity
-        fields = ["id", "created", "actor", "subject", "version", "action", "changes", "reason"]
+        fields = ["id", "created", "actor", "origin", "subject", "version", "action", "changes", "reason"]

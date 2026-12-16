@@ -49,3 +49,9 @@ Migration customers/0001 creates six tables and a sequence. The normal installer
 ## Failure and recovery
 
 Check systemctl status jasper-one and journalctl -u jasper-one locally, redacting private details. Startup readiness can retry while workers initialize. On failure stop, inspect the error, verify database state and backup, and rerun the same reviewed revision if safe. Installation is not an atomic upgrade. Do not downgrade schemas, recreate the database, delete keys or overwrite storage as a repair. Restore only to an isolated environment with owner approval. This build does not manage backups, key rotation, release rollback, external tamper evidence or production upgrades. Changing the IP or renewing the development certificate requires a separately reviewed operation.
+
+## Stage 2 policy update, 0.2.0-dev.3
+
+customers/0002_merge adds the merge ledger with protected foreign keys and an explicit source/target inequality constraint. No existing rows are rewritten or merged during installation. Keep this table in database backups, along with both the retired and surviving profiles, active links, relationship history and sequence. The installer grants the runtime role SELECT and INSERT only on customers_merge. Verify a rerun reports no pending migrations. Never roll back by dropping a populated ledger. Restore only from a consistent owner-approved backup.
+
+The policy browser tests use an isolated 18/regress cluster and fictional profiles. They exercise both explicit cancellation and actual merges there. Never use installed customer records for a destructive test. Compare pre- and post-install fingerprints of customer, contact, person, location, opportunity and activity tables when no concurrent data entry is expected. No Stage 3 file operations or live integrations are involved.

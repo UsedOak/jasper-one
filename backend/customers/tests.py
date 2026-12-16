@@ -38,7 +38,7 @@ class WorkspaceTests(TestCase):
         old = self.get()
         self.assertRegex(old["number"], r"^CUS-\d{6,}$")
         for status in RELATIONSHIPS:
-            row = self.change({"status":status})
+            row = self.change({"status":status}, reason="Manual review")
             self.assertEqual(row["number"], old["number"])
             self.assertEqual(row["id"], old["id"])
         self.assertEqual(row["activity"][0]["changes"]["status"], ["Archived","Do Not Engage"])
@@ -150,3 +150,128 @@ class WorkspaceTests(TestCase):
                             ("opportunities", {"stage":"Consultation"})]:
             self.change(data, "/"+group, 400)
         self.assertEqual(self.get()["version"], 1)
+
+    def test_offline_website_normalization(self):
+        from unittest.mock import patch
+        with patch("socket.getaddrinfo", side_effect=AssertionError("No DNS")), \
+             patch("socket.socket.connect", side_effect=AssertionError("No connection")):
+            for text in ["example.com", "www.example.com", "example.com/services",
+                         "example.com:8080/s?q=x%20y#here", "http://example.com/",
+                         "HTTPS://Example.com/Mixed?x=1&x=2#Frag", "https://example.com/#top"]:
+                result = self.change({"website":text})
+                expected = text if "://" in text else "https://"+text
+                self.assertEqual(result["website"], expected)
+            self.assertEqual(self.change({"website":""})["website"], "")
+            for text in ["javascript:alert(1)", "ftp://example.com", "data:text/html,test",
+                         "//example.com", "https:///example.com", "example..com", "bad host.com",
+                         "a@b.com", "https://a:b@example.com", "example.com:99999",
+                         "example.com/%ZZ", "not-a-domain", "https://example.com\\evil"]:
+                self.change({"website":text}, code=400)
+
+    def test_archived_discovery_and_manual_restore(self):
+        record = self.change({"status":"Archived"})
+        self.assertEqual(self.get(self.base)["count"], 0)
+        for query in ["?status=Archived", "?q=fictional", "?q="+record["number"]]:
+            self.assertEqual(self.get(self.base+query)["count"], 1)
+        self.assertEqual(self.get()["status"], "Archived")
+        self.assertEqual(self.change({"status":"Client"})["id"], record["id"])
+        self.assertEqual(self.get(self.base)["count"], 1)
+
+    def test_restriction(self):
+        existing = self.change({"name":"Already agreed","stage":"Accepted"}, "/opportunities")
+        self.change({"status":"Do Not Engage"}, code=400)
+        restricted = self.change({"status":"Do Not Engage"}, reason="Manual instruction")
+        self.assertEqual(restricted["activity"][0]["reason"], "Manual instruction")
+        self.change({"name":"New work","stage":"Accepted"}, "/opportunities", 403)
+        self.change({"notes":"Honor existing obligation"},
+                    "/opportunities/"+existing["opportunities"][0]["id"])
+        self.change({"status":"Archived"}, code=400)
+        self.change({"status":"Client"}, reason="Owner review")
+        self.change({"name":"New","stage":"New Inquiry"}, "/opportunities")
+
+    def merge(self, payload, status=200):
+        result = self.client.post(self.url+"/merge", payload, format="json", secure=True)
+        self.assertEqual(result.status_code, status, result.content)
+        return result.json()
+
+    def test_merge_safety(self):
+        from .models import Merge
+        other = self.create(dict(self.profile, name="Duplicate"))
+        req = {"source": self.get(other)["number"], "action":"preview", "version":1}
+        preview = self.merge(req)
+        self.assertFalse(Merge.objects.exists())
+        self.merge(dict(req,source=self.get()["number"]),409)
+        confirm = dict(req, action="confirm", confirmed=True, choices={"name":"keep"},
+                       token=preview["token"], reason="Confirmed duplicate")
+        self.merge(dict(confirm, confirmed=False),400)
+        self.merge(dict(confirm, token="invalid"),409)
+        self.merge(dict(confirm, reason=" "),400)
+        self.merge(dict(confirm, choices={}),400)
+        self.change({"notes":"Changed after preview"}, root=other)
+        self.merge(confirm,409)
+        self.assertFalse(Merge.objects.exists())
+        self.client.logout()
+        self.merge(req,403)
+        self.merge(confirm,403)
+
+    def test_merge_history_links_and_restrictions(self):
+        other = self.create(dict(self.profile, name="Duplicate", email="second@example.test",
+                                 status="Do Not Engage"), reason="No engagement")
+        contact = self.change({"person":{"name":"Casey"}, "role":"Manager"}, "/contacts")
+        person = contact["contacts"][0]["person"]["id"]
+        self.change({"link":person,"role":"Director"}, "/contacts", root=other)
+        self.change({"person":{"name":"Morgan"}}, "/contacts", root=other)
+        self.change({"name":"Site","address":"Demo street"}, "/locations", root=other)
+        before = self.get(other)
+        req = {"source":before["number"], "action":"preview", "version":contact["version"]}
+        preview = self.merge(req)
+        self.assertTrue(preview["restricted"])
+        self.assertIn("contact-"+person, preview["conflicts"])
+        self.assertEqual(preview["automatic"]["status"], "Do Not Engage")
+        confirm = dict(req, action="confirm", confirmed=True, token=preview["token"],
+                       choices={"name":"keep","contact-"+person:"retire"}, reason="Reviewed records")
+        result = self.merge(confirm)
+        self.merge(confirm,409)
+        self.assertEqual(result["status"], "Do Not Engage")
+        self.assertEqual(result["email"], "second@example.test")
+        self.assertEqual(result["locations"][0]["id"], before["locations"][0]["id"])
+        self.assertEqual(len(result["contacts"]),2)
+        self.assertIn("Director",[c["role"] for c in result["contacts"]])
+        self.assertEqual(result["merges"][0]["snapshot"]["retire"]["name"], "Duplicate")
+        self.assertTrue({e["id"] for e in before["activity"]} <= {e["id"] for e in result["activity"]})
+        self.assertEqual(self.get(other)["id"], result["id"])
+        self.assertEqual(self.get(self.base+"?q="+before["number"])["items"][0]["id"],result["id"])
+        self.assertEqual(self.get(self.base)["count"],1)
+        self.assertEqual(Customer.objects.count(),2)
+        self.change({"name":"No"}, root=other, code=409)
+        self.change({"name":"No","stage":"New Inquiry"}, "/opportunities",403)
+
+    def test_merge_rollback_and_retired_chain(self):
+        from unittest.mock import patch
+        from .models import Merge
+        other = self.create(dict(self.profile, name="Source"))
+        old = self.change({"name":"Pending", "stage":"Consultation"}, "/opportunities", root=other)
+        req = {"source":old["number"], "action":"preview", "version":1}
+        preview = self.merge(req)
+        confirm = dict(req, action="confirm", confirmed=True, token=preview["token"],
+                       choices={"name":"keep"}, reason="Confirmed same entity")
+        with self.assertLogs("django.request", level="ERROR"), \
+             patch("customers.merges.audit", side_effect=RuntimeError), self.assertRaises(RuntimeError):
+            self.merge(confirm)
+        self.assertFalse(Merge.objects.exists())
+        self.assertEqual(self.get(other), old)
+        first = self.merge(confirm)
+        self.url = self.create(dict(self.profile, name="Final"))
+        req["source"] = first["number"]
+        preview = self.merge(req)
+        final = self.merge(dict(confirm, source=req["source"],token=preview["token"]))
+        self.assertEqual(len(final["merges"]), 2)
+        self.assertEqual(self.get(other)["id"], final["id"])
+        self.assertEqual(self.get(self.base+"?q="+old["number"])["items"][0]["id"], final["id"])
+        self.assertEqual(old["opportunities"][0]["id"], final["opportunities"][0]["id"])
+
+    def test_dne_reason_does_not_skip_duplicate_review(self):
+        data = dict(self.profile, status="Do Not Engage")
+        response = self.client.post(self.base, {"data":data, "reason":"Stop outreach"}, format="json", secure=True)
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(Customer.objects.count(), 1)

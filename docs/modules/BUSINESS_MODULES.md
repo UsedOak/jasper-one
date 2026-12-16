@@ -2,7 +2,7 @@
 
 ## Customers and relationships
 
-Permanent internal UUID and non-recycled readable customer number (CUS- plus at least six digits), individual/business customer, multiple contacts and service locations, seven approved relationship statuses (see DECISIONS.md for approved labels and manual opportunity stages). Relationship, opportunity, project, invoice and integration states are separate. Immutable audit of changes. Customer workspace with unified activity timeline, sales pipeline/opportunities, attention center, linked files, services, assets, projects, mail, eligible financials/agreements. No automatic customer creation from unknown/ambiguous mail or external records; prompt operator to create/associate, correct links without losing history. Geographic visualization optional, not a gate.
+Permanent internal UUID and non-recycled readable customer number (CUS- plus at least six digits), individual/business customer, multiple contacts and service locations, seven approved relationship statuses (see DECISIONS.md for approved labels and manual opportunity stages). Relationship, opportunity, project, invoice and integration states are separate. Immutable audit of changes. Customer workspace with unified activity timeline, sales pipeline/opportunities, attention center, linked files, services, assets, projects, mail, eligible financials/agreements. Apply the approved merge, archive and Do Not Engage controls in CUSTOMERS.md at every new entry point. No automatic customer creation from unknown/ambiguous mail or external records; prompt operator to create/associate, correct links without losing history. Geographic visualization optional, not a gate.
 
 ## Website projects
 
@@ -38,7 +38,7 @@ Quick-launch PDF library: categorize, search, favorite, preview, download, print
 
 ## Financial records and agreements
 
-Visual quotes/invoices/payments and document previews linked to customer/project/ticket, balances and historical metrics derived from eligible Inkvoice records. Preserve external identifiers, links, archival copies, sync/reconciliation state and correct currency/amounts. Never implement native invoicing/payment/accounting; any external write requires verified contract and approved workflow. DocuSeal executes agreements; archive signed docs and statuses locally; structured non-AI service coverage and renewal dates/notifications, link/evaluate against relevant tickets/orders, audited exceptions with reason, configurable GUI enforcement. Do not invent service contract terms or auto-renew; external agreements remain authoritative. No historical import.
+Visual quotes/invoices/payments and document previews linked to customer/project/ticket, balances and historical metrics derived from eligible Inkvoice records. Preserve external identifiers, links, archival copies, sync/reconciliation state and exact USD amounts. Never implement native invoicing/payment/accounting; any external write requires verified contract and approved workflow. DocuSeal executes agreements; archive signed docs and statuses locally; structured non-AI service coverage and renewal dates/notifications, link/evaluate against relevant tickets/orders, audited exceptions with reason, configurable GUI enforcement. Do not invent service contract terms or auto-renew; external agreements remain authoritative. No historical import.
 
 ## Workflow, tasks and notifications
 
