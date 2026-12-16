@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-dev.1 — isolated verification and CLI follow-up, 2026-12-15
+
+- Revision 864108d installed from an LF archive with a matching SHA256 after transfer. Health, preserved rejection event, 7 backend tests and 5 restricted-grant browser tests passed on VM.
+- Hosted run 49688507172 installed dependencies and built the UI but the disposable cluster guard refused the test environment. Use the server-reported temporary data directory as in the browser suite, independent of the chosen test port. Refuse normal data paths before creating a test database.
+- Use canonical Python path to eliminate Python 3.14 prefix warnings in the owner command. Bash syntax and isolated tests checked locally on the VM. No migrations. Hosted execution pending at commit time.
+
 ## 0.1.0-dev.1 — reproducibility follow-up, 2026-12-15
 
 - Commit 621c065 deployed from a verified LF export. Pinned HTTPS readiness passed, same rejection audit UUID survived reinstallation and no owner was pre-created. First Windows archive with CRLF failed at Bash option parsing before installation. Enforce LF in Git. No schema changes.
