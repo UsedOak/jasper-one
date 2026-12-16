@@ -8,3 +8,7 @@ GRANT INSERT ON core_event TO jasperone;
 GRANT SELECT, INSERT, UPDATE, DELETE ON django_session, core_attempt TO jasperone;
 
 GRANT SELECT, INSERT ON customers_merge TO jasperone;
+
+GRANT SELECT, INSERT ON files_blob, files_revision, files_event TO jasperone;
+GRANT SELECT, INSERT, UPDATE ON files_node TO jasperone;
+GRANT SELECT, INSERT, UPDATE, DELETE ON files_link TO jasperone;

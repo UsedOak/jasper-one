@@ -25,6 +25,8 @@ Baseline consolidated 2026-12-15 from project planning and available summaries. 
 | D17 | USD exclusively throughout Jasper One. No currency selector, exchange rates, conversion or multicurrency support, including Business Settings. |
 | D18 | Controlled manual merges require conflict review, retained identifiers and history. Relationship changes stay manual until verified workflow automation exists. |
 | D19 | Do Not Engage requires prominent red indicators, audited manual changes and restrictions on automated outreach, new opportunities and new work authorization. Preserve existing obligations. Hide archived customers from default views and retain search, direct access and restoration. |
+| D20 | Owner accepted 0.2.0-dev.3 and authorized Stage 3 on 2026-12-16. Native Files and Forms share protected local storage. Stage 4 requires separate approval. |
+| D21 | Selective MIT adaptation approved. Use only the react-file-manager upload entry collector with attribution. No package, example backend, MongoDB, Rustyfiles, external storage or public links. See modules/FILES.md. |
 
 ## Resolve before affected implementation
 
@@ -55,7 +57,7 @@ D17–D19 correct the incomplete Stage 2 handoff and supersede the earlier confi
 - Websites accept shorthand host names, paths, queries and fragments. Normalize omitted schemes to HTTPS before validation, retain explicit HTTP(S), never add www and never contact the site to validate input. Future availability checks still need separate egress safeguards.
 - The operator picks the surviving customer, previews the duplicate, resolves conflicts and records a reason. No implicit merge. Keep both identifiers, prior values, activity and links. If either record is Do Not Engage the restriction survives. Lifting it requires a separate audited manual decision.
 - Relationship changes are manual. Do Not Engage and Archived behavior is specified in docs/modules/CUSTOMERS.md. Cross-module checks are mandatory before enabling new work or automated communications. Status and opportunity stages never authorize work by themselves.
-- Business-specific required fields beyond the current minimum and follow-up deadline rules remain open. Stage 3 is on hold pending explicit owner authorization.
+- Business-specific required fields beyond the current minimum and follow-up deadline rules remain open. Stage 3 authorization arrived subsequently (D20).
 
 ## Proposed engineering safeguards / delegated implementation details
 

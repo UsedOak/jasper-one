@@ -14,7 +14,7 @@ app=/opt/jasper-one
 etc=/etc/jasper-one
 sudo -v
 sudo apt-get update -q
-sudo apt-get install -qy --no-install-recommends python3.14-venv postgresql-18 nodejs npm restic openssl ca-certificates curl
+sudo apt-get install -qy --no-install-recommends python3.14-venv postgresql-18 nodejs npm restic libseccomp2 openssl ca-certificates curl
 python3 -c 'import sys; assert sys.version_info[:2] == (3,14)'
 node -e 'let [a,b]=process.versions.node.split(".").map(Number); if(a!==22||b<12) process.exit(1)'
 sudo systemctl enable --now postgresql@18-main
@@ -33,7 +33,7 @@ fi
 [[ $(db -Atc "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname='jasperone'") == jaspermigrate ]]
 db -d jasperone -c 'REVOKE ALL ON DATABASE jasperone FROM PUBLIC; GRANT CONNECT ON DATABASE jasperone TO jasperone;'
 sudo install -d -m 755 "$app" "$app/frontend" "$etc"
-sudo install -d -o jasperone -g jasperone -m 700 /var/lib/jasper-one
+sudo install -d -o jasperone -g jasperone -m 700 /var/lib/jasper-one /var/lib/jasper-one/objects
 sudo python3.14 -m venv "$app/venv"
 sudo "$app/venv/bin/pip" install --only-binary=:all: -r backend/requirements.txt
 sudo "$app/venv/bin/pip" check

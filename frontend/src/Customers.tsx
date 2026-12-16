@@ -8,13 +8,14 @@ import './customers.css'
 import {normalizeWebsite} from './website'
 
 type Options={statuses:string[],kinds:string[],stages:string[]}
-type Card={id:string,name:string,number:string,status:string,kind:string,email:string,phone:string,industry:string}
+import {Files} from './files/Files'
+type Card={photo?:string,id:string,name:string,number:string,status:string,kind:string,email:string,phone:string,industry:string}
 type Person={id:string,name:string,email:string,phone:string}
 type Child={id:string,name:string,archived:boolean,person?:Person,shared?:boolean,role?:string,
   billing?:boolean,notes:string,address?:string,city?:string,region?:string,postal?:string,country?:string,
   stage?:string,value?:string,next_step?:string,follow_up?:string}
 type Group='contacts'|'locations'|'opportunities'
-type Tab='summary'|Group|'activity'
+type Tab='summary'|Group|'activity'|'files'
 type Event={id:string,origin:string,version:number,actor:string,created:string,action:string,reason:string,subject:string,
   changes:Record<string,true|[string|null,string]>}
 type Comparison={name?:string,keep:unknown,retire:unknown}
@@ -29,8 +30,8 @@ type Editor={group:'profile'|Group,row?:Child,archive?:boolean}
 type Issue={detail:string,id?:string,duplicate?:string}
 const DNE='Do Not Engage'
 const labels={profile:'customer',contacts:'contact',locations:'location',opportunities:'opportunity'}
-const tabs:Tab[]=['summary','contacts','locations','opportunities','activity']
-const titles={summary:'Overview',contacts:'Contacts',locations:'Locations',opportunities:'Opportunities',activity:'Activity'}
+const tabs:Tab[]=['summary','contacts','locations','opportunities','files','activity']
+const titles={summary:'Overview',contacts:'Contacts',locations:'Locations',opportunities:'Opportunities',files:'Files',activity:'Activity'}
 const groups:Group[]=['contacts','locations','opportunities']
 
 function describe(data:unknown):string {
@@ -56,7 +57,7 @@ function Badge({status}:{status:string}){
   return <span className="badge" data-state={status}>{status}</span>
 }
 function Avatar({card}:{card:Card}){
-  return <span className="avatar">{card.kind==='Individual'?<UserRound/>:<Building2/>}</span>
+  return <span className="avatar">{card.photo?<img alt="" src={card.photo}/>:card.kind==='Individual'?<UserRound/>:<Building2/>}</span>
 }
 const businessLocale='en-US'
 const currency=new Intl.NumberFormat(businessLocale,{style:'currency',currency:'USD'})
@@ -206,7 +207,7 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
         </section>
         <section className="panel"><h2>Recent activity</h2><Timeline c={c} limit={3}/>
           <Button onClick={()=>changeTab('activity')}>All activity <ArrowRight/></Button></section>
-      </div></div></>:tab==='activity'?<section className="panel"><h2>Activity timeline</h2><Timeline c={c}/></section>:
+      </div></div></>:tab==='files'?<Files key={c.id} csrf={csrf} customer={c}/>:tab==='activity'?<section className="panel"><h2>Activity timeline</h2><Timeline c={c}/></section>:
       <Related restricted={c.status===DNE} key={tab} group={tab} rows={c[tab]} edit={edit}/>}
     {editor&&<EditDialog options={c} csrf={csrf} customer={c} editor={editor} close={()=>edit(undefined)}/>}
   </>
@@ -504,7 +505,7 @@ function MergeDialog({customer,csrf,close}:{customer:Workspace,csrf:string,close
           <h3 className="mergeReview" tabIndex={-1}>Retire {preview.retire.number} · {preview.retire.name}</h3>
           <p>The retired number and old links will open {customer.number}. Both profiles and histories will be preserved.</p>
           {preview.restricted&&<div className="notice restricted">Do Not Engage will remain in force.</div>}
-          <p>Move {preview.move.contacts.length} contact links, {preview.move.locations.length} locations and {preview.move.opportunities.length} opportunities, including archived records. Shared contacts combined · {Object.keys(preview.overlap).length}.</p>
+          <p>Move {preview.move.contacts.length} contact links, {preview.move.locations.length} locations and {preview.move.opportunities.length} opportunities, including archived records. Transfer {preview.move.files.length} file links and keep the destination photo if both have one. Shared contacts combined · {Object.keys(preview.overlap).length}.</p>
           {Object.entries(preview.automatic).map(([key,value])=><p key={key}>{fieldTitle(key)} · {value}</p>)}
           {Object.entries(preview.conflicts).map(([key,conflict])=><fieldset key={key}>
             <legend>{conflict.name?'Contact link · '+conflict.name:fieldTitle(key)}</legend>

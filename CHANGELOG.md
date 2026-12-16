@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0-dev.1 — 2026-12-16
+
+- Stage 3 native Files and Forms, customer-linked collections and profile imagery. Responsive card/list navigation, folder uploads, progress, cancellation, retries, batch operations, archive, recycle bin and protected restore. Forms reuse PDF history, favorites and multipage print preparation.
+- Added five PostgreSQL tables with runtime grants and private checksum-addressed objects. Owner-only media, immutable-for-runtime revision and action ledgers, isolated raster rendering, duplicate content reuse, physical/logical accounting, verification command and scoped ZIP packages. Customer merges carry file links. No permanent deletion.
+- Selective MIT upload collector adaptation only. See docs/modules/FILES.md for provenance, engineering limits, future adapters and deferred work. Installer creates the private directory, enables restricted service writes and installs pinned binary dependencies.
+- Verified on jasper-one with clean npm ci --ignore-scripts --no-fund --no-audit and npm run build, pip check, pg_virtualenv -v 18 bash scripts/test.sh (40 passed, 29.144 seconds) and CAPTURE=1 pg_virtualenv -v 18 bash scripts/browser.sh (23 passed, 1.5 minutes). Synthetic 12 MiB text upload 0.400 s, 2,001-entry metadata response 0.188 s on that run. Includes regression coverage from Stages 1–2. Browser tests run with restricted SQL grants. New flows at 320, 390, 768 and 1440 pixels in Chromium, light and dark across the matrix, including queue abort/retry, thumbnail decode, linked imagery, PDF revision and a two-page print invocation with the print dialog stubbed.
+- No physical printer, iPhone/iPad, production-scale load, bare-OS reinstall or independent backup restore claim. Deployment, GitHub checks and owner acceptance are separate gates. No Stage 4 work.
+
 ## 0.2.0-dev.3 — 2026-12-16
 
 - Stage 2 corrections only. Reusable client and server website normalization before validation, offline scheme and address checks, explicit HTTP(S) and URL component preservation. Documented USD as exclusive across Jasper One, with no currency controls or conversion.

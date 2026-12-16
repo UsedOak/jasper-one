@@ -14,7 +14,10 @@ VERSION = (ROOT / "VERSION").read_text().strip()
 BUILD = os.getenv("JASPER_BUILD", "working tree")
 ROOT_URLCONF = "core.urls"
 INSTALLED_APPS = ["django.contrib.contenttypes", "django.contrib.auth",
-                  "django.contrib.sessions", "rest_framework", "core", "customers"]
+                  "django.contrib.sessions", "rest_framework", "core", "customers", "files"]
+JASPER_STORAGE = os.getenv("JASPER_STORAGE", "/var/lib/jasper-one/objects")
+FILE_UPLOAD_MAX_MEMORY_SIZE = 0
+DATA_UPLOAD_MAX_NUMBER_FILES = 1
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "core.middleware.Headers",

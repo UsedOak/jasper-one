@@ -3,6 +3,11 @@ class Headers:
         self.get_response = get_response
 
     def __call__(self, request):
+        if request.path == "/api/files/upload":
+            from django.http import JsonResponse
+            size = request.META.get("CONTENT_LENGTH") or ""
+            if not size.isdigit() or len(size) > 9 or int(size) > 65 << 20:
+                return JsonResponse({"detail": "Upload requires a length and a file up to 64 MiB."}, status=413)
         response = self.get_response(request)
         response["Content-Security-Policy"] = (
             "default-src 'self'; frame-ancestors 'none'; object-src 'none'; "

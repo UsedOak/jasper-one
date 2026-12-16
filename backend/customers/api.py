@@ -1,6 +1,6 @@
 from uuid import UUID
 from django.db import connection, transaction
-from django.db.models import Q
+from django.db.models import Q, OuterRef, Subquery
 from django.shortcuts import get_object_or_404
 from rest_framework.decorators import api_view, permission_classes, parser_classes
 from rest_framework.exceptions import APIException, ValidationError
@@ -112,6 +112,10 @@ def directory(request):
         retired = Customer.objects.filter(match, retirement__isnull=False).distinct()
         records = records.filter(match | Q(pk__in={survivor(row).pk for row in retired}))
     records = records.distinct().order_by("name", "serial")
+    from files.models import Link
+    portraits = Link.objects.filter(customer=OuterRef("pk"), portrait=True)
+    records = records.annotate(photo=Subquery(portraits.values("node_id")[:1]),
+                               edition=Subquery(portraits.values("node__current")[:1]))
     offset = (page-1)*24
     if request.query_params.get("view") == "pipeline":
         deals = Opportunity.objects.filter(customer__in=records, archived=False).select_related("customer")
@@ -129,7 +133,8 @@ def directory(request):
     return Response({"count": records.count(), "page": page,
                      "items": [{"id": c.id, "name": c.name, "number": c.number,
                                 "kind": c.kind, "status": c.status, "email": c.email,
-                                "phone": c.phone, "industry": c.industry}
+                                "phone": c.phone, "industry": c.industry,
+                                "photo": f"/api/files/{c.photo}/{c.edition}/thumb?customer={c.id}" if c.photo else None}
                                for c in records[offset:offset+24]],
                      "statuses": RELATIONSHIPS, "stages": STAGES, "kinds": KINDS})
 
@@ -137,6 +142,9 @@ def directory(request):
 def detail(customer):
     customer = survivor(customer)
     data = dict(Profile(customer).data)
+    portrait = customer.link_set.filter(portrait=True).select_related("node").first()
+    if portrait:
+        data["photo"] = f"/api/files/{portrait.node_id}/{portrait.node.current}/thumb?customer={customer.id}"
     data["merges"] = []
     family = {customer.pk}
     frontier = family

@@ -55,3 +55,19 @@ Check systemctl status jasper-one and journalctl -u jasper-one locally, redactin
 customers/0002_merge adds the merge ledger with protected foreign keys and an explicit source/target inequality constraint. No existing rows are rewritten or merged during installation. Keep this table in database backups, along with both the retired and surviving profiles, active links, relationship history and sequence. The installer grants the runtime role SELECT and INSERT only on customers_merge. Verify a rerun reports no pending migrations. Never roll back by dropping a populated ledger. Restore only from a consistent owner-approved backup.
 
 The policy browser tests use an isolated 18/regress cluster and fictional profiles. They exercise both explicit cancellation and actual merges there. Never use installed customer records for a destructive test. Compare pre- and post-install fingerprints of customer, contact, person, location, opportunity and activity tables when no concurrent data entry is expected. No Stage 3 file operations or live integrations are involved.
+
+## Stage 3 private objects · 0.3.0-dev.1
+
+See [Files](modules/FILES.md). The additive files/0001 migration creates five tables without seeding or rewriting business records. The installer provisions libseccomp2 and the pinned renderer wheels. Only the service user owns /var/lib/jasper-one/objects (0700). systemd permits writes there and in PrivateTmp. Do not expose either through static serving or logging. Keep the service account distinct from the schema owner.
+
+With writes paused, run the read-only consistency check as the runtime role from /opt/jasper-one using a temporary development secret.
+
+```sh
+sudo -u jasperone bash -c 'cd /opt/jasper-one && JASPER_MODE=development JASPER_HOSTS=localhost JASPER_SECRET="$(openssl rand -hex 40)" venv/bin/python backend/manage.py checkobjects'
+```
+
+This checks original and thumbnail hashes against PostgreSQL. Untracked blocks can result from a crash between publish and commit. Investigate discrepancies first. Only after confirming the correct database and storage pair and an independent backup, and with owner authorization, use checkobjects --clean to remove abandoned staging files and unreferenced digest objects. Never use cleanup during recovery. No application action purges referenced objects.
+
+For coordinated recovery stop new work, quiesce the service and capture the database including grants, sequences and ledgers, private objects including thumbnails, protected configuration, keys and exact build together. Use independently encrypted storage outside the SSD. Restore to an isolated VM with external writes disabled. Verify ownership, schema, permissions, customer/file associations, hashes, version history, sample downloads, previews and audit continuity before enabling writes. A database dump, delivery ZIP or thumbnail alone cannot recover the application. Independent restoration remains untested.
+
+On a disposable test cluster the browser script generates artwork and PDFs only in a fresh temporary directory. CAPTURE=1 enables synthetic screenshots in frontend/test-results. The test role must not have update, delete or truncate rights on file history. Never run synthetic workflows against installed data.

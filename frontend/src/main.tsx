@@ -8,7 +8,8 @@ import '@fontsource-variable/inter/index.css'
 import './style.css'
 import {Button} from './Button'
 import {Customers} from './Customers'
-import {Users,Menu,X} from 'lucide-react'
+import {Files} from './files/Files'
+import {Users,Menu,X,FolderOpen,Files as Forms} from 'lucide-react'
 
 type Session = {csrf:string, user:string|null}
 type Project = {title:string, client:string, type:string, stage:string, due:string}
@@ -145,6 +146,8 @@ function Workspace({session}:{session:Session}){
       <nav id="navigation">
       <NavLink end to="/"><LayoutDashboard/>Overview</NavLink>
       <NavLink to="/customers"><Users/>Customers</NavLink>
+      <NavLink to="/files"><FolderOpen/>Files</NavLink>
+      <NavLink to="/forms"><Forms/>Forms</NavLink>
       <NavLink to="/system"><Cpu/>System</NavLink>
     </nav><Button onClick={leave} aria-label="Sign out"><LogOut/><span>Sign out</span></Button></aside>
     <main className="content">
@@ -154,6 +157,8 @@ function Workspace({session}:{session:Session}){
         <Route path="/" element={<Dashboard data={info.data}/>}/>
         <Route path="/customers" element={<Customers csrf={session.csrf}/>}/>
         <Route path="/customers/:id" element={<Customers csrf={session.csrf}/>}/>
+        <Route path="/files" element={<Files key="files" csrf={session.csrf}/>}/>
+        <Route path="/forms" element={<Files key="forms" forms csrf={session.csrf}/>}/>
         <Route path="/system" element={<System data={info.data}/>}/>
       </Routes>:<p role="status">Loading workspace…</p>}
     </main>

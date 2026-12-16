@@ -17,6 +17,7 @@ from rest_framework.response import Response
 from .models import Attempt, Event
 from customers.api import customers, people, search
 from customers.merges import merge
+from files import api as files
 
 
 @require_GET
@@ -111,6 +112,11 @@ def overview(request):
 
 
 urlpatterns = [
+    path("files", index), path("forms", index),
+    path("api/files", files.browse), path("api/files/<uuid:key>", files.browse),
+    path("api/files/<uuid:key>/<int:number>/<str:mode>", files.content),
+    path("api/files/upload", files.upload), path("api/files/change", files.change),
+    path("api/files/storage", files.stats), path("api/files/package", files.package),
     path("customers", index), path("customers/<uuid:customer_id>", lambda request, customer_id: index(request)),
     path("api/customers/search", search),
     path("api/people", people), path("api/customers", customers),
