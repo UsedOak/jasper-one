@@ -21,6 +21,6 @@ Jasper One is a private, self-hosted business operating environment, not a gener
 
 ## Status
 
-Stage 0–1 development build 0.1.0-dev.1. [Install, verify and initialize the owner](docs/DEVELOPMENT.md). See the changelog for tested behavior and remaining gates. Development only, no production activation.
+Stage 0–1 development build 0.1.0-dev.2. [Install, verify and initialize the owner](docs/DEVELOPMENT.md). See the changelog for tested behavior and remaining gates. Development only, no production activation.
 
 Private/internal project. No public distribution or license grant is implied. Never put credentials, customer records, live configuration backups or production exports in Git. Deployment details and secrets belong in owner-controlled local configuration.

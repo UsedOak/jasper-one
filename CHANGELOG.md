@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-dev.2 — 2026-12-15
+
+- Owner approved the foundational interface and physically checked mobile formatting for dev.1. Recorded customer identity and opportunity decisions.
+- Migration 0002 applies an ICU secondary-strength username collation to the existing unique column. Case-insensitive natural-key authentication, model validation, owner setup/reset and database enforcement preserve account identity, spelling and password hashes. Shared throttling for equivalent spellings. Collision preflight aborts atomically without merging users. One deployed account, no observed case collision.
+- On the VM, npm ci --ignore-scripts and npm run build succeeded. pg_virtualenv -v 18 bash scripts/test.sh passed 11 tests including password sensitivity, reset, throttling and direct database insert/update conflicts. pg_virtualenv -v 18 bash scripts/browser.sh passed 5 Chromium viewports using mixed-case login. Deployment and hosted checks pending at commit time.
+
 ## 0.1.0-dev.1 — isolated verification and CLI follow-up, 2026-12-15
 
 - Revision 864108d installed from an LF archive with a matching SHA256 after transfer. Health, preserved rejection event, 7 backend tests and 5 restricted-grant browser tests passed on VM.

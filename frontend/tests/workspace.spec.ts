@@ -9,7 +9,7 @@ for (const [width,height] of [[1440,900],[390,844],[768,1024],[1024,768],[320,64
     await expect(page.getByText('Welcome back')).toBeVisible()
     await fits()
     await page.getByLabel('Use dark theme').click()
-    await page.getByLabel('Username').fill('operator')
+    await page.getByLabel('Username').fill('OpErAtOr')
     await page.getByLabel('Password',{exact:true}).fill(process.env.TEST_PASSWORD!)
     await page.getByRole('button',{name:'Sign in'}).click()
     await expect(page.getByText('Needs attention')).toBeVisible()

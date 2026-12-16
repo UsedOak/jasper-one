@@ -20,6 +20,9 @@ class Command(BaseCommand):
     def handle(self, username, reset, **kwargs):
         if not sys.stdin.isatty():
             raise CommandError("Interactive terminal required")
+        username = User.normalize_username(username.strip())
+        if not username or len(username) > 150:
+            raise CommandError("Invalid username")
         if reset:
             user = User.objects.filter(username=username, is_superuser=True).first()
             if not user:

@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.models import User
 from django.db import connection, transaction, DatabaseError
 from django.http import JsonResponse, FileResponse
 from django.middleware.csrf import get_token
@@ -45,13 +46,16 @@ def session_data(request):
 @require_POST
 @transaction.atomic
 def sign_in(request):
-    name = request.POST.get("username", "").strip()
+    name = User.normalize_username(request.POST.get("username", "").strip())
+    if len(name) > 150 or "\x00" in name:
+        name = ""
+    canonical = User.objects.filter(username=name).values_list("username", flat=True).first()
     password = request.POST.get("password", "")
     now = timezone.now()
     cutoff = now - timedelta(minutes=10)
     Attempt.objects.filter(start__lte=cutoff).delete()
     limits = [("address", request.META["REMOTE_ADDR"], 20),
-              ("account", name.casefold(), 5)]
+              ("account", (canonical or name).casefold(), 5)]
     counters = []
     for kind, value, maximum in limits:
         key = salted_hmac(kind, value, algorithm="sha256").hexdigest()

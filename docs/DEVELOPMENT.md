@@ -23,7 +23,7 @@ systemctl is-active jasper-one
 curl --cacert /etc/jasper-one/tls.crt https://<assigned-ipv4>:8443/healthz
 ```
 
-Use a new development-only password at the private terminal prompt (14–1024 characters). Compare the self-signed certificate fingerprint out of band before trusting the development site at that HTTPS address. Certificate lifetime is one year. No external routing. For local recovery use the same owner command with --reset and the existing username. Reset invalidates password-bound sessions on next use. No password defaults or automatic account creation. Failed logins have a ten-minute window with five failures per account or twenty per source. Sessions end at browser close or after eight hours. Do not use production data.
+Username lookup, recovery and uniqueness ignore case using PostgreSQL ICU comparison. Existing spelling is preserved. If migration 0002 reports a collision, stop for owner review without merging or renaming accounts. Use a new development-only password at the private terminal prompt (14–1024 characters). Compare the self-signed certificate fingerprint out of band before trusting the development site at that HTTPS address. Certificate lifetime is one year. No external routing. For local recovery use the same owner command with --reset and the existing username. Reset invalidates password-bound sessions on next use. No password defaults or automatic account creation. Failed logins have a ten-minute window with five failures per account or twenty per source. Sessions end at browser close or after eight hours. Do not use production data.
 
 ## Verification
 

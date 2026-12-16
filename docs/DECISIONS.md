@@ -39,6 +39,12 @@ Baseline consolidated 2026-12-15 from project planning and available summaries. 
 | O10 | Define explicit owner review/release criteria for comprehensive exports containing third-party secrets; full internal export is distinct from external disclosure. |
 | O11 | Reconcile detailed planning not available in this handoff against approved project threads before each module; log any missing/contradictory requirement and proceed only on independent safe work. |
 
+## 2026-12-15 owner review and Stage 2 decisions
+
+The owner approved the foundational design and physically verified mobile formatting for existing features. Preserve the visual language, generous touch targets and both themes. Use adaptive navigation as modules grow. Physical review does not cover later changes. Username comparison and uniqueness must ignore case while passwords remain exact.
+
+O03 customer decisions resolved. Recovered the approved relationship labels Lead, Prospect, Onboarding, Client, Former Client, Archived, Do Not Engage. Owner confirmed permanent CUS- identifiers with at least six digits and manual opportunity stages New Inquiry, Consultation, Scope Development, Quote Sent, Agreement Pending, Accepted, Converted, Lost, Deferred. No automatic transitions or downstream business actions. Project, asset and order enumerations remain open.
+
 ## Proposed engineering safeguards / delegated implementation details
 
 Modular monolith, transactional inbox/outbox, exact activation inclusive boundary, safe path conventions, CSS component tokens, test matrix, installer structure and staged order are implementation guidance; confirm compatibility and document changes. They do not override business requirements. No optional/future feature becomes v1 scope without owner approval. No automatic customer portal roadmap commitment.
