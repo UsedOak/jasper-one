@@ -1,0 +1,26 @@
+# Jasper One
+
+**Unified Business & IT Management** — internal software for Jasper IT Solutions.
+
+> Beautiful is the intention. Functional is the goal.
+
+Jasper One is a private, self-hosted business operating environment, not a generic CRM or point-of-sale product. It connects customers, communications, projects, assets, service history, documents, agreements, financial records and operational tasks in a visually refined, responsive application. Inkvoice and DocuSeal remain specialized external systems; Jasper One brings their eligible records into the business workspace.
+
+## Start here
+
+- [AGENTS.md](AGENTS.md) — mandatory instructions for Codex and other contributors.
+- [Product scope and exclusions](docs/PRODUCT_SCOPE.md)
+- [Architecture and deployment](docs/ARCHITECTURE.md)
+- [Design system and mobile experience](docs/DESIGN_SYSTEM.md)
+- [Business modules](docs/modules/BUSINESS_MODULES.md)
+- [Integration contracts](docs/INTEGRATIONS.md)
+- [Security and recovery](docs/SECURITY_RECOVERY.md)
+- [Development and release gates](docs/ROADMAP.md)
+- [Decisions and unresolved items](docs/DECISIONS.md)
+- [Changelog](CHANGELOG.md)
+
+## Status
+
+Planning baseline consolidated 2026-12-15. Development authorized; application code, installer, tests, deployment and production activation are **not yet implemented or verified** by this bootstrap. Do not mistake scope documentation for completed functionality.
+
+Private/internal project. No public distribution or license grant is implied. Never put credentials, customer records, live configuration backups or production exports in Git. Deployment details and secrets belong in owner-controlled local configuration.
