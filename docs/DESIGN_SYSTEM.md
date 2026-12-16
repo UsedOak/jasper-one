@@ -1,0 +1,22 @@
+# Design charter and frontend
+
+Beautiful is the intention. Functional is the goal. Synology DSM is the primary visual inspiration, UniFi the operational sophistication, modern touchscreen POS the ease of interaction, and a professional business suite the depth. Do not mimic Twenty's spreadsheet-dominated design or copy proprietary branding/assets. Build Jasper One's own identity.
+
+Approved direction: charcoal/slate with electric-blue accents, polished intentional light and dark themes, Inter typography, coherent iconography (Lucide). Use React, TypeScript, Vite, Tailwind, shadcn components, React Router, TanStack Query/Table, Recharts where charts truly help. Use accessible semantic components; responsive design is mandatory, not a later retrofit.
+
+## Interaction rules
+
+- Customer workspace should feel like its own management console: overview and contextual tabs for websites, infrastructure, equipment, service, correspondence, agreements, payments, documents and related actions. Use meaningful visual cards, thumbnails of websites/images/documents, recognizable file types, status badges, quick links and previews. Provide optional compact list/table views for high-volume search/filter/sort.
+- Dashboard is a functional control center; prioritize what needs action, active projects, integration/backup health and recent activity. Data-rich but not dominated by charts, decorative tiles or vanity metrics.
+- Contextual actions must be discoverable and meaningful: open, associate, preview, upload, review, test, publish/unpublish with explicit confirmation for destructive actions. Preserve navigation context and deep links. Do not create dead controls or pretend a mockup is working.
+- Reusable components and tokens for spacing, colors, type, borders, elevations and states. Keyboard navigation/focus, contrast, readable type, accessible labels, non-color-only status, reduced-motion support. Handle empty/loading/error/offline/permission/conflict states and mobile overflow deliberately.
+- Workflow editor: numbered vertically ordered cards, drag/reorder or accessible equivalent, plain-English trigger/rules, expandable settings and clearly shown parallel groups. No node/spiderweb canvas. Persistent urgent banner until verified resolution or reasoned override.
+- Website preview publishing: editable desired temporary subdomain next to explicit Publish action, clearly red Remove/Unpublish action separate from deletion of project/assets. Show real provisioning status/failure and link.
+
+## Mobile / field mode
+
+Installable responsive PWA with desktop/iPhone/iPad functional parity, touch targets, sensible navigation, priority push, badges and deep links, Field Mode for quick service notes, QR/barcode lookup and assignment, photo/file upload, sharing/printing/navigation. Offline drafts and visible sync status, not full offline replication. Never cache credentials or sensitive vault data offline. Mobile biometric/passkey sign-in was approved in later mobile planning, but earlier security planning excluded passkeys for v1; reconcile factor/recovery policy before implementing that flow (see decisions). Native login and configured email MFA remain baseline.
+
+## Acceptance
+
+Demonstrate real workflows on desktop and mobile sizes, both themes; check keyboard/touch navigation, visual consistency, responsive behavior and loading/error/empty states. Use synthetic fixtures only. Screenshots must not contain customer data. Verify every displayed status against backend state. No placeholder charts or fake functionality described as done.

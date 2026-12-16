@@ -1,0 +1,29 @@
+# AGENTS.md — Jasper One engineering contract
+
+Read this file and relevant documents under `docs/` before any implementation. These are root-level instructions for all modules, stages and agent sessions. The business owner determines product scope. Codex implements, tests, documents and reports; it does not redefine the product.
+
+## Non-negotiable boundaries
+
+1. **Never interact with Twenty CRM.** Do not inspect, query, connect to, migrate, modify, import, reuse its database, or depend on Twenty or its integration worker. Do not shut down or remove it. Jasper One is standalone from inception.
+2. **Clean slate.** Never backfill preactivation Inkvoice or DocuSeal records; even later changes to old records do not make them eligible. Use a permanent production activation timestamp and trustworthy external creation time. Unknown eligibility or association goes to review, not guessing. No dev data in production.
+3. Do not touch unrelated Vault services, hypervisor configuration, public DNS, Cloudflare routing or customer systems without separate explicit owner authorization. Development access is restricted to the Jasper One VM and separately approved integration targets. Do not scan networks or harvest secrets.
+4. Keep the application and live persistent storage inside the dedicated VM. Native Linux services, no Docker requirement, no external live storage or paid subscription dependency. Support encrypted independent backups outside the VM/SSD.
+5. Inkvoice owns quotes/invoices/payments; DocuSeal owns execution/signatures. Do not reinvent accounting, payment processing, e-signing or customer portal functionality. Gmail is the communication and public intake intermediary.
+6. No customer-facing authenticated portal, user accounts or portal credential subsystem; no customer-facing installation/service PDF reports. The approved internal secure vault is separate. No QR generation or label printer subsystem; scan/import externally sourced identifiers. See scope exclusions for more.
+7. No genuine customer records, production secrets, private keys, credentials, token dumps, raw customer emails, or configuration archives in development, fixtures, GitHub, logs, screenshots or agent prompts. Use synthetic data and mock/sandbox services. Never hardcode credentials.
+8. No unreviewed production deployment, irreversible migration, automatic production update, credential rotation, destructive data operation, or real external write without the owner's specific authorization. Do not bypass permissions; do not treat the recovery CLI as a remote backdoor.
+
+## Implementation rules
+
+- Use approved architecture and design stack; document compatibility issues before substitution. Keep a modular monolith with clear domain/service boundaries, one authoritative PostgreSQL database and versioned migrations. Prefer boring, supported dependencies; pin versions and retain lockfiles.
+- Every major user-facing feature must work on desktop, iPhone and iPad. Visual-first cards, galleries, previews and context-linked actions; dense lists optional. Never ship a dead button, fake data represented as real, placeholder implementation described as finished, or an unhandled error state.
+- Maintain stable identities, relationships and auditable transitions. Manual overrides require written reasons. Separate source facts from derived metrics, integration state from business state, and archived documents from mutable external metadata.
+- Integrations require real contract verification before enabling writes, idempotency, authenticated inputs, durable jobs, retry/backoff, reconciliation, explicit review queues and redacted logging. Fail closed when uncertain. Do not invent endpoint schemas or webhook capabilities.
+- Each meaningful pushed revision must be reproducible from a clean compatible VM: include code, dependencies, assets, migrations, safe config examples, installer changes and tests. No undocumented hand edits to the VM. Do not commit generated customer/runtime data.
+- Use focused commits and reviewable changes. Maintain detailed changelog and an in-app Development Center as the application grows. Keep documentation lean during development but update decisions/contracts when changed. Never silently modify requirements to fit implementation.
+- For each stage: identify applicable requirements; implement a coherent slice; run relevant unit, integration, security and responsive UI tests; report exact commands and results; inspect changes for secrets; commit only intended files; disclose incomplete, broken, blocked and unverified items. Obtain owner approval for material product changes and irreversible actions.
+- On ambiguity: implement safe independent work and log the unresolved decision in `docs/DECISIONS.md`; do not invent business policy. Latest explicit owner decisions supersede earlier brainstorms. No scope creep into future features.
+
+## Definition of done
+
+A feature is complete only when its real behavior, persistence, permissions, error/empty/loading states, audit requirements, recovery, mobile UX and applicable integration contracts have been tested. Record actual verification evidence; distinguish implemented, tested, deployed and owner-accepted. Follow `docs/ROADMAP.md` for release gates. v1.0 requires clean installation, not promotion of disposable development data.

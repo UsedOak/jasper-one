@@ -1,0 +1,30 @@
+# Build sequence and acceptance gates
+
+Proposed engineering sequence, not independent product authorization. Each milestone is a coherent tested vertical slice; avoid trying to build every module at once. Owner controls acceptance and material scope changes.
+
+| Stage | Deliverable | Gate / evidence |
+|---|---|---|
+| 0 Foundation | Private GitHub source, baseline VM backup confirmation, native installer scaffolding, pinned dependencies, CI/test structure, versioning | Clean install/re-run on authorized disposable dev VM; no secrets or unrelated host changes |
+| 1 Application core | Real branded login, admin setup, Django/Postgres, responsive shell, themes, fictional dashboard, health/version | Login/session/authorization tests, DB persistence, desktop/iPhone/iPad layouts, install from repo |
+| 2 Customer core | Customer/contact/location IDs, relationships, workspace, pipeline, activity | Create/edit/archive, stable IDs, association validation, audit, no auto-create from unknown sources |
+| 3 Storage/forms | Visual file manager, safe previews, versions, shared links, template library, export foundations | Integrity/permissions/traversal tests, correct archives, no duplicate file copies, no excluded functionality |
+| 4 Asset/config | Equipment, warranties, QR import/link, config backup vault | Scan conflict/assignment tests, warranty date accuracy, history/secure access, no network probing |
+| 5 Projects | Website/infrastructure workflows, galleries, handoff, approved preview provisioning | Distinct WordPress/static workflows, explicit publish/unpublish, public-only test restrictions, no customer portal |
+| 6 Service | Intake parser, tickets/work orders, approval/coverage links | Synthetic Gmail intake, dedupe/review, authorization gate, service history, no client-facing report |
+| 7 Integrations | Gmail, Inkvoice, DocuSeal adapters and local synced views | Verify actual API contracts; cutoff tests, retries/reconciliation, external writes disabled unless separately authorized |
+| 8 Operations | Workflows, tasks, push, search, dashboards/reporting, secure vault | Persistent urgent banners, override reasons, end-to-end task verification, no secret leaks, mobile parity |
+| 9 Administration | Backup/restore, storage/health, release tools, Development Center | Restore on isolated environment; repeatable upgrade, rollback/recovery plan, real version/status |
+| 10 Qualification | Integrated acceptance, security, performance and recovery | Full clean-install/reinstall rehearsal, owner visual acceptance, no critical failures, complete v1.0 docs |
+| 1.0 Production | Clean owner-controlled install and activation | No dev data; verified release, backup destination/key, admin recovery, integration readiness/cutoff; revoke Codex access |
+
+## Required cross-cutting checks
+
+Introduce security/audit/search/event/backup foundations at first relevant stage, not delayed until the final row. Automated tests for validation, authorization, cross-record links, migrations, jobs and error paths. Contract tests with fake external services; only authorized sandbox/live checks with clear distinction. Responsive UX at each stage. Synthetic fixtures must never run in production. Check known failure modes: duplicate events, late events, network outage, malformed documents, ambiguous matches, backup failure, interrupted install/migration, untrusted QR, private address URL, offline draft conflict and permission denial. Record evidence in changelog; no pass without verification.
+
+## Per-revision workflow
+
+Read AGENTS and relevant docs; state scope and plan; implement; run tests and inspect UI; verify install reproducibility for meaningful changes; commit with descriptive message; update changelog and Development Center data; report what changed, commands/results, actual deployment/version, incomplete/broken items, risks and next stage. No undocumented VM-only tweaks. Owner approves major design deviations. Keep implementation docs concise during development; at v1.0 complete install/admin/operator/API/recovery manuals.
+
+## First Codex task
+
+Start with Stage 0 and Stage 1 only. Verify the assigned VM identity and authorization without inspecting unrelated services; confirm baseline backup before modifications. Document actual dependency compatibility, establish idempotent native installer and minimal application skeleton, then demonstrate working authentication, real persistence, polished responsive shell/themes, clearly labeled synthetic dashboard, version/health. Do not configure production integrations or contact Twenty. Stop at owner review for material decisions and report blockers rather than silently changing stack. No production deployment authorization is granted by this document.
