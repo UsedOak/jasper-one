@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0-dev.1 deployment verification correction — 2026-12-17
+
+The first upgrade correctly registered six equipment types, 24 permissions and one migration. The original comparison incorrectly required unchanged framework sequences. Compare the pre-install dump with a live snapshot, verify the exact additions and require unchanged business rows and sequences. A reinstall permits no metadata additions. Session and throttle rows are transient. No application or migration changes.
+
 ## 0.4.0-dev.1 — 2026-12-16
 
 - Authorized Stage 4 equipment registry, compact view, contextual customer access, mobile navigation, revision-pinned photos and documents, service notes, transfers, location changes and retirement. Additive equipment/0001 schema with stable IDs, merge support, write restrictions and append-only runtime history.
