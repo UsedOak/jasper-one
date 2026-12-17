@@ -6,7 +6,11 @@ FK = models.ForeignKey
 protect = models.PROTECT
 
 
+from django.contrib.postgres.functions import RandomUUID
+
+
 class Blob(models.Model):
+    identity = models.UUIDField(unique=True, editable=False, db_default=RandomUUID())
     digest = models.CharField(primary_key=True, max_length=64)
     size = models.PositiveBigIntegerField()
     kind = models.CharField(max_length=12)
@@ -38,6 +42,7 @@ class Node(models.Model):
 
 
 class Revision(models.Model):
+    identity = models.UUIDField(unique=True, editable=False, db_default=RandomUUID())
     node = FK(Node, on_delete=protect)
     blob = FK(Blob, on_delete=protect)
     number = models.PositiveIntegerField()
@@ -55,6 +60,7 @@ class Revision(models.Model):
 
 
 class Link(models.Model):
+    identity = models.UUIDField(unique=True, editable=False, db_default=RandomUUID())
     node = FK(Node, on_delete=protect)
     customer = FK("customers.Customer", on_delete=protect)
     portrait = models.BooleanField(default=False)
@@ -68,6 +74,7 @@ class Link(models.Model):
 
 
 class Event(models.Model):
+    identity = models.UUIDField(unique=True, editable=False, db_default=RandomUUID())
     node = FK(Node, on_delete=protect)
     actor = FK("auth.User", on_delete=protect)
     created = models.DateTimeField(auto_now_add=True)

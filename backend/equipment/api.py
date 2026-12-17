@@ -1,10 +1,11 @@
+from foundation.ledger import record_history
 import re
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from customers.api import Conflict, Owner, audit, checked
 from customers.models import Customer, Location
-from customers.policy import require_new_business
+from foundation.policy import require_transfer_confirmation
 from django.db import transaction
 from django.db.models import F, Q
 from django.shortcuts import get_object_or_404 as get
@@ -13,7 +14,7 @@ from files.models import Revision
 from files.storage import lock
 from rest_framework import serializers as s
 from rest_framework.decorators import api_view, parser_classes, permission_classes
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 
@@ -39,21 +40,10 @@ def words(d, key, limit=500, required=False):
     return v.strip()
 
 
-def writable(customer):
-    require_new_business(customer)
-    if customer.status == "Archived":
-        raise PermissionDenied("Restore this customer first.")
-
-
-def editable(a):
-    writable(a.customer)
-    if a.retired:
-        raise PermissionDenied("Retired equipment is read-only.")
-
+from foundation.policy import active_asset as editable, require_new_business as writable, expect_version, owned
 
 def current(a, d):
-    if a.version != d.get("version"):
-        raise Conflict("Equipment changed. Reload before continuing.")
+    expect_version(a.version, d.get("version"),"Equipment changed. Reload before continuing.")
 
 
 class Profile(s.ModelSerializer):
@@ -103,7 +93,7 @@ def period(w, today):
         return "Unknown", None
     if days < 0:
         return "Expired", 0
-    if w.warning is not None and days <= w.warning:
+    if days <= (w.warning if w.warning is not None else 30):
         return "Expiring", days
     return "Active", days
 
@@ -205,7 +195,7 @@ def assets():
 def record(actor, a, action, reason="", **changes):
     a.version += 1
     a.save(update_fields=["version"])
-    Event.objects.create(
+    record_history(Event,
         asset=a,
         customer=a.customer,
         location=a.location,
@@ -222,7 +212,7 @@ def transfer(source, target, actor):
         a.customer = target
         a.version += 1
         a.save(update_fields=["customer", "version"])
-        Event.objects.create(
+        record_history(Event,
             asset=a,
             customer=target,
             actor=actor,
@@ -234,7 +224,7 @@ def transfer(source, target, actor):
         label.customer = target
         label.version += 1
         label.save()
-        Event.objects.create(
+        record_history(Event,
             label=label,
             actor=actor,
             customer=target,
@@ -287,7 +277,7 @@ def qr(actor, d, action):
         if d.get("label") != str(label.pk):
             raise Conflict("Check this assignment again.")
         label.version += 1
-        Event.objects.create(
+        record_history(Event,
             label=label,
             actor=actor,
             customer=old,
@@ -327,7 +317,7 @@ def qr(actor, d, action):
     label.customer = None if a else c
     label.asset, label.retired, label.purpose = a, False, words(d, "purpose", 100, True)
     label.save()
-    Event.objects.create(
+    record_history(Event,
         label=label,
         actor=actor,
         customer=c,
@@ -410,7 +400,7 @@ def equipment(request):
         c = get(Customer, pk=uid(d.get("customer")))
         writable(c)
         site = (
-            get(Location, pk=uid(d["location"]), customer=c)
+            owned(Location, c, uid(d["location"]))
             if d.get("location")
             else None
         )
@@ -421,8 +411,7 @@ def equipment(request):
             reason = words(d, "reason", required=True)
             changes = {"previous": a.customer.number}
             if a.customer != c:
-                if d.get("confirmed") is not True:
-                    raise ValidationError("Confirm transfer with full history.")
+                require_transfer_confirmation(a.customer,c,d.get("confirmed"))
                 audit(a.customer, actor, a.id, "Equipment transferred", {}, reason)
         form = checked(Profile(a, data=d))
         if a:
@@ -481,7 +470,7 @@ def equipment(request):
                         terms="",
                         start=None,
                         expires=None,
-                        warning=None,
+                        warning=30,
                     ).items()
                 }
             )
@@ -501,7 +490,7 @@ def equipment(request):
         )
         form.instance = old
         form.save(asset=a, document=doc)
-        record(actor, a, d["kind"] + " warranty saved", previous=prior)
+        record(actor, a, d["kind"] + " warranty saved", previous=prior, expires=str(d.get("expires") or ""))
     else:
         raise ValidationError("Unknown action.")
     return Response({"id": a.pk})

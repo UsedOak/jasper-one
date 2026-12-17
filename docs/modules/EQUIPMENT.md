@@ -10,7 +10,7 @@ Choose the owner explicitly and pick a service location from that customer. Chan
 
 Upload non-sensitive photos and documents in Customer Files. Choose Link file and select a current revision by name. Equipment retains that revision even if the file later changes. The newest linked image is the cover. Archiving a document retains its history. Trash is blocked for pinned revisions. Add service notes for diagnostics, repairs, parts and upgrades. No timekeeping or purchasing. Avoid secrets and configuration contents in ordinary fields.
 
-One current manufacturer and one current workmanship record per asset. Supply provider, terms, document, dates and optionally the number of days of warning. A missing end date means unknown duration. A future start is upcoming. End dates are inclusive in America/New_York, with zero days remaining on the last day. Expiring applies inside the explicit warning window. No default coverage length, renewal or notifications. Indexed expiration dates, warning days and the period function are inputs for later reminder jobs.
+One current manufacturer and one current workmanship record per asset. Supply provider, terms, document, dates and optionally the number of days of warning. A missing end date means unknown duration. A future start is upcoming. End dates are inclusive in America/New_York, with zero days remaining on the last day. Expiring applies within 30 days by default. Override per record, including zero for the expiration date only. No default coverage length, renewal or notifications. Indexed expiration dates, warning days and the period function are inputs for later reminder jobs.
 
 ## Labels
 
@@ -28,4 +28,4 @@ Keep the root-only 32-byte /etc/jasper-one/vault.key with protected recovery mat
 
 POST /api/equipment with an action for list, detail, options, create, edit, attach, warranty, note, retire, lookup, assign or retireCode. POST /api/equipment/vault for unlock, history, upload, compare, download or lock. Both require active staff superuser, session and CSRF. Changes serialize with customer merges and use equipment or label versions. API access never accepts client-supplied storage paths.
 
-Check real iPhone and iPad permissions, camera focus, landscape layout, keyboard, local file picker, downloads, light and dark themes, and external HTTPS. Stage 3 physical-device acceptance is still open. Owner review is required for final numbering, expanded lifecycle terminology, reminder defaults and recovery policy.
+Check real iPhone and iPad permissions, camera focus, landscape layout, keyboard, local file picker, downloads, light and dark themes, and external HTTPS. Stage 3 physical-device acceptance is still open. EQ-000001 style numbering and the 30-day warning are approved. Retain all revisions. Additional lifecycle terms and future notification scheduling require separate decisions.

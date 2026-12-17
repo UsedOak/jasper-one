@@ -10,7 +10,7 @@ from rest_framework.response import Response
 
 from .api import Owner, Conflict, audit, checked, delta, detail
 from .models import Customer, Contact, Location, Opportunity, Merge
-from .policy import DNE
+from foundation.policy import DNE, mergeable
 from .serializers import Profile
 
 SALT = "customers.merge.v1"
@@ -68,16 +68,13 @@ def merge(request, customer_id):
         raise ValidationError("Invalid merge request.")
     match = re.fullmatch(r"CUS-([0-9]{6,19})", str(data.get("source", "")).strip().upper())
     if not match or int(match[1]) > 9223372036854775807:
-        raise ValidationError("Enter the duplicate customer number, such as CUS-000042.")
+        raise ValidationError("Select a duplicate customer.")
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_advisory_xact_lock(7102, 1)")
     active = Customer.objects.select_for_update()
     target = get_object_or_404(active, pk=customer_id)
     source = get_object_or_404(active, serial=int(match[1]))
-    if target.pk == source.pk or hasattr(source, "retirement") or hasattr(target, "retirement"):
-        raise Conflict("Select two distinct customers that have not already been merged.")
-    if data.get("version") != target.version:
-        raise Conflict("The destination changed. Reload the workspace.")
+    mergeable(source,target,data.get("version"))
     binding = [request.user.pk, str(target.pk), target.version, str(source.pk), source.version]
     preview = plan(target, source)
     if data.get("action") == "preview":

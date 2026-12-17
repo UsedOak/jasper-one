@@ -24,6 +24,7 @@ for pass in 1 2; do
     "${manage[@]}" migrate --noinput
     "${manage[@]}" migrate --check
     psql -X -v ON_ERROR_STOP=1 -d jasperone -f scripts/runtime.sql
+    PGOPTIONS="-c role=jasperone" "${manage[@]}" verifyledger
     sha256sum -c "$base/checks"
     PGOPTIONS="-c role=jasperone" "${manage[@]}" checkobjects
     PGOPTIONS="-c role=jasperone" "${manage[@]}" shell -c '

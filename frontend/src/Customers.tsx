@@ -1,3 +1,6 @@
+import {useMemo} from 'react'
+import {RelationshipPicker,customerLabel,customerSearch,type CustomerOption} from './Selection'
+import {RecordHeader,RecordTabs} from './Overview'
 import {useEffect, useLayoutEffect, useRef, useState, type FormEvent} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {Link, useLocation, useNavigate, useParams, useSearchParams} from 'react-router-dom'
@@ -100,6 +103,7 @@ function DirectoryView({csrf}:{csrf:string}){
     setFilters(next,{replace:true,state:{customerSearch:search}})
   }
   const [adding,add]=useState(false)
+  useEffect(()=>{if(paramsFromHistory.has('new')){add(true);replaceView(new URLSearchParams(),'')}},[location.key])
   const pipeline=filters.get("view")==="pipeline"
   const params=new URLSearchParams(filters)
   const listing=useQuery({queryKey:['directory',params.toString(),query],queryFn:()=>query?
@@ -174,21 +178,16 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
   const next=c.opportunities.filter(o=>!o.archived&&o.follow_up).sort((a,b)=>a.follow_up!.localeCompare(b.follow_up!))
   return <>
     <Link className="back" to="/customers"><ArrowLeft/>Customers</Link>
-    <section className="panel profile">
-      <Avatar card={c}/><div><p className="eyebrow">{c.number} · {c.kind}</p><h1>{c.name}</h1>
-      <Badge status={c.status}/></div>
-      <div className="profileActions">
+    <RecordHeader style="profile" art={<Avatar card={c}/>} reference={c.number+' · '+c.kind} title={c.name} actions={<>
         <Button onClick={()=>edit({group:'profile'})}><Pencil/>{c.status==='Archived'?'Restore or edit':'Edit customer'}</Button>
         <Button onClick={()=>setMerging(true)}>Merge duplicate</Button>
-      </div>
-    </section>
+      </>}><Badge status={c.status}/></RecordHeader>
     {c.status===DNE&&<div className="notice restricted" role="alert"><strong>Do Not Engage</strong>
       No automated outreach, new opportunities or new work authorization. Existing commitments and history remain available.</div>}
     {c.status==='Archived'&&<div className="notice">Relationship marked Archived. Choose Restore or edit and select a new relationship to restore.</div>}
     {c.merges.length>0&&<MergeHistory records={c.merges}/>}
     {merging&&<MergeDialog customer={c} csrf={csrf} close={()=>setMerging(false)}/>}
-    <div className="tabs">{tabs.map(key=><Button key={key} aria-pressed={tab===key}
-       onClick={()=>changeTab(key)}>{titles[key]}</Button>)}</div>
+    <RecordTabs items={tabs} current={tab} choose={changeTab} titles={titles}/>
     {tab==='summary'?<>
       <div className="metrics">{groups.map((g,i)=>{
         const Icon=[Users,MapPin,Target][i]
@@ -215,8 +214,10 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
 }
 
 function Related({group,rows,edit,restricted}:{restricted:boolean,group:Group,rows:Child[],edit:(e:Editor)=>void}){
+  const {hash}=useLocation()
   const [archived,show]=useState(false)
-  useEffect(()=>{document.getElementById(location.hash.slice(1))?.scrollIntoView({block:'nearest'})},[])
+  useEffect(()=>{if(hash)show(!!rows.find(r=>'#'+r.id===hash)?.archived)},[hash,rows])
+  useEffect(()=>{document.getElementById(location.hash.slice(1))?.scrollIntoView({block:'nearest'})},[hash,archived])
   const active=rows.filter(r=>r.archived===archived)
   const Icon={contacts:Users,locations:MapPin,opportunities:Target}[group]
   return <>
@@ -458,6 +459,8 @@ function MergeHistory({records}:{records:Merged[]}){
 
 function MergeDialog({customer,csrf,close}:{customer:Workspace,csrf:string,close:()=>void}){
   const el=useRef<HTMLDialogElement>(null)
+  const [choice,selectDuplicate]=useState<CustomerOption|null>(null)
+  const search=useMemo(()=>customerSearch(csrf),[csrf])
   const [preview,setPreview]=useState<Plan & {token:string}>()
   const [busy,setBusy]=useState(false)
   const [failure,setFailure]=useState('')
@@ -472,7 +475,7 @@ function MergeDialog({customer,csrf,close}:{customer:Workspace,csrf:string,close
     if(busy)return
     const form=new FormData(event.currentTarget)
     const action=preview?'confirm':'preview'
-    const body:Record<string,unknown>={action,source:preview?.retire.number||form.get('source'),version:customer.version}
+    const body:Record<string,unknown>={action,source:preview?.retire.number||choice?.number,version:customer.version}
     if(preview)Object.assign(body,{token:preview.token,reason:form.get('reason'),
       confirmed:form.has('confirmed'),choices:Object.fromEntries(Object.keys(preview.conflicts).map(k=>[k,form.get(k)]))})
     setBusy(true)
@@ -502,7 +505,7 @@ function MergeDialog({customer,csrf,close}:{customer:Workspace,csrf:string,close
         {failure&&<div role="alert" tabIndex={-1} className="feedback">{failure}</div>}
         <h3>Keep {customer.number} · {customer.name}</h3>
         {!preview?<><p>Enter the other customer’s permanent number. Previewing saves no changes.</p>
-          <label>Duplicate customer number<input name="source" placeholder="CUS-000042" required maxLength={23}/></label></>:<>
+          <RelationshipPicker label="Find duplicate" hint="Search by customer or contact" search={search} selected={choice} onSelect={selectDuplicate} render={customerLabel}/></>:<>
           <h3 className="mergeReview" tabIndex={-1}>Retire {preview.retire.number} · {preview.retire.name}</h3>
           <p>The retired number and old links will open {customer.number}. Both profiles and histories will be preserved.</p>
           {preview.restricted&&<div className="notice restricted">Do Not Engage will remain in force.</div>}
@@ -523,7 +526,7 @@ function MergeDialog({customer,csrf,close}:{customer:Workspace,csrf:string,close
         </>}
       </div>
       <footer><Button type="button" disabled={busy} onClick={close}>Cancel</Button>
-        <Button variant="primary" disabled={busy}>{busy?'Working…':preview?'Confirm merge':'Preview merge'}</Button></footer>
+        <Button variant="primary" disabled={busy||(!preview&&!choice)}>{busy?'Working…':preview?'Confirm merge':'Preview merge'}</Button></footer>
     </form>
   </dialog>
 }

@@ -2,8 +2,8 @@ import {useState, useEffect, type FormEvent} from 'react'
 import {createRoot} from 'react-dom/client'
 import {BrowserRouter, Routes, Route, NavLink, useLocation} from 'react-router-dom'
 import {QueryClient, QueryClientProvider, useQuery} from '@tanstack/react-query'
-import {ArrowRight, Eye, EyeOff, Moon, Sun, LayoutDashboard, Cpu, LogOut, Globe,
-  Network, KeyRound, UserRound, ChevronDown, ShieldCheck, Layers3, Database} from 'lucide-react'
+import {ArrowRight, Eye, EyeOff, Moon, Sun, LayoutDashboard, Cpu, LogOut,
+  KeyRound, UserRound, ShieldCheck, Layers3} from 'lucide-react'
 import '@fontsource-variable/inter/index.css'
 import './style.css'
 import {Button} from './Button'
@@ -14,8 +14,7 @@ import {Files} from './files/Files'
 import {Users,Menu,X,FolderOpen,Files as Forms} from 'lucide-react'
 
 type Session = {csrf:string, user:string|null}
-type Project = {title:string, client:string, type:string, stage:string, due:string}
-type Data = {version:string, build:string, database:string, mode:string, events:number, demo:Project[]}
+import {Command, Dashboard, type Data} from './Overview'
 const cache = new QueryClient({defaultOptions:{queries:{retry:false, staleTime:0}}})
 async function request<T>(path:string, csrf?:string, body?:URLSearchParams):Promise<T> {
   const res = await fetch('/api/'+path, {method: csrf?'POST':'GET', body,
@@ -85,38 +84,6 @@ function Login({session}:{session:Session}){
   </main>
 }
 
-function Dashboard({data}:{data:Data}){
-  const [today,setToday]=useState(false)
-  const items=data.demo.filter(item=>!today || item.due==='Today')
-  return <>
-    <p className="eyebrow">Workspace</p><h1>Overview</h1>
-    <div className="banner"><Layers3/> Demo dashboard · All projects and tasks are fictional.</div>
-    <div className="columns">
-      <section className="panel">
-        <header><h2>Needs attention</h2>
-          <Button aria-pressed={today} onClick={()=>setToday(!today)}>{today?'Show all':'Today only'}</Button>
-        </header>
-        {items.map(item=><details key={item.client}>
-          <summary><span className="symbol">{item.type==='Website'?<Globe/>:<Network/>}</span>
-            <div><strong>{item.title}</strong><p>{item.client}</p></div><small>{item.due}</small><ChevronDown/></summary>
-          <p>{item.type} project · {item.stage}</p>
-        </details>)}
-        {!items.length && <p>Nothing due in this view.</p>}
-      </section>
-      <section className="panel status"><header><h2>System</h2><small>Live</small></header>
-        <p><Database/> PostgreSQL {data.database}</p>
-        <p><Cpu/> {data.version}</p>
-        <Button asChild><NavLink to="/system">System details <ArrowRight/></NavLink></Button>
-      </section>
-    </div>
-    <h2 className="sectionTitle">Active projects · Demo</h2>
-    <div className="projects">{data.demo.map((p,i)=><article className="panel" key={p.client}>
-      <div className={'cover c'+i}>{p.type==='Website'?<Globe/>:<Network/>}{p.type}</div>
-      <h3>{p.client}</h3><p>{p.stage}</p>
-    </article>)}</div>
-  </>
-}
-
 function System({data}:{data:Data}){
   return <><p className="eyebrow">Development Center</p><h1>System details</h1>
     <section className="panel"><h2>Running installation</h2>
@@ -125,9 +92,9 @@ function System({data}:{data:Data}){
         Integrations:'Disabled','Backup monitoring':'Not configured'}).map(([key,value])=>
         <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
     </section>
-    <section className="panel sectionTitle"><h2>Stage 4 · Equipment</h2>
-      <p>Registry, warranties, external QR labels and encrypted configuration history. Development only.</p>
-      <p>Pending owner review · Stage 3 physical devices, mobile camera and vault recovery.</p>
+    <section className="panel sectionTitle"><h2>Foundation &amp; refinement</h2>
+      <p>Stage 4 accepted. Live overview, search, shared workspaces and integrity checks. Development only.</p>
+      <p>Pending owner review · Stage 3 physical devices, mobile camera and refinement workflows.</p>
     </section></>
 }
 
@@ -136,7 +103,7 @@ function Workspace({session}:{session:Session}){
   const [failed,setFailed]=useState(false)
   const [open,setOpen]=useState(false)
   const locationKey=useLocation().key
-  useEffect(()=>setOpen(false),[locationKey])
+  useEffect(()=>{setOpen(false); if(location.pathname==='/')void cache.invalidateQueries({queryKey:['overview']})},[locationKey])
   async function leave(){
     try {
       const signedOut=await request<Session>('logout',session.csrf)
@@ -158,7 +125,7 @@ function Workspace({session}:{session:Session}){
       <NavLink to="/system"><Cpu/>System</NavLink>
     </nav><Button onClick={leave} aria-label="Sign out"><LogOut/><span>Sign out</span></Button></aside>
     <main className="content">
-      <div className="account"><UserRound/> {session.user}</div>
+      <div className="account"><Command csrf={session.csrf}/><UserRound/> {session.user}</div>
       {failed && <p role="alert">Sign-out failed. Reconnect and try again.</p>}
       {info.isError?<Retry/>:info.data?<Routes>
         <Route path="/" element={<Dashboard data={info.data}/>}/>

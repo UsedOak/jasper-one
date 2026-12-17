@@ -1,9 +1,10 @@
+from foundation.ledger import record_history
 from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.models import User
-from django.db import connection, transaction, DatabaseError
+from django.db import transaction, DatabaseError
 from django.http import JsonResponse, FileResponse
 from django.middleware.csrf import get_token
 from django.urls import path
@@ -42,7 +43,7 @@ def session(request):
 
 
 def session_data(request):
-    owner = request.user.is_active and request.user.is_staff and request.user.is_superuser
+    owner = is_owner(request.user)
     return JsonResponse({"csrf": get_token(request),
                          "user": request.user.username if owner else None})
 
@@ -72,15 +73,15 @@ def sign_in(request):
     user = None
     if 0 < len(name) <= 150 and 0 < len(password) <= 1024:
         user = authenticate(request, username=name, password=password)
-    if not user or not (user.is_staff and user.is_superuser and user.is_active):
+    if not is_owner(user):
         for counter in counters:
             counter.failures += 1
             counter.save(update_fields=["failures"])
-        Event.objects.create(action="login.denied")
+        record_history(Event, action="login.denied")
         return JsonResponse({"detail": "Sign-in failed. Check your credentials."}, status=403)
     counters[1].delete()
     login(request, user)
-    Event.objects.create(action="login", actor=user.pk)
+    record_history(Event, action="login", actor=user.pk)
     return session_data(request)
 
 
@@ -88,32 +89,25 @@ def sign_in(request):
 @transaction.atomic
 def sign_out(request):
     if request.user.is_authenticated:
-        Event.objects.create(action="logout", actor=request.user.pk)
+        record_history(Event, action="logout", actor=request.user.pk)
         logout(request)
     return session_data(request)
 
 
+from foundation.search import search as universal
+from foundation.overview import dashboard
+from foundation.policy import Owner, is_owner
+from rest_framework.decorators import permission_classes
+
+
 @api_view(["GET"])
+@permission_classes([Owner])
 def overview(request):
-    if not request.user.is_superuser:
-        return Response(status=403)
-    with connection.cursor() as cursor:
-        cursor.execute("SHOW server_version")
-        database = cursor.fetchone()[0].split()[0]
-    return Response({"version": settings.VERSION, "build": settings.BUILD,
-                     "database": database, "mode": "Development",
-                     "events": Event.objects.count(),
-                     "demo": [
-                         {"client": "Fern & Finch", "title": "Review homepage proof",
-                          "type": "Website", "stage": "Design review", "due": "Today"},
-                         {"client": "Harbor Studio", "title": "Confirm installation date",
-                          "type": "Network", "stage": "Scheduling", "due": "Today"},
-                         {"client": "Cypress Works", "title": "Check handover notes",
-                          "type": "Website", "stage": "Handover", "due": "Tomorrow"},
-                     ]})
+    return Response(dashboard())
 
 
 urlpatterns = [
+    path("api/search", universal),
     path("equipment", index),
     path("equipment/<uuid:key>", lambda request, key: index(request)),
     path("api/equipment", equipment), path("api/equipment/vault", vault),

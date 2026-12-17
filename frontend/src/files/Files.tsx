@@ -1,7 +1,7 @@
 import {useMemo,useState,useRef,useEffect,type FormEvent} from 'react'
 import {createPortal} from 'react-dom'
 import {useQuery,useQueryClient} from '@tanstack/react-query'
-import {Link} from 'react-router-dom'
+import {Link,useLocation} from 'react-router-dom'
 import {Archive,ChevronRight,CloudUpload,Download,FileText,Folder,FolderOpen,FolderPlus,
   HardDrive,LayoutGrid,List,Printer,Search,Star,Trash2,X,Check,FileSpreadsheet,RefreshCw,Image as Photo} from 'lucide-react'
 import {Button} from '../Button'
@@ -142,6 +142,18 @@ export function Files({customer,csrf,forms}:Props){
   const [notes,note]=useState('')
   const [expires,expire]=useState('')
   const rows=listing.data||[]
+  const route=useLocation(),handled=useRef('')
+  const [prompt,promptUpload]=useState(false),[missing,missingRecord]=useState(false)
+  useEffect(()=>{
+    if(customer||!listing.data||listing.isFetching||handled.current===route.key)return
+    handled.current=route.key
+    const p=new URLSearchParams(route.search)
+    promptUpload(p.has('upload'))
+    const id=p.get('record'),row=rows.find(r=>r.id===id)
+    missingRecord(!!id&&!row)
+    if(row){navigate(row.parent||'',row.state);open([row])}
+    if(p.has('upload'))navigate()
+  },[route.key,listing.data,listing.isFetching])
   const first=selected[0]
   const details=useQuery<Detail>({queryKey:['files',scope,first?.id],enabled:action==='details',
     queryFn:async()=> (await request('/'+first.id+scope)).json()})
@@ -266,6 +278,8 @@ export function Files({customer,csrf,forms}:Props){
   const scopes:[string,string,typeof Star][]=[['active',home,FolderOpen],['favorite','Favorites',Star],['archive','Archive',Archive]]
   if(global)scopes.push(['trash','Recycle bin',Trash2])
   return <div className="crm fm">
+    {missing&&<p role="alert">Record unavailable or access denied.</p>}
+    {prompt&&<div className="panel"><h2>Upload file</h2><Button onClick={()=>{promptUpload(false);input.current?.click()}}>Choose files to upload</Button><Button onClick={()=>promptUpload(false)}>Cancel</Button></div>}
     <div className="fmRow fmHeading">
       <div>{!customer&&<p className="eyebrow">{forms?'Quick launch':'Workspace'}</p>}{customer?<h2>{title}</h2>:<h1>{title}</h1>}</div>
       {global&&<Button onClick={()=>open([],'storage')}><HardDrive/> Storage</Button>}

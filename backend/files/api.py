@@ -16,7 +16,7 @@ from rest_framework.exceptions import ValidationError, PermissionDenied
 from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.response import Response
 
-from customers.api import Conflict, Owner
+from foundation.policy import Conflict, Owner, expect_version
 from customers.models import Customer
 from . import storage
 from .models import Node, Revision
@@ -155,8 +155,9 @@ def folders(parent, path, actor):
 
 
 def ensure_version(node, generation):
-    if str(node.generation) != str(generation):
-        raise Conflict("This item changed. Refresh and review it again.")
+    if isinstance(generation,str) and generation == str(node.generation):
+        generation=node.generation
+    expect_version(node.generation,generation,"This item changed. Refresh and review it again.")
 
 
 def shared_check(node, data, customer):

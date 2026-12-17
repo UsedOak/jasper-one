@@ -40,3 +40,7 @@ Stage 4 owns isolated protected configuration history and comparison. Stage 5 ad
 - Protected actions identify the blocking customer, role and link to its workspace. Review the document there and use Remove link or Profile image separately. No automatic unlinking.
 - Desktop folders expand independently. List headers sort, compact grids display more items and file details reveal full names. Keep the existing preview and revision dialog across devices to avoid a second action surface competing for list width. On narrow screens use folders and breadcrumbs in the main pane.
 - Capacity reflects the filesystem. Managed physical blocks exclude untracked objects and include cached thumbnails. Version, lifecycle and category breakdowns describe the same logical population and should not be summed together.
+
+## Foundation refinement
+
+The command center opens current document and form details by UUID. Archived results retain their state. Recycled files are excluded from search. Existing file revision, link, blob and event rows keep their data and receive permanent UUIDs. File events use the shared journal. Configuration backups remain separate.

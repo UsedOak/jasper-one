@@ -1,4 +1,6 @@
-import { useState, useMemo, type FormEvent } from 'react'
+import {RecordHeader,RecordTabs} from './Overview'
+import {useLocation} from 'react-router-dom'
+import { useEffect, useState, useMemo, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -204,7 +206,7 @@ function Editor({
                 max="32767"
                 type="number"
                 placeholder="Optional"
-                defaultValue={w?.warning ?? ''}
+                defaultValue={w?.warning ?? 30}
               />
             </label>
             <label>
@@ -319,6 +321,16 @@ function Registry({ csrf, customer, id }: Props & { id?: string }) {
     [compact, toggle] = useState(false)
   const nav = useNavigate(),
     cache = useQueryClient()
+  const route=useLocation()
+  const [section,chooseSection]=useState<'all'|'details'|'warranty'|'history'>('all')
+  useEffect(()=>{
+    chooseSection('all')
+    if(id)open('')
+    if(!id&&!customer){
+      const p=new URLSearchParams(route.search)
+      if(p.has('new')||p.has('scan')){open(p.has('new')?'create':'qr');nav('/equipment',{replace:true})}
+    }
+  },[route.key])
   const list = useQuery({
     queryKey: ['equipment', customer?.id, q, all, page],
     enabled: !id,
@@ -387,19 +399,12 @@ function Registry({ csrf, customer, id }: Props & { id?: string }) {
           </Link>
           <Link to={'/customers/' + a.customer.id + '?tab=equipment'}>{a.customer.name}</Link>
         </div>
-        <div className="eqHero panel">
-          <Art a={a} />
-          <div>
-            <p className="eyebrow">
-              {a.code} · {a.customer.status}
-            </p>
-            <h1>{a.name}</h1>
+        <RecordHeader style="eqHero" art={<Art a={a}/>} reference={a.code+' · '+a.customer.status} title={a.name}>
             <p>
               {a.manufacturer} {a.model} · {a.site || 'Location unspecified'}
             </p>
             <Coverage a={a} />
-          </div>
-        </div>
+        </RecordHeader>
         {!active && (
           <p role="alert">
             {a.retired ? 'Retired · ' : ''}
@@ -422,7 +427,8 @@ function Registry({ csrf, customer, id }: Props & { id?: string }) {
             Configuration vault ({a.revisions})
           </Button>
         </div>
-        <div className="eqColumns">
+        <RecordTabs items={['all','details','warranty','history'] as const} current={section} choose={chooseSection} titles={{all:'Overview',details:'Details & files',warranty:'Coverage',history:'Activity'}}/>
+        <div className="eqColumns" data-section={section}>
           <div>
             <section className="panel">
               <h2>Equipment details</h2>

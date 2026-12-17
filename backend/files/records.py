@@ -1,3 +1,4 @@
+from foundation.ledger import record_history
 """Typed record adapters. Each future domain must check its own membership and lifecycle."""
 from django.shortcuts import get_object_or_404
 
@@ -6,7 +7,7 @@ from .models import Event, Link
 
 
 def log(node, actor, action, **context):
-    Event.objects.create(node=node, actor=actor, action=action, revision=node.current, context=context)
+    record_history(Event, node=node, actor=actor, action=action, revision=node.current, context=context)
 
 
 def associate(node, customer, actor, action):

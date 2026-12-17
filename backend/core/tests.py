@@ -45,7 +45,7 @@ class AccessTests(TestCase):
         self.assertTrue(response.cookies["sessionid"]["httponly"])
         clone = Client()
         clone.cookies["sessionid"] = response.cookies["sessionid"].value
-        self.assertEqual(len(clone.get("/api/overview", secure=True).json()["demo"]), 3)
+        self.assertIn("customers", clone.get("/api/overview", secure=True).json())
         self.assertEqual(self.client.post("/api/logout", secure=True).status_code, 403)
         self.client.post("/api/logout", secure=True, HTTP_X_CSRFTOKEN=response.json()["csrf"])
         self.assertEqual(clone.get("/api/overview", secure=True).status_code, 403)

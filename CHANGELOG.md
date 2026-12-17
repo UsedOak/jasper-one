@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0-dev.2 — 2026-12-17
+
+- Stage 4 functionally accepted. Add shared authorization and write policies, permanent file identities, deferred ownership constraints and concurrency checks. Preserve legacy histories.
+- Add chained audit verification, append-only corrections and separate schema-versioned business replay. Protect application secret continuity during installation.
+- Replace example dashboard metrics with current relationships, equipment, warranties, activity and storage. Add keyboard and touch search across six categories, internal links and five workflow shortcuts. Reuse the relationship picker for merges and shared record headers and navigation.
+- Confirm permanent equipment numbering and 30-day individually configurable warning defaults. Preserve the existing lifecycle and all configuration versions.
+- Add synthetic performance, upgrade, recovery and browser checks. Physical Stage 3 and camera acceptance remain open. No Stage 5 or production activation.
+
 ## 0.4.0-dev.1 deployment verification correction — 2026-12-17
 
 The first upgrade correctly registered six equipment types, 24 permissions and one migration. The original comparison incorrectly required unchanged framework sequences. Compare the pre-install dump with a live snapshot, verify the exact additions and require unchanged business rows and sequences. A reinstall permits no metadata additions. Session and throttle rows are transient. No application or migration changes.

@@ -1,3 +1,4 @@
+from foundation.ledger import record_history
 import getpass
 import sys
 
@@ -41,5 +42,5 @@ class Command(BaseCommand):
         except ValidationError as error:
             raise CommandError(str(error.messages)) from None
         user.save()
-        Event.objects.create(actor=user.pk, action="owner.reset" if reset else "owner.setup")
+        record_history(Event, actor=user.pk, action="owner.reset" if reset else "owner.setup")
         self.stdout.write("Owner saved.")

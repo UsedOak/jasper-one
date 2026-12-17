@@ -99,6 +99,8 @@ class EquipmentTests(TestCase):
         today = date(2028, 2, 29)
         self.assertEqual(period(w, today), ("Unknown", None))
         w.expires = date(2028, 3, 1)
+        self.assertEqual(period(w, today), ("Expiring", 1))
+        w.warning = 0
         self.assertEqual(period(w, today), ("Active", 1))
         w.warning = 1
         self.assertEqual(period(w, today), ("Expiring", 1))
@@ -206,8 +208,13 @@ class EquipmentTests(TestCase):
             True,
             id=Asset.objects.create(customer=self.c, name="Second").id,
         )
-        Backup.objects.filter(pk=first.pk).update(encrypted=last.encrypted)
-        self.send("download", 422, True, backup=first.id)
+        with self.assertRaises(DatabaseError),transaction.atomic():
+            Backup.objects.filter(pk=first.pk).update(encrypted=last.encrypted)
+        from .vault import unpack
+        from cryptography.exceptions import InvalidTag
+        first.encrypted = last.encrypted
+        with self.assertRaises(InvalidTag):
+            unpack(first)
         self.key.write_bytes(os.urandom(32))
         self.send("download", 422, True, backup=last.id)
         self.send("upload",422,True,filename="qa.cfg",notes="key change",compatibility="sample",content="YQ==")

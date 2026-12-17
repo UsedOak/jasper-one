@@ -32,3 +32,7 @@ Start with Stage 0 and Stage 1 only. Verify the assigned VM identity and authori
 ## Stage 4 authorization · 2026-12-16
 
 Owner authorized 0.4.0-dev.1 only. Track the implementation and acceptance checklist in modules/EQUIPMENT.md. Keep the Stage 3 physical-device gate open. A later stage requires separate authorization.
+
+## Foundation refinement · 2026-12-17
+
+Stage 4 functionally accepted. Owner authorized 0.4.0-dev.2, the initial command center, live overview, shared workspaces, integrity and recovery. Preserve outstanding Stage 3 physical checks. Full Audit Explorer, notifications, customizable reporting and business automation remain deferred. Stop before Stage 5.

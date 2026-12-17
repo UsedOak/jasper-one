@@ -39,6 +39,12 @@ if [[ $(db -Atc "SELECT 1 FROM pg_database WHERE datname='jasperone'") != 1 ]]; 
 fi
 [[ $(db -Atc "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname='jasperone'") == jaspermigrate ]]
 db -d jasperone -c 'REVOKE ALL ON DATABASE jasperone FROM PUBLIC; GRANT CONNECT ON DATABASE jasperone TO jasperone;'
+# Ledger authentication and existing sessions depend on the original application secret.
+if [[ $(db -d jasperone -Atc "SELECT to_regclass('public.core_event') IS NOT NULL") == t ]] && ! sudo test -s "$etc/secret"; then
+    echo 'Restore the existing application secret before upgrading.' >&2
+    exit 1
+fi
+[[ $(db -d jasperone -Atc "SELECT count(*) FROM pg_available_extensions WHERE name='pg_trgm'") == 1 ]]
 # Never silently replace a lost encryption key on a populated system.
 if ! sudo test -e "$etc/vault.key"; then
     if [[ $(db -d jasperone -Atc "SELECT to_regclass('public.equipment_backup') IS NOT NULL") == t ]]; then
@@ -72,6 +78,7 @@ sudo install -m 750 scripts/manage "$app/manage"
 sudo -u jaspermigrate bash -c 'export JASPER_MODE=development JASPER_HOSTS=localhost JASPER_SECRET="$(openssl rand -hex 40)"; cd /opt/jasper-one; venv/bin/python backend/manage.py migrate --noinput'
 db -d jasperone < scripts/runtime.sql
 sudo install -m 644 scripts/jasper-one.service /etc/systemd/system/
+sudo "$app/manage" verifyledger
 sudo systemctl daemon-reload
 sudo systemctl enable jasper-one
 sudo systemctl restart jasper-one

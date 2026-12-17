@@ -83,3 +83,15 @@ D24. Owner authorized Stage 4 development, verification, push and dedicated deve
 D25. Preserve first-class equipment independently of projects, with assignments, relocations and retirement. Reuse externally issued QR identifiers only. Resolve equipment and customer records explicitly. Isolate vendor configurations from ordinary files. See modules/EQUIPMENT.md.
 
 O03 remains partially open. No approved complete asset status list or final numeric prefix recovered. EQ- with at least six digits is a provisional display convention. Assigned, installation location recorded and retired describe stored facts. No guessed repair or billing lifecycle. No automatic retirement reversal. O08 remains open for warning defaults, coverage notice scheduling, transfer exceptions, independent key recovery and retention. Operator-entered warning days and local calendar dates avoid implicit coverage terms.
+
+## 2026-12-17 · Owner-approved foundation release
+
+D26. Stage 4 is functionally accepted. The owner authorizes 0.4.0-dev.2 before Stage 5. Stage 3 physical-device acceptance remains open. Stage 5 requires new authorization.
+
+D27. Equipment uses permanent EQ-000001 style numbers, at least six digits, never recycled. Preserve the factual lifecycle states. Additional states depend on practical use. Manufacturer and workmanship warnings default to 30 calendar days, overridable per warranty including zero. No inferred warranty duration or notification delivery.
+
+D28. Preserve every configuration revision. No scheduled purge or automatic device interaction. The independent encrypted backup must include vault.key and the application secret.
+
+D29. All modules must use the shared architecture and applicable modules must register with universal search. Use recognizable names and context for selection. Numbers supplement names. Existing QR identifiers remain externally supplied.
+
+These decisions supersede the provisional numbering, warning and retention notes in O03 and O08. Additional lifecycle terms, exceptions to controlled transfer, notification scheduling, any future purge, backup scheduling and key rotation remain separate decisions.

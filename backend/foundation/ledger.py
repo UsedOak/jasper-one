@@ -1,0 +1,274 @@
+"""Transactional journal for domain writers. Never copy arbitrary request metadata."""
+
+import hmac
+from uuid import UUID
+import json
+from django.conf import settings
+from django.db import connection, transaction
+from django.utils import timezone
+from django.utils.crypto import salted_hmac
+from .models import Audit, Business
+
+
+def fields(row):
+    return {
+        f.attname: getattr(row, f.attname)
+        for f in row._meta.fields
+        if f.name != "digest"
+    }
+
+
+def signature(audit, business):
+    envelope = [fields(audit), fields(business) if business else None]
+    data = json.dumps(envelope, sort_keys=True, separators=(",", ":"), default=str)
+    return salted_hmac(
+        "jo.audit.v1", data, secret=settings.SECRET_KEY, algorithm="sha256"
+    ).hexdigest()
+
+
+def verify():
+    previous = "0" * 64
+    count = 0
+    for a in (
+        Audit.objects.select_related("business")
+        .order_by("position")
+        .iterator(chunk_size=500)
+    ):
+        count += 1
+        if (
+            a.position != count
+            or a.previous != previous
+            or not hmac.compare_digest(
+                signature(a, getattr(a, "business", None)), a.digest
+            )
+        ):
+            raise ValueError(f"Integrity failure at position {count}")
+        previous = a.digest
+    return count, previous
+
+
+def replay(after=0, limit=100):
+    return Business.objects.filter(position__gt=after).order_by("position")[
+        : max(1, min(limit, 500))
+    ]
+
+
+def project(row):
+    source = row._meta.label_lower
+    action = row.action
+    actor = getattr(row, "actor_id", None)
+    customer = getattr(row, "customer_id", None)
+    subject = row.pk
+    event = None
+    entity = "session"
+    safe = {}
+    if source == "core.event":
+        actor = row.actor
+        entity = "account"
+    elif source == "customers.activity":
+        subject = row.subject
+        entity = "customer"
+        if action.startswith("Merged "):
+            event = "customer.merged"
+            safe["retired"] = str(subject)
+            subject = customer
+        elif action in ("Customer created", "Customer updated", "Relationship changed"):
+            event = {
+                "Customer created": "customer.created",
+                "Customer updated": "customer.updated",
+                "Relationship changed": "customer.status_changed",
+            }[action]
+        elif action.split()[0] in ("Opportunity", "Contact", "Location", "Shared"):
+            entity = (
+                "contact" if action.startswith("Shared") else action.split()[0].lower()
+            )
+            event = entity + "." + action.split()[-1]
+        elif action.startswith("File "):
+            entity = "document"
+        elif action.startswith("QR "):
+            entity = "qr"
+        elif not action.startswith("Retired into "):
+            entity = "equipment"
+        for key in ("status", "stage", "kind", "archived", "billing"):
+            if isinstance(row.changes.get(key), list):
+                safe[key] = row.changes[key]
+        safe["version"] = row.version
+    elif source == "files.event":
+        entity = "document"
+        subject = row.node_id
+        customer = row.context.get("customer") or row.context.get("target")
+        safe["revision"] = row.revision
+        if not customer and action in ("revision", "revision.restore"):
+            links = list(row.node.link_set.values_list("customer_id", flat=True)[:2])
+            if len(links) == 1:
+                customer = links[0]
+        for key in ("state", "parent", "number", "restored"):
+            if key in row.context:
+                safe[key] = row.context[key]
+        if "before" in row.context:
+            safe["before"] = {
+                k: v
+                for k, v in row.context["before"].items()
+                if k in ("state", "generation", "parent")
+            }
+        if (
+            action
+            not in (
+                "download",
+                "preview",
+                "export",
+                "upload",
+                "restoreVersion",
+                "folder",
+            )
+            and not row.node.folder
+        ):
+            event = "document." + {
+                "revision": "uploaded" if row.revision == 1 else "revised",
+                "revision.restore": "restored_revision",
+                "archive": "archived",
+                "trash": "recycled",
+            }.get(action, action)
+    elif source == "equipment.event":
+        entity = "qr" if row.label_id else "equipment"
+        subject = row.label_id or row.asset_id
+        if row.location_id:
+            safe["location"] = str(row.location_id)
+        if row.label_id and row.asset_id:
+            safe["equipment"] = str(row.asset_id)
+        for key in (
+            "previous_location_id",
+            "document",
+            "revision",
+            "left",
+            "right",
+            "from",
+            "previous",
+            "expires",
+        ):
+            if key in row.changes:
+                safe[key] = row.changes[key]
+        event = {
+            "Customer merged": "equipment.assigned",
+            "Label merged": "qr.reassigned",
+            "Equipment assigned": "equipment.created",
+            "Equipment transferred": "equipment.assigned",
+            "Equipment relocated": "equipment.relocated",
+            "Equipment retired": "equipment.retired",
+            "Equipment edited": "equipment.updated",
+            "Service note": "equipment.serviced",
+            "Document linked": "equipment.document_linked",
+            "Configuration stored": "configuration.revision_uploaded",
+            "QR assigned": "qr.reassigned"
+            if row.label_id and row.label.version > 1
+            else "qr.assigned",
+            "QR retired": "qr.retired",
+            "QR released": "qr.released",
+        }.get(action)
+        if action.endswith("warranty saved"):
+            event = "warranty.updated"
+            safe["coverage"] = action.split()[0]
+    else:
+        raise ValueError("Register a typed projection first")
+    # Reasons remain in the original protected ledger. Bind without duplicating free text.
+    reason = getattr(row, "reason", "")
+    if reason:
+        safe["reason_mac"] = salted_hmac(
+            "jo.reason", reason, algorithm="sha256"
+        ).hexdigest()
+    return source, actor, customer, entity, subject, event, safe
+
+
+def next_link():
+    # Serialize positions through commit, including correction-only events.
+    with connection.cursor() as cur:
+        cur.execute("SELECT pg_advisory_xact_lock(7102, 4)")
+    last = Audit.objects.order_by("-position").first()
+    return (last.position + 1, last.digest) if last else (1, "0" * 64)
+
+
+@transaction.atomic
+def correct(original, replacement, actor, request_id):
+    """Associate two durable events. Never accept arbitrary correction payloads."""
+    from .policy import is_owner
+
+    if not is_owner(actor):
+        raise PermissionError("Owner required")
+    if (
+        original.position >= replacement.position
+        or original.subject != replacement.subject
+        or original.entity != replacement.entity
+    ):
+        raise ValueError("A later event for the same record is required")
+    if not replacement.metadata.get("reason_mac"):
+        raise ValueError("Record a written reason on the replacement first")
+    origin = "correction:" + str(UUID(str(request_id)))
+    position, previous = next_link()
+    metadata = {"original": str(original.pk), "replacement": str(replacement.pk)}
+    existing = Audit.objects.filter(origin=origin).first()
+    if existing:
+        if existing.metadata != metadata or existing.actor_id != actor.pk:
+            raise ValueError("Correction key already used")
+        return existing
+    row = Audit(
+        origin=origin,
+        source="foundation.correction",
+        action="audit.corrected",
+        actor=actor,
+        entity=original.entity,
+        customer_id=original.customer_id,
+        subject=original.subject,
+        previous=previous,
+        position=position,
+        metadata=metadata,
+    )
+    row.digest = signature(row, None)
+    row.save(force_insert=True)
+    return row
+
+
+@transaction.atomic
+def publish(row):
+    source, actor, customer, entity, subject, event, safe = project(row)
+    origin = f"{source}:{getattr(row, 'identity', row.pk)}"
+    position, previous = next_link()
+    existing = Audit.objects.filter(origin=origin).first()
+    if existing:
+        return existing
+    common = dict(
+        position=position,
+        created=timezone.now(),
+        actor_id=actor,
+        source=source,
+        customer_id=customer,
+        entity=entity,
+        subject=subject,
+    )
+    a = Audit(
+        **common, origin=origin, previous=previous, action=row.action, metadata=safe
+    )
+    b = None
+    if event:
+        b = Business(
+            **common,
+            token=origin,
+            audit=a,
+            action=event,
+            metadata={
+                k: v
+                for k, v in safe.items()
+                if k not in ("reason_mac", "left", "right")
+            },
+        )
+    a.digest = signature(a, b)
+    a.save(force_insert=True)
+    if b:
+        b.save(force_insert=True)
+    return a
+
+
+@transaction.atomic
+def record_history(model, **values):
+    row = model.objects.create(**values)
+    publish(row)
+    return row

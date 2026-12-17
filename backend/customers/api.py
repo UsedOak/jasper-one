@@ -1,11 +1,11 @@
+from foundation.ledger import record_history
 from uuid import UUID
 from django.db import connection, transaction
 from django.db.models import Q, OuterRef, Subquery
 from django.shortcuts import get_object_or_404
 from rest_framework.decorators import api_view, permission_classes, parser_classes
-from rest_framework.exceptions import APIException, ValidationError
+from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import JSONParser
-from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
 from .models import (Customer, Person, Location, Opportunity, Contact, Activity, Merge,
@@ -18,15 +18,7 @@ CHILDREN = {"contacts": (Contact, ContactData, "Contact"),
             "opportunities": (Opportunity, DealData, "Opportunity")}
 
 
-class Owner(BasePermission):
-    def has_permission(self, request, view):
-        u = request.user
-        return u.is_active and u.is_staff and u.is_superuser
-
-
-class Conflict(APIException):
-    status_code = 409
-
+from foundation.policy import Owner, Conflict, owned, expect_version
 
 def checked(form):
     form.is_valid(raise_exception=True)
@@ -37,7 +29,7 @@ def audit(customer, actor, subject, action, changes, reason="", initial=False):
     if not initial:
         customer.version += 1
         customer.save(update_fields=["version", "updated"])
-    Activity.objects.create(customer=customer, actor=actor, subject=subject,
+    record_history(Activity, customer=customer, actor=actor, subject=subject,
                             action=action, version=customer.version,
                             changes=changes, reason=reason)
 
@@ -110,7 +102,16 @@ def directory(request):
         if code.isdecimal() and len(code) <= 18:
             match |= Q(serial=int(code))
         retired = Customer.objects.filter(match, retirement__isnull=False).distinct()
-        records = records.filter(match | Q(pk__in={survivor(row).pk for row in retired}))
+        # Walk merge chains in batches, one query per generation instead of per match.
+        pending=set(retired.values_list("pk",flat=True))
+        survivors=set()
+        visited=set()
+        while pending:
+            visited.update(pending)
+            edges=dict(Merge.objects.filter(source_id__in=pending).values_list("source_id","target_id"))
+            survivors.update(pending-edges.keys())
+            pending=set(edges.values())-visited
+        records = records.filter(match | Q(pk__in=survivors))
     records = records.distinct().order_by("name", "serial")
     from files.models import Link
     portraits = Link.objects.filter(customer=OuterRef("pk"), portrait=True)
@@ -254,8 +255,7 @@ def customers(request, customer_id=None, group=None, child_id=None):
     customer = get_object_or_404(Customer.objects.select_for_update(), pk=customer_id)
     if hasattr(customer, "retirement"):
         raise Conflict("This identifier is retired. Reload to open the surviving customer.")
-    if payload.get("version") != customer.version:
-        raise Conflict("This workspace changed. Reload before saving.")
+    expect_version(customer.version, payload.get("version"), "This workspace changed. Reload before saving.")
     if not group:
         before = Profile(customer).data
         form = checked(Profile(customer, data=data, partial=True))
@@ -271,7 +271,7 @@ def customers(request, customer_id=None, group=None, child_id=None):
         model, serializer, label = CHILDREN[group]
         if model is Opportunity and not child_id:
             require_new_business(customer)
-        record = get_object_or_404(model, customer=customer, pk=child_id) if child_id else None
+        record = owned(model, customer, child_id) if child_id else None
         before = serializer(record).data if record else {}
         if model is Contact:
             record = contact_change(customer, record, data, request, reason)

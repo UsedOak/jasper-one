@@ -1,3 +1,4 @@
+from foundation.ledger import record_history
 """Owner-only vault. The database never receives plaintext configuration bytes."""
 
 import base64
@@ -80,7 +81,7 @@ def vault(request):
     action = words(d, "action", 20, True)
 
     def log(event, **changes):
-        Event.objects.create(
+        record_history(Event,
             actor=actor,
             asset=a,
             customer=a.customer,
@@ -115,8 +116,8 @@ def vault(request):
         request.session["vault"] = [str(a.id), now.timestamp()]
         log("Vault unlocked")
         return Response({"seconds": 180})
-    grant = request.session.get("vault")
-    if not grant or grant[0] != str(a.id) or not 0 <= now.timestamp() - grant[1] < 180:
+    from foundation.policy import unlocked
+    if not unlocked(request.session, a.id, now):
         log("Vault access denied")
         return Response({"detail": "Verify your password again."}, status=403)
     if action == "lock":

@@ -36,3 +36,7 @@ Future modules must resolve retired IDs before access, register their associatio
 ## Websites
 
 Use frontend/src/website.ts and backend/core/websites.py for website entry. Trim surrounding whitespace, prepend https:// only for shorthand input and keep the explicit scheme, hostname, path, query and fragment. No implicit www, DNS, HTTP requests or availability claims. Userinfo and unsafe schemes are rejected. Future network access requires separate host, redirect and egress controls.
+
+## Foundation refinement
+
+Merge duplicate uses the common customer picker. Select by recognizable name or associated contact and review the offered conflicts before confirming. References remain valid lookup keys. Archived contacts found in the command center open the archived section. All new customer activity passes through the shared journal in the write transaction.

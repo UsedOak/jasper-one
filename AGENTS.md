@@ -27,3 +27,7 @@ Read this file and relevant documents under `docs/` before any implementation. T
 ## Definition of done
 
 A feature is complete only when its real behavior, persistence, permissions, error/empty/loading states, audit requirements, recovery, mobile UX and applicable integration contracts have been tested. Record actual verification evidence; distinguish implemented, tested, deployed and owner-accepted. Follow `docs/ROADMAP.md` for release gates. v1.0 requires clean installation, not promotion of disposable development data.
+
+## Required shared contracts
+
+Every business module must follow docs/ARCHITECTURE.md. Reuse foundation.policy, the transactional record_history writer, bounded search providers, name-first relationship controls and record workspaces. Require a tested access boundary, stale-write rejection, history preservation, safe event projection, integrity verification and a migration/recovery rehearsal. An exemption from searchable records must be documented for protected data. No vault secrets or configuration metadata in discovery, activity summaries or event payloads.

@@ -25,3 +25,11 @@ Private repository, secrets ignored and checked before commits, scoped credentia
 ## Stage 4 key and data boundary
 
 See modules/EQUIPMENT.md. Preserve /etc/jasper-one/vault.key, systemd credential mapping and the equipment tables alongside the database, object store, TLS material and build. Rehearse isolated decryption and check audit continuity. Never place real configurations, keys or decrypted downloads in source, diagnostics, browser storage or screenshots.
+
+## Foundation recovery
+
+Preserve the PostgreSQL dump including authentication, journals and configuration ciphertext, /etc/jasper-one including secret, vault.key, TLS pair, host additions and environment, /var/lib/jasper-one including all objects, /opt/jasper-one and the systemd unit together. Keep a separate encrypted copy off the VM and its SSD, with the backup passphrase separately recoverable. A successful write or checksum alone is insufficient.
+
+The development helper scripts/recovery-check.sh accepts capture or restore and an absolute private directory under the invoking operator's ~/jo-refine. Invoke with sudo from a trusted checkout. Capture briefly pauses the service, takes the dump and runtime archive, resumes service and creates a password-protected Restic repository inside bundle.tar. Transfer only the encrypted bundle to the independent destination. Retrieve that same copy as returned.tar and compare it before restore. Never extract an untrusted archive as root. Restore checks the Restic data, dump and archive, compares key material and TLS, restores PostgreSQL in pg_virtualenv, checks file integrity and authenticates every configuration revision. For this release it also verifies the restored journal. Zero revisions do not exercise decryption. Use the separate disposable upgrade fixture as supplemental evidence. Never restore over a running instance as a test.
+
+Keep an independent record of the verified chain head and time with each future backup. Repeat after material changes. The one-time development rehearsal does not establish scheduled backups or test bare-metal recovery.
