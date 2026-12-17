@@ -20,7 +20,7 @@ from customers.api import Conflict, Owner
 from customers.models import Customer
 from . import storage
 from .models import Node, Revision
-from .records import associate, customer_by_number, log
+from .records import associate, log
 
 
 def identifier(value):
@@ -222,8 +222,15 @@ def upload(request):
                 if customer:
                     path = customer.number + ("/" + path if path else "")
                 parent = folders(parent, path, request.user)
-                if sibling(parent, name):
-                    raise Conflict("Name already in use. Rename and retry or add a revision in Details.")
+                existing = sibling(parent, name)
+                if existing:
+                    # A logical folder alone never grants access to its contents.
+                    if existing.folder or (customer and not existing.link_set.filter(customer=customer).exists()):
+                        raise Conflict("Name already in use. Choose another name.")
+                    raise Conflict({"detail": "Name already in use.",
+                                    "existing": {"id": str(existing.pk), "name": existing.name,
+                                                 "generation": existing.generation,
+                                                 "current": existing.current}})
                 node = Node.objects.create(name=name, parent=parent, form=d.get("form") == "yes",
                                            category=label(d.get("category", ""), 60))
                 log(node, request.user, "upload", parent=str(node.parent_id))
@@ -273,7 +280,8 @@ def apply(node, action, data, user, customer):
         if action == "link":
             if customer or data.get("confirm") is not True:
                 raise PermissionDenied()
-            customer = customer_by_number(data.get("number"))
+            customer = get_object_or_404(Customer, pk=identifier(data.get("customerId")),
+                                         retirement__isnull=True)
         if not customer:
             raise PermissionDenied()
         if action == "portrait":
@@ -302,7 +310,17 @@ def apply(node, action, data, user, customer):
             if node.node_set.filter(state="active").exists():
                 raise Conflict("Move or archive the folder contents first.")
             if (action == "trash" and node.link_set.exists()) or node.link_set.filter(portrait=True).exists():
-                raise Conflict("Remove customer links or the profile image assignment first.")
+                blockers = node.link_set.select_related("customer")
+                if customer:
+                    blockers = blockers.filter(customer=customer)
+                if action == "archive":
+                    blockers = blockers.filter(portrait=True)
+                raise Conflict({"detail": f"{node.name} is protected. Review these links first.",
+                                "links": [{"id": str(link.customer_id), "name": link.customer.name,
+                                           "number": link.customer.number,
+                                           "role": ("Business logo" if link.customer.kind == "Business"
+                                                    else "Profile photo") if link.portrait else "Customer file"}
+                                          for link in blockers]})
             node.state = action
         elif node.state != "active":
             raise Conflict("Restore this item first.")

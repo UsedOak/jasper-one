@@ -1,4 +1,4 @@
-import {useState,useRef,useEffect,type FormEvent} from 'react'
+import {useMemo,useState,useRef,useEffect,type FormEvent} from 'react'
 import {createPortal} from 'react-dom'
 import {useQuery,useQueryClient} from '@tanstack/react-query'
 import {Link} from 'react-router-dom'
@@ -7,6 +7,9 @@ import {Archive,ChevronRight,CloudUpload,Download,FileText,Folder,FolderOpen,Fol
 import {Button} from '../Button'
 import {collectFromDataTransfer,collectFromFileList,type CollectedUpload} from './collectUploadEntries'
 import {message,useUploads} from './queue'
+import {Select,RelationshipPicker,customerLabel,customerSearch,type CustomerOption} from '../Selection'
+import {Transfers} from './Transfers'
+import type {Job} from './queue'
 import './files.css'
 
 type Item={id:string,name:string,folder:boolean,category:string,parent:string|null,state:string,
@@ -15,19 +18,23 @@ type Item={id:string,name:string,folder:boolean,category:string,parent:string|nu
 type Revision=Pick<Item,'size'|'kind'|'created'|'pages'|'expires'> & {number:number,actor:string,
   digest:string,notes:string,original:string,restored:number|null}
 type Detail=Item & {links:{id:string,name:string,number:string,portrait:boolean}[],shared:boolean,history:Revision[]}
-type Stats={disk:number,available:number,thumbnails:number,objects:number,orphan:number,
+type Stats={capacity:number,free:number,disk:number,available:number,thumbnails:number,objects:number,orphan:number,
   logical:Record<string,number>,categories:Record<string,number>}
 type Props={csrf:string,forms?:boolean,customer?:{id:string,kind:string,number:string}}
 const fmt=(n=0)=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KiB':n<1073741824?(n/1048576).toFixed(1)+' MiB':(n/1073741824).toFixed(2)+' GiB'
 const date=(s:string)=>new Date(s).toLocaleDateString('en-US')
-const labels:Record<string,string>={edit:'Rename & categorize',copy:'Independent copy',folder:'New folder',
+type Blocker={id:string,name:string,number:string,role:string}
+const labels:Record<string,string>={duplicate:'Confirm new revision',edit:'Rename & categorize',copy:'Independent copy',folder:'New folder',
   existing:'Link existing',link:'Link to customer',unlink:'Remove link',archive:'Archive',trash:'Recycle',restore:'Restore',
   restoreVersion:'Restore revision',move:'Move',details:'Details',upload:'New revision',storage:'Storage',
   portrait:'Profile image',favorite:'Toggle favorite',form:'Forms library',package:'Download ZIP'}
 async function request(path:string,csrf?:string,body?:unknown){
   const r=await fetch('/api/files'+path,csrf?{method:'POST',headers:{'X-CSRFToken':csrf,
     'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
-  if(!r.ok)throw Error(message(await r.json().catch(()=>null)))
+  if(!r.ok){
+    const body=await r.json().catch(()=>null)
+    throw Object.assign(Error(message(body)),{links:body?.links})
+  }
   return r
 }
 
@@ -37,12 +44,60 @@ function Storage(){
   if(!s)return <p role="status">{stats.error?.message||'Checking disk…'}</p>
   const list=(obj:Record<string,number>)=><dl>{Object.entries(obj).map(([k,v])=>
     <div key={k}><dt>{k}</dt><dd>{fmt(v)}</dd></div>)}</dl>
-  return <><h3>{s.objects} unique originals</h3>
-    {list({'Allocated file blocks':s.disk,'Included thumbnails':s.thumbnails,'Untracked blocks':s.orphan,'Available on disk':s.available})}
-    <h3>Logical bytes · includes all revisions</h3>
-    {list({'All documents':s.logical.total,'Active':s.logical.active,'Archived':s.logical.archive,
-      'Recycle bin':s.logical.trash,'Of which historical':s.logical.history})}
-    <h3>By category</h3>{list(s.categories)}</>
+  const used=s.capacity-s.free
+  const logical=s.logical.total||0
+  const history=s.logical.history||0
+  return <div className="fmStorage">
+    <section><p className="eyebrow">Filesystem</p><h3>{fmt(s.available)} available</h3>
+      <progress aria-label="Filesystem used" max={s.capacity||1} value={used}/>
+      <p>{fmt(used)} used of {fmt(s.capacity)} · {fmt(s.free-s.available)} reserved</p></section>
+    <section><h3>Jasper One files · {fmt(s.disk-s.orphan)}</h3>
+      <p>Allocated on disk · {s.objects} unique originals</p>
+      {list({'Originals':s.disk-s.thumbnails-s.orphan,'Cached thumbnails':s.thumbnails,
+        'Untracked blocks':s.orphan,'Total allocated in file store':s.disk})}
+      {s.orphan>0&&<p role="alert">Untracked storage needs review.</p>}</section>
+    <section><h3>Logical size · {fmt(logical)}</h3>
+      <p>Each revision counts once per document, regardless of customer links. Copies may share disk space.</p>
+      {list({'Current versions':logical-history,'Historical revisions':history})}
+      <h3>By document state</h3>
+      {list({'Active':s.logical.active,'Archived':s.logical.archive,'Recycle bin':s.logical.trash})}
+      <h3>By category</h3><p>State and category each group the same total, including history.</p>
+      {Object.entries(s.categories).sort((a,b)=>b[1]-a[1]).map(([k,v])=><div key={k}>
+        <div className="fmRow">{k}<b>{fmt(v)}</b></div>
+        <progress max={logical||1} value={v} aria-label={k}/></div>)}
+    </section>
+  </div>
+}
+
+function Folders({folders,parent,navigate}:{folders:Item[],parent:string,navigate:(id:string)=>void}){
+  const [expanded,set]=useState<Set<string>>(new Set())
+  const children=new Map<string,Item[]>()
+  for(const f of folders){
+    const key=f.parent||''
+    if(!children.has(key))children.set(key,[])
+    children.get(key)!.push(f)
+  }
+  useEffect(()=>{
+    const ancestors=new Set<string>()
+    let f=folders.find(n=>n.id===parent)
+    while(f?.parent){ancestors.add(f.parent);f=folders.find(n=>n.id===f?.parent)}
+    set(old=>new Set([...old,...ancestors]))
+  },[parent])
+  function branch(key:string,level=0):React.ReactNode{
+    return children.get(key)?.map(f=>{
+      const open=expanded.has(f.id)
+      return <div key={f.id} className={level<5?'fmBranch':''}>
+        <div className="fmBranchRow">
+          {children.has(f.id)?<Button aria-label={(open?'Collapse ':'Expand ')+f.name} aria-expanded={open}
+            onClick={()=>{const next=new Set(expanded);if(open)next.delete(f.id);else next.add(f.id);set(next)}}>
+            <ChevronRight/></Button>:<span/>}
+          <Button aria-label={'Go to '+f.name} aria-pressed={parent===f.id} onClick={()=>navigate(f.id)}>{open?<FolderOpen/>:<Folder/>}{f.name}</Button>
+        </div>
+        {open&&branch(f.id,level+1)}
+      </div>
+    })
+  }
+  return <div className="fmTree"><p className="eyebrow">Folders</p>{branch('')}</div>
 }
 
 function Visual({item,scope}:{item:Item,scope:string}){
@@ -64,6 +119,11 @@ export function Files({customer,csrf,forms}:Props){
   const [category,filter]=useState('')
   const [sort,order]=useState('Name')
   const [selected,select]=useState<Item[]>([])
+  const [choice,pick]=useState<CustomerOption|null>(null)
+  const lookup=useMemo(()=>customerSearch(csrf),[csrf])
+  const [blocked,block]=useState<Blocker[]>([])
+  const [pending,resolve]=useState<Job>()
+  const [compact,density]=useState(false)
   const [action,show]=useState('')
   const [failure,error]=useState('')
   const [busy,working]=useState(false)
@@ -93,6 +153,7 @@ export function Files({customer,csrf,forms}:Props){
     for(const key of ['files','customer','directory'])void client.invalidateQueries({queryKey:[key]})
   }
   const queue=useUploads(csrf,scope,refresh)
+  useEffect(()=>{pick(null);block([])},[action])
   function reset(){
     error('');show('');select([]);choose(0);turn(1)
   }
@@ -124,7 +185,7 @@ export function Files({customer,csrf,forms}:Props){
   const shown=pool.filter(r=>(flat||(r.parent||'')===parent)&&(!category||r.category===category)&&
     (r.name+' '+r.category+' '+r.kind).toLowerCase().includes(query.toLowerCase().trim()))
     .sort((a,b)=>Number(b.folder)-Number(a.folder)||(sort==='Modified'?b.updated.localeCompare(a.updated):
-      sort==='Size'?b.size-a.size:sort==='Type'?a.kind.localeCompare(b.kind):0)||a.name.localeCompare(b.name,'en',{numeric:true}))
+      sort==='Revision'?b.current-a.current:sort==='Size'?b.size-a.size:sort==='Type'?a.kind.localeCompare(b.kind):0)||a.name.localeCompare(b.name,'en',{numeric:true}))
   const items=Object.fromEntries(selected.map(r=>[r.id,r.generation]))
   async function collect(data:CollectedUpload){
     error('')
@@ -144,11 +205,13 @@ export function Files({customer,csrf,forms}:Props){
     const data=new FormData(e.currentTarget)
     error('');working(true)
     try{
-      if(action==='existing'&&customer){
+      if(action==='duplicate'&&pending){
+        queue.revise(pending,String(data.get('notes')))
+      }else if(action==='existing'&&customer){
         const target=candidates.data?.find(n=>n.id===data.get('target'))
         if(!target)throw Error('Choose a file.')
         await request('/change',csrf,{action:'link',items:{[target.id]:target.generation},
-          number:customer.number,confirm:true})
+          customerId:customer.id,confirm:true})
         refresh()
       }else if(action==='upload'){
         const file=data.get('file') as File
@@ -156,7 +219,7 @@ export function Files({customer,csrf,forms}:Props){
           notes:String(data.get('notes')),expires:String(data.get('expires')),confirm:'yes'})
       }else{
         const response=await request((action==='package'?'/package':'/change')+scope,csrf,
-          {...Object.fromEntries(data),action,items,confirm:true,version:revision?.number||version})
+          {...Object.fromEntries(data),action,items,customerId:choice?.id,confirm:true,version:revision?.number||version})
         if(action==='package'){
           const a=document.createElement('a')
           a.href=URL.createObjectURL(await response.blob())
@@ -165,7 +228,7 @@ export function Files({customer,csrf,forms}:Props){
         refresh()
       }
       reset()
-    }catch(e){error(String(e))}finally{working(false)}
+    }catch(e){block((e as {links?:Blocker[]}).links||[]);error(String(e))}finally{working(false)}
   }
   async function printAll(){
     working(true);error('')
@@ -221,23 +284,16 @@ export function Files({customer,csrf,forms}:Props){
       <div className="fmRow"><label>Notes for this batch<input maxLength={800} value={notes} onChange={e=>note(e.target.value)}/></label>
       <label>Expiration<input type="date" value={expires} onChange={e=>expire(e.target.value)}/></label></div>
     </details>}
-    {queue.jobs.length>0&&<section className="panel fmQueue" aria-label="Uploads">
-      <header><strong>Uploads · {queue.jobs.filter(j=>j.status==='Saved').length} of {queue.jobs.length} saved</strong>
-        <Button onClick={queue.clear}>Dismiss finished</Button></header>
-      {queue.jobs.map(j=><div key={j.nonce} className="fmRow"><span>{j.name} · {j.status}</span>
-        {j.error?<><span role="alert">{j.error}</span><input aria-label="Retry filename" defaultValue={j.name} disabled={!!j.fields.id}/>
-          <Button onClick={e=>queue.retry(j,(e.currentTarget.previousElementSibling as HTMLInputElement).value)}>Retry</Button></>:
-          j.status==='Saved'?<Check/>:<><progress value={j.progress} max="100"/><Button onClick={()=>queue.cancel(j)}>Cancel</Button></>}
-      </div>)}
-    </section>}
+    <Transfers queue={queue} revise={job=>{resolve(job);open([],'duplicate')}}
+      open={async id=>{
+        try{open([await (await request('/'+id+scope)).json()])}
+        catch(e){error(String(e))}
+      }}/>
     {!action&&alert}
     <div className={'fmLayout '+(global?'fmWide':'')}>
       <section className="fmSide">{scopes.map(([key,name,Icon])=><Button key={key} aria-pressed={section===key&&!parent}
         onClick={()=>navigate('',key)}><Icon/>{name}</Button>)}
-        {global&&folders.length>0&&<div className="fmTree"><p className="eyebrow">Folders</p>
-          {folders.filter(f=>!f.parent||trail(parent).some(p=>p.id===f.parent)).map(f=>
-            <Button key={f.id} aria-pressed={parent===f.id} onClick={()=>navigate(f.id)}><Folder/>{trail(f.id).map(p=>p.name).join(' / ')}</Button>)}
-        </div>}
+        {global&&folders.length>0&&<Folders folders={folders} parent={parent} navigate={navigate}/>}
       </section>
       <section className="fmMain" onDragOver={e=>e.preventDefault()} onDrop={async e=>{
         e.preventDefault()
@@ -247,14 +303,15 @@ export function Files({customer,csrf,forms}:Props){
         <div className="fmRow fmTools">
           <label className="fmSearch"><Search/><input placeholder="Search by name or type" aria-label="Search files" value={query}
             onChange={e=>{search(e.target.value);select([])}}/></label>
-          <select aria-label="Category filter" value={category} onChange={e=>{filter(e.target.value);select([])}}>
+          <Select aria-label="Category filter" value={category} onChange={e=>{filter(e.target.value);select([])}}>
             <option value="">All categories</option>{[...new Set(pool.map(r=>r.category).filter(Boolean))].map(c=><option key={c}>{c}</option>)}
-          </select>
-          <select aria-label="Sort files" value={sort} onChange={e=>order(e.target.value)}>
-            {['Name','Modified','Size','Type'].map(s=><option key={s}>{s}</option>)}
-          </select>
+          </Select>
+          <Select aria-label="Sort files" value={sort} onChange={e=>order(e.target.value)}>
+            {['Name','Modified','Size','Type','Revision'].map(s=><option key={s}>{s}</option>)}
+          </Select>
           <Button aria-label="Grid view" aria-pressed={!list} onClick={()=>layout(false)}><LayoutGrid/></Button>
           <Button aria-label="List view" aria-pressed={list} onClick={()=>layout(true)}><List/></Button>
+          {!list&&<Button aria-pressed={compact} onClick={()=>density(!compact)}>Compact</Button>}
           <Button aria-label="Refresh files" onClick={()=>{select([]);refresh()}}><RefreshCw/></Button>
         </div>
         <div className="fmRow fmPath">
@@ -270,16 +327,20 @@ export function Files({customer,csrf,forms}:Props){
         {listing.isError?<p role="alert">{listing.error.message}</p>:listing.isLoading?<p role="status">Loading files…</p>:
           !shown.length?<div className="panel fmEmpty"><FolderOpen/><h3>{query||category?'No matching items':'Nothing here yet'}</h3>
             <p>{section==='active'&&!query&&!category?forms?'Add a PDF or mark one in Files for quick printing.':customer?
-              'Upload here or link a document from Files using '+customer.number+'.':'Drop files here or use Upload.':'Try another collection or filter.'}</p></div>:
-          <div className={list?'fmList':'fmGrid'}>{shown.slice(0,limit).map(r=>{
+              'Upload here or choose Link existing.':'Drop files here or use Upload.':'Try another collection or filter.'}</p></div>:
+          <div className={list?'fmList':compact?'fmGrid fmCompact':'fmGrid'}>
+            {list&&<div className="fmColumns">{['Name','Type','Revision','Size','Modified'].map(s=>
+              <Button key={s} aria-pressed={sort===s} onClick={()=>order(s)}>{s}</Button>)}</div>}
+            {shown.slice(0,limit).map(r=>{
             const picked=selected.some(s=>s.id===r.id)
             return <article key={r.id} className={'fmCard '+(picked?'picked':'')}>
-              <button className="fmOpen" onClick={()=>r.folder&&active?navigate(r.id):open([r])} aria-label={'Open '+r.name}>
+              <button className="fmOpen" title={r.name} onClick={()=>r.folder&&active?navigate(r.id):open([r])} aria-label={'Open '+r.name}>
                 <Visual item={r} scope={scope}/>
                 <span className="fmCaption"><strong>{r.favorite&&<Star aria-label="Favorite" className="fmStar"/>}{r.name}</strong>
-                  <small>{r.folder?'Folder':r.kind+' · v'+r.current+' · '+fmt(r.size)}</small>
+                  <small className="fmSummary">{r.folder?'Folder':r.kind+' · v'+r.current+' · '+fmt(r.size)}</small>
                   {r.category&&<small>{r.category}</small>}</span>
-                {list&&<small>{date(r.updated)}</small>}
+                {list&&<><span className="fmCol">{r.kind}</span><span className="fmCol">{r.folder?'—':'v'+r.current}</span>
+                  <span className="fmCol">{r.folder?'—':fmt(r.size)}</span><time dateTime={r.updated}>{date(r.updated)}</time></>}
               </button>
               <button className="fmPick" aria-label={'Select '+r.name} aria-pressed={picked}
                 onClick={()=>select(picked?selected.filter(s=>s.id!==r.id):[...selected,r])}><span>{picked&&<Check/>}</span></button>
@@ -295,14 +356,21 @@ export function Files({customer,csrf,forms}:Props){
         <header><h2>{labels[action]}</h2><Button disabled={busy} type="button" aria-label="Close" onClick={reset}><X/></Button></header>
         <div className="editorBody">
           {alert}
+          {blocked.map(b=><Link className="fmLink" to={'/customers/'+b.id+'?tab=files'} key={b.id} onClick={reset}>
+            {b.name} · {b.number} · {b.role} · Review link <ChevronRight/></Link>)}
+          {action==='duplicate'&&pending?.existing&&<>
+            <h3>{pending.existing.name} · v{pending.existing.current}</h3>
+            <p>Append {pending.path&&pending.path+'/'}{pending.file.name} as a new revision? All links will see the update. Earlier revisions remain available.</p>
+            <label>Revision notes<textarea name="notes" maxLength={800} defaultValue={pending.fields.notes}/></label>
+          </>}
           {action==='storage'?<Storage/>:action==='details'?
             details.isError?<p role="alert">{details.error.message}</p>:!detail?<p>Loading…</p>:<>
               <h3>{detail.name}</h3>
               <p>{detail.category||'Uncategorized'} · Created {date(detail.created)} · {detail.state}</p>
               {revision&&<>
-                <label>Revision<select value={revision.number} onChange={e=>{choose(Number(e.target.value));turn(1);error('')}}>
+                <label>Revision<Select value={revision.number} onChange={e=>{choose(Number(e.target.value));turn(1);error('')}}>
                   {detail.history.map(r=><option key={r.number} value={r.number}>v{r.number}{r.number===detail.current?' · Current':''} · {date(r.created)} · {r.actor}</option>)}
-                </select></label>
+                </Select></label>
                 {!!revision.pages&&<><img className="fmPreview" src={url('preview',page)} alt={'Preview page '+page}
                    onError={()=>error('Preview unavailable. Check access and file integrity.')}/>
                   {revision.pages>1&&<div className="fmRow"><Button type="button" disabled={page<=1} onClick={()=>turn(page-1)}>Previous</Button>
@@ -335,16 +403,17 @@ export function Files({customer,csrf,forms}:Props){
               <label>Name<input name="name" required maxLength={160} defaultValue={(action==='copy'?'Copy of ':'')+(first?.name||'')}/></label>}
             {action==='edit'&&<label>Category<input name="category" maxLength={60} defaultValue={first.category}/></label>}
             {action==='copy'&&<p>Creates a separate document from the current revision without customer links or history.</p>}
-            {['copy','move','folder'].includes(action)&&<label>Destination<select name="parent" defaultValue={parent}>
+            {['copy','move','folder'].includes(action)&&<label>Destination<Select name="parent" defaultValue={parent}>
               <option value="">All files</option>{folders.filter(f=>!items[f.id]).map(f=>
-                <option key={f.id} value={f.id}>{trail(f.id).map(n=>n.name).join(' / ')}</option>)}</select></label>}
+                <option key={f.id} value={f.id}>{trail(f.id).map(n=>n.name).join(' / ')}</option>)}</Select></label>}
             {action==='existing'&&<><p>Link the selected document and all its revisions to {customer?.number}. Other associations remain in place.</p>
               {candidates.error?<p role="alert">{candidates.error.message}</p>:<label>Document from Files
-                <select name="target" required defaultValue=""><option value="">{candidates.isLoading?'Loading…':'Choose a document'}</option>
+                <Select name="target" required defaultValue=""><option value="">{candidates.isLoading?'Loading…':'Choose a document'}</option>
                   {candidates.data?.filter(n=>!n.folder&&n.state==='active'&&!byId.has(n.id)).map(n=>
                     <option key={n.id} value={n.id}>{n.name} · v{n.current} · {n.id.slice(0,8)}</option>)}
-                </select></label>}</>}
-            {action==='link'&&<><label>Customer number<input required name="number" placeholder="CUS-000042"/></label>
+                </Select></label>}</>}
+            {action==='link'&&<><RelationshipPicker<CustomerOption> label="Find customer" hint="Name, contact or reference"
+              search={lookup} render={customerLabel} selected={choice} onSelect={pick}/>
               <p>All revisions will be accessible from this record. Existing links stay in place.</p></>}
             {action==='unlink'&&<p>Remove from {customer?.number} only. The document and revisions remain in Files.</p>}
             {action==='portrait'&&<p>{detail?.links[0].portrait?'Remove this profile image?':'Use as the '+(customer?.kind==='Business'?'business logo':'profile photograph')+'?'}</p>}
@@ -361,7 +430,7 @@ export function Files({customer,csrf,forms}:Props){
           </>}
         </div>
         {!['details','storage'].includes(action)&&<footer><Button type="button" disabled={busy} onClick={reset}>Cancel</Button>
-          <Button variant="primary" disabled={busy}>{busy?'Working…':action==='upload'?'Queue revision':'Confirm'}</Button></footer>}
+          <Button variant="primary" disabled={busy||(action==='link'&&!choice)}>{busy?'Working…':action==='upload'?'Queue revision':'Confirm'}</Button></footer>}
       </form>
     </dialog>}
     {!!printing.length&&createPortal(<div className="fmPrint">{printing.map(src=><img key={src} src={src} alt=""/>)}</div>,document.body)}

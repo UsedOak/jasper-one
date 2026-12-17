@@ -1,22 +1,12 @@
 """Typed record adapters. Each future domain must check its own membership and lifecycle."""
-import re
 from django.shortcuts import get_object_or_404
-from rest_framework.exceptions import ValidationError
 
 from customers.api import audit, Conflict
-from customers.models import Customer
 from .models import Event, Link
 
 
 def log(node, actor, action, **context):
     Event.objects.create(node=node, actor=actor, action=action, revision=node.current, context=context)
-
-
-def customer_by_number(number):
-    match = re.fullmatch(r"CUS-([0-9]{6,18})", str(number).strip().upper())
-    if not match:
-        raise ValidationError("Enter a customer number such as CUS-000042.")
-    return get_object_or_404(Customer, serial=int(match[1]), retirement__isnull=True)
 
 
 def associate(node, customer, actor, action):

@@ -71,3 +71,7 @@ O02 development preflight passed. Owner confirmed a full independent VM backup. 
 ## 2026-12-16 · Stage 3 development access
 
 D22. Owner authorized one.jasperitfl.com as an exact additional HTTPS hostname for development only. Preserve LAN access and persist other exact hostnames in a validated operator configuration file across upgrades and reinstallations. System Administration may later manage this list through a controlled service boundary. No wildcard hosts, cross-origin CSRF exceptions, external network changes or production activation. Stage 3 acceptance remains pending.
+
+## 2026-12-16 · Stage 3 owner review
+
+D23. Routine relationships use recognizable names, descriptions and imagery, with reference numbers as supplementary information. Search by name or reference, disambiguate results and require an explicit selection and confirmation. Never infer the first match or create an account from a query. Commit the permanent UUID. Reuse the pattern as future business modules become authorized. Existing archived, restricted and merged identity policies still apply.

@@ -203,7 +203,7 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
       <div className="sideStack">
         <section className="panel"><h2>Follow-ups</h2>
           {next.length?next.map(item=><button key={item.id} className="follow" onClick={()=>edit({group:'opportunities',row:item})}>
-            <CalendarDays/><span>{item.name}<small>{dateOnly(item.follow_up!)} · {item.next_step||item.stage}</small></span></button>):<p>No follow-ups scheduled.</p>}
+            <CalendarDays/><span>{item.name}<small><time>{dateOnly(item.follow_up!)}</time> · {item.next_step||item.stage}</small></span></button>):<p>No follow-ups scheduled.</p>}
         </section>
         <section className="panel"><h2>Recent activity</h2><Timeline c={c} limit={3}/>
           <Button onClick={()=>changeTab('activity')}>All activity <ArrowRight/></Button></section>
@@ -231,7 +231,7 @@ function Related({group,rows,edit,restricted}:{restricted:boolean,group:Group,ro
       {row.person&&<><p>{row.role}</p><Reach item={row.person}/></>}
       {row.address&&<p>{[row.address,row.city,row.region,row.postal,row.country].filter(Boolean).join(', ')}</p>}
       {row.value&&<p>Estimate · {currency.format(Number(row.value))}</p>}
-      {row.next_step&&<p>{row.next_step}</p>}{row.follow_up&&<small><CalendarDays/>{dateOnly(row.follow_up)}</small>}
+      {row.next_step&&<p>{row.next_step}</p>}{row.follow_up&&<small><CalendarDays/><time>{dateOnly(row.follow_up)}</time></small>}
       {row.notes&&<p>{row.notes}</p>}
       <footer>{!archived&&<Button onClick={()=>edit({group,row})}><Pencil/>Edit</Button>}
         <Button onClick={()=>edit({group,row,archive:true})}>{archived?<RotateCcw/>:<Archive/>}{archived?'Restore':'Archive'}</Button></footer>

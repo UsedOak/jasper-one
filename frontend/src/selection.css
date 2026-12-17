@@ -1,0 +1,17 @@
+.joSelect:focus-visible,.joPicker input:focus-visible,.joResult:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@supports (appearance:base-select){
+ .joSelect,.joSelect::picker(select){appearance:base-select}
+ .joSelect::picker(select){background:var(--surface);color:var(--ink);font:inherit;border:1px solid var(--edge);border-radius:14px;padding:5px;box-shadow:0 12px 32px #08153033;max-height:min(45dvh,360px);max-width:calc(100vw - 24px);overflow:auto;overscroll-behavior:contain}
+ .joSelect option{border-radius:10px;min-height:44px;padding:10px;white-space:normal;overflow-wrap:anywhere}
+ .joSelect option:checked,.joSelect option:hover{background:var(--soft);color:var(--accent)}
+ .joSelect option:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+}
+.joResults{max-height:40dvh;overflow:auto;padding:6px;scroll-padding:6px}
+.joResult{display:flex;align-items:center;gap:12px;text-align:left;padding:12px;border-radius:14px;width:100%;margin-bottom:5px;background:var(--bg);flex-wrap:wrap}
+.joResult>span:nth-last-child(2){flex:1 1 150px;min-width:0}
+.joResult small{margin:3px 0 0;display:block;color:var(--muted);font-size:13px}
+.joChoice .joResult,.joResult:hover{background:var(--soft)}
+.joStatus{color:var(--accent);font-weight:660;font-size:13px}
+.joStatus[data-status="Do Not Engage"]{color:#a71932;background:#ffe3e8;padding:6px 10px;border-radius:10px}
+.joStatus[data-status="Archived"]{color:var(--muted)}
+@media(max-width:520px){.joResult .joStatus{width:100%}.joResult{gap:6px}.joResult .avatar{width:38px;height:38px}}

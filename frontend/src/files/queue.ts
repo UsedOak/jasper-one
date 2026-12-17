@@ -5,11 +5,13 @@ export function message(body:any){
   return body?.detail||body?.[0]||'Access denied or session expired. Refresh and try again.'
 }
 
-type Job={file:File,path:string,name:string,nonce:string,fields:Record<string,string>,
+export type Existing={id:string,name:string,generation:string,current:string}
+export type Job={existing?:Existing,file:File,path:string,name:string,nonce:string,fields:Record<string,string>,
   progress:number,status:string,error?:string,abort?:()=>void}
 
 export function useUploads(csrf:string,scope:string,refresh:()=>void){
   const [jobs,set]=useState<Job[]>([])
+  const [expanded,expand]=useState(true)
   const pending=useRef<Job[]>([])
   const running=useRef(0)
   const live=useRef(true)
@@ -50,14 +52,19 @@ export function useUploads(csrf:string,scope:string,refresh:()=>void){
           j.status=j.progress===100?'Verifying':'Uploading'
           draw()
         }
-        xhr.onload=()=>xhr.status>=200&&xhr.status<300&&xhr.response?.id?resolve():reject(Error(message(xhr.response)))
+        xhr.onload=()=>{
+          if(xhr.status>=200&&xhr.status<300&&xhr.response?.id)return resolve()
+          if(xhr.status===409&&!j.fields.id)j.existing=xhr.response?.existing
+          reject(Error(message(xhr.response)))
+        }
         xhr.onabort=xhr.onerror=xhr.ontimeout=()=>reject(Error('Connection lost. Retry to check the result.'))
         xhr.send(data)
       })
-      j.status='Saved'
+      j.status='Saved';j.progress=100
+      if(pending.current.every(x=>x.status==='Saved'))expand(false)
       refresh()
     }catch(e){
-      j.status='Stopped'
+      j.status=cancelled?'Canceled':'Failed';expand(true)
       j.error=cancelled?'Canceled. Refresh to check for a completed save.':String(e)
     }finally{
       delete j.abort
@@ -74,16 +81,28 @@ export function useUploads(csrf:string,scope:string,refresh:()=>void){
     draw()
   }
   function add(entries:CollectedUpload,fields:Record<string,string>){
+    expand(true)
     for(const {file,relativePath} of entries.files){
       pending.current.push({file,path:relativePath.slice(0,Math.max(0,relativePath.lastIndexOf('/'))),
         name:file.name,fields,nonce:crypto.randomUUID(),progress:0,status:'Waiting'})
     }
     pump()
   }
-  return {jobs,add,clear(){pending.current=pending.current.filter(j=>j.abort||j.status==='Waiting');draw()},
-    cancel(j:Job){if(j.abort)j.abort();else{j.status='Stopped';j.error='Canceled';draw()}},
+  return {jobs,add,expanded,expand,
+    clear(){pending.current=pending.current.filter(j=>j.status!=='Saved');draw()},
+    skip(j:Job){pending.current=pending.current.filter(x=>x!==j);draw()},
+    revise(j:Job,notes:string){
+      if(!j.existing||j.abort)return
+      j.fields={...j.fields,id:j.existing.id,generation:j.existing.generation,notes,confirm:'yes'}
+      j.existing=undefined
+      j.nonce=crypto.randomUUID()
+      j.status='Waiting';j.error=undefined;j.progress=0;pump()
+    },
+    cancel(j:Job){if(j.abort)j.abort();else{j.status='Canceled';expand(true);j.error='Canceled';draw()}},
     retry(j:Job,name:string){
-      if(j.name!==name){j.name=name;j.nonce=crypto.randomUUID()}
+      if(j.abort||!j.error)return
+      j.existing=undefined
+      if(!j.fields.id&&j.name!==name){j.name=name;j.nonce=crypto.randomUUID()}
       j.status='Waiting';j.error=undefined;j.progress=0;pump()
     }}
 }

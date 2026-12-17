@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0-dev.3 — 2026-12-16
+
+- JO-07–09. Searchable explicit UUID-based customer selection, themed native selection controls and responsive file dates.
+- JO-10–12. Scoped duplicate resolution, revision confirmation and notes, compact transfer status and separate logical and physical storage breakdowns.
+- JO-13–14. Sortable list columns, compact grid, expandable folder tree and protected-file relationship review.
+- Added isolated PostgreSQL and Playwright regressions. Verification evidence belongs to the commit's Application core run. No schema or dependency changes. Installer compatibility checks do not establish VM deployment, physical-device acceptance or recovery readiness.
+
 ## 0.3.0-dev.2 — 2026-12-16
 
 - Authorize the exact development hostname one.jasperitfl.com alongside LAN hosts. Validate Host before static responses and reject wildcard or malformed configuration. Seed a persistent, root-managed extra-hosts file only when absent. See docs/DEVELOPMENT.md for edits, recovery and the future administration boundary.

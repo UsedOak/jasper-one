@@ -133,7 +133,7 @@ def directory(request):
     return Response({"count": records.count(), "page": page,
                      "items": [{"id": c.id, "name": c.name, "number": c.number,
                                 "kind": c.kind, "status": c.status, "email": c.email,
-                                "phone": c.phone, "industry": c.industry,
+                                "phone": c.phone, "industry": c.industry, "legal_name": c.legal_name,
                                 "photo": f"/api/files/{c.photo}/{c.edition}/thumb?customer={c.id}" if c.photo else None}
                                for c in records[offset:offset+24]],
                      "statuses": RELATIONSHIPS, "stages": STAGES, "kinds": KINDS})

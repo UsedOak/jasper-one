@@ -1,4 +1,5 @@
 .menuToggle{display:none}
+.crm time{white-space:nowrap;font-variant-numeric:tabular-nums}
 .crm{overflow-wrap:anywhere;padding-bottom:env(safe-area-inset-bottom)}
 .crm .heading,.crm .filters,.crm .pager,.crm .profile,.crm .tabs,.crm footer,.crm .back,.crm .metrics button,.crm .reach a,.crm .follow{display:flex;align-items:center;gap:12px}
 .crm .heading{justify-content:space-between;margin-bottom:22px;flex-wrap:wrap}

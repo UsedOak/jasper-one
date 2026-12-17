@@ -32,4 +32,10 @@ jobs:
       - run: |
           source .venv/bin/activate
           pg_virtualenv -v 18 bash scripts/test.sh
-          pg_virtualenv -v 18 bash scripts/browser.sh
+          CAPTURE=1 pg_virtualenv -v 18 bash scripts/browser.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage-3-synthetic-qa
+          path: frontend/test-results/qa-*.png
+          if-no-files-found: error
+          retention-days: 7

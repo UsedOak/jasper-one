@@ -109,8 +109,8 @@ class Files(TestCase):
         path = f"/{doc.id}"
         for suffix in ["", "/1/preview", "/1/thumb", "/1/download"]:
             self.assertEqual(self.get(path + suffix + b).status_code, 404)
-        self.assertEqual(self.action(doc, "link", a, number=self.b.number).status_code, 403)
-        self.assertEqual(self.action(doc, "link", number=self.b.number).status_code, 200)
+        self.assertEqual(self.action(doc, "link", a, customerId=self.b.pk).status_code, 403)
+        self.assertEqual(self.action(doc, "link", customerId=self.b.pk).status_code, 200)
         self.assertEqual(self.action(doc, "archive", b).status_code, 409)
         self.assertEqual(len(self.get(path + b).json()["links"]), 1)
         for scope in [a, b]:
@@ -179,7 +179,7 @@ class Files(TestCase):
     def test_package_limits_scope(self):
         doc = self.create(path="Assets", notes="Internal note")
         other = self.create("second.txt", data=b"Other")
-        self.action(doc, "link", number=self.a.number)
+        self.action(doc, "link", customerId=self.a.pk)
         def package(node, scope=""):
             return self.client.post(BASE + "/package" + scope, {"items": {str(node.pk): node.generation}},
                                     content_type="application/json", secure=True)
@@ -209,8 +209,8 @@ class Files(TestCase):
 
     def test_merge_preserves_links_and_portrait(self):
         doc = self.create("badge.png", picture())
-        self.action(doc, "link", number=self.a.number)
-        self.action(doc, "link", number=self.b.number)
+        self.action(doc, "link", customerId=self.a.pk)
+        self.action(doc, "link", customerId=self.b.pk)
         self.action(doc, "portrait", "?customer=" + str(self.b.pk))
         self.a.refresh_from_db()
         url = f"/api/customers/{self.a.pk}/merge"
@@ -225,11 +225,15 @@ class Files(TestCase):
         self.assertEqual(Link.objects.get().customer, self.a)
         self.assertTrue(Link.objects.get().portrait)
         self.assertTrue(Event.objects.filter(node=doc, action="customer.merge").exists())
+        candidates = self.client.post("/api/customers/search", {"q": self.b.number},
+                                      content_type="application/json", secure=True)
+        self.assertEqual([r["id"] for r in candidates.json()["items"]], [str(self.a.pk)])
+        self.assertEqual(self.action(doc, "link", customerId=self.b.pk).status_code, 404)
 
     def test_bulk_change_rolls_back_when_any_link_protected(self):
         doc = self.create()
         other = self.create("second.txt")
-        self.action(other, "link", number=self.a.number)
+        self.action(other, "link", customerId=self.a.pk)
         other.refresh_from_db()
         r = self.client.post(BASE + "/change", {"action": "trash", "confirm": True,
             "items": {str(x.pk): x.generation for x in [doc, other]}},
@@ -237,3 +241,72 @@ class Files(TestCase):
         self.assertEqual(r.status_code, 409)
         self.assertFalse(Node.objects.filter(state="trash").exists())
         self.assertFalse(Event.objects.filter(action="trash").exists())
+
+    def test_explicit_customer_choice_by_identity(self):
+        from customers.models import Person, Contact
+        self.a.name = self.b.name = "Juniper Studio"
+        self.a.legal_name = "North Coast Holdings"
+        self.a.status = "Do Not Engage"
+        self.b.status = "Archived"
+        self.a.save()
+        self.b.save()
+        Contact.objects.create(customer=self.a, person=Person.objects.create(name="Fern Coast"))
+
+        def search(q):
+            result = self.client.post("/api/customers/search", {"q": q},
+                                      content_type="application/json", secure=True)
+            return {row["id"]: row["status"] for row in result.json()["items"]}
+
+        self.assertEqual(search("Juniper"), {str(self.a.pk): "Do Not Engage", str(self.b.pk): "Archived"})
+        self.assertNotIn(str(self.b.pk), search(""))
+        for q in (self.a.number, "north coast", "Fern Coast"):
+            self.assertEqual(search(q), {str(self.a.pk): "Do Not Engage"})
+        doc = self.create()
+        self.assertEqual(self.action(doc, "link", number=self.a.number).status_code, 400)
+        self.assertEqual(self.action(doc, "link", customerId=self.b.pk, confirm=False).status_code, 403)
+        self.assertFalse(Link.objects.exists())
+        self.assertEqual(self.action(doc, "link", customerId=self.b.pk).status_code, 200)
+        self.assertEqual(Link.objects.get().customer_id, self.b.pk)
+        self.assertTrue(Event.objects.filter(action="link", node=doc, actor=self.user).exists())
+        self.client.logout()
+        self.assertEqual(self.action(doc, "link", customerId=self.a.pk).status_code, 403)
+
+    def test_conflict_retry_scope_and_concurrency(self):
+        doc = self.create(path=self.a.number + "/Site")
+        scope = "?customer=" + str(self.a.pk)
+        hidden = self.upload(path="Site", scope=scope)
+        self.assertEqual(hidden.status_code, 409)
+        self.assertNotIn("existing", hidden.json())
+        self.action(doc, "link", customerId=self.a.pk)
+        conflict = self.upload(path="Site", scope=scope)
+        self.assertEqual(conflict.status_code, 409)
+        existing = conflict.json()["existing"]
+        self.assertEqual(existing["id"], str(doc.pk))
+        kwargs = dict(id=existing["id"], generation=existing["generation"], scope=scope,
+                      nonce=str(uuid.uuid4()), notes="Reviewed", data=b"Revision two", confirm="yes")
+        self.assertEqual(self.upload(**kwargs).status_code, 201)
+        self.assertEqual(self.upload(**kwargs).status_code, 200)
+        kwargs["nonce"] = str(uuid.uuid4())
+        self.assertEqual(self.upload(**kwargs).status_code, 409)
+        self.assertEqual(doc.revision_set.count(), 2)
+        self.assertEqual(doc.revision_set.get(number=1).blob_id, sha(b"Sample"))
+        self.assertEqual(doc.revision_set.get(number=2).notes, "Reviewed")
+
+    def test_blocker_identity_and_distinct_physical_usage(self):
+        doc = self.create("portrait.png", picture())
+        self.action(doc, "link", customerId=self.a.pk)
+        self.action(doc, "portrait", "?customer="+str(self.a.pk))
+        self.action(doc, "link", customerId=self.b.pk)
+        result = self.action(doc, "trash")
+        self.assertEqual(result.status_code, 409)
+        self.assertEqual({row["number"]: row["role"] for row in result.json()["links"]},
+                         {self.a.number: "Business logo", self.b.number: "Customer file"})
+        self.assertEqual(Link.objects.count(), 2)
+        before = self.get("/storage").json()
+        (self.root / "untracked.thumb").write_bytes(b"orphan")
+        after = self.get("/storage").json()
+        self.assertGreaterEqual(after["capacity"], after["free"])
+        self.assertGreaterEqual(after["free"], after["available"])
+        self.assertEqual(after["disk"] - after["orphan"], before["disk"])
+        self.assertEqual(before["thumbnails"], after["thumbnails"])
+        self.assertEqual(after["logical"]["total"], len(picture()))

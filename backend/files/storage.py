@@ -149,7 +149,8 @@ def usage(clean=False, verify=False):
             info = os.stat(key, dir_fd=fd, follow_symlinks=False)
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
                 raise OSError()
-            if key not in expected:
+            untracked = key not in expected
+            if untracked:
                 if clean and re.fullmatch(r"\.part-[a-f0-9]{32}|[a-f0-9]{64}(\.thumb)?", key):
                     os.unlink(key, dir_fd=fd)
                     continue
@@ -158,10 +159,12 @@ def usage(clean=False, verify=False):
                 read_at(fd, key, expected[key])
             expected.pop(key, None)
             result["disk"] += info.st_blocks * 512
-            if key.endswith(".thumb"):
+            if key.endswith(".thumb") and not untracked:
                 result["thumbnails"] += info.st_blocks * 512
         if expected:
             raise OSError()
         fs = os.fstatvfs(fd)
+        result["capacity"] = fs.f_blocks * fs.f_frsize
+        result["free"] = fs.f_bfree * fs.f_frsize
         result["available"] = fs.f_bavail * fs.f_frsize
     return result

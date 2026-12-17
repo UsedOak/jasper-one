@@ -6,6 +6,8 @@ export JASPER_SECRET="$(openssl rand -hex 40)" JASPER_HOSTS=localhost JASPER_MOD
 export TEST_PASSWORD="$(openssl rand -hex 32)"
 createdb jasperone
 python backend/manage.py migrate --noinput >/dev/null
+python backend/manage.py migrate --noinput --check
+python backend/manage.py migrate --noinput >/dev/null
 python backend/manage.py shell -c 'import os; from django.contrib.auth.models import User; User.objects.create_superuser("operator",password=os.environ["TEST_PASSWORD"])'
 psql -X -v ON_ERROR_STOP=1 -d jasperone -c "CREATE ROLE jasperone" -f scripts/runtime.sql
 export PGOPTIONS="-c role=jasperone"

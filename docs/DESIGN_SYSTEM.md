@@ -20,3 +20,9 @@ Installable responsive PWA with desktop/iPhone/iPad functional parity, touch tar
 ## Acceptance
 
 Demonstrate real workflows on desktop and mobile sizes, both themes; check keyboard/touch navigation, visual consistency, responsive behavior and loading/error/empty states. Use synthetic fixtures only. Screenshots must not contain customer data. Verify every displayed status against backend state. No placeholder charts or fake functionality described as done.
+
+## Choosing related records
+
+Use RelationshipPicker with a typed, permission-checked search adapter and recognizable result cards. Include an image or fallback, name, relationship state, secondary identifier and distinguishing information. Require explicit choice before confirmation. Keep search terms out of URLs, discard stale responses, expose loading, no-result and error states, and support keyboard and touch. Store the selected UUID. Operators must never need to memorize identifiers for everyday links.
+
+Use Select for short option lists. Retain native form, keyboard, focus, viewport and assistive technology behavior. Style the browser picker with base-select where supported and fall back to the system picker elsewhere. Keep dates unbroken in metadata columns and stack secondary information at narrow container widths.
