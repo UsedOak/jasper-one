@@ -18,6 +18,8 @@ from .models import Attempt, Event
 from customers.api import customers, people, search
 from customers.merges import merge
 from files import api as files
+from equipment.api import equipment
+from equipment.vault import vault
 
 
 @require_GET
@@ -112,6 +114,9 @@ def overview(request):
 
 
 urlpatterns = [
+    path("equipment", index),
+    path("equipment/<uuid:key>", lambda request, key: index(request)),
+    path("api/equipment", equipment), path("api/equipment/vault", vault),
     path("files", index), path("forms", index),
     path("api/files", files.browse), path("api/files/<uuid:key>", files.browse),
     path("api/files/<uuid:key>/<int:number>/<str:mode>", files.content),

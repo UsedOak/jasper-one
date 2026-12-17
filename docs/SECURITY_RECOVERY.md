@@ -21,3 +21,7 @@ Restore into correct compatible version; pause integrations/jobs/notifications a
 ## Release security
 
 Private repository, secrets ignored and checked before commits, scoped credentials, synthetic test data, no production credentials available to Codex. Use dependency/security checks and address serious findings before release. Do not expose development publicly without native authentication and owner-approved routing. At v1.0 clean reinstall and owner takes exclusive control; revoke Codex VM SSH/access, temporary tokens/keys and any unneeded access. Owner manages manually initiated production releases; restoration and production activation are distinct operations.
+
+## Stage 4 key and data boundary
+
+See modules/EQUIPMENT.md. Preserve /etc/jasper-one/vault.key, systemd credential mapping and the equipment tables alongside the database, object store, TLS material and build. Rehearse isolated decryption and check audit continuity. Never place real configurations, keys or decrypted downloads in source, diagnostics, browser storage or screenshots.

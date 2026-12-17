@@ -75,3 +75,11 @@ D22. Owner authorized one.jasperitfl.com as an exact additional HTTPS hostname f
 ## 2026-12-16 · Stage 3 owner review
 
 D23. Routine relationships use recognizable names, descriptions and imagery, with reference numbers as supplementary information. Search by name or reference, disambiguate results and require an explicit selection and confirmation. Never infer the first match or create an account from a query. Commit the permanent UUID. Reuse the pattern as future business modules become authorized. Existing archived, restricted and merged identity policies still apply.
+
+## 2026-12-16 · Stage 4 authorization
+
+D24. Owner authorized Stage 4 development, verification, push and dedicated development VM deployment on top of b8b5d731d74bd52e8bad074299be6c0504ceb578. Independent backup confirmed for that baseline. This supersedes the Stage 4 hold only. Stage 3 physical-device acceptance remains outstanding. No Stage 5 or production activation.
+
+D25. Preserve first-class equipment independently of projects, with assignments, relocations and retirement. Reuse externally issued QR identifiers only. Resolve equipment and customer records explicitly. Isolate vendor configurations from ordinary files. See modules/EQUIPMENT.md.
+
+O03 remains partially open. No approved complete asset status list or final numeric prefix recovered. EQ- with at least six digits is a provisional display convention. Assigned, installation location recorded and retired describe stored facts. No guessed repair or billing lifecycle. No automatic retirement reversal. O08 remains open for warning defaults, coverage notice scheduling, transfer exceptions, independent key recovery and retention. Operator-entered warning days and local calendar dates avoid implicit coverage terms.

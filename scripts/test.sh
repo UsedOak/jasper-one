@@ -6,5 +6,5 @@ export JASPER_SECRET="$(openssl rand -hex 40)" JASPER_HOSTS=localhost JASPER_MOD
 createdb jasperone
 python backend/manage.py check
 python backend/manage.py makemigrations --check --dry-run
-python backend/manage.py test core customers files --noinput
+python backend/manage.py test core customers files equipment --noinput
 bash -n install.sh

@@ -28,3 +28,7 @@ Read AGENTS and relevant docs; state scope and plan; implement; run tests and in
 ## First Codex task
 
 Start with Stage 0 and Stage 1 only. Verify the assigned VM identity and authorization without inspecting unrelated services; confirm baseline backup before modifications. Document actual dependency compatibility, establish idempotent native installer and minimal application skeleton, then demonstrate working authentication, real persistence, polished responsive shell/themes, clearly labeled synthetic dashboard, version/health. Do not configure production integrations or contact Twenty. Stop at owner review for material decisions and report blockers rather than silently changing stack. No production deployment authorization is granted by this document.
+
+## Stage 4 authorization · 2026-12-16
+
+Owner authorized 0.4.0-dev.1 only. Track the implementation and acceptance checklist in modules/EQUIPMENT.md. Keep the Stage 3 physical-device gate open. A later stage requires separate authorization.

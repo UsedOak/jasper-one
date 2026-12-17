@@ -39,6 +39,15 @@ if [[ $(db -Atc "SELECT 1 FROM pg_database WHERE datname='jasperone'") != 1 ]]; 
 fi
 [[ $(db -Atc "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname='jasperone'") == jaspermigrate ]]
 db -d jasperone -c 'REVOKE ALL ON DATABASE jasperone FROM PUBLIC; GRANT CONNECT ON DATABASE jasperone TO jasperone;'
+# Never silently replace a lost encryption key on a populated system.
+if ! sudo test -e "$etc/vault.key"; then
+    if [[ $(db -d jasperone -Atc "SELECT to_regclass('public.equipment_backup') IS NOT NULL") == t ]]; then
+        echo 'Restore the existing vault key before continuing.' >&2
+        exit 1
+    fi
+    sudo bash -ec 'umask 077; set -C; openssl rand 32 > /etc/jasper-one/vault.key'
+fi
+[[ $(sudo stat -c '%u:%a:%s' "$etc/vault.key") == 0:600:32 ]]
 sudo install -d -m 755 "$app" "$app/frontend" "$etc"
 sudo install -d -o jasperone -g jasperone -m 700 /var/lib/jasper-one /var/lib/jasper-one/objects
 sudo python3.14 -m venv "$app/venv"

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0-dev.1 — 2026-12-16
+
+- Authorized Stage 4 equipment registry, compact view, contextual customer access, mobile navigation, revision-pinned photos and documents, service notes, transfers, location changes and retirement. Additive equipment/0001 schema with stable IDs, merge support, write restrictions and append-only runtime history.
+- Separate manufacturer and workmanship coverage with explicit warning windows and inclusive calendar calculations. External QR import, local camera decoding, manual lookup, customer and equipment assignment, conflict review, retirement and reasoned reassignment. No payload navigation.
+- Encrypted vendor-native backup revisions with separate systemd key, scoped reauthentication, integrity checks, aggregate comparison and audited downloads. No device connections or automatic deployment.
+- Verified on disposable PostgreSQL 18 with scripts/test.sh (54 passed) and scripts/browser.sh (29 passed including four equipment layouts with external image and simulated camera). Clean application rehearsal passed both runs. Physical devices, isolated backup recovery, full fresh OS provisioning and owner acceptance remain open. See docs/modules/EQUIPMENT.md and the deployment log for host-specific results. No Stage 5 authorization.
+
 ## 0.3.0-dev.3 — 2026-12-16
 
 - JO-07–09. Searchable explicit UUID-based customer selection, themed native selection controls and responsive file dates.

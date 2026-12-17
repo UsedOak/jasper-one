@@ -1,3 +1,7 @@
+GRANT USAGE ON SEQUENCE equipment_number_seq TO jasperone;
+GRANT SELECT, INSERT ON equipment_attachment, equipment_event, equipment_backup TO jasperone;
+GRANT SELECT, INSERT, UPDATE ON equipment_warranty, equipment_label TO jasperone;
+GRANT SELECT, INSERT, UPDATE ON equipment_asset TO jasperone;
 GRANT SELECT ON auth_user, core_event TO jasperone;
 GRANT USAGE ON SEQUENCE customers_number_seq TO jasperone;
 GRANT SELECT, INSERT, UPDATE ON customers_customer, customers_contact, customers_person,

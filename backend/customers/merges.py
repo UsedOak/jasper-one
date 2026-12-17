@@ -47,7 +47,10 @@ def plan(target, source):
                         "ids": [str(old.pk), str(new.pk)]}
         if link_values(old) != link_values(new):
             fields[key] = overlap[key]
-    move = {"files": [str(x) for x in source.link_set.values_list("node_id", flat=True)],
+    from equipment.models import Asset, Label
+    move = {"equipment": [str(a) for a in Asset.objects.filter(customer=source).values_list("pk", flat=True)],
+            "labels": [str(a) for a in Label.objects.filter(customer=source).values_list("pk", flat=True)],
+            "files": [str(x) for x in source.link_set.values_list("node_id", flat=True)],
             "contacts": [str(row.pk) for p, row in incoming.items() if p not in existing],
             "locations": [str(x) for x in source.location_set.values_list("pk", flat=True)],
             "opportunities": [str(x) for x in source.opportunity_set.values_list("pk", flat=True)]}
@@ -108,6 +111,8 @@ def merge(request, customer_id):
         model.objects.filter(customer=source, pk__in=preview["move"][group]).update(customer=target)
     from files.records import transfer
     transfer(source, target, request.user)
+    from equipment.api import transfer as transfer_equipment
+    transfer_equipment(source, target, request.user)
     Merge.objects.create(source=source, target=target, actor=request.user, reason=reason,
                          snapshot={**preview, "choices": choices})
     audit(source, request.user, target.pk, "Retired into " + target.number, {}, reason)

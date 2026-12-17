@@ -309,6 +309,11 @@ def apply(node, action, data, user, customer):
                 raise Conflict("Confirm this operation on active items.")
             if node.node_set.filter(state="active").exists():
                 raise Conflict("Move or archive the folder contents first.")
+            if action == "trash":
+                from equipment.models import Attachment
+                linked = Attachment.objects.filter(revision__node=node).select_related("asset").first()
+                if linked:
+                    raise Conflict({"detail": f"Used by {linked.asset.name} ({linked.asset.code}). Archive instead to preserve equipment history."})
             if (action == "trash" and node.link_set.exists()) or node.link_set.filter(portrait=True).exists():
                 blockers = node.link_set.select_related("customer")
                 if customer:
