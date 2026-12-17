@@ -120,7 +120,19 @@ body:has(.fmPrint) #root,body:has(.fmPrint) dialog,dialog::backdrop{display:none
 .fmBranch .fmBranch{padding-left:10px;border-left:1px solid var(--edge)}
 .fmStorage section{border-radius:16px;border:1px solid var(--edge);padding:14px;margin-bottom:10px}
 .fmStorage section:first-child{background:var(--soft)}
-.fmStorage progress{width:100%;height:14px;accent-color:var(--accent)}
+.fmStorage progress,.transfer progress{appearance:none;width:100%;height:10px;accent-color:var(--accent);border:0;border-radius:12px;overflow:hidden;background:var(--edge)}
+.fmStorage progress::-webkit-progress-bar,.transfer progress::-webkit-progress-bar{background:var(--edge)}
+.fmStorage progress::-webkit-progress-value,.transfer progress::-webkit-progress-value{border-radius:12px;background:linear-gradient(100deg,#175fe7,#44bced)}
+.fmStorage progress::-moz-progress-bar,.transfer progress::-moz-progress-bar{border-radius:12px;background:var(--accent)}
+.transfer progress{max-width:180px}
+.fm .fmStorage dl div{display:flex;flex-flow:row wrap;align-items:center;gap:4px 10px}
+.fm .fmStorage dt{min-width:0;flex:1 1 120px}
+.fm .fmStorage dd{width:auto;margin-top:0}
+.fm .fmStorage section>p:last-child{margin:6px 0 0}
+.fm .fmStorage progress{margin-bottom:10px}
+.fm .fmStorage section:first-child h3{font-size:24px}
+.fm .fmStorage section:first-child progress{background:var(--surface)}
+.fm .fmStorage section:first-child progress::-webkit-progress-bar{background:var(--surface)}
 .fmStorage dl div{padding:6px 0;font-size:14px}
 .fmStorage dd,.fmStorage b{font-variant-numeric:tabular-nums;white-space:nowrap;margin-left:auto}
 .fmStorage dl+h3{margin-top:18px}

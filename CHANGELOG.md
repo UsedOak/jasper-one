@@ -5,6 +5,7 @@
 - JO-07–09. Searchable explicit UUID-based customer selection, themed native selection controls and responsive file dates.
 - JO-10–12. Scoped duplicate resolution, revision confirmation and notes, compact transfer status and separate logical and physical storage breakdowns.
 - JO-13–14. Sortable list columns, compact grid, expandable folder tree and protected-file relationship review.
+- Refined mobile storage spacing and themed capacity bars after a local Chromium review at 320, 390 and 1440 px. Verified keyboard picker interaction with Space, End and Enter.
 - Added isolated PostgreSQL and Playwright regressions. Verification evidence belongs to the commit's Application core run. No schema or dependency changes. Installer compatibility checks do not establish VM deployment, physical-device acceptance or recovery readiness.
 
 ## 0.3.0-dev.2 — 2026-12-16

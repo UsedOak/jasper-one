@@ -163,7 +163,9 @@ for(const width of [1440,390]){
     await click('List view')
     const sort=page.getByLabel('Sort files')
     await sort.focus()
-    await sort.press('End')
+    await sort.press('Space')
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
     await expect(sort).toHaveValue('Revision')
     const time=page.locator('.fmList time').first()
     await expect(time).toHaveText(/^\d{1,2}\/\d{1,2}\/\d{4}$/)
@@ -177,6 +179,7 @@ for(const width of [1440,390]){
     await search.fill('Lagoon Creative')
     const results=page.locator('.joResults .joResult')
     await expect(results).toHaveCount(4)
+    await page.locator('.joResult img').evaluateAll(async images=>Promise.all(images.map(img=>(img as HTMLImageElement).decode())))
     await capture('selector')
     const chosen=results.filter({hasText:'Lagoon Creative '+width})
     const code=(await chosen.innerText()).match(/CUS-\d+/)![0]
