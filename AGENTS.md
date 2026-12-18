@@ -51,3 +51,11 @@ When a human step is required, provide the exact command, end the turn immediate
 Actions create actions. Events create actions and events. The calendar supports the workflow. It does not drive the workflow.
 
 All modules extend the common registries and transactional scheduler described in docs/modules/WORKFLOWS.md. Keep versioned definitions, independent commitments, verified authority, traceable reasons, idempotency and review before applying revisions. No module-specific schedulers. The owner accepted dev.1 and authorized this refinement only. Stop for review before Stage 6.
+
+## Stage 5.5 permanent authorization contract
+
+The Administrator manages Jasper One. Power Users operate the business.
+
+Preserve exactly one protected Administrator and any number of explicitly provisioned Power Users. Apply the four shared policies in foundation.policy to every new endpoint and service. BusinessAccess covers operations and contextual history. BusinessConfiguration includes global workflow revisions. PersonalAccess applies to the current account. Administration covers platform control, global audit and secrets. Keep these capabilities separate across navigation, APIs, projections, background work and tests. Never accept a client-supplied role or actor. Never interpret bare Django staff membership as a provisioned account.
+
+Read docs/modules/ACCOUNTS.md for the account lifecycle and test requirements. Keep immutable evidence, record restrictions, scoped access, stale-write protection and verification rules for both roles. Use synthetic accounts only in isolated test databases. Stage 5.5 is the release boundary. Stage 6 awaits separate authorization.

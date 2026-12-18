@@ -200,12 +200,14 @@ class ConcurrentWrites(TransactionTestCase):
 
         owner = User.objects.create_superuser("owner")
         c = Customer.objects.create(name="Initial", kind="Business", status="Client")
+        from core.test_accounts import operator
+        power = operator()
         barrier = Barrier(2)
 
         def submit(name):
             try:
                 client = Client()
-                client.force_login(owner)
+                client.force_login(owner if name == "First" else power)
                 barrier.wait(timeout=10)
                 return client.patch(
                     "/api/customers/" + str(c.id),

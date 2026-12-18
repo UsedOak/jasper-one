@@ -20,7 +20,7 @@ type Revision=Pick<Item,'size'|'kind'|'created'|'pages'|'expires'> & {number:num
 type Detail=Item & {links:{id:string,name:string,number:string,portrait:boolean}[],shared:boolean,history:Revision[]}
 type Stats={capacity:number,free:number,disk:number,available:number,thumbnails:number,objects:number,orphan:number,
   logical:Record<string,number>,categories:Record<string,number>}
-type Props={csrf:string,forms?:boolean,customer?:{id:string,kind:string,number:string}}
+type Props={csrf:string,administrator?:boolean,forms?:boolean,customer?:{id:string,kind:string,number:string}}
 const fmt=(n=0)=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KiB':n<1073741824?(n/1048576).toFixed(1)+' MiB':(n/1073741824).toFixed(2)+' GiB'
 const date=(s:string)=>new Date(s).toLocaleDateString('en-US')
 type Blocker={id:string,name:string,number:string,role:string}
@@ -108,7 +108,7 @@ function Visual({item,scope}:{item:Item,scope:string}){
   </span>
 }
 
-export function Files({customer,csrf,forms}:Props){
+export function Files({customer,csrf,forms,administrator}:Props){
   const client=useQueryClient()
   const scope=customer?'?customer='+customer.id:''
   const global=!forms&&!customer
@@ -282,7 +282,7 @@ export function Files({customer,csrf,forms}:Props){
     {prompt&&<div className="panel"><h2>Upload file</h2><Button onClick={()=>{promptUpload(false);input.current?.click()}}>Choose files to upload</Button><Button onClick={()=>promptUpload(false)}>Cancel</Button></div>}
     <div className="fmRow fmHeading">
       <div>{!customer&&<p className="eyebrow">{forms?'Quick launch':'Workspace'}</p>}{customer?<h2>{title}</h2>:<h1>{title}</h1>}</div>
-      {global&&<Button onClick={()=>open([],'storage')}><HardDrive/> Storage</Button>}
+      {global&&administrator&&<Button onClick={()=>open([],'storage')}><HardDrive/> Storage</Button>}
       {section==='active'&&<>
         {global&&<Button onClick={()=>open([],'folder')}><FolderPlus/> New folder</Button>}
         {customer&&<Button onClick={()=>open([],'existing')}>Link existing</Button>}

@@ -7,7 +7,7 @@ from rest_framework.decorators import api_view,permission_classes,parser_classes
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError
-from foundation.policy import Owner,expect_version,require_new_business,Conflict
+from foundation.policy import BusinessConfiguration,expect_version,require_new_business,Conflict
 from files.storage import lock
 from equipment.api import uid
 from projects.models import Project
@@ -23,7 +23,7 @@ def details(p):
     tasks=Task.objects.filter(project=p).select_related("project","signal","recipe").order_by("deadline","created")
     return dict(editable=E.allowed(p),tasks=[E.task_data(t,at) for t in tasks],
         failures=list(Signal.objects.filter(project=p,processed=None,failures__gt=0).values("id","name","failures","retry")),
-        history=[dict(id=h.id,actor=h.actor.username,at=h.created,action=h.action,reason=h.reason,subject=h.subject,
+        history=[dict(id=h.id,actor=("System · initiated by " if h.changes.get("system") else "")+h.actor.username,at=h.created,action=h.action,reason=h.reason,subject=h.subject,
           before=h.changes.get("before"),after=h.changes.get("after"),event=h.changes.get("event"),origin=h.changes.get("origin"))
           for h in Log.objects.filter(project=p).select_related("actor").order_by("-created")])
 
@@ -145,7 +145,7 @@ def handle(d,actor):
     return Response(details(p))
 
 @api_view(["POST"])
-@permission_classes([Owner])
+@permission_classes([BusinessConfiguration])
 @parser_classes([JSONParser])
 @transaction.atomic
 def endpoint(request):

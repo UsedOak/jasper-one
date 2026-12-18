@@ -1,4 +1,5 @@
 """Durable inbox and action transitions, serialized with customer writes."""
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime,timedelta
 from uuid import uuid4
@@ -7,16 +8,20 @@ from django.db.models import Q
 from django.utils.timezone import now
 from django.core.serializers.json import DjangoJSONEncoder
 import json
-from foundation.policy import require_new_business,is_owner,expect_version,Conflict
+from foundation.policy import require_new_business,can_operate,expect_version,Conflict
 from foundation.ledger import record_history
 from files.storage import lock
 from .models import Recipe,Signal,Task,Log
 from . import rules as R
 
+system_run = ContextVar("system_run", default=False)
+
 def snapshot(data):
     return json.loads(json.dumps(data,cls=DjangoJSONEncoder))
 
 def log(actor,action,subject,p=None,reason="",**changes):
+    if system_run.get() or action in ("workflow.generated", "workflow.activated"):
+        changes.update(system=True, initiated_by=actor.pk)
     return record_history(Log,project=p,customer=p.customer if p else None,subject=subject,actor=actor,
         action=action,reason=reason,changes=snapshot(changes))
 
@@ -51,7 +56,7 @@ def ingest_verified(p,actor,envelope,facts):
     lock()
     p.refresh_from_db()
     require_new_business(p.customer)
-    R.require(is_owner(actor) and allowed(p) and envelope.source in R.SOURCES and R.VERIFIED.get(envelope.kind)==envelope.source)
+    R.require(can_operate(actor) and allowed(p) and envelope.source in R.SOURCES and R.VERIFIED.get(envelope.kind)==envelope.source)
     return enqueue(p,actor,envelope.kind,envelope.source,envelope.source+":"+R.text(envelope.external_id,120),
         envelope.occurred,facts)
 
@@ -117,7 +122,7 @@ def finish(t,actor,reason,at):
 
 def process(s):
     R.require(len(s.chain)<=12,"Maximum workflow depth.")
-    if not allowed(s.project) or not is_owner(s.actor):raise ValueError("Restricted project")
+    if not allowed(s.project) or (not system_run.get() and not can_operate(s.actor)):raise ValueError("Restricted project")
     if s.name in R.VERIFIED and R.VERIFIED[s.name]==s.origin:
         for t in Task.objects.filter(project=s.project,config__criteria=s.name,activated__lte=s.occurred,state__in=["Ready","In progress","Waiting"]):
             finish(t,s.actor,s.origin,s.occurred)
@@ -145,12 +150,19 @@ def attempt(s):
 
 @transaction.atomic
 def drain():
+    token = system_run.set(True)
+    try:
+        drain_batch()
+    finally:
+        system_run.reset(token)
+
+def drain_batch():
     lock()
     for s in Signal.objects.filter(processed=None,retry__lte=now()).order_by("retry")[:25]:attempt(s)
     due=Task.objects.filter(config__type="Event",state="Ready",deadline__lte=now(),project__archived=False).exclude(
         project__customer__status__in=["Archived","Do Not Engage"]).exclude(project__status__in=["Completed","Cancelled","On hold"])
     for t in due.order_by("deadline")[:25]:
-        if allowed(t.project) and is_owner(t.signal.actor):finish(t,t.signal.actor,"Scheduled internal event",max(t.deadline,t.activated))
+        if allowed(t.project):finish(t,t.signal.actor,"Scheduled internal event",max(t.deadline,t.activated))
 
 def edit(t,actor,d,reason):
     expect_version(t.version,d.get("version"))

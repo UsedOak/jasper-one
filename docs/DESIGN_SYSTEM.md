@@ -53,3 +53,7 @@ Use the shared navigation, RecordHeader, RecordTabs, RelationshipPicker and Repe
 ## Workflow and navigation patterns
 
 Keep the desktop navigation sticky with independent overflow and the main document as the workspace scroll surface. Maintain the compact mobile menu. Use continuous When and Then forms with ordered repeatable outcomes, a readable preview and an explicit confirmation. Present waiting work separately from operator urgency. Show completed action counts without implying effort percentages. Distinguish a genuinely empty collection with a first action from a filtered miss with a clear-filters action.
+
+## Stage 5.5 identity and navigation
+
+Show the personal profile beside search for both roles. Place Admin after business destinations only for the Administrator. Use a protected Administrator label, plain-language status and sign-in information. Keep account changes in focused native dialogs with explicit confirmation for access changes. Allow vertical scrolling on small screens and preserve keyboard focus. Omit unauthorized destinations and unavailable modules. Personal theme and activity visibility follow the signed-in profile.

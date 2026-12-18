@@ -16,7 +16,7 @@ from rest_framework.exceptions import ValidationError, PermissionDenied
 from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.response import Response
 
-from foundation.policy import Conflict, Owner, expect_version
+from foundation.policy import Conflict, BusinessAccess, Administration, expect_version
 from customers.models import Customer
 from . import storage
 from .models import Node, Revision
@@ -73,7 +73,7 @@ def history(r):
 
 
 @api_view(["GET"])
-@permission_classes([Owner])
+@permission_classes([BusinessAccess])
 def browse(request, key=None):
     customer = scope(request)
     nodes = records(customer)
@@ -94,7 +94,7 @@ def browse(request, key=None):
 
 
 @api_view(["GET"])
-@permission_classes([Owner])
+@permission_classes([BusinessAccess])
 def content(request, key, number, mode):
     node = get_object_or_404(records(scope(request)), pk=key)
     r = get_object_or_404(Revision.objects.select_related("blob"), node=node, number=number)
@@ -180,7 +180,7 @@ def revision(node, blob, actor, original, notes="", expires=None, **kwargs):
 
 
 @api_view(["POST"])
-@permission_classes([Owner])
+@permission_classes([BusinessAccess])
 @parser_classes([MultiPartParser])
 def upload(request):
     d = request.data
@@ -369,7 +369,7 @@ def apply(node, action, data, user, customer):
 
 
 @api_view(["POST"])
-@permission_classes([Owner])
+@permission_classes([BusinessAccess])
 @parser_classes([JSONParser])
 def change(request):
     d = request.data
@@ -402,7 +402,7 @@ def change(request):
 
 
 @api_view(["GET"])
-@permission_classes([Owner])
+@permission_classes([Administration])
 @transaction.atomic
 def stats(request):
     storage.lock()
@@ -432,7 +432,7 @@ def leaves(nodes, prefix=""):
 
 
 @api_view(["POST"])
-@permission_classes([Owner])
+@permission_classes([BusinessAccess])
 @parser_classes([JSONParser])
 @transaction.atomic
 def package(request):

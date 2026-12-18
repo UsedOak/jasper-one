@@ -8,7 +8,7 @@ from rest_framework.decorators import api_view, parser_classes, permission_class
 from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
-from .policy import Owner
+from .policy import BusinessAccess
 
 
 @dataclass(frozen=True)
@@ -284,7 +284,7 @@ def results(raw, category=None, offset=0):
 
 @api_view(["POST"])
 @parser_classes([JSONParser])
-@permission_classes([Owner])
+@permission_classes([BusinessAccess])
 def search(request):
     q = request.data.get("q") if isinstance(request.data, dict) else None
     if not isinstance(q, str) or len(q) > 512 or "\0" in q:

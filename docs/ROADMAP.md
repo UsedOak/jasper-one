@@ -10,6 +10,7 @@ Proposed engineering sequence, not independent product authorization. Each miles
 | 3 Storage/forms | Visual file manager, safe previews, versions, shared links, template library, export foundations | Integrity/permissions/traversal tests, correct archives, no duplicate file copies, no excluded functionality |
 | 4 Asset/config | Equipment, warranties, QR import/link, config backup vault | Scan conflict/assignment tests, warranty date accuracy, history/secure access, no network probing |
 | 5 Projects | Website/infrastructure workflows, galleries, handoff, approved preview provisioning | Distinct WordPress/static workflows, explicit publish/unpublish, public-only test restrictions, no customer portal |
+| 5.5 Access | Protected Administrator, Power Users, profiles and Admin | Migration, session revocation, immutable attribution, two-user conflicts and responsive role tests |
 | 6 Service | Intake parser, tickets/work orders, approval/coverage links | Synthetic Gmail intake, dedupe/review, authorization gate, service history, no client-facing report |
 | 7 Integrations | Gmail, Inkvoice, DocuSeal adapters and local synced views | Verify actual API contracts; cutoff tests, retries/reconciliation, external writes disabled unless separately authorized |
 | 8 Operations | Extend the Stage 5 workflow engine, tasks, push, search, dashboards/reporting, secure vault | Persistent urgent banners, override reasons, end-to-end task verification, no secret leaks, mobile parity |
@@ -18,6 +19,8 @@ Proposed engineering sequence, not independent product authorization. Each miles
 | 1.0 Production | Clean owner-controlled install and activation | No dev data; verified release, backup destination/key, admin recovery, integration readiness/cutoff; revoke Codex access |
 
 ## Required cross-cutting checks
+
+Stage 5.5 establishes permanent shared access policies. Stages 6–10 must separately verify business use, business configuration, personal settings and Administrator-only infrastructure. Test both roles and sensitive projections before release. Stage 6 remains unauthorized.
 
 Introduce security/audit/search/event/backup foundations at first relevant stage, not delayed until the final row. Automated tests for validation, authorization, cross-record links, migrations, jobs and error paths. Contract tests with fake external services; only authorized sandbox/live checks with clear distinction. Responsive UX at each stage. Synthetic fixtures must never run in production. Check known failure modes: duplicate events, late events, network outage, malformed documents, ambiguous matches, backup failure, interrupted install/migration, untrusted QR, private address URL, offline draft conflict and permission denial. Record evidence in changelog; no pass without verification.
 

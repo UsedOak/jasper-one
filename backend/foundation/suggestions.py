@@ -6,11 +6,11 @@ from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError
 from .catalog import COMPONENTS, LIMITS, TYPES
-from .policy import Owner
+from .policy import BusinessAccess
 
 
 @api_view(["POST"])
-@permission_classes([Owner])
+@permission_classes([BusinessAccess])
 @parser_classes([JSONParser])
 def suggest(request):
     d = request.data

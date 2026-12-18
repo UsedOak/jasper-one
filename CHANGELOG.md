@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.5-dev.1 — 2026-12-18
+
+- Preserve the sole Administrator and authorize Power Users for business operations and global workflow configuration.
+- Add Admin user management, password changes, revocation, disablement, reactivation and permanent identity retirement.
+- Add profile photos, account-specific appearance, initial destination and recent activity controls.
+- Restrict system details and storage diagnostics. Attribute account events and scheduled work in the shared ledger.
+- Add migration, runtime-role, lifecycle, concurrent editing and responsive browser checks. Physical device acceptance remains open.
+
 ## 0.5.0-dev.2 — 2026-12-18
 
 - Configure and simulate versioned project workflows with independent deadlines, conditional outcomes, prerequisites and audited changes.

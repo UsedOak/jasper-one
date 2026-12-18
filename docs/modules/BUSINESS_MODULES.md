@@ -57,3 +57,7 @@ Internal encrypted customer-linked credential vault with flexible fields and con
 System admin: application version/build, service/storage/worker health, integration status and retry/reconciliation queues, backup status/integrity, safe settings and diagnostic tools, update/restore controls with authorization. Development Center exposes actual build history and known/incomplete/fixed/verified status. Owner controls production updates and infrastructure. No arbitrary shell execution in browser.
 
 Business configuration now includes [Workflows](WORKFLOWS.md). All later automation builds on this shared Stage 5 foundation.
+
+## Stage 5.5 shared access
+
+Apply [the account capability table](ACCOUNTS.md) to all business services and future integrations. Both roles operate the business. Platform administration remains separate. No secret material may enter a record projection or export.

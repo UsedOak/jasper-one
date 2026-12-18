@@ -1,5 +1,5 @@
 from foundation.ledger import record_history
-"""Owner-only vault. The database never receives plaintext configuration bytes."""
+"""Equipment configuration vault. The database never receives plaintext configuration bytes."""
 
 import base64
 import hashlib
@@ -13,7 +13,7 @@ from pathlib import Path
 from core.models import Attempt
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-from customers.api import Owner
+from customers.api import BusinessAccess
 from django.contrib.auth.hashers import check_password
 from django.db import transaction
 from django.http import HttpResponse
@@ -68,7 +68,7 @@ def compare(left, right):
 
 @sensitive_post_parameters()
 @api_view(["POST"])
-@permission_classes([Owner])
+@permission_classes([BusinessAccess])
 @parser_classes([JSONParser])
 @transaction.atomic
 @sensitive_variables()

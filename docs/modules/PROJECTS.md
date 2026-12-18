@@ -22,7 +22,7 @@ Choose a deployment type and service location. Record installation and commissio
 From Files & gallery open Upload or manage customer files, upload through Files, return and link the chosen revision. Choose Photo or Screenshot for visual galleries. Select Deliverable explicitly for eligible website handover materials, review the file contents and check each revision for inclusion. Download produces a local ZIP with numbered filenames under Deliverables, limited to 500 files and 128 MiB. Internal records, notes, logs, unselected revisions and vault data are excluded. No automatic sending or scanning.
 
 ## API
-Owner-only JSON POST /api/projects. Queries use list, websites, options and detail. Changes use create, edit, website, archive, restore, asset, material, export, test, publish and remove. Send the current version and, where applicable, siteVersion. Stale writes return 409. Configuration links use the existing equipment vault endpoint after unlock. Project files and deployment associations are retained for history.
+BusinessAccess JSON POST /api/projects. Queries use list, websites, options and detail. Changes use create, edit, website, archive, restore, asset, material, export, test, publish and remove. Send the current version and, where applicable, siteVersion. Stale writes return 409. Configuration links use the existing equipment vault endpoint after unlock. Project files and deployment associations are retained for history.
 
 ## Dev.2 project workspace
 

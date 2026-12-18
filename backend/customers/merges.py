@@ -1,4 +1,4 @@
-"""Owner-directed mergers. Both steps share the customer write lock."""
+"""Operator-directed mergers. Both steps share the customer write lock."""
 import re
 from django.core import signing
 from django.db import connection, transaction
@@ -8,7 +8,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 
-from .api import Owner, Conflict, audit, checked, delta, detail
+from .api import BusinessAccess, Conflict, audit, checked, delta, detail
 from .models import Customer, Contact, Location, Opportunity, Merge
 from foundation.policy import DNE, mergeable
 from .serializers import Profile
@@ -77,7 +77,7 @@ def plan(target, source):
 
 
 @api_view(["POST"])
-@permission_classes([Owner])
+@permission_classes([BusinessAccess])
 @parser_classes([JSONParser])
 @transaction.atomic
 def merge(request, customer_id):

@@ -117,3 +117,7 @@ D35. Persistent website records belong to customers. Projects can reuse them. Ac
 ## 2026-12-18 · Stage 5 refinement
 
 Owner accepted 0.5.0-dev.1 and brought forward the core reusable workflow engine, scheduling and graphical configuration. Six independent project states are Planning, In progress, In review, On hold, Completed and Cancelled. Archive remains orthogonal. Workflow completion counts measure actions only. Financial and agreement authorities remain external. The 50% deposit example is editable. One platform selection controls hosting guidance. Keep logical networks separate from equipment connections. Delivery engines, live external adapters and Stage 6 remain out of scope.
+
+## Stage 5.5 · 2026-12-18
+
+The Administrator manages Jasper One. Power Users operate the business. The existing owner is the only Administrator. Power Users control global business workflows and ordinary operations. Infrastructure, credentials, platform recovery and system-wide evidence remain administrative. A login name is a permanent historical reference. Editable names and photographs belong to the linked UUID profile. Account removal means irreversible retirement. Earlier single-user assumptions are superseded for all current and future business modules.

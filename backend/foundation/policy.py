@@ -5,11 +5,36 @@ from django.shortcuts import get_object_or_404
 DNE = "Do Not Engage"
 
 
+def personal(user):
+    if not user or not user.is_authenticated or not user.is_active:
+        return False
+    profile = getattr(user, "account", None)
+    return bool(profile and not profile.retired and user.is_staff == user.is_superuser)
+
+
+def can_operate(user):
+    return personal(user) and not user.account.required
+
+
 def is_owner(user):
-    return bool(user and user.is_active and user.is_staff and user.is_superuser)
+    return can_operate(user) and user.is_superuser
 
 
-class Owner(BasePermission):
+class BusinessAccess(BasePermission):
+    def has_permission(self, request, view):
+        return can_operate(request.user)
+
+
+class BusinessConfiguration(BusinessAccess):
+    """Global business definitions share operating authority."""
+
+
+class PersonalAccess(BasePermission):
+    def has_permission(self, request, view):
+        return personal(request.user)
+
+
+class Administration(BasePermission):
     def has_permission(self, request, view):
         return is_owner(request.user)
 

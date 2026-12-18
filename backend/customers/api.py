@@ -18,7 +18,7 @@ CHILDREN = {"contacts": (Contact, ContactData, "Contact"),
             "opportunities": (Opportunity, DealData, "Opportunity")}
 
 
-from foundation.policy import Owner, Conflict, owned, expect_version
+from foundation.policy import BusinessAccess, Conflict, owned, expect_version
 
 def checked(form):
     form.is_valid(raise_exception=True)
@@ -284,14 +284,14 @@ def contact_change(customer, record, data, request, reason):
 
 
 @api_view(["POST"])
-@permission_classes([Owner])
+@permission_classes([BusinessAccess])
 @parser_classes([JSONParser])
 def search(request):
     return directory(request)
 
 
 @api_view(["GET"])
-@permission_classes([Owner])
+@permission_classes([BusinessAccess])
 def people(request):
     q = request.query_params.get("q", "").strip()
     if not 1 <= len(q) <= 160 or "\x00" in q:
@@ -301,7 +301,7 @@ def people(request):
 
 
 @api_view(["GET", "POST", "PATCH"])
-@permission_classes([Owner])
+@permission_classes([BusinessAccess])
 @parser_classes([JSONParser])
 @transaction.atomic
 def customers(request, customer_id=None, group=None, child_id=None):

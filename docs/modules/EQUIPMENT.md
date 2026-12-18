@@ -18,7 +18,7 @@ Use camera over HTTPS, import a PNG, WebP or JPEG image locally, or enter an exa
 
 ## Configuration vault
 
-Manual binary uploads up to 8 MiB. A recent password check grants the active owner session access to a single equipment record for three minutes. Closing the vault explicitly revokes the grant. Five failed attempts in ten minutes block further attempts within the window. Verify compatibility before using a downloaded original with vendor tooling. Downloads are decrypted copies under operator control.
+Manual binary uploads up to 8 MiB. A recent password check grants the active business session access to a single equipment record for three minutes. Closing the vault explicitly revokes the grant. Five failed attempts in ten minutes block further attempts within the window. Verify compatibility before using a downloaded original with vendor tooling. Downloads are decrypted copies under operator control.
 
 The vault stores immutable AES-256-GCM ciphertext in PostgreSQL outside the Files model. Each revision uses a fresh random 96-bit nonce and authenticated context covering its UUID, equipment, original customer, location, revision and actor. The encrypted envelope includes the original filename, notes, compatibility, SHA-256 and bytes. The highest revision is current. Authentication and hash checks precede use. Comparison returns equality and size delta, plus counts of added and removed lines for small UTF-8 inputs up to 256 KiB without NULs. Counts ignore order and line endings. No plaintext diff, content indexing, previews, ZIP export or logging. History verification reads all versions and needs scale testing. Audits cover access, rejected unlocks, configuration history, comparisons, uploads and downloads without payloads.
 

@@ -62,10 +62,10 @@ class AccessTests(TestCase):
         self.assertIsNone(self.client.get("/api/session", secure=True).json()["user"])
 
     def test_denied(self):
-        self.owner.is_superuser = False
-        self.owner.save()
-        self.assertEqual(self.sign_in().status_code, 403)
-        self.client.force_login(self.owner)
+        from django.db import transaction
+        with self.assertRaises(DatabaseError), transaction.atomic():
+            User.objects.filter(pk=self.owner.pk).update(is_superuser=False)
+        self.client.force_login(User.objects.create_user("unprovisioned"))
         self.assertEqual(self.client.get("/api/overview", secure=True).status_code, 403)
 
     def test_limit(self):

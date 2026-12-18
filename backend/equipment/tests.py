@@ -170,6 +170,11 @@ class EquipmentTests(TestCase):
         csrf.force_login(self.owner)
         self.assertEqual(csrf.post("/api/equipment", {}, secure=True).status_code, 403)
 
+    def test_power_vault(self):
+        from core.test_accounts import operator
+        self.client.force_login(operator(password=self.password))
+        self.test_vault()
+
     def test_vault(self):
         self.send("history", 403, True)
         self.send("unlock", 403, True, password="wrong")

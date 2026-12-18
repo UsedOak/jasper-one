@@ -23,6 +23,7 @@ test('project workflows and exact drive totals', async ({ page }) => {
         for (const theme of ['light', 'dark']) {
           const toggle = page.getByLabel('Use ' + theme + ' theme')
           if (await toggle.isVisible()) await toggle.click()
+          await expect(page.locator('.app.dark')).toHaveCount(theme === 'dark' ? 1 : 0)
           await page.screenshot({
             path: 'test-results/qa-stage5-' + screen + '-' + width + '-' + theme + '.png',
             fullPage: true,

@@ -65,6 +65,9 @@ def project(row):
     if source=="workflows.log":
         subject=row.subject
         entity="workflow"
+        if row.changes.get("system"):
+            safe.update(system=True, initiated_by=actor)
+            actor=None
         safe["changes_mac"]=salted_hmac("jo.workflow",json.dumps(row.changes,sort_keys=True),algorithm="sha256").hexdigest()
         if row.project_id:
             safe["project"]=str(row.project_id)
@@ -78,6 +81,7 @@ def project(row):
             event="project."+action
     elif source == "core.event":
         actor = row.actor
+        subject = row.target or row.pk
         entity = "account"
     elif source == "customers.activity":
         subject = row.subject

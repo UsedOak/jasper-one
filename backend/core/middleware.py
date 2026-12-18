@@ -5,6 +5,11 @@ class Headers:
     def __call__(self, request):
         # Validate Host before static files or upload limits can short-circuit CommonMiddleware.
         request.get_host()
+        if request.path in ("/api/profile", "/api/password", "/api/admin/manage"):
+            from django.http import JsonResponse
+            size = request.META.get("CONTENT_LENGTH") or "0"
+            if not size.isdigit() or len(size)>9 or int(size)>5*1024*1024:
+                return JsonResponse({"detail": "Maximum photo size is 4 MiB."}, status=413)
         if request.path == "/api/equipment/vault":
             from django.http import JsonResponse
             size = request.META.get("CONTENT_LENGTH") or ""
@@ -22,3 +27,31 @@ class Headers:
         )
         response["Cache-Control"] = "no-store"
         return response
+
+
+class Access:
+    """Recheck the server-side session against the account on every request."""
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        from django.contrib.auth import logout
+        from django.http import JsonResponse
+        from foundation.policy import personal, is_owner
+        from foundation.ledger import record_history
+        from .models import Event
+        user = request.user
+        path = request.path
+        if user.is_authenticated:
+            if not personal(user) or request.session.get("generation") != user.account.generation:
+                logout(request)
+                user = request.user
+            elif user.account.required and path.startswith("/api/") and path not in (
+                "/api/session", "/api/logout", "/api/password"
+            ):
+                return JsonResponse({"detail": "Change your password first."}, status=403)
+        if path.startswith(("/admin", "/system", "/api/admin", "/api/files/storage")) and not is_owner(user):
+            if user.is_authenticated:
+                record_history(Event, actor=user.pk, target=user.account.pk, action="admin.denied")
+            return JsonResponse({"detail": "Access denied."}, status=403)
+        return self.get_response(request)

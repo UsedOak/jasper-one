@@ -120,3 +120,7 @@ Regression commands from an activated build environment include pg_virtualenv -v
 ## 0.5.0-dev.2 development update
 
 Run the backend and browser suites with isolated PostgreSQL 18 clusters. Use scripts/deploy-refinement.sh --development <assigned-ipv4> <verified-sha> from the verified dev.2 checkout on the dedicated VM. The installer adds jasper-workflows.timer. Check the service result, migrations, ledger, object checks, version and both HTTPS routes. Preserve previous physical-device checks. No routine backup or restore rehearsal is required.
+
+## 0.5.5-dev.1
+
+Use the verified Git tree and full commit ID with scripts/deploy-refinement.sh. It compares the existing administrator identity and verifier without printing them, checks business counts and validates the protected profile after migration. It then runs scripts/verify-access.sh inside pg_virtualenv using the installed backend and restricted runtime grants. The synthetic accounts never reach the development database. Require a successful exit, verified ledger, active application and workflow timer, authenticated module checks and separate LAN, external and invalid-host checks. See modules/ACCOUNTS.md for owner acceptance.

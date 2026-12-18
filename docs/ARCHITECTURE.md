@@ -27,7 +27,7 @@ Proposed logical source layout: `backend/`, `frontend/`, `scripts/`, `tests/`, `
 
 Keep one local PostgreSQL database and the modular Django application. Domain records use permanent UUIDs, protected foreign keys, uniqueness and validation constraints. Numbers come from noncycling sequences and cannot be reassigned. Never reset sequences to close gaps. Files retain existing physical keys and foreign keys. The additive identity column gives legacy revisions, objects, links and events stable UUIDs. The digest remains a storage lookup key. Framework users, sessions, throttles and migration bookkeeping retain framework keys.
 
-Use foundation.policy for owner access, version checks, customer ownership, new work, active equipment, explicit transfers, merges and recent equipment-bound vault grants. Archive and Do Not Engage preserve history and existing commitments. Neither authorizes new business or asset edits. Restricted relationship transitions need reasons. Moving an asset requires a reason and changing owner also requires confirmation. Preserve original provenance. Deferred composite foreign keys check location ownership and warranty attachment membership at commit, including multi-row merges.
+Use foundation.policy for business access, version checks, customer ownership, new work, active equipment, explicit transfers, merges and recent equipment-bound vault grants. Archive and Do Not Engage preserve history and existing commitments. Neither authorizes new business or asset edits. Restricted relationship transitions need reasons. Moving an asset requires a reason and changing owner also requires confirmation. Preserve original provenance. Deferred composite foreign keys check location ownership and warranty attachment membership at commit, including multi-row merges.
 
 Enclose writes, history and event publication in one transaction. Acquire the established domain write lock, check submitted versions against current state, then append through foundation.ledger.record_history. A stale edit is a 409. Keep file generations, equipment and label versions and signed two-party merge previews. Unlinking a file association preserves the events and revisions. Protect history at the database and runtime role boundaries.
 
@@ -45,13 +45,13 @@ Use replay(after=last_committed_position, limit=100) in ascending order, up to 5
 
 ### Discovery and overview
 
-Register typed server-owned providers in foundation.search. Each must enforce visibility before ranking, limiting and returning any description. Today the only authorized application role is the active staff owner. POST /api/search uses session, CSRF and a bounded JSON q. Never put queries in URLs. Use internal links, eight visible hits per group and one extra row to indicate refinement. Parameterized PostgreSQL LIKE and pg_trgm similarity use lower-case GIN indexes. Reference numbers, serials, normalized MACs and exact QR matches take priority. QR targets resolve to internal records only. Suppress recycled files, retired assignments, vault data, private notes and secrets. Archived and restricted records remain clearly marked. No external index.
+Register typed server-owned providers in foundation.search. Each must enforce visibility before ranking, limiting and returning any description. Both provisioned roles can search business records. Exclude administrative data. POST /api/search uses session, CSRF and a bounded JSON q. Never put queries in URLs. Use internal links, eight visible hits per group and one extra row to indicate refinement. Parameterized PostgreSQL LIKE and pg_trgm similarity use lower-case GIN indexes. Reference numbers, serials, normalized MACs and exact QR matches take priority. QR targets resolve to internal records only. Suppress recycled files, retired assignments, vault data, private notes and secrets. Archived and restricted records remain clearly marked. No external index.
 
 GET /api/overview reads current counts, warning windows, recent non-vault business events, unique file object bytes, available volume space and database version. Relationship counts exclude merged identities. The current-customer total excludes archives. Active equipment matches the registry default. Expirations include today and use America/New_York. No activity is backfilled. The customer directory batches retired identifiers by merge depth, pages by 24 and retains name and contact lookup.
 
 ## Search field register · 0.4.0-dev.3
 
-Every future module must document searchable fields, excluded fields and their privacy rationale, authorization, result context, pagination, directory behavior and tests before acceptance. All providers require active owner access. More fetches the next eight matches in the selected category using a stable ordering. The shared Suggest control uses POST /api/suggest with a server allowlist, explicit selection, prefix and frequency ranking, case-insensitive grouping and optional manufacturer scope. Exclude archived, merged, retired and restricted sources from suggestions.
+Every future module must document searchable fields, excluded fields and their privacy rationale, authorization, result context, pagination, directory behavior and tests before acceptance. All providers require active business access. More fetches the next eight matches in the selected category using a stable ordering. The shared Suggest control uses POST /api/suggest with a server allowlist, explicit selection, prefix and frequency ranking, case-insensitive grouping and optional manufacturer scope. Exclude archived, merged, retired and restricted sources from suggestions.
 
 | Provider | Included operational fields |
 | --- | --- |
@@ -67,7 +67,7 @@ Customer and contact notes, preferences, opportunity commentary, site instructio
 
 ## Visual refinement · dev.4
 
-The owner-only overview aggregates decimal opportunity estimates, stage counts and limited follow-up lists. Reuse customer queries for industry and source facets and the equipment list for warranty counts. PostgreSQL groups distinct eligible IDs before pagination. Component keys are additive in foundation.catalog. No new tables, background workers or external data sources.
+The business overview aggregates decimal opportunity estimates, stage counts and limited follow-up lists. Reuse customer queries for industry and source facets and the equipment list for warranty counts. PostgreSQL groups distinct eligible IDs before pagination. Component keys are additive in foundation.catalog. No new tables, background workers or external data sources.
 
 ## Projects and websites
 
@@ -82,3 +82,9 @@ Search contracts cover project name, reference, type, lifecycle, customer, servi
 Actions create actions. Events create actions and events. The calendar supports the workflow. It does not drive the workflow.
 
 The modular monolith includes a durable inbox, versioned definitions, scheduled actions, protected relationships and append-only workflow logs in the same PostgreSQL transaction as the ledger. A native systemd timer drives bounded internal dispatch and retries. No external broker or scheduling service is required. Business configuration owns the rules. System administration owns service health. See [the workflow contract](modules/WORKFLOWS.md) for registries, time semantics, limits and adapter boundaries.
+
+## Stage 5.5 account boundary
+
+Django auth.User remains the login principal and stable target of existing foreign keys. core.Account binds a permanent UUID to that row. A single active staff superuser is the Administrator. A provisioned nonstaff, nonsuperuser account is a Power User. Other combinations fail closed. The migration requires one valid owner for a populated installation. Bootstrap is limited to an empty installation. PostgreSQL protects the sole administrator, immutable role flags and identity, terminal retirement and a monotonic session generation.
+
+Use foundation.policy BusinessAccess, BusinessConfiguration, PersonalAccess and Administration. DRF defaults to Administration. Explicitly gate HTML routes as well. Security events use core.Event with an optional account UUID and immutable ledger entry. They have no business projection. Workflow timer entries record System, the originating signal and initiating user. Preserve the transactional writer lock, unique outcome slots and optimistic record versions for both roles. Session and account subjects come from server authentication. See [Accounts](modules/ACCOUNTS.md).

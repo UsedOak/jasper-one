@@ -24,3 +24,8 @@ GRANT SELECT, INSERT ON workflows_recipe, workflows_log, workflows_signal, workf
 GRANT UPDATE (processed, retry, failures) ON workflows_signal TO jasperone;
 GRANT UPDATE (recipe_id, config, state, activated, original, deadline, completed, version) ON workflows_task TO jasperone;
 GRANT UPDATE (removed) ON workflows_wire TO jasperone;
+GRANT USAGE ON SEQUENCE auth_user_id_seq TO jasperone;
+GRANT INSERT (password,last_login,is_superuser,username,first_name,last_name,email,is_staff,is_active,date_joined),
+      UPDATE (password,email,is_active) ON auth_user TO jasperone;
+GRANT SELECT, INSERT, UPDATE (display,photo,retired,required,generation,version,theme,landing,activity)
+    ON core_account TO jasperone;

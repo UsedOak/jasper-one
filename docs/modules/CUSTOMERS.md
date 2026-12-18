@@ -19,7 +19,7 @@ The dialog body scrolls independently. Validation focuses the first invalid fiel
 
 ## Internal API
 
-Django session, owner authorization and CSRF for writes. GET /api/customers accepts q, status, stage, page and view=pipeline. Pages hold 24 records. POST accepts a data object plus optional reason. GET or PATCH /api/customers/{uuid} reads or edits a profile. Append /contacts, /locations or /opportunities for POST, and append the child UUID for PATCH. Each edit requires the current customer version at the envelope level alongside data. The server scopes every child to its parent. Contact writes use a nested person or the link UUID from /api/people?q=, with explicit confirm_shared for shared identity changes.
+Django session, business authorization and CSRF for writes. GET /api/customers accepts q, status, stage, page and view=pipeline. Pages hold 24 records. POST accepts a data object plus optional reason. GET or PATCH /api/customers/{uuid} reads or edits a profile. Append /contacts, /locations or /opportunities for POST, and append the child UUID for PATCH. Each edit requires the current customer version at the envelope level alongside data. The server scopes every child to its parent. Contact writes use a nested person or the link UUID from /api/people?q=, with explicit confirm_shared for shared identity changes.
 
 The current development scope excludes attachments, live integrations, downstream modules and real financial processing. The API returns the full individual timeline. Pagination of large histories and high-volume performance qualification remain future work.
 

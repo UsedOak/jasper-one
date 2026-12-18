@@ -3,6 +3,7 @@ from django.db import models
 
 
 class Event(models.Model):
+    target = models.UUIDField(null=True)
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     created = models.DateTimeField(auto_now_add=True, db_index=True)
     action = models.CharField(max_length=32)
@@ -13,3 +14,28 @@ class Attempt(models.Model):
     bucket = models.CharField(max_length=64, primary_key=True)
     start = models.DateTimeField()
     failures = models.PositiveIntegerField(default=0)
+
+
+class Account(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.OneToOneField("auth.User", on_delete=models.PROTECT)
+    display = models.CharField(max_length=100)
+    photo = models.BinaryField(default=bytes)
+    retired = models.BooleanField(default=False)
+    required = models.BooleanField(default=False)
+    generation = models.PositiveBigIntegerField(default=1)
+    version = models.PositiveBigIntegerField(default=1)
+    theme = models.CharField(max_length=8, default="system")
+    landing = models.CharField(max_length=24, default="/")
+    activity = models.BooleanField(default=True)
+    notifications = models.JSONField(default=dict)
+
+
+from django.contrib.auth.signals import user_logged_in
+from django.dispatch import receiver
+
+@receiver(user_logged_in)
+def bind_session(sender, user, request, **kwargs):
+    from foundation.policy import personal
+    if request and personal(user):
+        request.session["generation"] = user.account.generation

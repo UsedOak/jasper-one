@@ -3,7 +3,7 @@ import re
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from customers.api import Conflict, Owner, audit, checked
+from customers.api import Conflict, BusinessAccess, audit, checked
 from customers.models import Customer, Location
 from foundation.policy import require_transfer_confirmation
 from django.db import transaction
@@ -365,7 +365,7 @@ def qr(actor, d, action):
 
 
 @api_view(["POST"])
-@permission_classes([Owner])
+@permission_classes([BusinessAccess])
 @parser_classes([JSONParser])
 @transaction.atomic
 def equipment(request):

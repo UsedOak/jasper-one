@@ -43,9 +43,10 @@ def session(request):
 
 
 def session_data(request):
-    owner = is_owner(request.user)
+    authorized = personal(request.user)
     return JsonResponse({"csrf": get_token(request),
-                         "user": request.user.username if owner else None})
+                         "user": request.user.username if authorized else None,
+                         "account": accounts.mine(request.user.account) if authorized else None})
 
 
 @sensitive_post_parameters()
@@ -55,7 +56,8 @@ def sign_in(request):
     name = User.normalize_username(request.POST.get("username", "").strip())
     if len(name) > 150 or "\x00" in name:
         name = ""
-    canonical = User.objects.filter(username=name).values_list("username", flat=True).first()
+    identity = User.objects.filter(username=name).values("username", "account__id").first()
+    canonical = identity["username"] if identity else None
     password = request.POST.get("password", "")
     now = timezone.now()
     cutoff = now - timedelta(minutes=10)
@@ -73,15 +75,15 @@ def sign_in(request):
     user = None
     if 0 < len(name) <= 150 and 0 < len(password) <= 1024:
         user = authenticate(request, username=name, password=password)
-    if not is_owner(user):
+    if not personal(user):
         for counter in counters:
             counter.failures += 1
             counter.save(update_fields=["failures"])
-        record_history(Event, action="login.denied")
+        record_history(Event, action="login.denied", target=identity["account__id"] if identity else None)
         return JsonResponse({"detail": "Sign-in failed. Check your credentials."}, status=403)
     counters[1].delete()
     login(request, user)
-    record_history(Event, action="login", actor=user.pk)
+    record_history(Event, action="login", actor=user.pk, target=user.account.pk)
     return session_data(request)
 
 
@@ -89,7 +91,7 @@ def sign_in(request):
 @transaction.atomic
 def sign_out(request):
     if request.user.is_authenticated:
-        record_history(Event, action="logout", actor=request.user.pk)
+        record_history(Event, action="logout", actor=request.user.pk, target=request.user.account.pk)
         logout(request)
     return session_data(request)
 
@@ -97,20 +99,33 @@ def sign_out(request):
 from foundation.suggestions import suggest
 from foundation.search import search as universal
 from foundation.overview import dashboard
-from foundation.policy import Owner, is_owner
+from foundation.policy import BusinessAccess, personal, is_owner
+from . import accounts
 from rest_framework.decorators import permission_classes
 
 
 @api_view(["GET"])
-@permission_classes([Owner])
+@permission_classes([BusinessAccess])
 def overview(request):
-    return Response(dashboard())
+    data = dashboard()
+    if not is_owner(request.user):
+        # New diagnostic fields stay private unless explicitly projected.
+        business = ("actions", "projects", "sales", "customers", "equipment", "today",
+                    "fileCount", "dueCount", "due", "recent")
+        data = {field: data[field] for field in business}
+    return Response(data)
 
 
 from projects.api import projects
 
 from workflows.api import endpoint
 urlpatterns = [
+    path("admin", index), path("profile", index),
+    path("api/admin/accounts", accounts.directory),
+    path("api/admin/manage", accounts.manage),
+    path("api/admin/history/<uuid:key>", accounts.history),
+    path("api/profile", accounts.profile), path("api/password", accounts.password),
+    path("api/photo/<uuid:key>", accounts.photo),
     path("business",index),path("api/workflows",endpoint),
     path("api/projects",projects),
     path("projects",index),

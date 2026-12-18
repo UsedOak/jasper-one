@@ -152,7 +152,7 @@ test('fluid workspace sweep and comparable captures', async ({ page }) => {
         const account = document.querySelector('.account')?.getBoundingClientRect(),
           theme = document.querySelector('.theme')?.getBoundingClientRect()
         if (account && theme && account.top < theme.bottom && account.right > theme.left) {
-          const user = document.querySelector('.account>svg')?.getBoundingClientRect()
+          const user = document.querySelector('.account>.profileLink')?.getBoundingClientRect()
           if (user && user.right > theme.left) return 'theme overlap'
         }
         const grid = document.querySelector('.assetSections .editPair')
@@ -170,12 +170,13 @@ test('fluid workspace sweep and comparable captures', async ({ page }) => {
         [390, 820, 1440, 3440].includes(width)
       ) {
         for (const theme of ['light', 'dark'] as const) {
-          await page.emulateMedia({ colorScheme: theme })
+          // Use the same explicit account setting as an operator.
           const toggle = page.getByLabel('Use ' + theme + ' theme')
           if (await toggle.isVisible()) {
             if (await page.locator('dialog[open]').count()) await toggle.dispatchEvent('click')
             else await toggle.click()
           }
+          await expect(page.locator('.app.dark')).toHaveCount(theme === 'dark' ? 1 : 0)
           await page.evaluate(() => scrollTo(0, 0))
           await page.screenshot({
             path: 'test-results/qa-review-' + name + '-' + width + '-' + theme + '.png',

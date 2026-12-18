@@ -123,6 +123,18 @@ class Files(TestCase):
         self.assertEqual(self.get(path + b).status_code, 200)
         self.assertEqual(Blob.objects.count(), 1)
 
+    def test_power_file_conflicts(self):
+        from core.test_accounts import operator
+        u = operator()
+        self.client.force_login(u)
+        doc = self.create()
+        self.client.force_login(self.user)
+        self.assertEqual(self.action(doc, "archive").status_code, 200)
+        self.client.force_login(u)
+        self.assertEqual(self.action(doc, "restore").status_code, 200)
+        self.assertEqual(self.action(doc, "trash").status_code, 200)
+        self.assertEqual(Revision.objects.count(), 1)
+
     def test_archive_trash_restore_conflict(self):
         doc = self.create()
         for action in ("archive", "restore", "trash"):

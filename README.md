@@ -8,6 +8,8 @@ Jasper One is a private, self-hosted business operating environment, not a gener
 
 ## Start here
 
+- [User management and personal preferences](docs/modules/ACCOUNTS.md)
+
 - [AGENTS.md](AGENTS.md) — mandatory instructions for Codex and other contributors.
 - [Product scope and exclusions](docs/PRODUCT_SCOPE.md)
 - [Architecture and deployment](docs/ARCHITECTURE.md)

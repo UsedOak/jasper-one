@@ -24,3 +24,5 @@ Project summary separates operator work, dependencies, external waits, closed ou
 ## Acceptance
 
 Test the draft example, conditionally skipped purchases, calendar and elapsed deadlines, blocked prerequisites, one-off work, duplicate delivery, stale edits, version preview, failure recovery and access restrictions. Confirm the Overview separates actionable work from waits. Test keyboard, touch, light and dark themes. Physical iPhone and iPad acceptance remains open.
+
+Both roles manage global definitions and project actions. Power User edits follow the same version, confirmation, eligibility and evidence checks. Scheduled work runs as System with initiating user attribution. Only the Administrator controls worker and timer infrastructure. Keep administrative events and operations outside the business registry.

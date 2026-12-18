@@ -19,8 +19,9 @@ import {Target,Server} from 'lucide-react'
 import {Files} from './files/Files'
 import {Users,Menu,X,FolderOpen,Files as Forms} from 'lucide-react'
 
-type Session = {csrf:string, user:string|null}
+import {Admin,Profile,Portrait,accountRequest,type Session,type Account} from './Accounts'
 import {Command, Dashboard, type Data} from './Overview'
+const authChannel=new BroadcastChannel('jasper-auth')
 const cache = new QueryClient({defaultOptions:{queries:{retry:false, staleTime:0}}})
 async function request<T>(path:string, csrf?:string, body?:URLSearchParams):Promise<T> {
   const res = await fetch('/api/'+path, {method: csrf?'POST':'GET', body,
@@ -60,7 +61,10 @@ function Login({session}:{session:Session}){
     setBusy(true)
     setError('')
     try {
-      cache.setQueryData(['session'],await request<Session>('login',session.csrf,values))
+      const result=await request<Session>('login',session.csrf,values)
+      authChannel.postMessage('changed')
+      if(location.pathname==='/' && result.account.landing!=='/'&&!result.account.required) location.replace(result.account.landing)
+      else location.reload()
     } catch(err){
       form.password.value=''
       setError(err instanceof Error ? err.message : 'Sign-in unavailable.')
@@ -98,7 +102,7 @@ function System({data}:{data:Data}){
         Integrations:'Disabled','Backup monitoring':'Not configured'}).map(([key,value])=>
         <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
     </section>
-    <section className="panel sectionTitle"><h2>Owner review · 0.5.0-dev.2</h2><p>Business workflows, independent deadlines, action history, network documentation and project refinements.</p><h2>0.5.0-dev.1</h2>
+    <section className="panel sectionTitle"><h2>Owner review · 0.5.5-dev.1</h2><p>Protected Administrator, Power Users, account history and personal settings.</p><h2>0.5.0-dev.2</h2><p>Business workflows, independent deadlines, action history, network documentation and project refinements.</p><h2>0.5.0-dev.1</h2>
       <p>Website and infrastructure projects, milestone review, controlled handovers and raw storage totals. Preview provisioning remains disconnected. Development only.</p>
       <p>Pending owner review · Stage 3 physical devices, mobile camera and refinement workflows.</p>
     </section></div></div>
@@ -112,9 +116,9 @@ function Workspace({session}:{session:Session}){
   useEffect(()=>{setOpen(false); if(location.pathname==='/')void cache.invalidateQueries({queryKey:['overview']})},[locationKey])
   async function leave(){
     try {
-      const signedOut=await request<Session>('logout',session.csrf)
-      cache.removeQueries({queryKey:['overview']})
-      cache.setQueryData(['session'],signedOut)
+      await request<Session>('logout',session.csrf)
+      cache.clear()
+      authChannel.postMessage('changed')
       location.replace('/')
     } catch {setFailed(true)}
   }
@@ -131,23 +135,25 @@ function Workspace({session}:{session:Session}){
       <NavLink to="/files"><FolderOpen/>Files</NavLink>
       <NavLink to="/forms"><Forms/>Forms</NavLink>
       <NavLink to="/business"><Workflow/>Workflows</NavLink>
-      <NavLink to="/system"><Cpu/>System</NavLink>
+      {session.account.administrator&&<NavLink className="adminLink" to="/admin"><ShieldCheck/>Admin</NavLink>}
     </nav><Button onClick={leave} aria-label="Sign out"><LogOut/><span>Sign out</span></Button></aside>
     <main className="content">
-      <div className="account"><Command csrf={session.csrf}/><UserRound/> {session.user}</div>
+      <div className="account"><Command csrf={session.csrf}/><NavLink className="profileLink" to="/profile" aria-label="Your profile"><Portrait a={session.account}/>{session.account.display}</NavLink></div>
       {failed && <p role="alert">Sign-out failed. Reconnect and try again.</p>}
       {info.isError?<Retry/>:info.data?<Routes>
-        <Route path="/" element={<Dashboard data={info.data}/>}/>
+        <Route path="/" element={<Dashboard data={info.data} activity={session.account.activity}/>}/>
         <Route path="/opportunities" element={<Customers key="pipeline" csrf={session.csrf}/>}/>
         <Route path="/customers" element={<Customers csrf={session.csrf}/>}/>
         <Route path="/customers/:id" element={<Customers csrf={session.csrf}/>}/>
         <Route path="/projects/:id?" element={<Projects csrf={session.csrf}/>}/>
         <Route path="/equipment" element={<Equipment csrf={session.csrf}/>}/>
         <Route path="/equipment/:id" element={<Equipment csrf={session.csrf}/>}/>
-        <Route path="/files" element={<Files key="files" csrf={session.csrf}/>}/>
+        <Route path="/files" element={<Files administrator={session.account.administrator} key="files" csrf={session.csrf}/>}/>
         <Route path="/forms" element={<Files key="forms" forms csrf={session.csrf}/>}/>
         <Route path="/business" element={<Business csrf={session.csrf}/>}/>
-        <Route path="/system" element={<System data={info.data}/>}/>
+        <Route path="/profile" element={<Profile session={session}/>}/>
+        {session.account.administrator&&<Route path="/admin" element={<Admin session={session}/>}/>}
+        {session.account.administrator&&<Route path="/system" element={<System data={info.data}/>}/>}
       </Routes>:<p role="status">Loading workspace…</p>}
     </main>
   </div>
@@ -157,8 +163,29 @@ function Retry(){
   return <div className="p-10" role="alert">Workspace unavailable. <Button onClick={()=>location.reload()}>Retry</Button></div>
 }
 function App(){
-  const [dark,setDark]=useState(()=>localStorage.theme?localStorage.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches)
+  const [systemDark,detect]=useState(()=>matchMedia('(prefers-color-scheme: dark)').matches)
+  const [guest,preview]=useState('system')
+  const [saving,save]=useState(false),[themeError,report]=useState(false)
+  useEffect(()=>{
+    const scheme=matchMedia('(prefers-color-scheme: dark)')
+    const sync=()=>detect(scheme.matches)
+    scheme.addEventListener('change',sync)
+    authChannel.onmessage=()=>location.replace('/')
+    return ()=>{authChannel.onmessage=null;scheme.removeEventListener('change',sync)}
+  },[])
   const session=useQuery({queryKey:['session'],queryFn:()=>request<Session>('session')})
+  const theme=session.data?.account?.theme||guest
+  const dark=theme==='dark'||theme==='system'&&systemDark
+  async function toggleTheme(){
+    const value=dark?'light':'dark'
+    if(!session.data?.user){preview(value);return}
+    save(true);report(false)
+    const body=new FormData();body.set('theme',value)
+    try {
+      const account=await accountRequest<Account>('profile',session.data.csrf,body)
+      cache.setQueryData(['session'],{...session.data,account})
+    }catch{report(true)}finally{save(false)}
+  }
   const [offline,setOffline]=useState(!navigator.onLine)
   useEffect(()=>{
     const update=()=>setOffline(!navigator.onLine)
@@ -167,12 +194,11 @@ function App(){
     return ()=>{window.removeEventListener('offline',update);window.removeEventListener('online',update)}
   },[])
   return <div className={dark?'dark app':'app'}>
-    <div className="theme"><Button aria-label={dark?'Use light theme':'Use dark theme'} onClick={()=>{
-      localStorage.theme=dark?'light':'dark';setDark(!dark)
-    }}>{dark?<Sun/>:<Moon/>}</Button></div>
+    {!session.data?.account?.required&&<div className="theme"><Button disabled={saving} aria-label={dark?'Use light theme':'Use dark theme'} onClick={toggleTheme}>{dark?<Sun/>:<Moon/>}</Button></div>}
+    {themeError&&<p role="alert">Theme could not be saved.</p>}
     {offline && <div className="offline" role="status">Offline · Reconnect to continue</div>}
     {session.isError?<Retry/>:!session.data?<p role="status" className="p-10">Connecting…</p>:
-      session.data.user?<Workspace session={session.data}/>:<Login session={session.data}/>}
+      session.data.account?.required?<Profile session={session.data}/>:session.data.user?<Workspace key={session.data.account.id} session={session.data}/>:<Login session={session.data}/>}
   </div>
 }
 createRoot(document.getElementById('root')!).render(<QueryClientProvider client={cache}><BrowserRouter><App/></BrowserRouter></QueryClientProvider>)

@@ -292,7 +292,7 @@ function FollowRows({ rows, today }: { rows: Follow[]; today: string }) {
     </>
   )
 }
-export function Dashboard({ data: d }: { data: Data }) {
+export function Dashboard({ data: d, activity=true }: { data: Data, activity?:boolean }) {
   const s = d.sales
   return (
     <div className="overview">
@@ -403,7 +403,7 @@ export function Dashboard({ data: d }: { data: Data }) {
           ))}
           {!Object.keys(d.customers).length && <p>No customers yet.</p>}
         </section>
-        <section className="panel">
+        {activity&&<section className="panel">
           <h2>Recent activity</h2>
           {d.recent.map((r) => (
             <Link key={r.id} className="opRow" to={r.url}>
@@ -417,7 +417,7 @@ export function Dashboard({ data: d }: { data: Data }) {
             </Link>
           ))}
           {!d.recent.length && <p>No business events recorded yet.</p>}
-        </section>
+        </section>}
       </div>
     </div>
   )

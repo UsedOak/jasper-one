@@ -18,7 +18,7 @@ from files import storage
 from files.models import Revision
 from foundation.ledger import record_history
 from foundation.policy import (
-    Owner,
+    BusinessAccess,
     Conflict,
     expect_version,
     require_new_business,
@@ -681,7 +681,7 @@ def change(d, actor, action, result=None):
 
 
 @api_view(["POST"])
-@permission_classes([Owner])
+@permission_classes([BusinessAccess])
 @parser_classes([JSONParser])
 def projects(request):
     d = request.data
