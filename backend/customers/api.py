@@ -90,6 +90,12 @@ def directory(request):
     from django.db.models import Count
     import re
     pipeline=request.query_params.get("view")=="pipeline"
+    from django.db.models import Func, Value, CharField, Min
+    from django.db.models.functions import Lower, Trim
+    normalized=Trim(Func("industry",Value("[[:space:]]+"),Value(" "),Value("g"),function="regexp_replace",output_field=CharField()))
+    records=records.annotate(industry_label=normalized,industry_key=Lower(normalized))
+    catalog=records if status=="Archived" or q else records.exclude(status="Archived")
+    facets={}
     for key in ("industry","acquisition","tag"):
         value=params.get(key,request.query_params.get(key,""))
         if not isinstance(value,str) or len(value)>250 or "\x00" in value:raise ValidationError("Invalid filter")
@@ -98,7 +104,16 @@ def directory(request):
             if key=="tag":
                 records=records.filter(tags__iregex=r"(^|, *)"+re.escape(value)+r"(,|$)")
             else:
-                records=records.filter(**{key+"__iexact":value})
+                facets[key]=value
+    def apply(base,skip=""):
+        if skip!="industry":
+            if request.query_params.get("unclassified")=="1":
+                base=base.filter(industry_key="")
+            elif "industry" in facets:
+                base=base.filter(industry_key=Lower(Value(" ".join(facets["industry"].split()))))
+        if skip!="acquisition" and "acquisition" in facets:
+            base=base.filter(acquisition__iexact=facets["acquisition"])
+        return base
     deal_query=Q()
     if q:
         match = Q()
@@ -133,8 +148,10 @@ def directory(request):
             deal_query=Q(customer_id__in=matched)|Q(name__icontains=q)|Q(stage__icontains=q)|Q(next_step__icontains=q)
         else:
             records=records.filter(pk__in=matched)
-    def eligible(relationship="",phase=""):
-        base=records
+    unfiltered=records
+    records=apply(records)
+    def eligible(relationship="",phase="",skip=""):
+        base=apply(unfiltered,skip) if skip else records
         if relationship: base=base.filter(status=relationship)
         elif not q: base=base.exclude(status="Archived")
         if pipeline:
@@ -161,7 +178,16 @@ def directory(request):
         phases.update(dict(Opportunity.objects.filter(customer__in=all_stage,archived=False).values_list("stage").annotate(n=Count("customer_id",distinct=True))))
     relation[""]=all_status.distinct().count()
     phases[""]=all_stage.distinct().count()
-    extra=dict(acquisitions=SOURCES,relationships=relation,phases=phases)
+    source_rows=eligible(status,stage,"acquisition")
+    sources=counts(source_rows,"customer__acquisition" if pipeline else "acquisition",SOURCES)
+    sources[""]=source_rows.distinct().count()
+    industries=eligible(status,stage,"industry")
+    if pipeline:
+        industries=industries.annotate(industry_key=Lower(Trim(Func("customer__industry",Value("[[:space:]]+"),Value(" "),Value("g"),function="regexp_replace",output_field=CharField()))))
+    amounts=dict(industries.order_by().values_list("industry_key").annotate(n=Count("pk",distinct=True)))
+    labels=catalog.exclude(industry_key="").values_list("industry_key").annotate(label=Min("industry_label")).order_by("industry_key")
+    classes=[dict(label=label,count=amounts.get(key,0)) for key,label in labels]
+    extra=dict(sourceCounts=sources, industries=classes, industryTotal=sum(amounts.values()), unclassified=amounts.get("",0), acquisitions=SOURCES,relationships=relation,phases=phases)
     if pipeline:
         deals=eligible(status,stage).select_related("customer")
     else:

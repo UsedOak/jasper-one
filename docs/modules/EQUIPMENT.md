@@ -33,3 +33,9 @@ Check real iPhone and iPad permissions, camera focus, landscape layout, keyboard
 ## Equipment acceptance revisions
 
 Placement is a description within a service location. Changing placement requires a reason and appends relocation history. General equipment retains notes and any original specifications. Desktop, laptop and server types expose repeatable processors, memory, storage, graphics, motherboard and operating system entries. Fields are optional, with positive whole counts, GB and MT/s. Use explicit selection for suggestions or enter a new value. Switching to general keeps the stored inventory. Changes are version checked and recorded in equipment history. The common audit binds placement and inventory changes with keyed hashes. No vendor lookup or inference.
+
+## Equipment editor · dev.4
+
+Warranty controls filter distinct equipment within the current registry or customer and search. One asset may match both windows for different warranties. A missing expiration or future start does not count. Warning windows include today and their last day.
+
+The versioned equipment JSON accepts additive moduleGB, moduleTB and storage capacityTB keys. Keep legacy memory capacityGB with its original meaning unspecified. Do not sum it. Memory totals require an explicit per-module amount and quantity on every row. Unit selection labels the typed amount without converting it. History, vault policy and general-equipment retention are unchanged. No destructive data migration or schema change is needed.

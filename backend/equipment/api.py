@@ -68,6 +68,8 @@ class Profile(s.ModelSerializer):
         for r in rows:
             if not isinstance(r,dict) or not isinstance(r.get("kind"),str) or r["kind"] not in COMPONENTS:
                 raise ValidationError("Choose a component.")
+            if len(set(r)&{"moduleGB","moduleTB","capacityGB","capacityTB"})>1:
+                raise ValidationError("Use one capacity per component.")
             for key,value in r.items():
                 if key=="kind": continue
                 if key not in COMPONENTS[r["kind"]]:
@@ -392,12 +394,25 @@ def equipment(request):
             compact=re.sub("[:. -]","",q)
             if re.fullmatch("[a-fA-F0-9]{12}",compact): match |= Q(mac__iexact=":".join(re.findall("..",compact)))
             rows = rows.filter(match)
+        from django.db.models.expressions import RawSQL
+        today=timezone.localdate(timezone=ZoneInfo("America/New_York"))
+        coverage=Warranty.objects.exclude(start__gt=today)
+        sets={
+            "Expiring":coverage.filter(expires__gte=today,expires__lte=RawSQL("(%s::date + coalesce(warning,30))",[today])),
+            "Expired":coverage.filter(expires__lt=today)
+        }
+        groups={k:rows.filter(pk__in=v.values("asset_id")) for k,v in sets.items()}
+        coverageCounts={k:v.count() for k,v in groups.items()}
+        coverageCounts[""]=rows.count()
+        selected=words(d,"coverage",16)
+        if selected and selected not in groups: raise ValidationError("Invalid coverage filter.")
+        rows=groups.get(selected,rows)
         page = d.get("page", 1)
         if type(page) != int or not 1 <= page <= 1000000:
             raise ValidationError("Invalid page.")
         return Response(
             dict(
-                count=rows.count(),
+                count=coverageCounts[selected],coverageCounts=coverageCounts,
                 items=[describe(a) for a in rows[(page - 1) * 24 : page * 24]],
             )
         )

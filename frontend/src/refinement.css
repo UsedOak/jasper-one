@@ -1,0 +1,304 @@
+.salesBoard {
+  display: grid;
+  gap: clamp(14px, 1.2cqi, 24px);
+  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+}
+.salesBoard > .panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: clamp(16px, 1.6cqi, 26px);
+  max-inline-size: 42rem;
+  width: 100%;
+}
+.salesBoard h2,
+.repeatGroup h4,
+.dealPicker h2 {
+  font-size: 1.06rem;
+  font-weight: 670;
+  margin: 0 0 12px;
+}
+.salesBoard p,
+.salesBoard small,
+.inventory > p {
+  font-size: 0.875rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.salesBoard .attention {
+  border-top: 3px solid var(--accent);
+}
+.salesBoard .opRow:first-of-type {
+  margin-top: 14px;
+}
+.followRow > span > span {
+  display: block;
+  margin-top: 0.45rem;
+}
+.followRow strong {
+  flex: none;
+}
+.figures {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-block: 12px;
+}
+.figures > div {
+  flex: 1 1 9rem;
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 14px;
+  font-size: 0.84rem;
+  max-width: 19rem;
+}
+.figures b {
+  display: block;
+  font-size: clamp(19px, 1.6cqi, 26px);
+  line-height: 1.3;
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+@container workspace (min-width:73rem) and (max-width:134.99rem) {
+  .salesBoard {
+    grid-template-columns: 1.12fr 1fr 1fr;
+  }
+  .salesBoard .sales {
+    grid-row: 1/3;
+    grid-column: 2;
+  }
+  .salesBoard > .panel:nth-child(4) {
+    grid-row: 2;
+    grid-column: 1;
+  }
+  .salesBoard > .panel:last-child {
+    grid-row: 2;
+    grid-column: 3;
+  }
+}
+@container workspace (min-width:135rem) {
+  .salesBoard {
+    grid-template-columns: minmax(0, 42rem) minmax(0, 34rem) minmax(0, 39rem) minmax(0, 23rem) minmax(
+        0,
+        40rem
+      );
+  }
+  .salesBoard > .panel:last-child {
+    grid-column: auto;
+  }
+}
+.industryMenu summary::after {
+  content: '▾';
+  margin-left: auto;
+  font-size: 0.85em;
+}
+.industryMenu[open] summary::after {
+  transform: rotate(180deg);
+}
+.content .crm .heading .shortcuts button {
+  width: auto;
+}
+.content .eq .assetEdit > label {
+  width: 100%;
+  max-width: none;
+}
+.content .eq .assetEdit > label textarea {
+  width: 100%;
+}
+@media (max-width: 680px) {
+  .followRow strong {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .followRow strong small {
+    margin-top: 0;
+  }
+}
+.industryMenu {
+  position: relative;
+  min-width: 0;
+}
+.industryMenu summary,
+.industryMenu > div {
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 12px;
+}
+.industryMenu summary {
+  cursor: pointer;
+  min-height: 48px;
+  overflow-wrap: anywhere;
+}
+.industryMenu > div {
+  position: absolute;
+  top: 100%;
+  width: 100%;
+  z-index: 12;
+  max-height: min(46dvh, 22rem);
+  overflow: auto;
+  box-shadow: 0 10px 24px #00163321;
+}
+.content .crm .industryMenu button {
+  display: block;
+  width: 100%;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+  padding: 8px;
+}
+.industryMenu button:is(:hover, :focus-visible, [aria-pressed='true']),
+.coverageBar button[aria-pressed='true'] {
+  background: var(--soft);
+  color: var(--accent);
+}
+.dealPicker {
+  padding: 18px;
+  max-width: 44rem;
+}
+.content .crm .origin {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.content .crm .origin > * {
+  margin: 0;
+}
+.content .crm .origin :is(.joChoice, .joPicker) {
+  grid-column: 1/-1;
+}
+.content .eq .assetEdit {
+  container: editor/inline-size;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  padding: clamp(14px, 2.4cqi, 36px);
+  max-inline-size: 84rem;
+  width: 100%;
+  margin-inline: auto;
+}
+.content .eq .assetSections {
+  display: block;
+}
+.content .eq .assetSections > section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 0;
+  border: 0;
+  border-top: 1px solid var(--edge);
+  border-radius: 0;
+}
+.content .eq .assetSections h3 {
+  font-size: 0.84rem;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--accent);
+  margin: 0;
+}
+.editPair,
+.editTriple,
+.repeatFields {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+.editPair > *,
+.editTriple > *,
+.repeatFields > *,
+.repeatLine,
+.quantity label {
+  min-width: 0;
+}
+@container editor (min-width:34rem) {
+  .editPair,
+  .editTriple,
+  .repeatFields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container editor (min-width:44rem) {
+  .editTriple {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container editor (min-width:60rem) {
+  .repeatFields {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+}
+.content .eq .assetSections :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+}
+.content .eq .assetEdit > .eqRow:last-child {
+  justify-content: flex-end;
+  gap: 12px;
+}
+.repeatGroup {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--edge);
+}
+.repeatGroup:last-child {
+  border-bottom: none;
+}
+.repeatLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+  margin: 0 0 16px;
+  padding: 0;
+  border: none;
+}
+.repeatFields {
+  flex: 1 1 26rem;
+  align-items: end;
+}
+.repeatGroup p {
+  margin-bottom: 12px;
+  font-size: 0.9rem;
+}
+.repeatGroup > button {
+  color: var(--accent);
+}
+.repeatLine > button {
+  min-width: 44px;
+  margin-left: auto;
+}
+.repeatLine > button:hover {
+  color: var(--danger, #bb3546);
+}
+.quantity {
+  display: flex;
+  gap: 6px;
+  align-items: end;
+}
+.content .eq .quantity > select {
+  width: 5rem;
+  flex: none;
+}
+.content .eq .quantity label {
+  flex: 1;
+}
+.content .eq .repeatGroup button svg {
+  width: 18px;
+  height: 18px;
+}
+@container editor (max-width:33.99rem) {
+  .repeatLine {
+    padding-block: 12px;
+    border-bottom: 1px dashed var(--edge);
+  }
+  .repeatLine > button {
+    width: auto;
+  }
+  .repeatLine > button:after {
+    content: 'Remove';
+  }
+}

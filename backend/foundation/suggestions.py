@@ -28,7 +28,9 @@ def suggest(request):
     where = "c.status NOT IN ('Archived','Do Not Engage') AND NOT EXISTS (SELECT FROM customers_merge m WHERE m.source_id=c.id)"
     params = []
     if not component and field in ("industry", "tags"):
-        expr = "c.industry"
+        expr = "regexp_replace(c.industry,'[[:space:]]+',' ','g')"
+        if field=="industry":
+            q=" ".join(q.split())
         if field == "tags":
             base += " CROSS JOIN LATERAL unnest(string_to_array(c.tags,',')) AS t(tag)"
             expr = "t.tag"

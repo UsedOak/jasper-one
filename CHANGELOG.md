@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0-dev.4 — 2026-12-18
+
+- JO-23 and JO-25 prioritize dated follow-ups, open pipeline estimates and stage links in content-sized widgets. Opportunities opens the existing workflow. Warranty filters and storage details move to Equipment and System.
+- JO-24 simplifies intake and adds source and searchable industry counts across directory and pipeline.
+- JO-26 and JO-27 unify equipment editing, group repeated hardware rows by category and calculate known installed memory. Preserve legacy values.
+- JO-28 standardizes field grouping, visual hierarchy and adaptive rows across desktop, tablet and phone. Physical acceptance remains open.
+
 ## 0.4.0-dev.3 — 2026-12-18
 
 - JO-15 expands eight search categories with match explanations, normalized phone and MAC lookup and additional result pages. Protected data and private notes stay excluded.

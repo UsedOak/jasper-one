@@ -1,15 +1,35 @@
 import { useState, useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Search, X, Users, Server, CloudUpload, Files, ScanLine, ArrowUpRight } from 'lucide-react'
+import { Search, X, Users, Server, CloudUpload, Files, ScanLine, Target, ArrowUpRight } from 'lucide-react'
 import { Button } from './Button'
 import './overview.css'
 
+type Follow = {
+  id: string
+  customer: string
+  client: string
+  name: string
+  status: string
+  stage: string
+  date: string
+  next: string
+}
 type Group = {
   category: string
   more: boolean
   items: { why: string; id: string; name: string; url: string; context: string; status: string }[]
 }
 export type Data = {
+  today: string
+  sales: {
+    count: number
+    value: string | null
+    estimated: number
+    due: number
+    stages: Record<string, number>
+    actions: Follow[]
+    upcoming: Follow[]
+  }
   version: string
   build: string
   database: string
@@ -35,6 +55,7 @@ export type Data = {
 
 const actions = [
   ['New Customer', '/customers?new=1', Users],
+  ['New Opportunity', '/opportunities?deal=1', Target],
   ['Add Equipment', '/equipment?new=1', Server],
   ['Upload File', '/files?upload=1', CloudUpload],
   ['Open Forms', '/forms', Files],
@@ -206,7 +227,9 @@ export function Command({ csrf }: { csrf: string }) {
                     <small>{r.context}</small>
                     {r.why && !r.why.endsWith(': ' + r.name) && <small className="why">{r.why}</small>}
                   </span>
-                  <strong className={r.status.includes('Do Not Engage') ? 'dangerText' : ''}>{r.status}</strong>
+                  <strong className={r.status.includes('Do Not Engage') ? 'dangerText' : ''}>
+                    {r.status}
+                  </strong>
                 </Link>
               ))}
               {g.more && (
@@ -221,56 +244,93 @@ export function Command({ csrf }: { csrf: string }) {
     </>
   )
 }
-function size(n: number) {
-  const i = Math.min(4, Math.floor(Math.log(Math.max(n, 1)) / Math.log(1024)))
-  return +(n / 1024 ** i).toFixed(1) + ' ' + ['B', 'KB', 'MB', 'GB', 'TB'][i]
+function FollowRows({ rows, today }: { rows: Follow[]; today: string }) {
+  return (
+    <>
+      {rows.map((r) => (
+        <Link
+          key={r.id}
+          className="opRow followRow"
+          to={'/customers/' + r.customer + '?tab=opportunities#' + r.id}
+        >
+          <span>
+            <b>{r.name}</b>
+            <small>
+              {r.client} · {r.stage}
+            </small>
+            {r.status === 'Do Not Engage' && (
+              <strong className="dangerText">Do Not Engage · Review only</strong>
+            )}
+            <span>{r.next || 'No next step recorded'}</span>
+          </span>
+          <strong className={r.date < today ? 'dangerText' : ''}>
+            {r.date < today ? 'Overdue' : r.date === today ? 'Due today' : 'Upcoming'}
+            <small>{r.date}</small>
+          </strong>
+        </Link>
+      ))}
+    </>
+  )
 }
 export function Dashboard({ data: d }: { data: Data }) {
+  const s = d.sales
   return (
     <div className="overview">
       <p className="eyebrow">Workspace</p>
       <h1>Overview</h1>
       <Actions />
-      <div className="opGrid">
-        {(
-          [
-            [
-              'Current customers',
-              Object.entries(d.customers).reduce((a, [k, b]) => a + (k === 'Archived' ? 0 : b), 0),
-              '/customers',
-            ],
-            ['Active equipment', d.equipment, '/equipment'],
-            ['Active files & forms', d.fileCount, '/files'],
-          ] as const
-        ).map(([name, n, url]) => (
-          <Link className="panel tally" key={url} to={url}>
-            <span>{name}</span>
-            <ArrowUpRight />
-            <b>{n}</b>
-          </Link>
-        ))}
-      </div>
-      <div className="opGrid pair">
-        <section className="panel">
-          <h2>Needs attention</h2>
-          <p>Warranties within warning period · {d.dueCount}</p>
-          {d.due.map((w, i) => (
-            <Link className="opRow" key={i} to={'/equipment/' + w.id}>
-              <span>
-                <b>{w.name}</b>
-                <small>
-                  {w.customer} · {w.kind}
-                  {w.status === 'Do Not Engage' && <strong className="dangerText"> · Do Not Engage</strong>}
-                </small>
-              </span>
-              <strong>
-                {w.days ? w.days + 'd' : 'Today'}
-                <small>{w.expires}</small>
-              </strong>
+      <div className="salesBoard">
+        <section className="panel attention">
+          <h2>Action required</h2>
+          <p>{s.due} follow-ups due through today</p>
+          <FollowRows rows={s.actions} today={d.today} />
+          {!s.due && <small>No overdue or current follow-ups.</small>}
+          {s.due > 6 && (
+            <Link className="opRow" to="/opportunities">
+              View pipeline by follow-up date <ArrowUpRight />
+            </Link>
+          )}
+        </section>
+        <section className="panel sales">
+          <h2>Active sales pipeline</h2>
+          <div className="figures">
+            <div>
+              Open opportunities<b>{s.count}</b>
+            </div>
+            <div>
+              Estimated value · USD
+              <b>
+                {s.value === null
+                  ? 'No estimates'
+                  : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(
+                      Number(s.value),
+                    )}
+              </b>
+            </div>
+          </div>
+          <small>
+            Potential business based on {s.estimated} estimates. Excludes converted, lost and deferred
+            opportunities.
+          </small>
+          {Object.entries(s.stages).map(([stage, n]) => (
+            <Link className="opRow" key={stage} to={'/opportunities?stage=' + encodeURIComponent(stage)}>
+              {stage}
+              <b>{n}</b>
             </Link>
           ))}
-          {!d.dueCount && <small>No upcoming expirations in the configured windows.</small>}
-          {d.dueCount > 8 && <small>Showing the next eight expirations.</small>}
+          <Button asChild>
+            <Link to="/opportunities">
+              Full pipeline <ArrowUpRight />
+            </Link>
+          </Button>
+        </section>
+        <section className="panel">
+          <h2>Upcoming follow-ups</h2>
+          <FollowRows rows={s.upcoming} today={d.today} />
+          {!s.upcoming.length && <small>No future follow-ups scheduled.</small>}
+          <Link className="opRow" to="/opportunities">
+            All opportunities <ArrowUpRight />
+          </Link>
         </section>
         <section className="panel">
           <h2>Relationships</h2>
@@ -296,17 +356,6 @@ export function Dashboard({ data: d }: { data: Data }) {
             </Link>
           ))}
           {!d.recent.length && <p>No business events recorded yet.</p>}
-        </section>
-        <section className="panel">
-          <h2>System</h2>
-          <p>PostgreSQL {d.database} · Connected</p>
-          <p>{size(d.bytes)} in unique file objects</p>
-          <p>{d.free === null ? 'Free space unavailable' : size(d.free) + ' free on storage volume'}</p>
-          <Button asChild>
-            <Link to="/system">
-              System details <ArrowUpRight />
-            </Link>
-          </Button>
         </section>
       </div>
     </div>

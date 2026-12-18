@@ -118,7 +118,7 @@ urlpatterns = [
     path("api/files/<uuid:key>/<int:number>/<str:mode>", files.content),
     path("api/files/upload", files.upload), path("api/files/change", files.change),
     path("api/files/storage", files.stats), path("api/files/package", files.package),
-    path("customers", index), path("customers/<uuid:customer_id>", lambda request, customer_id: index(request)),
+    path("opportunities", index), path("customers", index), path("customers/<uuid:customer_id>", lambda request, customer_id: index(request)),
     path("api/customers/search", search),
     path("api/people", people), path("api/customers", customers),
     path("api/customers/<uuid:customer_id>", customers),

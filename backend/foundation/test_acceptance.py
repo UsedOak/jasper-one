@@ -211,6 +211,8 @@ class Acceptance(TestCase):
             edit(
                 400, category="Server", inventory=[dict(kind="Processor", quantity=val)]
             )
+        edit(400, category="Server",inventory=[dict(kind="Memory",capacityGB=8,moduleGB=8)])
+        items.extend([dict(kind="Memory",capacityGB=16,modules=2),dict(kind="Memory",moduleTB=1,modules=2),dict(kind="Storage",capacityTB=4)])
         edit(400, placement="Room 203")
         edit(
             placement="Room 203",
@@ -241,3 +243,42 @@ class Acceptance(TestCase):
         )
         self.assertNotIn("Triton", str(list(Audit.objects.values("metadata"))))
         verify()
+
+    def test_business_overview_and_facets(self):
+        from datetime import timedelta
+        from foundation.overview import dashboard
+        today = dashboard()["today"]
+        self.c.industry = "  Local   Bakery "
+        self.c.save()
+        for n,stage in enumerate(["Consultation","Accepted","Converted","Lost","Deferred","New Inquiry"]):
+            Opportunity.objects.create(customer=self.c,stage=stage,name=str(n),value="12.34",follow_up=today+timedelta(days=n-1))
+        other=Customer.objects.create(name="Maple",kind="Business",status="Client",industry="local bakery")
+        Opportunity.objects.create(customer=other,stage="New Inquiry",name="Unknown")
+        Opportunity.objects.create(customer=other,stage="New Inquiry",name="Old",archived=True,value=100)
+        sales=dashboard()["sales"]
+        self.assertEqual((sales["count"],sales["estimated"],sales["value"],sales["due"]),(4,3,"37.02",2))
+        self.assertEqual([a["name"] for a in sales["upcoming"]],["4","5"])
+        for query,n in [("",2),("?view=pipeline",7)]:
+            d=self.post("customers/search"+query,{"industry":"LOCAL  bakery"})
+            self.assertEqual(d["sourceCounts"][""],n)
+            self.assertEqual(d["sourceCounts"]["Unrecorded"],1)
+            self.assertEqual(len(d["industries"]),1)
+            self.assertEqual(d["industries"][0]["count"],n)
+            self.assertEqual(d["count"],n)
+        d=self.post("customers/search?unclassified=1",{})
+        self.assertEqual(d["count"],1)
+        self.assertEqual(d["industryTotal"],3)
+        self.assertEqual(d["unclassified"],1)
+        self.assertEqual(d["sourceCounts"]["Other"],0)
+
+    def test_warranty_facets(self):
+        from equipment.models import Warranty
+        from datetime import timedelta
+        from foundation.overview import dashboard
+        today=dashboard()["today"]
+        for kind,offset in [("Manufacturer",1),("Workmanship",-1)]:
+            Warranty.objects.create(asset=self.asset,kind=kind,expires=today+timedelta(days=offset))
+        for key in ["Expiring","Expired"]:
+            result=self.post("equipment",dict(action="list",coverage=key))
+            self.assertEqual(result["count"],1)
+            self.assertEqual(result["coverageCounts"],{"":1,"Expiring":1,"Expired":1})

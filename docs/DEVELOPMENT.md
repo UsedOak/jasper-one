@@ -109,3 +109,5 @@ Use the existing pinned Python and npm environment. PostgreSQL 18 must provide t
 ## Routine VM deployment · 0.4.0-dev.3
 
 The current AGENTS.md development policy supersedes the earlier deployment gates. Use bash scripts/deploy-refinement.sh --development <assigned-ipv4> <verified-sha> in a verified checkout. The wrapper validates VM identity, hostnames, keys, storage, journal, release version, migration status, service state and local health. Verify external HTTPS after installation. The clean-application test covers reinstall in isolation. Human authentication ends the turn until the owner confirms. Do not poll for completion.
+
+0.4.0-dev.4 uses the same routine deployment procedure as dev.3. Run pg_virtualenv -v 18 bash scripts/test.sh, build the frontend, then run CAPTURE=1 pg_virtualenv -v 18 bash scripts/browser.sh. See frontend/test-results/qa-review-* for synthetic theme and layout comparisons.

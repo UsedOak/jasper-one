@@ -38,3 +38,5 @@ Owner authorized 0.4.0-dev.1 only. Track the implementation and acceptance check
 Stage 4 functionally accepted. Owner authorized 0.4.0-dev.2, the initial command center, live overview, shared workspaces, integrity and recovery. Preserve outstanding Stage 3 physical checks. Full Audit Explorer, notifications, customizable reporting and business automation remain deferred. Stop before Stage 5.
 
 0.4.0-dev.3 covers JO-15 through JO-22 and stops for owner acceptance. Stage 3 physical-device checks remain outstanding. Stage 5 requires separate authorization.
+
+0.4.0-dev.4 covers visual and usability refinements JO-23–28. Stop for owner acceptance. Stage 3 device checks remain open.

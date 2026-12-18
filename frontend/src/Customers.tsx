@@ -30,7 +30,7 @@ type Merged={source:string,target:string,created:string,reason:string,actor:stri
 type Workspace=Card & Options & Record<Group,Child[]> & {version:number,notes:string,legal_name:string,
   preferences:string,website:string,source:string,acquisition:string,referredBy?:CustomerOption,tags:string,activity:Event[],merges:Merged[],created:string}
 type Deal=Pick<Child,'name'|'id'|'value'|'next_step'|'follow_up'> & {customer:string,client:string,number:string,stage:string,status:string}
-type Directory=Options & {relationships:Record<string,number>,phases:Record<string,number>,items:Card[],count:number,page:number,pipeline?:Deal[]}
+type Directory=Options & {sourceCounts:Record<string,number>,industries:{label:string,count:number}[],industryTotal:number,unclassified:number,relationships:Record<string,number>,phases:Record<string,number>,items:Card[],count:number,page:number,pipeline?:Deal[]}
 type Editor={group:'profile'|Group,row?:Child,archive?:boolean}
 type Issue={detail:string,id?:string,duplicate?:string}
 const DNE='Do Not Engage'
@@ -93,26 +93,59 @@ export function Customers({csrf}:{csrf:string}){
   </div>
 }
 function SourcePicker({options,value,change}:{options:string[],value:string,change:(s:string)=>void}){
- const [term,search]=useState('')
- return <div><label>Find source<input type="search" placeholder="Filter source options" onKeyDown={e=>{if(e.key==="Enter")e.preventDefault()}} value={term} onChange={e=>search(e.target.value)}/></label>
- <label>Acquisition source<select value={value} onChange={e=>{change(e.target.value);search('')}}><Choices values={options.filter(s=>s===value||s.toLowerCase().includes(term.toLowerCase()))}/></select></label></div>
+ return <label>Acquisition source<select value={value} onChange={e=>change(e.target.value)}><Choices values={options}/></select></label>
+}
+function IndustryFilter({data,value,choose}:{data:Directory,value:string,choose:(v:string)=>void}){
+ const [term,set]=useState('')
+ const menu=useRef<HTMLDetailsElement>(null)
+ useEffect(()=>{
+  function outside(e:PointerEvent){if(menu.current&&!menu.current.contains(e.target as Node))menu.current.open=false}
+  document.addEventListener('pointerdown',outside)
+  return ()=>document.removeEventListener('pointerdown',outside)
+ },[])
+ const list=[{label:'All industries',count:data.industryTotal,key:''},{label:'Unrecorded',count:data.unclassified,key:'?'},...data.industries.map(i=>({...i,key:'='+i.label}))]
+ const current=list.find(i=>i.key===value)
+ function close(){if(menu.current){menu.current.open=false;menu.current.querySelector('summary')?.focus()}set('')}
+ const matches=list.filter(i=>i.label.toLowerCase().includes(term.trim().toLowerCase()))
+ return <details className="industryMenu" ref={menu} onKeyDown={e=>{if(e.key==='Escape')close()}} onBlur={e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false}}>
+ <summary aria-label="Industry filter">{current?.label||value.slice(1)} ({current?.count??0})</summary>
+ <div><input type="search" aria-label="Search industries" placeholder="Find industry" value={term} onChange={e=>set(e.target.value)} onKeyDown={e=>{if(e.key==='ArrowDown')menu.current?.querySelector('button')?.focus()}}/>
+ {matches.map(i=><button type="button" key={i.key} aria-pressed={i.key===value} onClick={()=>{choose(i.key);close()}}>{i.label} ({i.count})</button>)}
+ {!matches.length&&<p>No matching industries</p>}</div></details>
+}
+function NewDeal({csrf,cancel}:{csrf:string,cancel:()=>void}){
+ const search=useMemo(()=>customerSearch(csrf),[csrf])
+ const [owner,select]=useState<CustomerOption|null>(null)
+ const nav=useNavigate()
+ const blocked=owner&&[DNE,'Archived'].includes(owner.status)
+ return <section className="panel dealPicker assignment"><h2>New opportunity</h2>
+ <RelationshipPicker label="Find customer" hint="Search by name or contact" selected={owner} onSelect={select} render={customerLabel} search={search}/>
+ {blocked&&<p role="alert">{owner.status} · Choose an eligible customer.</p>}
+ <div className="shortcuts"><Button onClick={cancel}>Cancel</Button><Button variant="primary" disabled={!owner||!!blocked} onClick={()=>owner&&nav('/customers/'+owner.id+'?tab=opportunities&create=1')}>Continue</Button></div></section>
 }
 function CountOptions({values,counts,title}:{values:string[],counts:Record<string,number>,title:string}){
  return <>{['',...values].map(v=><option value={v} key={v}>{v||title} ({counts[v]??0})</option>)}</>
 }
 function DirectoryView({csrf}:{csrf:string}){
+  const navigate=useNavigate()
   const [paramsFromHistory,setFilters]=useSearchParams()
   const location=useLocation()
   // Keep keystrokes and rapid filter changes synchronous while navigation commits.
   const [{filters,query},setView]=useState(()=>({
-    filters:new URLSearchParams([...paramsFromHistory,...Object.entries(location.state?.facets||{}) as [string,string][]]),query:String(location.state?.customerSearch||'')
+    filters:new URLSearchParams([...(location.pathname==="/opportunities"?new URLSearchParams("view=pipeline"):new URLSearchParams()),...paramsFromHistory,...Object.entries(location.state?.facets||{}) as [string,string][]]),query:String(location.state?.customerSearch||'')
   }))
   function replaceView(next:URLSearchParams,search:string){
     setView({filters:next,query:search})
     const address=new URLSearchParams(next),facets:Record<string,string>={}
     for(const k of ['industry','tag'])if(address.has(k)){facets[k]=address.get(k)!;address.delete(k)}
-    setFilters(address,{replace:true,state:{customerSearch:search,facets}})
+    const path=address.get('view')==='pipeline'?'/opportunities':'/customers'
+    const options={replace:true,state:{customerSearch:search,facets}}
+    if(path!==location.pathname&&next.get('view')!==filters.get('view'))navigate(path+'?'+address,options)
+    else setFilters(address,options)
   }
+  useEffect(()=>{if(!location.search&&!location.state&&location.pathname==='/opportunities')setView({filters:new URLSearchParams('view=pipeline'),query:''})},[location.key])
+  const [deal,start]=useState(false)
+  useEffect(()=>{if(paramsFromHistory.has('deal')){start(true);replaceView(new URLSearchParams('view=pipeline'),'')}},[location.key])
   const [adding,add]=useState(false)
   useEffect(()=>{if(paramsFromHistory.has('new')){add(true);replaceView(new URLSearchParams(),'')}},[location.key])
   const pipeline=filters.get("view")==="pipeline"
@@ -126,6 +159,11 @@ function DirectoryView({csrf}:{csrf:string}){
   function filter(key:string,value:string,search=query){
     const next=new URLSearchParams(filters)
     if(key!=='page') next.delete('page')
+    if(key==='industry'){
+      next.delete('unclassified')
+      if(value==='?')next.set('unclassified','1')
+      value=value.slice(1)
+    }
     if(value) next.set(key,value);else next.delete(key)
     replaceView(next,search)
   }
@@ -135,7 +173,8 @@ function DirectoryView({csrf}:{csrf:string}){
   return <>
     <p className="eyebrow">Relationships</p>
     <div className="heading"><h1>{pipeline?'Sales pipeline':'Customers'}</h1>
-      <Button variant="primary" onClick={()=>add(true)}><Plus/>New customer</Button></div>
+      <div className="shortcuts">{pipeline&&<Button variant="primary" onClick={()=>start(true)}><Plus/>New opportunity</Button>}<Button variant={pipeline?undefined:'primary'} onClick={()=>add(true)}><Plus/>New customer</Button></div></div>
+    {deal&&<NewDeal csrf={csrf} cancel={()=>start(false)}/>}
     <div className="tabs">
       <Button aria-pressed={!pipeline} onClick={()=>filter('view','')}><Users/>Directory</Button>
       <Button aria-pressed={pipeline} onClick={()=>filter('view','pipeline')}><Target/>Pipeline</Button>
@@ -148,10 +187,10 @@ function DirectoryView({csrf}:{csrf:string}){
       <select aria-label="Opportunity filter" value={filters.get('stage')||''} onChange={e=>filter('stage',e.target.value)}>
         <CountOptions title="All opportunity stages" values={data.stages} counts={data.phases}/></select>
       <select aria-label="Acquisition filter" value={filters.get('acquisition')||''} onChange={e=>filter('acquisition',e.target.value)}>
-        <option value="">All sources</option><Choices values={data.acquisitions}/></select>
-      <Suggest label="Industry filter" maxLength={120} placeholder="Industry" csrf={csrf} field="industry" initial={filters.get('industry')||''} update={v=>filter('industry',v)} all/>
+        <CountOptions title="All sources" values={data.acquisitions} counts={data.sourceCounts}/></select>
+      <IndustryFilter data={data} value={filters.has('unclassified')?'?':facets.industry?'='+facets.industry:''} choose={v=>filter('industry',v)}/>
       <Suggest label="Tag filter" maxLength={250} placeholder="Tag" csrf={csrf} field="tags" initial={filters.get('tag')||''} update={v=>filter('tag',v)} all/>
-      {['status','stage','acquisition','industry','tag'].some(k=>filters.has(k))&&<Button onClick={()=>replaceView(new URLSearchParams(pipeline?'view=pipeline':''),'')}>Reset filters</Button>}
+      {['status','stage','acquisition','industry','tag','unclassified'].some(k=>filters.has(k))&&<Button onClick={()=>replaceView(new URLSearchParams(pipeline?'view=pipeline':''),'')}>Reset filters</Button>}
     </div>
     <p className="count" aria-live="polite">{listing.isPlaceholderData?'Searching…':data.count+(pipeline?(data.count===1?' opportunity':' opportunities'):(data.count===1?' customer':' customers'))} · Development data only</p>
     {listing.isPlaceholderData?null:data.count===0?<div className="panel blank"><Users/>
@@ -188,8 +227,12 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
     refetchOnWindowFocus:!editor&&!merging})
   const c=record.data
   useEffect(()=>{
+    if(c&&c.id===id&&params.has('create')){
+      if(![DNE,'Archived'].includes(c.status))edit({group:'opportunities'})
+      setParams({tab:'opportunities'},{replace:true})
+    }
     if(c&&c.id!==id)nav('/customers/'+c.id+location.search+location.hash,{replace:true})
-  },[c,id,nav])
+  },[c,id,nav,params])
   const changeTab=(key:Tab)=>setParams({tab:key},{replace:true})
   if(record.isError)return <><Link to="/customers">Back to customers</Link><Failure error={record.error}/></>
   if(!c)return <p role="status">Loading customer…</p>
@@ -226,7 +269,7 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
         <section className="panel"><h2>Recent activity</h2><Timeline c={c} limit={3}/>
           <Button onClick={()=>changeTab('activity')}>All activity <ArrowRight/></Button></section>
       </div></div></>:tab==='equipment'?<Equipment key={c.id} csrf={csrf} customer={c}/>:tab==='files'?<Files key={c.id} csrf={csrf} customer={c}/>:tab==='activity'?<section className="panel"><h2>Activity timeline</h2><Timeline c={c}/></section>:
-      <Related restricted={c.status===DNE} key={tab} group={tab} rows={c[tab]} edit={edit}/>}
+      <Related restricted={c.status===DNE||c.status==='Archived'} key={tab} group={tab} rows={c[tab]} edit={edit}/>}
     {editor&&<EditDialog options={c} csrf={csrf} customer={c} editor={editor} close={()=>edit(undefined)}/>}
   </>
 }

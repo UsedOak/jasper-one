@@ -7,18 +7,18 @@ export function Select(props:ComponentProps<'select'>){
   return <select {...props} className={'joSelect '+(props.className||'')}/>
 }
 
-type SearchProps<T>={label:string,hint:string,render:(item:T)=>ReactNode,
+type SearchProps<T>={compact?:boolean,label:string,hint:string,render:(item:T)=>ReactNode,
   search:(q:string,page:number,signal:AbortSignal)=>Promise<{count:number,items:T[]}>,
   selected:T|null,onSelect:(item:T|null)=>void}
 
-export function RelationshipPicker<T extends {id:string}>({label,hint,render,search,selected,onSelect}:SearchProps<T>){
+export function RelationshipPicker<T extends {id:string}>({compact,label,hint,render,search,selected,onSelect}:SearchProps<T>){
   const [query,setQuery]=useState('')
   const [page,setPage]=useState(1)
   const [result,display]=useState<{count:number,items:T[]}>()
   const [failed,fail]=useState(false)
   const [attempt,retry]=useState(0)
   useEffect(()=>{
-    if(selected)return
+    if(selected||(compact&&!query.trim()))return
     const controller=new AbortController()
     const {signal}=controller
     const timer=setTimeout(()=>{
@@ -36,7 +36,7 @@ export function RelationshipPicker<T extends {id:string}>({label,hint,render,sea
     <label>{label}<input type="search" autoComplete="off" maxLength={180} value={query}
       placeholder={hint} onKeyDown={e=>{if(e.key==='Enter')e.preventDefault()}}
       onChange={e=>{reset();setPage(1);setQuery(e.target.value)}}/></label>
-    {failed?<div role="alert">Search unavailable. <Button type="button" onClick={()=>{reset();retry(attempt+1)}}>Retry</Button></div>:
+    {compact&&!query.trim()?null:failed?<div role="alert">Search unavailable. <Button type="button" onClick={()=>{reset();retry(attempt+1)}}>Retry</Button></div>:
       <p role="status">{!result?'Searching…':result.count?result.count+' found · Choose a record':'No matches. Try a different name or reference.'}</p>}
     {result&&<><div className="joResults" key={page}>
       {result.items.map(item=><button className="joResult" key={item.id} type="button"

@@ -37,3 +37,11 @@ Every business module must follow docs/ARCHITECTURE.md. Reuse foundation.policy,
 This owner policy supersedes conflicting prior instructions in this file, the decision register, deployment procedures and other project documents for routine releases inside the disposable Jasper One development VM. The owner accepts routine development deployment risk. Do not gate these deployments on a backup confirmation, repeat backup creation, perform redundant restoration rehearsals or monitor background activity. Preserve existing development data, identifiers, history, keys and host configuration where practical. Use additive migrations and necessary regression tests. Deploy the verified revision and perform bounded, direct post-install checks. Backup and recovery capabilities remain available for explicitly requested use. This policy does not authorize intentional data destruction, production activation or changes outside the dedicated VM.
 
 When a human step is required, provide the exact command, end the turn immediately and resume only upon owner confirmation. Never request passwords in chat. Stop after two consecutive connection failures using the same method, preserve completed work and report the specific blocker and required owner action. No extended reconnect attempts or polling for owner action.
+
+## Permanent interaction standards · JO-23 through JO-28
+
+- Cards present information. Forms support one continuous task, with aligned labels, subtle dividers and explicit actions.
+- Give additional space to useful content. Keep numerical summaries compact and bound text measures.
+- Match visual prominence to operational importance. Lead with obligations and potential business.
+- Place related fields together in predictable reading and keyboard order. Use RepeatRows for repeated component groups.
+- Adapt every page to its available container. Check intermediate widths, touch, both themes and keyboard access.

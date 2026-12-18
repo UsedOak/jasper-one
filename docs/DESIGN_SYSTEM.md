@@ -36,3 +36,13 @@ Use RecordHeader and RecordTabs for record identity, photo, reference, contextua
 All existing and future screens share the fluid content shell, responsive gutters and workspace container. Measure available content after navigation. Scope the 382px limit exclusively to login. Use shared page headers, search and account controls, compact selector portraits, semantic labels, 44px touch targets, clear focus and accessible empty states. Use auto-fit or auto-fill grids with minmax for filters, cards, fields and repeated components. Stack on narrow containers. Keep text measures readable and constrain dialogs to available viewport height with independently scrollable bodies. Compact tables must reflow with their available columns. Avoid module-level page caps.
 
 Before acceptance resize continuously across phone, tablet, desktop and ultrawide widths. Inspect both themes and orientation transitions, focus, scrolling, modal controls, overflow and productive use of space. Run frontend/tests/review.spec.ts through the browser harness with CAPTURE=1 for comparable synthetic screenshots. Physical device testing remains separate.
+
+## Permanent interaction standards · JO-23 through JO-28
+
+- Cards present information. Forms support one continuous task, with aligned labels, subtle dividers and explicit actions.
+- Give additional space to useful content. Keep numerical summaries compact and bound text measures.
+- Match visual prominence to operational importance. Lead with obligations and potential business.
+- Place related fields together in predictable reading and keyboard order. Use RepeatRows for repeated component groups.
+- Adapt every page to its available container. Check intermediate widths, touch, both themes and keyboard access.
+
+The salesBoard grid places independent semantic sections in reading order. Keep widget sizing separate from data and use content-based spans. Position editing remains deferred. Use editor container queries for paired fields, dates and component rows. Preserve each component's label and remove action at phone widths. The form patterns draw on Carbon forms and PatternFly form demos while keeping Jasper One tokens.

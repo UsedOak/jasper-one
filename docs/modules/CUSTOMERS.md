@@ -44,3 +44,9 @@ Merge duplicate uses the common customer picker. Select by recognizable name or 
 ## Acquisition and counts
 
 Choose an acquisition category or leave Unrecorded. Existing source text remains in Source details. Referral categories allow optional explicit customer selection. A merge considers acquisition, details and referrer together. Directory and pipeline combine query, relationship, stage, acquisition, exact industry and individual tag. Counts ignore their own facet while retaining the others. Directory counts distinct customers, pipeline counts eligible opportunities. All includes customers without opportunities in the directory when stage is cleared. Archived relationships remain hidden by default unless explicitly selected or searched. Archived opportunities never contribute to pipeline or stage counts.
+
+## Sales review and filters · dev.4
+
+Use Opportunities or the Pipeline tab. New opportunity requires explicit customer selection before opening the existing customer editor. No automatic save or outreach. Overview uses New York calendar dates. The six earliest due items and next six future dates link to their customer opportunities. Archived, merged, lost and converted items are omitted. Estimates are potential USD only. Missing estimates contribute no value. Deferred actions with dates remain reviewable outside the open estimate. Do Not Engage is review only.
+
+Source and industry counts ignore their own facet while retaining other constraints. Source options include zeroes. Industry options are derived from visible unmerged customers with case and whitespace normalized at query time. Unrecorded filters blank industry values. Original spelling remains stored. Industry and tag search terms stay in request bodies.

@@ -7,10 +7,11 @@ import {ArrowRight, Eye, EyeOff, Moon, Sun, LayoutDashboard, Cpu, LogOut,
 import '@fontsource-variable/inter/index.css'
 import './style.css'
 import './layout.css'
+import './refinement.css'
 import {Button} from './Button'
 import {Customers} from './Customers'
 import {Equipment} from './Equipment'
-import {Server} from 'lucide-react'
+import {Target,Server} from 'lucide-react'
 import {Files} from './files/Files'
 import {Users,Menu,X,FolderOpen,Files as Forms} from 'lucide-react'
 
@@ -89,12 +90,12 @@ function System({data}:{data:Data}){
   return <div className="systemPage"><p className="eyebrow">Development Center</p><h1>System details</h1>
     <div className="systemGrid"><section className="panel"><h2>Running installation</h2>
       <dl>{Object.entries({Environment:data.mode,Version:data.version,Build:data.build,
-        PostgreSQL:data.database,'Authentication events':data.events,
+        'Active files':data.fileCount,'Object storage':(data.bytes/1048576).toFixed(1)+' MiB','Available space':data.free==null?'Unavailable':(data.free/1073741824).toFixed(1)+' GiB',PostgreSQL:data.database,'Authentication events':data.events,
         Integrations:'Disabled','Backup monitoring':'Not configured'}).map(([key,value])=>
         <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
     </section>
-    <section className="panel sectionTitle"><h2>Owner review · 0.4.0-dev.3</h2>
-      <p>Expanded search, acquisition and referral tracking, live filter counts, equipment placement and structured hardware. Development only.</p>
+    <section className="panel sectionTitle"><h2>Owner review · 0.4.0-dev.4</h2>
+      <p>Sales overview, Opportunities navigation, source and industry counts, unified asset editing and repeatable component rows. Development only.</p>
       <p>Pending owner review · Stage 3 physical devices, mobile camera and refinement workflows.</p>
     </section></div></div>
 }
@@ -120,6 +121,7 @@ function Workspace({session}:{session:Session}){
       <nav id="navigation">
       <NavLink end to="/"><LayoutDashboard/>Overview</NavLink>
       <NavLink to="/customers"><Users/>Customers</NavLink>
+      <NavLink to="/opportunities"><Target/>Opportunities</NavLink>
       <NavLink to="/equipment"><Server/>Equipment</NavLink>
       <NavLink to="/files"><FolderOpen/>Files</NavLink>
       <NavLink to="/forms"><Forms/>Forms</NavLink>
@@ -130,6 +132,7 @@ function Workspace({session}:{session:Session}){
       {failed && <p role="alert">Sign-out failed. Reconnect and try again.</p>}
       {info.isError?<Retry/>:info.data?<Routes>
         <Route path="/" element={<Dashboard data={info.data}/>}/>
+        <Route path="/opportunities" element={<Customers key="pipeline" csrf={session.csrf}/>}/>
         <Route path="/customers" element={<Customers csrf={session.csrf}/>}/>
         <Route path="/customers/:id" element={<Customers csrf={session.csrf}/>}/>
         <Route path="/equipment" element={<Equipment csrf={session.csrf}/>}/>

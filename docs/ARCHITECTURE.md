@@ -64,3 +64,7 @@ Every future module must document searchable fields, excluded fields and their p
 | QR | Active identifier, purpose and associated customer or asset name. Opaque input only, never a destination |
 
 Customer and contact notes, preferences, opportunity commentary, site instructions, equipment notes, legacy specifications, warranty terms and revision notes may contain private information unrelated to finding a record. Exclude them from discovery. No file bodies, configuration data or metadata, credentials, security records, audit payloads, cryptographic material or raw QR targets in returned descriptions. Never suggest serials, MACs or record identifiers. The shared foundation catalog defines acquisition options and hardware validation. No configuration GUI is activated.
+
+## Visual refinement · dev.4
+
+The owner-only overview aggregates decimal opportunity estimates, stage counts and limited follow-up lists. Reuse customer queries for industry and source facets and the equipment list for warranty counts. PostgreSQL groups distinct eligible IDs before pagination. Component keys are additive in foundation.catalog. No new tables, background workers or external data sources.
