@@ -95,3 +95,9 @@ D28. Preserve every configuration revision. No scheduled purge or automatic devi
 D29. All modules must use the shared architecture and applicable modules must register with universal search. Use recognizable names and context for selection. Numbers supplement names. Existing QR identifiers remain externally supplied.
 
 These decisions supersede the provisional numbering, warning and retention notes in O03 and O08. Additional lifecycle terms, exceptions to controlled transfer, notification scheduling, any future purge, backup scheduling and key rotation remain separate decisions.
+
+## 2026-12-18 · Acceptance revisions
+
+D30. Owner authorized JO-15 through JO-22 for 0.4.0-dev.3. Use Unrecorded for previously unclassified acquisition, keep source text, allow optional customer referrals, and retain original equipment text and saved inventory on reclassification. No automatic discovery.
+
+D31. The revised AGENTS.md policy supersedes earlier backup gates for routine disposable development deployments. Preserve data where practical, run necessary regression tests and use a single installation with bounded checks. Stop at a required human command and resume only on owner confirmation. No Stage 5 authorization.

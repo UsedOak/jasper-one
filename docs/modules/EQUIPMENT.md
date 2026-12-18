@@ -29,3 +29,7 @@ Keep the root-only 32-byte /etc/jasper-one/vault.key with protected recovery mat
 POST /api/equipment with an action for list, detail, options, create, edit, attach, warranty, note, retire, lookup, assign or retireCode. POST /api/equipment/vault for unlock, history, upload, compare, download or lock. Both require active staff superuser, session and CSRF. Changes serialize with customer merges and use equipment or label versions. API access never accepts client-supplied storage paths.
 
 Check real iPhone and iPad permissions, camera focus, landscape layout, keyboard, local file picker, downloads, light and dark themes, and external HTTPS. Stage 3 physical-device acceptance is still open. EQ-000001 style numbering and the 30-day warning are approved. Retain all revisions. Additional lifecycle terms and future notification scheduling require separate decisions.
+
+## Equipment acceptance revisions
+
+Placement is a description within a service location. Changing placement requires a reason and appends relocation history. General equipment retains notes and any original specifications. Desktop, laptop and server types expose repeatable processors, memory, storage, graphics, motherboard and operating system entries. Fields are optional, with positive whole counts, GB and MT/s. Use explicit selection for suggestions or enter a new value. Switching to general keeps the stored inventory. Changes are version checked and recorded in equipment history. The common audit binds placement and inventory changes with keyed hashes. No vendor lookup or inference.

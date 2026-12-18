@@ -26,6 +26,17 @@ class PhoneFields(Strict):
 class Profile(PhoneFields):
     website = WebsiteField(required=False, allow_blank=True, max_length=200)
 
+    def validate(self, attrs):
+        from foundation.catalog import SOURCES
+        ref=attrs.get("referrer",getattr(self.instance,"referrer",None))
+        category=attrs.get("acquisition",getattr(self.instance,"acquisition",SOURCES[0]))
+        if ref:
+            if ref==self.instance or category not in SOURCES[1:3]:
+                raise serializers.ValidationError("Choose a different customer and a referral source.")
+            if hasattr(ref,"retirement") and getattr(self.instance,"referrer_id",None)!=ref.pk:
+                raise serializers.ValidationError("Select the current customer record.")
+        return attrs
+
     def validate_tags(self, value):
         unique = {}
         for part in value.split(","):
@@ -40,7 +51,7 @@ class Profile(PhoneFields):
     class Meta:
         model = Customer
         fields = ["id", "number", "version", "created", "updated", "name", "kind", "status",
-                  "legal_name", "industry", "website", "email", "phone", "source", "preferences",
+                  "legal_name", "industry", "website", "email", "phone", "source", "acquisition", "referrer", "preferences",
                   "tags", "notes"]
 
 

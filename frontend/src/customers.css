@@ -92,7 +92,7 @@ body:has(dialog[open]){overflow:hidden}
 .crm .metrics button svg{display:none}
 .crm .metrics button{padding:12px}
 }
-@media(max-width:800px){
+@media(max-width:960px){
 .shell aside{flex-wrap:wrap;padding-right:68px;justify-content:space-between}
 .shell .menuToggle{display:block}
 .shell aside nav{display:none;order:3;width:100%}

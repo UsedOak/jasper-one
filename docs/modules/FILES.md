@@ -44,3 +44,5 @@ Stage 4 owns isolated protected configuration history and comparison. Stage 5 ad
 ## Foundation refinement
 
 The command center opens current document and form details by UUID. Archived results retain their state. Recycled files are excluded from search. Existing file revision, link, blob and event rows keep their data and receive permanent UUIDs. File events use the shared journal. Configuration backups remain separate.
+
+Universal discovery and local filtering use filename, category and type. Names of linked customers and the current revision provide context. Exclude private revision notes, file contents and configuration storage.

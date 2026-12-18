@@ -1,6 +1,6 @@
 # Customer directory and workspace
 
-Development only. Use fictional information. The example dashboard is independent of saved customers. Visit /customers for the searchable directory and sales pipeline. On narrow screens use Menu. Individual and business records share a permanent UUID and a unique CUS- number with at least six digits. Never reassign either. The database blocks changes to both. Archiving uses the relationship field. Archived and Do Not Engage remain clearly labeled and searchable.
+Development only. Use fictional information. The overview reads saved records. Visit /customers for the searchable directory and sales pipeline. On narrow screens use Menu. Individual and business records share a permanent UUID and a unique CUS- number with at least six digits. Never reassign either. The database blocks changes to both. Archiving uses the relationship field. Archived and Do Not Engage remain clearly labeled and searchable.
 
 Choose a display name, type and relationship. Exact case-insensitive name or email matches offer a review link and require a written explanation to save a separate record. This is a duplicate warning, not a comprehensive matching algorithm. Merges require the owner’s explicit preview and confirmation. No automatic merging or creation from external data. Do not store passwords, financial credentials or private configurations in text fields.
 
@@ -25,7 +25,7 @@ The current development scope excludes attachments, live integrations, downstrea
 
 ## Manual policy and retirement
 
-Choose Merge duplicate on the workspace that should survive. Enter the duplicate's CUS- number, review the identities and transfer counts, choose a value for every conflicting profile field or shared contact link, give a reason and confirm. An empty field can take the other profile's populated value. Do Not Engage on either profile is mandatory on the result. Preview and confirmation are separate owner-only, CSRF-protected POST operations at /api/customers/{survivor}/merge. A signed 15-minute preview binds the operator, both identities and both revisions. Refresh after conflicts. The transaction serializes against customer writes. No automatic undo.
+Choose Merge duplicate on the workspace that should survive. Choose the duplicate by name, review the identities and transfer counts, choose a value for every conflicting profile field or shared contact link, give a reason and confirm. An empty field can take the other profile's populated value. Do Not Engage on either profile is mandatory on the result. Preview and confirmation are separate owner-only, CSRF-protected POST operations at /api/customers/{survivor}/merge. A signed 15-minute preview binds the operator, both identities and both revisions. Refresh after conflicts. The transaction serializes against customer writes. No automatic undo.
 
 All locations and opportunities keep their IDs. The same person linked to both customers gets one working link, with the historical source link retained. Differing contact roles, flags or notes require choosing one link as a unit. The immutable-for-runtime merge ledger retains both prior profiles, shared link values, transferred IDs, choices, reason, actor and timestamp. Treat these snapshots as private customer data. The activity feed combines both histories without rewriting their original actors, timestamps or customer versions. Old UUIDs and retired numbers resolve to the final survivor across multiple merges. Retired identifiers reject writes and cannot be assigned to new records.
 
@@ -40,3 +40,7 @@ Use frontend/src/website.ts and backend/core/websites.py for website entry. Trim
 ## Foundation refinement
 
 Merge duplicate uses the common customer picker. Select by recognizable name or associated contact and review the offered conflicts before confirming. References remain valid lookup keys. Archived contacts found in the command center open the archived section. All new customer activity passes through the shared journal in the write transaction.
+
+## Acquisition and counts
+
+Choose an acquisition category or leave Unrecorded. Existing source text remains in Source details. Referral categories allow optional explicit customer selection. A merge considers acquisition, details and referrer together. Directory and pipeline combine query, relationship, stage, acquisition, exact industry and individual tag. Counts ignore their own facet while retaining the others. Directory counts distinct customers, pipeline counts eligible opportunities. All includes customers without opportunities in the directory when stage is cleared. Archived relationships remain hidden by default unless explicitly selected or searched. Archived opportunities never contribute to pipeline or stage counts.

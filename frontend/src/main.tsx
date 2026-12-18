@@ -6,6 +6,7 @@ import {ArrowRight, Eye, EyeOff, Moon, Sun, LayoutDashboard, Cpu, LogOut,
   KeyRound, UserRound, ShieldCheck, Layers3} from 'lucide-react'
 import '@fontsource-variable/inter/index.css'
 import './style.css'
+import './layout.css'
 import {Button} from './Button'
 import {Customers} from './Customers'
 import {Equipment} from './Equipment'
@@ -85,17 +86,17 @@ function Login({session}:{session:Session}){
 }
 
 function System({data}:{data:Data}){
-  return <><p className="eyebrow">Development Center</p><h1>System details</h1>
-    <section className="panel"><h2>Running installation</h2>
+  return <div className="systemPage"><p className="eyebrow">Development Center</p><h1>System details</h1>
+    <div className="systemGrid"><section className="panel"><h2>Running installation</h2>
       <dl>{Object.entries({Environment:data.mode,Version:data.version,Build:data.build,
         PostgreSQL:data.database,'Authentication events':data.events,
         Integrations:'Disabled','Backup monitoring':'Not configured'}).map(([key,value])=>
         <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
     </section>
-    <section className="panel sectionTitle"><h2>Foundation &amp; refinement</h2>
-      <p>Stage 4 accepted. Live overview, search, shared workspaces and integrity checks. Development only.</p>
+    <section className="panel sectionTitle"><h2>Owner review · 0.4.0-dev.3</h2>
+      <p>Expanded search, acquisition and referral tracking, live filter counts, equipment placement and structured hardware. Development only.</p>
       <p>Pending owner review · Stage 3 physical devices, mobile camera and refinement workflows.</p>
-    </section></>
+    </section></div></div>
 }
 
 function Workspace({session}:{session:Session}){

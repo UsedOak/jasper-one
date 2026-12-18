@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 source /etc/os-release
 [[ $ID == ubuntu && $VERSION_ID == 26.04 && $(uname -m) == x86_64 &&
    $(hostname -s) == jasper-one && $EUID != 0 &&
-   ${1:-} == --backup-confirmed ]] || { echo 'Expected backed-up Jasper One development VM'; exit 1; }
+   ( ${1:-} == --development || ${1:-} == --backup-confirmed ) ]] || { echo 'Expected dedicated Jasper One development VM'; exit 1; }
 bind=${2:?Supply the assigned development IPv4 address}
 [[ $bind =~ ^[0-9.]+$ ]] && hostname -I | tr ' ' '\n' | grep -Fxq "$bind" || exit 1
 build=${3:-$(git rev-parse HEAD)}

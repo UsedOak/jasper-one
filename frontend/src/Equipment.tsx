@@ -1,5 +1,5 @@
-import {RecordHeader,RecordTabs} from './Overview'
-import {useLocation} from 'react-router-dom'
+import { RecordHeader, RecordTabs } from './Overview'
+import { useLocation } from 'react-router-dom'
 import { useEffect, useState, useMemo, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -14,6 +14,8 @@ import {
   LockKeyhole,
   ArrowLeft,
 } from 'lucide-react'
+import { Suggest } from './Suggest'
+import { Inventory, Parts, types, type Part } from './Inventory'
 import { Button } from './Button'
 import { Select, RelationshipPicker, customerLabel, customerSearch, type CustomerOption } from './Selection'
 import { post, blocked, useTask, when, type Asset, type Options, type History } from './equipmentApi'
@@ -70,6 +72,25 @@ export function Timeline({ items }: { items: History[] }) {
           <strong>{e.action}</strong>
           <p>{[e.customer, e.location, e.equipment].filter(Boolean).join(' · ')}</p>
           {typeof e.changes.previous === 'string' && <small>Previously · {String(e.changes.previous)}</small>}
+          {Array.isArray(e.changes.placement) && (
+            <p>
+              Placement · {e.changes.placement[0] || 'Unrecorded'} → {e.changes.placement[1] || 'Unrecorded'}
+            </p>
+          )}
+          {Array.isArray(e.changes.category) && (
+            <small>Type · {e.changes.category.filter(Boolean).join(' → ')}</small>
+          )}
+          {Array.isArray(e.changes.inventory) && (
+            <details>
+              <summary>Hardware revision</summary>
+              {e.changes.inventory.map((parts: Part[] | null, j: number) => (
+                <div key={j}>
+                  <b>{j ? 'After' : 'Before'}</b>
+                  {parts?.length ? <Parts parts={parts} /> : <p>No inventory</p>}
+                </div>
+              ))}
+            </details>
+          )}
           {e.reason && <p>{e.reason}</p>}
           {Array.isArray(e.changes.fields) && <small>{e.changes.fields.join(', ')}</small>}
           {e.changes.revision != null && <small>Revision {String(e.changes.revision)}</small>}
@@ -86,6 +107,8 @@ function Editor({
   done,
   cancel,
 }: Props & { a?: Asset; mode: string; done: (id: string) => void; cancel: () => void }) {
+  const [category, classify] = useState(a?.category || types[0])
+  const [maker, brand] = useState(a?.manufacturer || '')
   const [owner, choose] = useState<CustomerOption | null>(a?.customer || customer || null)
   const search = useMemo(() => customerSearch(csrf), [csrf])
   const { data, isError } = useQuery({
@@ -105,6 +128,7 @@ function Editor({
     run(async () => {
       const body: Record<string, unknown> = {
         ...values,
+        ...(editing && category !== types[0] ? { inventory: JSON.parse(String(values.parts)) } : {}),
         id: a?.id,
         version: a?.version,
         action: mode,
@@ -114,13 +138,15 @@ function Editor({
         file,
         revision: data?.files.find((x) => x.id === file)?.number,
       }
-      for (const k of ['purchased', 'installed', 'start', 'expires', 'warning']) if (body[k] === '') body[k] = null
+      delete body.parts
+      for (const k of ['purchased', 'installed', 'start', 'expires', 'warning'])
+        if (body[k] === '') body[k] = null
       const r = await post<{ id: string }>(csrf, body)
       done(r.id)
     })
   }
   return (
-    <form className="panel eqForm" onSubmit={submit}>
+    <form className={editing ? 'panel eqForm assetEdit' : 'panel eqForm'} onSubmit={submit}>
       <h2>
         {
           {
@@ -135,52 +161,145 @@ function Editor({
       </h2>
       {editing && (
         <>
-          <RelationshipPicker
-            label="Find customer"
-            hint="Search by name or contact"
-            search={search}
-            selected={owner}
-            onSelect={choose}
-            render={customerLabel}
-          />
-          {owner && blocked(owner) && <p role="alert">{owner.status} · Choose an eligible customer.</p>}
-          {owner && data && (
-            <label>
-              Installed location
-              <Select
-                key={owner.id}
-                name="location"
-                defaultValue={a?.customer.id === owner.id ? a.location || '' : ''}
-              >
-                <option value="">No location recorded</option>
-                {a?.location && a.customer.id === owner.id && !data.locations.some((l) => l.id === a.location) && (
-                  <option value={a.location}>{a.site} (archived)</option>
-                )}
-                {data.locations.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name} · {l.address}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          )}
-          <div className="eqFields">
-            {Object.entries(fields).map(([k, v]) => (
-              <label key={k}>
-                {v}
+          <div className="assetSections">
+            <section className="assignment">
+              <h3>Customer assignment</h3>
+              <RelationshipPicker
+                label="Find customer"
+                hint="Search by name or contact"
+                search={search}
+                selected={owner}
+                onSelect={choose}
+                render={customerLabel}
+              />
+              {owner && blocked(owner) && <p role="alert">{owner.status} · Choose an eligible customer.</p>}
+            </section>
+            <section>
+              <h3>Installed location</h3>
+              {owner && !data && <p>Loading service locations…</p>}
+              {!owner && <p>Choose a customer to see service locations.</p>}
+              {owner && data && (
+                <label>
+                  Installed location
+                  <Select
+                    key={owner.id}
+                    name="location"
+                    defaultValue={a?.customer.id === owner.id ? a.location || '' : ''}
+                  >
+                    <option value="">No location recorded</option>
+                    {a?.location &&
+                      a.customer.id === owner.id &&
+                      !data.locations.some((l) => l.id === a.location) && (
+                        <option value={a.location}>{a.site} (archived)</option>
+                      )}
+                    {data.locations.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.name} · {l.address}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+              )}
+              <label>
+                Equipment placement
                 <input
-                  name={k}
-                  required={k === 'name'}
-                  type={v.endsWith('date') ? 'date' : 'text'}
-                  defaultValue={a?.[k as keyof typeof fields] || ''}
+                  name="placement"
+                  maxLength={180}
+                  defaultValue={a?.placement}
+                  placeholder="Room 203, network cabinet"
                 />
               </label>
-            ))}
+            </section>
+            <section>
+              <h3>Equipment identification</h3>
+              <label>
+                Equipment type
+                <Select name="category" value={category} onChange={(e) => classify(e.target.value)}>
+                  {types.map((t) => (
+                    <option key={t}>{t}</option>
+                  ))}
+                </Select>
+              </label>
+              <Suggest
+                csrf={csrf}
+                field="name"
+                name="name"
+                label="Equipment name"
+                initial={a?.name}
+                maxLength={160}
+                required
+              />
+              <div className="partFields">
+                <Suggest
+                  csrf={csrf}
+                  field="manufacturer"
+                  name="manufacturer"
+                  label="Manufacturer"
+                  initial={a?.manufacturer}
+                  update={brand}
+                  maxLength={100}
+                />
+                <Suggest
+                  csrf={csrf}
+                  field="model"
+                  name="model"
+                  label="Model"
+                  initial={a?.model}
+                  maker={maker}
+                  maxLength={120}
+                />
+              </div>
+            </section>
+            <section>
+              <h3>Technical information</h3>
+              <label>
+                Serial number
+                <input name="serial" defaultValue={a?.serial} maxLength={160} autoComplete="off" />
+              </label>
+              <label>
+                MAC address
+                <input name="mac" defaultValue={a?.mac} maxLength={17} autoComplete="off" />
+              </label>
+              <Suggest
+                csrf={csrf}
+                field="firmware"
+                name="firmware"
+                label="Firmware"
+                initial={a?.firmware}
+                maxLength={160}
+              />
+            </section>
+            <section>
+              <h3>Purchase and installation</h3>
+              <label>
+                Purchase date
+                <input type="date" name="purchased" defaultValue={a?.purchased || ''} />
+              </label>
+              <label>
+                Installation date
+                <input type="date" name="installed" defaultValue={a?.installed || ''} />
+              </label>
+            </section>
+            <section>
+              <h3>Additional notes</h3>
+              <label>
+                Notes
+                <textarea
+                  name="notes"
+                  defaultValue={a?.notes}
+                  maxLength={3000}
+                  placeholder="General equipment notes. Keep secrets out."
+                />
+              </label>
+              {a?.specifications && (
+                <details>
+                  <summary>Original hardware specifications</summary>
+                  <p>{a.specifications}</p>
+                </details>
+              )}
+            </section>
+            <Inventory csrf={csrf} initial={a?.inventory || []} computer={category !== types[0]} />
           </div>
-          <label>
-            Hardware specifications
-            <textarea name="specifications" defaultValue={a?.specifications} />
-          </label>
         </>
       )}
       {mode === 'warranty' && (
@@ -239,8 +358,8 @@ function Editor({
         <>
           <p>
             Upload photographs and documents in{' '}
-            <Link to={'/customers/' + owner?.id + '?tab=files'}>Customer Files</Link> first. Images appear in the
-            gallery. Never use Files for configuration backups.
+            <Link to={'/customers/' + owner?.id + '?tab=files'}>Customer Files</Link> first. Images appear in
+            the gallery. Never use Files for configuration backups.
           </p>
           <label>
             Find file
@@ -278,7 +397,7 @@ function Editor({
             ? 'Service, parts, diagnostics or upgrades'
             : mode === 'retire'
               ? 'Retirement reason'
-              : 'Reason (required for reassignment or relocation)'}
+              : 'Reason (required for reassignment, relocation or placement changes)'}
           <textarea required={mode !== 'edit'} name="reason" maxLength={500} />
         </label>
       )}
@@ -321,16 +440,19 @@ function Registry({ csrf, customer, id }: Props & { id?: string }) {
     [compact, toggle] = useState(false)
   const nav = useNavigate(),
     cache = useQueryClient()
-  const route=useLocation()
-  const [section,chooseSection]=useState<'all'|'details'|'warranty'|'history'>('all')
-  useEffect(()=>{
+  const route = useLocation()
+  const [section, chooseSection] = useState<'all' | 'details' | 'warranty' | 'history'>('all')
+  useEffect(() => {
     chooseSection('all')
-    if(id)open('')
-    if(!id&&!customer){
-      const p=new URLSearchParams(route.search)
-      if(p.has('new')||p.has('scan')){open(p.has('new')?'create':'qr');nav('/equipment',{replace:true})}
+    if (id) open('')
+    if (!id && !customer) {
+      const p = new URLSearchParams(route.search)
+      if (p.has('new') || p.has('scan')) {
+        open(p.has('new') ? 'create' : 'qr')
+        nav('/equipment', { replace: true })
+      }
     }
-  },[route.key])
+  }, [route.key])
   const list = useQuery({
     queryKey: ['equipment', customer?.id, q, all, page],
     enabled: !id,
@@ -349,7 +471,8 @@ function Registry({ csrf, customer, id }: Props & { id?: string }) {
     queryFn: () => post<Asset>(csrf, { action: 'detail', id }),
   })
   function refresh() {
-    for (const key of ['asset', 'equipment', 'customer', 'eqOptions']) cache.invalidateQueries({ queryKey: [key] })
+    for (const key of ['asset', 'equipment', 'customer', 'eqOptions'])
+      cache.invalidateQueries({ queryKey: [key] })
   }
   function done(key: string) {
     refresh()
@@ -387,7 +510,8 @@ function Registry({ csrf, customer, id }: Props & { id?: string }) {
         }}
       />
     )
-  if (mode) return <Editor csrf={csrf} mode={mode} customer={customer} a={a} done={done} cancel={() => open('')} />
+  if (mode)
+    return <Editor csrf={csrf} mode={mode} customer={customer} a={a} done={done} cancel={() => open('')} />
   if (a) {
     const active = !a.retired && !blocked(a.customer)
     return (
@@ -399,11 +523,16 @@ function Registry({ csrf, customer, id }: Props & { id?: string }) {
           </Link>
           <Link to={'/customers/' + a.customer.id + '?tab=equipment'}>{a.customer.name}</Link>
         </div>
-        <RecordHeader style="eqHero" art={<Art a={a}/>} reference={a.code+' · '+a.customer.status} title={a.name}>
-            <p>
-              {a.manufacturer} {a.model} · {a.site || 'Location unspecified'}
-            </p>
-            <Coverage a={a} />
+        <RecordHeader
+          style="eqHero"
+          art={<Art a={a} />}
+          reference={a.code + ' · ' + a.customer.status}
+          title={a.name}
+        >
+          <p>
+            {a.manufacturer} {a.model} · {a.site || 'Location unspecified'}
+          </p>
+          <Coverage a={a} />
         </RecordHeader>
         {!active && (
           <p role="alert">
@@ -427,13 +556,24 @@ function Registry({ csrf, customer, id }: Props & { id?: string }) {
             Configuration vault ({a.revisions})
           </Button>
         </div>
-        <RecordTabs items={['all','details','warranty','history'] as const} current={section} choose={chooseSection} titles={{all:'Overview',details:'Details & files',warranty:'Coverage',history:'Activity'}}/>
+        <RecordTabs
+          items={['all', 'details', 'warranty', 'history'] as const}
+          current={section}
+          choose={chooseSection}
+          titles={{ all: 'Overview', details: 'Details & files', warranty: 'Coverage', history: 'Activity' }}
+        />
         <div className="eqColumns" data-section={section}>
           <div>
             <section className="panel">
               <h2>Equipment details</h2>
               <dl>
-                {Object.entries({ ...fields, specifications: 'Specifications' })
+                {Object.entries({
+                  ...fields,
+                  category: 'Equipment type',
+                  placement: 'Equipment placement',
+                  notes: 'Notes',
+                  ...(a.specifications ? { specifications: 'Original specifications' } : {}),
+                })
                   .slice(1)
                   .map(([k, v]) => (
                     <div key={k}>
@@ -442,6 +582,12 @@ function Registry({ csrf, customer, id }: Props & { id?: string }) {
                     </div>
                   ))}
               </dl>
+              {!!a.inventory.length && a.category !== types[0] && (
+                <>
+                  <h3>Hardware inventory</h3>
+                  <Parts parts={a.inventory} />
+                </>
+              )}
               {a.labels.map((l) => (
                 <p key={l.id}>
                   QR · {l.purpose} {l.retired ? '(retired)' : ''}
@@ -573,7 +719,7 @@ function Registry({ csrf, customer, id }: Props & { id?: string }) {
                   {blocked(x.customer) && <b role="alert">{x.customer.status}</b>}
                   <small>
                     <MapPin />
-                    {x.site || 'No location'}
+                    {[x.site, x.placement].filter(Boolean).join(' · ') || 'No location'}
                   </small>
                 </div>
                 <Coverage a={x} />
@@ -584,7 +730,9 @@ function Registry({ csrf, customer, id }: Props & { id?: string }) {
             <div className="panel">
               <Server />
               <h2>{q ? 'No matches' : 'No equipment here yet'}</h2>
-              <p>{q ? 'Try a different name or identifier.' : 'Add equipment or check an existing QR label.'}</p>
+              <p>
+                {q ? 'Try a different name or identifier.' : 'Add equipment or check an existing QR label.'}
+              </p>
             </div>
           )}
           {(page > 1 || list.data.count > 24) && (

@@ -23,7 +23,24 @@ def require(ok, detail):
 IDENTITIES = {"files_blob", "files_revision", "files_link", "files_event"}
 
 
-def snapshot(command, legacy=False):
+ADDITIONS = {
+    "customers_customer": {b"acquisition": b"Unrecorded", b"referrer_id": b"\\N"},
+    "equipment_asset": {
+        b"category": b"General equipment",
+        b"placement": b"",
+        b"notes": b"",
+        b"inventory": b"[]",
+    },
+}
+ACCEPTANCE = {("customers", "0003_acceptance"), ("equipment", "0002_acceptance")}
+
+
+def acceptance_needed(old):
+    migrations = {(r[1], r[2]) for r in old[0]["django_migrations"]}
+    return "foundation_audit" in old[0] and not (migrations & ACCEPTANCE)
+
+
+def snapshot(command, legacy=False, acceptance=False):
     rows, sequences = {}, {}
     current = None
     with subprocess.Popen(command, stdout=subprocess.PIPE) as p:
@@ -35,6 +52,19 @@ def snapshot(command, legacy=False):
                 elif current in META:
                     rows[current][tuple(line.decode().split("\t"))] += 1
                 else:
+                    if acceptance and current in ADDITIONS:
+                        fields = line.split(b"\t")
+                        require(len(fields) == len(columns), "unexpected column count")
+                        for key, default in ADDITIONS[current].items():
+                            require(
+                                fields[columns.index(key)] == default,
+                                "unexpected default in " + current,
+                            )
+                        line = b"\t".join(
+                            x
+                            for key, x in zip(columns, fields)
+                            if key not in ADDITIONS[current]
+                        )
                     if legacy and current in IDENTITIES and appended:
                         line, identity = line.rsplit(b"\t", 1)
                         require(
@@ -45,6 +75,12 @@ def snapshot(command, legacy=False):
             elif match := re.match(rb"COPY public\.(\w+) ", line):
                 current = match[1].decode()
                 rows[current] = Counter()
+                if acceptance and current in ADDITIONS:
+                    columns = line.split(b"(", 1)[1].split(b")", 1)[0].split(b", ")
+                    require(
+                        ADDITIONS[current].keys() <= set(columns),
+                        "missing acceptance fields",
+                    )
                 appended = b", identity) FROM stdin;" in line
             elif match := re.match(
                 rb"SELECT pg_catalog.setval\('public\.(\w+)', (\d+), (true|false)\);",
@@ -64,6 +100,17 @@ def snapshot(command, legacy=False):
 def verify(old, live):
     before, seq = old
     after, now = live
+    if acceptance_needed(old) and "foundation_audit" in after:
+        new = after["django_migrations"] - before["django_migrations"]
+        require(
+            sum(new.values()) == len(ACCEPTANCE)
+            and {(r[1], r[2]) for r in new} == ACCEPTANCE,
+            "unexpected migrations",
+        )
+        before["django_migrations"].update(new)
+        key = "django_migrations_id_seq"
+        seq[key] = (seq[key][0] + len(ACCEPTANCE), True)
+        print("Verified acceptance defaults and migrations.")
     refinement = "equipment_asset" in before and "foundation_audit" in after
     module = "foundation" if refinement else "equipment"
     models = {"audit", "business"} if refinement else MODELS
@@ -136,5 +183,6 @@ if __name__ == "__main__":
     current = snapshot(
         ["sudo", "-u", "postgres", "pg_dump", "--no-owner", "jasperone"],
         legacy="foundation_audit" not in baseline[0],
+        acceptance=acceptance_needed(baseline),
     )
     verify(baseline, current)

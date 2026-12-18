@@ -86,18 +86,35 @@ def directory(request):
     except ValueError:
         raise ValidationError("Invalid page.")
     records = Customer.objects.filter(retirement__isnull=True)
-    if not status and not q:
-        records = records.exclude(status="Archived")
-    if status:
-        records = records.filter(status=status)
-    if stage:
-        records = records.filter(opportunity__stage=stage, opportunity__archived=False)
+    from foundation.catalog import SOURCES
+    from django.db.models import Count
+    import re
+    pipeline=request.query_params.get("view")=="pipeline"
+    for key in ("industry","acquisition","tag"):
+        value=params.get(key,request.query_params.get(key,""))
+        if not isinstance(value,str) or len(value)>250 or "\x00" in value:raise ValidationError("Invalid filter")
+        value=value.strip()
+        if value:
+            if key=="tag":
+                records=records.filter(tags__iregex=r"(^|, *)"+re.escape(value)+r"(,|$)")
+            else:
+                records=records.filter(**{key+"__iexact":value})
+    deal_query=Q()
     if q:
         match = Q()
         for key in ("name", "email", "phone", "legal_name", "tags", "contacts__name",
                     "contacts__email", "contacts__phone", "location__city", "location__address",
-                    "location__name", "opportunity__name"):
+                    "location__name","location__postal","location__region","industry","acquisition","source","referrer__name","website","contact__role"):
             match |= Q(**{key + "__icontains": q})
+        if re.fullmatch(r"[0-9 ()+.-]+",q) and re.search("[0-9]",q):
+            from django.db.models import Func,F,Value,CharField
+            def phones(model):
+                return model.objects.annotate(digits=Func(F("phone"),Value("[^0-9]"),Value(""),Value("g"),function="regexp_replace",output_field=CharField())).filter(digits__contains=re.sub("[^0-9]","",q)).values("pk")
+            match |= Q(pk__in=phones(Customer))|Q(contacts__pk__in=phones(Person))
+        from equipment.models import Label
+        match |= Q(pk__in=Label.objects.filter(retired=False,payload__icontains=q).values("customer_id"))
+        if not pipeline:
+            match |= Q(opportunity__name__icontains=q)|Q(opportunity__stage__icontains=q)|Q(opportunity__next_step__icontains=q)
         code = q.upper().removeprefix("CUS-")
         if code.isdecimal() and len(code) <= 18:
             match |= Q(serial=int(code))
@@ -111,7 +128,44 @@ def directory(request):
             edges=dict(Merge.objects.filter(source_id__in=pending).values_list("source_id","target_id"))
             survivors.update(pending-edges.keys())
             pending=set(edges.values())-visited
-        records = records.filter(match | Q(pk__in=survivors))
+        matched=Customer.objects.filter(match|Q(pk__in=survivors)).values("pk")
+        if pipeline:
+            deal_query=Q(customer_id__in=matched)|Q(name__icontains=q)|Q(stage__icontains=q)|Q(next_step__icontains=q)
+        else:
+            records=records.filter(pk__in=matched)
+    def eligible(relationship="",phase=""):
+        base=records
+        if relationship: base=base.filter(status=relationship)
+        elif not q: base=base.exclude(status="Archived")
+        if pipeline:
+            items=Opportunity.objects.filter(deal_query,customer__in=base,archived=False)
+            return items.filter(stage=phase) if phase else items
+        if phase:
+            base=base.filter(opportunity__stage=phase,opportunity__archived=False)
+        return base
+    def counts(rows,field,options):
+        groups=dict(rows.order_by().values_list(field).annotate(n=Count("pk",distinct=True)))
+        return {o:groups.get(o,0) for o in options}
+    # Removing one facet retains every other filter. Archived is available explicitly.
+    all_status=eligible("",stage)
+    all_stage=eligible(status,"")
+    if pipeline:
+        by_status=Opportunity.objects.filter(deal_query,customer__in=records,archived=False)
+        if stage: by_status=by_status.filter(stage=stage)
+        relation=counts(by_status,"customer__status",RELATIONSHIPS)
+        phases=counts(all_stage,"stage",STAGES)
+    else:
+        by_status=records.filter(opportunity__stage=stage,opportunity__archived=False) if stage else records
+        relation=counts(by_status,"status",RELATIONSHIPS)
+        phases=dict.fromkeys(STAGES,0)
+        phases.update(dict(Opportunity.objects.filter(customer__in=all_stage,archived=False).values_list("stage").annotate(n=Count("customer_id",distinct=True))))
+    relation[""]=all_status.distinct().count()
+    phases[""]=all_stage.distinct().count()
+    extra=dict(acquisitions=SOURCES,relationships=relation,phases=phases)
+    if pipeline:
+        deals=eligible(status,stage).select_related("customer")
+    else:
+        records=eligible(status,stage)
     records = records.distinct().order_by("name", "serial")
     from files.models import Link
     portraits = Link.objects.filter(customer=OuterRef("pk"), portrait=True)
@@ -119,11 +173,8 @@ def directory(request):
                                edition=Subquery(portraits.values("node__current")[:1]))
     offset = (page-1)*24
     if request.query_params.get("view") == "pipeline":
-        deals = Opportunity.objects.filter(customer__in=records, archived=False).select_related("customer")
-        if stage:
-            deals = deals.filter(stage=stage)
         deals = deals.order_by("follow_up", "customer__name", "id")
-        return Response({"count": deals.count(), "page": page, "items": [],
+        return Response({**extra,"count": deals.count(), "page": page, "items": [],
                          "pipeline": [{"id": o.id, "customer": o.customer_id,
                                        "client": o.customer.name, "number": o.customer.number,
                                        "status": o.customer.status, "name": o.name,
@@ -131,7 +182,7 @@ def directory(request):
                                        "follow_up": o.follow_up}
                                       for o in deals[offset:offset+24]],
                          "statuses": RELATIONSHIPS, "stages": STAGES, "kinds": KINDS})
-    return Response({"count": records.count(), "page": page,
+    return Response({**extra,"count": records.count(), "page": page,
                      "items": [{"id": c.id, "name": c.name, "number": c.number,
                                 "kind": c.kind, "status": c.status, "email": c.email,
                                 "phone": c.phone, "industry": c.industry, "legal_name": c.legal_name,
@@ -142,7 +193,11 @@ def directory(request):
 
 def detail(customer):
     customer = survivor(customer)
-    data = dict(Profile(customer).data)
+    from foundation.catalog import SOURCES
+    data = dict(Profile(customer).data,acquisitions=SOURCES)
+    if customer.referrer_id:
+        ref=customer.referrer
+        data["referredBy"]=dict(id=ref.id,name=ref.name,number=ref.number,kind=ref.kind,status=ref.status,email=ref.email,phone=ref.phone,legal_name=ref.legal_name)
     portrait = customer.link_set.filter(portrait=True).select_related("node").first()
     if portrait:
         data["photo"] = f"/api/files/{portrait.node_id}/{portrait.node.current}/thumb?customer={customer.id}"

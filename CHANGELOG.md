@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0-dev.3 — 2026-12-18
+
+- JO-15 expands eight search categories with match explanations, normalized phone and MAC lookup and additional result pages. Protected data and private notes stay excluded.
+- JO-16 and JO-17 add searchable acquisition choices, optional customer referrals, combined industry and tag filters and live counts for customers or opportunities. Legacy details remain intact.
+- JO-18 through JO-21 add adaptive equipment forms, shared suggestions, placement history and optional structured inventories. Original specifications, encryption keys and configuration history remain intact.
+- JO-22 scopes login styles, aligns workspaces, and adds continuous resize coverage and paired light/dark screenshots. Stage 5 remains gated.
+- Routine disposable development deployments follow the revised owner policy in AGENTS.md.
+
 ## 0.4.0-dev.2 — 2026-12-17
 
 - Stage 4 functionally accepted. Add shared authorization and write policies, permanent file identities, deferred ownership constraints and concurrency checks. Preserve legacy histories.

@@ -34,6 +34,10 @@ export type Asset = {
   mac: string
   firmware: string
   specifications: string
+  category:string
+  notes:string
+  placement:string
+  inventory:import('./Inventory').Part[]
   purchased: string
   installed: string
   customer: CustomerOption

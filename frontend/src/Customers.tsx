@@ -10,7 +10,8 @@ import {Button} from './Button'
 import './customers.css'
 import {normalizeWebsite} from './website'
 
-type Options={statuses:string[],kinds:string[],stages:string[]}
+import {Suggest} from './Suggest'
+type Options={acquisitions:string[],statuses:string[],kinds:string[],stages:string[]}
 import {Equipment} from './Equipment'
 import {Files} from './files/Files'
 type Card={photo?:string,id:string,name:string,number:string,status:string,kind:string,email:string,phone:string,industry:string}
@@ -27,9 +28,9 @@ type Plan={keep:Card,retire:Card,restricted:boolean,automatic:Record<string,stri
   conflicts:Record<string,Comparison>,move:Record<string,string[]>,overlap:Record<string,Comparison>}
 type Merged={source:string,target:string,created:string,reason:string,actor:string,snapshot:Plan & {choices:Record<string,string>}}
 type Workspace=Card & Options & Record<Group,Child[]> & {version:number,notes:string,legal_name:string,
-  preferences:string,website:string,source:string,tags:string,activity:Event[],merges:Merged[],created:string}
+  preferences:string,website:string,source:string,acquisition:string,referredBy?:CustomerOption,tags:string,activity:Event[],merges:Merged[],created:string}
 type Deal=Pick<Child,'name'|'id'|'value'|'next_step'|'follow_up'> & {customer:string,client:string,number:string,stage:string,status:string}
-type Directory=Options & {items:Card[],count:number,page:number,pipeline?:Deal[]}
+type Directory=Options & {relationships:Record<string,number>,phases:Record<string,number>,items:Card[],count:number,page:number,pipeline?:Deal[]}
 type Editor={group:'profile'|Group,row?:Child,archive?:boolean}
 type Issue={detail:string,id?:string,duplicate?:string}
 const DNE='Do Not Engage'
@@ -91,24 +92,36 @@ export function Customers({csrf}:{csrf:string}){
     {id?<RecordView key={id} id={id} csrf={csrf}/>:<DirectoryView csrf={csrf}/>}
   </div>
 }
+function SourcePicker({options,value,change}:{options:string[],value:string,change:(s:string)=>void}){
+ const [term,search]=useState('')
+ return <div><label>Find source<input type="search" placeholder="Filter source options" onKeyDown={e=>{if(e.key==="Enter")e.preventDefault()}} value={term} onChange={e=>search(e.target.value)}/></label>
+ <label>Acquisition source<select value={value} onChange={e=>{change(e.target.value);search('')}}><Choices values={options.filter(s=>s===value||s.toLowerCase().includes(term.toLowerCase()))}/></select></label></div>
+}
+function CountOptions({values,counts,title}:{values:string[],counts:Record<string,number>,title:string}){
+ return <>{['',...values].map(v=><option value={v} key={v}>{v||title} ({counts[v]??0})</option>)}</>
+}
 function DirectoryView({csrf}:{csrf:string}){
   const [paramsFromHistory,setFilters]=useSearchParams()
   const location=useLocation()
   // Keep keystrokes and rapid filter changes synchronous while navigation commits.
   const [{filters,query},setView]=useState(()=>({
-    filters:paramsFromHistory,query:String(location.state?.customerSearch||'')
+    filters:new URLSearchParams([...paramsFromHistory,...Object.entries(location.state?.facets||{}) as [string,string][]]),query:String(location.state?.customerSearch||'')
   }))
   function replaceView(next:URLSearchParams,search:string){
     setView({filters:next,query:search})
-    setFilters(next,{replace:true,state:{customerSearch:search}})
+    const address=new URLSearchParams(next),facets:Record<string,string>={}
+    for(const k of ['industry','tag'])if(address.has(k)){facets[k]=address.get(k)!;address.delete(k)}
+    setFilters(address,{replace:true,state:{customerSearch:search,facets}})
   }
   const [adding,add]=useState(false)
   useEffect(()=>{if(paramsFromHistory.has('new')){add(true);replaceView(new URLSearchParams(),'')}},[location.key])
   const pipeline=filters.get("view")==="pipeline"
   const params=new URLSearchParams(filters)
-  const listing=useQuery({queryKey:['directory',params.toString(),query],queryFn:()=>query?
+  const facets={industry:params.get('industry')||'',tag:params.get('tag')||''}
+  params.delete('industry');params.delete('tag')
+  const listing=useQuery({queryKey:['directory',params.toString(),query,facets],queryFn:()=>query||facets.industry||facets.tag?
     api<Directory>('customers/search?'+params,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf},
-      body:JSON.stringify({q:query})}):api<Directory>('customers?'+params),
+      body:JSON.stringify({q:query,...facets})}):api<Directory>('customers?'+params),
     placeholderData:last=>last, retry:false})
   function filter(key:string,value:string,search=query){
     const next=new URLSearchParams(filters)
@@ -131,9 +144,14 @@ function DirectoryView({csrf}:{csrf:string}){
       <label className="search"><Search/><input aria-label={pipeline?'Search customers and opportunities':'Search customers'} type="search" value={query} maxLength={180}
         onChange={e=>{filter('page','',e.target.value)}} placeholder={pipeline?'Customer or opportunity':'Name, contact or ID'}/></label>
       <select aria-label="Relationship filter" value={filters.get('status')||''} onChange={e=>filter('status',e.target.value)}>
-        <option value="">All relationships</option><Choices values={data.statuses}/></select>
+        <CountOptions title="All relationships" values={data.statuses} counts={data.relationships}/></select>
       <select aria-label="Opportunity filter" value={filters.get('stage')||''} onChange={e=>filter('stage',e.target.value)}>
-        <option value="">All opportunity stages</option><Choices values={data.stages}/></select>
+        <CountOptions title="All opportunity stages" values={data.stages} counts={data.phases}/></select>
+      <select aria-label="Acquisition filter" value={filters.get('acquisition')||''} onChange={e=>filter('acquisition',e.target.value)}>
+        <option value="">All sources</option><Choices values={data.acquisitions}/></select>
+      <Suggest label="Industry filter" maxLength={120} placeholder="Industry" csrf={csrf} field="industry" initial={filters.get('industry')||''} update={v=>filter('industry',v)} all/>
+      <Suggest label="Tag filter" maxLength={250} placeholder="Tag" csrf={csrf} field="tags" initial={filters.get('tag')||''} update={v=>filter('tag',v)} all/>
+      {['status','stage','acquisition','industry','tag'].some(k=>filters.has(k))&&<Button onClick={()=>replaceView(new URLSearchParams(pipeline?'view=pipeline':''),'')}>Reset filters</Button>}
     </div>
     <p className="count" aria-live="polite">{listing.isPlaceholderData?'Searching…':data.count+(pipeline?(data.count===1?' opportunity':' opportunities'):(data.count===1?' customer':' customers'))} · Development data only</p>
     {listing.isPlaceholderData?null:data.count===0?<div className="panel blank"><Users/>
@@ -196,7 +214,7 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
       })}</div>
       <div className="summaryGrid"><section className="panel"><h2>Customer details</h2><Reach item={c}/>
         <dl>{Object.entries({'Legal name':c.legal_name,Industry:c.industry,Website:c.website,
-          Source:c.source,Preferences:c.preferences,Tags:c.tags,'Internal notes':c.notes,
+          Source:c.acquisition,'Source details':c.source,'Referred by':c.referredBy?.name,Preferences:c.preferences,Tags:c.tags,'Internal notes':c.notes,
           Created:new Date(c.created).toLocaleDateString(businessLocale)}).filter(([,v])=>v).map(([k,v])=>
           <div key={k}><dt>{k}</dt><dd>{k==='Website'?<a href={v} target="_blank" rel="noreferrer">{v}</a>:v}</dd></div>)}</dl>
       </section>
@@ -259,7 +277,7 @@ const common:Field[]=[['email','Email','email',254],['phone','Phone','tel',40]]
 const fields:Record<Editor['group'],Field[]>={
   profile:[['name','Display name','required',180],['kind','Customer type','kinds'],['status','Relationship','statuses'],
     ['legal_name','Legal name','text',200],...common,['website','Website','website',200],['industry','Industry','text',120],
-    ['source','Acquisition source','text',120],['tags','Tags','text',250],['preferences','Contact preferences','area',500]],
+    ['source','Source details','text',120],['tags','Tags','text',250],['preferences','Contact preferences','area',500]],
   contacts:[['name','Full name','required',160],...common,['role','Role','text',100],['billing','Billing contact','check']],
   locations:[['name','Location name','required',160],['address','Street address','required',240],['city','City','text',120],
     ['region','State or region','text',100],['postal','Postal code','text',24],['country','Country','text',100],['billing','Billing address','check']],
@@ -283,6 +301,9 @@ function EditDialog({options,csrf,customer,editor,close}:{options:Options,csrf:s
   const people=useQuery({queryKey:['people',term],queryFn:()=>api<Person[]>('people?q='+encodeURIComponent(term)),
     enabled:linking&&!!term.trim(),retry:false})
   const {row,group,archive}=editor
+  const [acquisition,setSource]=useState(customer?.acquisition||'Unrecorded')
+  const [referrer,refer]=useState<CustomerOption|null>(customer?.referredBy||null)
+  const referralSearch=useMemo(()=>customerSearch(csrf),[csrf])
   const previous:Record<string,unknown>=row?{...row,...row.person}:group==='profile'?{...customer}:{}
   const [errors,setErrors]=useState<Record<string,string>>({})
   const [feedback,setFeedback]=useState<{name?:string}>({})
@@ -345,6 +366,10 @@ function EditDialog({options,csrf,customer,editor,close}:{options:Options,csrf:s
         if(type==='check')data[name]=form.has(name)
         else if(val!==null)data[name]=(type==='number'||type==='date')&&!val?null:val
       }
+      if(group==='profile'){
+        data.acquisition=acquisition
+        data.referrer=acquisition.endsWith('referral')?referrer?.id||null:null
+      }
       data.notes=form.get('notes')
       if(group==='contacts'){
         if(linking){
@@ -404,6 +429,12 @@ function EditDialog({options,csrf,customer,editor,close}:{options:Options,csrf:s
         <div className="editGrid">{fields[group].map(([key,label,type,max])=>{
           if(linking&&['name','email','phone'].includes(key))return null
           const value=String(previous[key]??'')
+          if(key==='industry'||key==='tags')return <Suggest csrf={csrf} key={key} name={key} field={key} label={label} initial={value} maxLength={max} multi={key==='tags'}/>
+          if(key==='source')return <div className="origin" key={key}>
+           <SourcePicker options={options.acquisitions} value={acquisition} change={setSource}/>
+           <label>Source details<input name="source" maxLength={120} defaultValue={value} placeholder="Referral, campaign or channel"/></label>
+           {acquisition.endsWith('referral')&&<RelationshipPicker label="Referring customer (optional)" hint="Search by name" search={referralSearch} selected={referrer} onSelect={refer} render={customerLabel}/>}
+          </div>
           if(type==='check')return <label className="check" key={key}><input name={key} type="checkbox" defaultChecked={!!previous[key]}/>{label}</label>
           const list=type==='kinds'||type==='statuses'||type==='stages'?options[type]:null
           const accessibility={'aria-invalid':!!errors[key],'aria-describedby':errors[key]?'error-'+key:undefined}
@@ -504,7 +535,7 @@ function MergeDialog({customer,csrf,close}:{customer:Workspace,csrf:string,close
       <div className="editorBody">
         {failure&&<div role="alert" tabIndex={-1} className="feedback">{failure}</div>}
         <h3>Keep {customer.number} · {customer.name}</h3>
-        {!preview?<><p>Enter the other customer’s permanent number. Previewing saves no changes.</p>
+        {!preview?<><p>Choose the other customer by name. Previewing saves no changes.</p>
           <RelationshipPicker label="Find duplicate" hint="Search by customer or contact" search={search} selected={choice} onSelect={selectDuplicate} render={customerLabel}/></>:<>
           <h3 className="mergeReview" tabIndex={-1}>Retire {preview.retire.number} · {preview.retire.name}</h3>
           <p>The retired number and old links will open {customer.number}. Both profiles and histories will be preserved.</p>

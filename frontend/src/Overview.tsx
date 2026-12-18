@@ -7,7 +7,7 @@ import './overview.css'
 type Group = {
   category: string
   more: boolean
-  items: { id: string; name: string; url: string; context: string; status: string }[]
+  items: { why: string; id: string; name: string; url: string; context: string; status: string }[]
 }
 export type Data = {
   version: string
@@ -61,6 +61,33 @@ export function Command({ csrf }: { csrf: string }) {
     [groups, result] = useState<Group[]>(),
     [error, fail] = useState('')
 
+  const paging = useRef<AbortController | null>(null)
+  const [loading, load] = useState('')
+  async function more(group: Group) {
+    const ctrl = new AbortController()
+    paging.current = ctrl
+    load(group.category)
+    try {
+      const res = await fetch('/api/search', {
+        method: 'POST',
+        headers: { 'X-CSRFToken': csrf, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ q, category: group.category, offset: group.items.length }),
+        signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(12000)]),
+      })
+      if (!res.ok) throw Error()
+      const [next]: Group[] = await res.json()
+      if (!ctrl.signal.aborted)
+        result((old) =>
+          old?.map((g) =>
+            g !== group ? g : { ...g, more: !!next?.more, items: [...g.items, ...(next?.items || [])] },
+          ),
+        )
+    } catch {
+      if (!ctrl.signal.aborted) fail('Could not load more results. Search again.')
+    } finally {
+      if (!ctrl.signal.aborted) load('')
+    }
+  }
   function launch() {
     if (document.querySelector('dialog[open]')) return
     dialog.current?.showModal()
@@ -105,6 +132,8 @@ export function Command({ csrf }: { csrf: string }) {
     }
   }, [q, csrf])
   function change(value: string) {
+    paging.current?.abort()
+    load('')
     set(value)
     result(undefined)
     fail('')
@@ -175,11 +204,16 @@ export function Command({ csrf }: { csrf: string }) {
                   <span>
                     <b>{r.name}</b>
                     <small>{r.context}</small>
+                    {r.why && !r.why.endsWith(': ' + r.name) && <small className="why">{r.why}</small>}
                   </span>
                   <strong className={r.status.includes('Do Not Engage') ? 'dangerText' : ''}>{r.status}</strong>
                 </Link>
               ))}
-              {g.more && <small>Showing eight matches. Refine your search for more.</small>}
+              {g.more && (
+                <Button disabled={!!loading} onClick={() => more(g)}>
+                  {loading === g.category ? 'Loading…' : 'More ' + g.category}
+                </Button>
+              )}
             </section>
           ))
         )}

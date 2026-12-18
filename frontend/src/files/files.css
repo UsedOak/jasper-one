@@ -1,4 +1,4 @@
-.content:has(>.fm){max-width:1940px;padding-inline:3%}
+
 .avatar img{width:100%;height:100%;border-radius:inherit;object-fit:cover}
 .fmRow,.fmSide,.fmSearch,.fmTools,.fmLink{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .fmHeading{margin:0 0 20px;gap:10px}

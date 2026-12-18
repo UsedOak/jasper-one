@@ -103,7 +103,7 @@ for (const [width,height] of [[1440,900],[390,844],[768,1024],[1024,768],[320,64
     await page.getByLabel('Use dark theme').click()
     if(width<=800) await button('Menu').click()
     await page.getByRole('navigation').getByText('Customers').click()
-    await page.getByLabel('Opportunity filter').selectOption({label:'Quote Sent'})
+    await page.getByLabel('Opportunity filter').selectOption('Quote Sent')
     await page.getByLabel('Search customers').fill(name)
     await expect(page.getByText('1 customer · Development data only')).toBeVisible()
     await fits()

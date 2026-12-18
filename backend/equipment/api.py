@@ -55,11 +55,38 @@ class Profile(s.ModelSerializer):
             "model",
             "serial",
             "mac",
-            "specifications",
+            "specifications","placement","notes","category","inventory",
             "firmware",
             "installed",
             "purchased",
         )
+
+    def validate_inventory(self, rows):
+        from foundation.catalog import COMPONENTS,LIMITS
+        if not isinstance(rows,list) or len(rows)>128:
+            raise ValidationError("Use up to 128 components.")
+        for r in rows:
+            if not isinstance(r,dict) or not isinstance(r.get("kind"),str) or r["kind"] not in COMPONENTS:
+                raise ValidationError("Choose a component.")
+            for key,value in r.items():
+                if key=="kind": continue
+                if key not in COMPONENTS[r["kind"]]:
+                    raise ValidationError("Unexpected component detail.")
+                if key in LIMITS:
+                    if type(value) is not int or not 1<=value<=LIMITS[key]:
+                        raise ValidationError("Enter a positive whole number within the indicated range.")
+                elif not isinstance(value,str) or not value.strip() or len(value)>120 or "\x00" in value:
+                    raise ValidationError("Check the component text.")
+            if len(r)==1: raise ValidationError("Add a component detail or remove the empty component.")
+        return rows
+
+    def validate(self,attrs):
+        from foundation.catalog import TYPES
+        existing=getattr(self.instance,"inventory",[])
+        kind=attrs.get("category",getattr(self.instance,"category",TYPES[0]))
+        if kind==TYPES[0] and attrs.get("inventory",existing)!=existing:
+            raise ValidationError("Switch to a computer type to edit the retained inventory.")
+        return attrs
 
     def validate_mac(self, value):
         if not value:
@@ -356,10 +383,14 @@ def equipment(request):
                 | Q(manufacturer__icontains=q)
                 | Q(model__icontains=q)
                 | Q(mac__icontains=q)
-                | Q(location__name__icontains=q)
+                | Q(location__name__icontains=q) | Q(location__address__icontains=q) | Q(location__city__icontains=q) | Q(location__postal__icontains=q)
+                | Q(placement__icontains=q) | Q(firmware__icontains=q) | Q(category__icontains=q)
+                | Q(inventory__icontains=q) | Q(pk__in=Label.objects.filter(retired=False,payload__icontains=q).values("asset_id"))
             )
             if re.fullmatch(r"EQ-\d{1,18}", q.upper()):
                 match |= Q(number=int(q[3:]))
+            compact=re.sub("[:. -]","",q)
+            if re.fullmatch("[a-fA-F0-9]{12}",compact): match |= Q(mac__iexact=":".join(re.findall("..",compact)))
             rows = rows.filter(match)
         page = d.get("page", 1)
         if type(page) != int or not 1 <= page <= 1000000:
@@ -420,6 +451,14 @@ def equipment(request):
             ]
         if a and (a.customer != c or a.location != site):
             changes["previous_location_id"] = str(a.location_id or "")
+        placement=form.validated_data.get("placement",getattr(a,"placement",""))
+        if placement!=getattr(a,"placement",""):
+            if a:
+                reason=words(d,"reason",required=True)
+            changes["placement"]=[getattr(a,"placement",""),placement]
+        for field in ("category","inventory"):
+            if field in form.validated_data and form.validated_data[field]!=getattr(a,field,None):
+                changes[field]=[getattr(a,field,None),form.validated_data[field]]
         a = form.save(customer=c, location=site)
         record(
             actor,
@@ -429,7 +468,7 @@ def equipment(request):
             else "Equipment transferred"
             if changes.get("previous", c.number) != c.number
             else "Equipment relocated"
-            if "previous" in changes
+            if "previous" in changes or "placement" in changes
             else "Equipment edited",
             reason,
             **changes,

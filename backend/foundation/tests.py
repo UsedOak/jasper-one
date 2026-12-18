@@ -181,7 +181,7 @@ class FoundationTests(TestCase):
                 for i in range(30)
             ]
         )
-        with self.assertNumQueries(6):
+        with self.assertNumQueries(8):
             group = results("Tideglass")[0]
         self.assertTrue(group["more"])
         self.assertEqual(len(group["items"]), 8)

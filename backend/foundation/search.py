@@ -21,9 +21,11 @@ class Provider:
     number: str = ""
     prefix: str = ""
 
-    def query(self, term, raw):
+    def query(self, term, raw, offset=0):
+        reasons = []
         matches, exact, scores, args = [], [], [], {"q": term, "raw": raw}
         for field in self.fields:
+            start = len(matches)
             col = f"lower({field})"
             arg = "q"
             if field == "a.mac" and re.fullmatch(
@@ -34,17 +36,65 @@ class Provider:
             args["like_" + arg] = (
                 "%" + connection.ops.prep_for_like_query(args[arg]) + "%"
             )
+            if (
+                field.endswith(".phone")
+                and re.fullmatch(r"[+()0-9 .-]+", term)
+                and re.search("[0-9]", term)
+            ):
+                args["digits"] = "%" + re.sub("[^0-9]", "", term) + "%"
+                matches.append(
+                    f"regexp_replace({field},'[^0-9]','','g') LIKE %(digits)s"
+                )
             exact.append(f"{col} = %({arg})s")
             matches.append(f"{col} LIKE %(like_{arg})s")
-            if len(term) >= 3 and field not in ("a.mac", "a.serial", "l.payload"):
+            if (
+                len(term) >= 3
+                and term.replace(" ", "").isalpha()
+                and field
+                in (
+                    "c.name",
+                    "c.legal_name",
+                    "r.name",
+                    "c.industry",
+                    "c.tags",
+                    "p.name",
+                    "x.name",
+                    "a.name",
+                    "a.manufacturer",
+                    "a.model",
+                    "n.name",
+                    "n.category",
+                    "s.name",
+                )
+            ):
                 matches.append(f"{col} %% %(q)s")
                 scores.append(f"similarity({col}, %(q)s)")
+            label = {
+                "r.name": "Referrer",
+                "c.name": "Customer",
+                "c.source": "Source detail",
+                "a.mac": "MAC",
+                "l.payload": "QR identifier",
+                "c.acquisition": "Acquisition",
+                "x.next_step": "Next step",
+            }.get(field, field.split(".")[-1].replace("_", " ").title())
+            if field.startswith("("):
+                label = "Hardware"
+            display = (
+                f"'{label}'"
+                if field.startswith("(") or field in ("l.payload", "x.next_step")
+                else f"'{label}: '||left({field},90)"
+            )
+            reasons.append(
+                "WHEN (" + " OR ".join(matches[start:]) + ") THEN " + display
+            )
         if self.number:
             ref = re.fullmatch(f"(?:{self.prefix}[- ]?)?([0-9]{{1,18}})", term)
             if ref:
                 args["n"] = int(ref[1])
                 exact.append(self.number + " = %(n)s")
                 matches.append(exact[-1])
+                reasons.insert(0, "WHEN " + exact[-1] + " THEN 'Reference number'")
         rank = (
             "CASE WHEN ("
             + " OR ".join(exact)
@@ -54,10 +104,12 @@ class Provider:
         )
         if self.category == "QR":
             rank = "CASE WHEN l.payload = %(raw)s THEN 3 ELSE " + rank + " END"
+        args["offset"] = offset
+        reason = "CASE " + " ".join(reasons) + " END"
         return (
-            f"""SELECT {self.projection}, {rank} AS score FROM {self.table}
+            f"""SELECT {self.projection}, {rank} AS score, {reason} FROM {self.table}
             WHERE ({self.scope}) AND ({" OR ".join(matches)})
-            ORDER BY score DESC, 1, 5 LIMIT 9""",
+            ORDER BY score DESC, 1, 5 LIMIT 9 OFFSET %(offset)s""",
             args,
         )
 
@@ -76,9 +128,20 @@ E = "'EQ-'||lpad(a.number::text,greatest(length(a.number::text),6),'0')"
 register(
     Provider(
         "Customers",
-        "customers_customer c",
+        "customers_customer c LEFT JOIN customers_customer r ON r.id=c.referrer_id",
         f"c.name, concat_ws(' · ',{C},nullif(c.legal_name,'')),c.status,'/customers/'||c.id,c.id",
-        ("c.name", "c.legal_name", "c.website"),
+        (
+            "c.name",
+            "c.legal_name",
+            "c.website",
+            "c.industry",
+            "c.tags",
+            "c.acquisition",
+            "c.source",
+            "r.name",
+            "c.phone",
+            "c.email",
+        ),
         "NOT EXISTS (SELECT FROM customers_merge m WHERE m.source_id=c.id)",
         "c.serial",
         "cus",
@@ -91,17 +154,32 @@ register(
         "JOIN customers_customer c ON c.id=x.customer_id",
         f"""p.name,c.name||' · '||{C},concat_ws(' · ',c.status,CASE WHEN x.archived THEN 'Archived contact' END),
     '/customers/'||c.id||'?tab=contacts#'||x.id,x.id""",
-        ("p.name",),
+        ("p.name", "p.email", "p.phone", "x.role", "c.name"),
         "NOT EXISTS (SELECT FROM customers_merge m WHERE m.source_id=c.id)",
     )
 )
 register(
     Provider(
         "Equipment",
-        "equipment_asset a JOIN customers_customer c ON c.id=a.customer_id",
+        "equipment_asset a JOIN customers_customer c ON c.id=a.customer_id LEFT JOIN customers_location s ON s.id=a.location_id",
         f"""a.name,concat_ws(' · ',c.name,{E},nullif(a.manufacturer,''),nullif(a.model,''),nullif(a.serial,'')),
     concat_ws(' · ',c.status,CASE WHEN a.retired IS NOT NULL THEN 'Retired' END),'/equipment/'||a.id,a.id""",
-        ("a.name", "a.manufacturer", "a.model", "a.serial", "a.mac"),
+        (
+            "a.name",
+            "a.manufacturer",
+            "a.model",
+            "a.serial",
+            "a.mac",
+            "a.firmware",
+            "a.category",
+            "a.placement",
+            "s.name",
+            "s.address",
+            "s.city",
+            "s.postal",
+            "c.name",
+            "(jsonb_path_query_array(a.inventory, '$[*].*')::text)",
+        ),
         number="a.number",
         prefix="eq",
     )
@@ -110,14 +188,14 @@ for group, form, route in [("Documents", "false", "files"), ("Forms", "true", "f
     register(
         Provider(
             group,
-            "files_node n",
+            "files_node n LEFT JOIN files_revision v ON v.node_id=n.id AND v.number=n.current LEFT JOIN files_blob b ON b.digest=v.blob_id",
             f"""n.name,concat_ws(' · ',nullif(n.category,''),'v'||n.current,
         (SELECT string_agg(c.name,', ' ORDER BY c.name) FROM files_link l JOIN customers_customer c ON c.id=l.customer_id WHERE l.node_id=n.id)),
         concat_ws(' · ',CASE WHEN n.state='archive' THEN 'Archived' END,
         (SELECT string_agg(DISTINCT c.status,', ') FROM files_link l JOIN customers_customer c ON c.id=l.customer_id
          WHERE l.node_id=n.id AND c.status IN ('Do Not Engage','Archived'))),
         '/{route}?record='||n.id,n.id""",
-            ("n.name",),
+            ("n.name", "n.category", "b.kind"),
             f"NOT n.folder AND n.state <> 'trash' AND n.form={form}",
         )
     )
@@ -129,20 +207,48 @@ register(
         f"""coalesce(a.name,c.name),concat_ws(' · ',c.name,{C}),
     concat_ws(' · ',c.status,CASE WHEN a.retired IS NOT NULL THEN 'Retired' END),
     CASE WHEN a.id IS NULL THEN '/customers/'||c.id ELSE '/equipment/'||a.id END,l.id""",
-        ("l.payload",),
+        ("l.payload", "l.purpose", "a.name", "c.name"),
         "NOT l.retired",
     )
 )
 
 
-def results(raw):
+for category, table, tab, details in [
+    (
+        "Locations",
+        "customers_location",
+        "locations",
+        ("x.address", "x.city", "x.postal", "x.region", "x.country"),
+    ),
+    (
+        "Opportunities",
+        "customers_opportunity",
+        "opportunities",
+        ("x.stage", "x.next_step"),
+    ),
+]:
+    register(
+        Provider(
+            category,
+            table + " x JOIN customers_customer c ON c.id=x.customer_id",
+            f"""x.name,concat_ws(' · ',c.name,{C},{details[0]}),concat_ws(' · ',c.status,CASE WHEN x.archived THEN 'Archived' END),
+        '/customers/'||c.id||'?tab={tab}#'||x.id,x.id""",
+            ("x.name", *details, "c.name"),
+            "NOT EXISTS (SELECT FROM customers_merge m WHERE m.source_id=c.id)",
+        )
+    )
+
+
+def results(raw, category=None, offset=0):
     term = unicodedata.normalize("NFC", raw.strip()).lower()
     if not term:
         return []
     hits = []
     with connection.cursor() as cur:
         for name, provider in providers.items():
-            sql, args = provider.query(term, raw)
+            if category and name != category:
+                continue
+            sql, args = provider.query(term, raw, offset)
             cur.execute(sql, args)
             rows = cur.fetchall()
             if rows:
@@ -154,6 +260,7 @@ def results(raw):
                         items=[
                             dict(
                                 name=r[0],
+                                why=r[6],
                                 context=r[1],
                                 status=r[2],
                                 url=r[3],
@@ -177,4 +284,15 @@ def search(request):
         q.encode("utf-8")
     except UnicodeError:
         raise ValidationError("Check the search text.") from None
-    return Response(results(q))
+    category = request.data.get("category")
+    offset = request.data.get("offset", 0)
+    if (
+        (
+            category is not None
+            and (not isinstance(category, str) or category not in providers)
+        )
+        or type(offset) != int
+        or not 0 <= offset <= 2147483647
+    ):
+        raise ValidationError("Invalid result page.")
+    return Response(results(q, category, offset))

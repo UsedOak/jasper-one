@@ -3,6 +3,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models.expressions import RawSQL
 
+from foundation.catalog import SOURCES
 RELATIONSHIPS = ["Lead", "Prospect", "Onboarding", "Client", "Former Client",
                  "Archived", "Do Not Engage"]
 STAGES = ["New Inquiry", "Consultation", "Scope Development", "Quote Sent",
@@ -36,6 +37,8 @@ class Customer(Identity):
     email = models.EmailField(blank=True)
     phone = models.CharField(max_length=40, blank=True)
     source = models.CharField(max_length=120, blank=True)
+    acquisition = models.CharField(max_length=48, choices=[(x,x) for x in SOURCES], default=SOURCES[0])
+    referrer = models.ForeignKey("self",null=True,blank=True,on_delete=models.PROTECT,related_name="referrals")
     preferences = models.CharField(max_length=500, blank=True)
     tags = models.CharField(max_length=250, blank=True)
     notes = models.TextField(max_length=4000, blank=True)
@@ -47,6 +50,9 @@ class Customer(Identity):
 
     class Meta:
         constraints = [
+            models.CheckConstraint(condition=models.Q(acquisition__in=SOURCES),name="valid_acquisition"),
+            models.CheckConstraint(condition=~models.Q(referrer=models.F("pk")),name="distinct_referrer"),
+            models.CheckConstraint(condition=models.Q(referrer=None)|models.Q(acquisition__in=SOURCES[1:3]),name="referral_kind"),
             models.CheckConstraint(condition=models.Q(status__in=RELATIONSHIPS), name="customer_status"),
             models.CheckConstraint(condition=models.Q(kind__in=KINDS), name="customer_kind"),
             models.CheckConstraint(condition=models.Q(serial__gt=0), name="positive_customer_number"),

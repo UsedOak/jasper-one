@@ -29,7 +29,24 @@ def plan(target, source):
     keep, retire = dict(Profile(target).data), dict(Profile(source).data)
     fields = {}
     changed = {}
+    # Treat a referral as one group. Never combine a source with someone else's referrer.
+    for values in (keep,retire):
+        if values["referrer"]:
+            values["referrer"]=str(values["referrer"])
+    source_keys=("source","acquisition","referrer")
+    def acquisition(row):
+        return {k:row[k] for k in source_keys}
+    left,right=acquisition(keep),acquisition(retire)
+    if left!=right:
+        if not left["source"] and left["acquisition"]=="Unrecorded" and right["referrer"]!=str(target.pk):
+            changed.update(right)
+        elif right["source"] or right["acquisition"]!="Unrecorded":
+            def summary(row):
+                name=Customer.objects.get(pk=row["referrer"]).name if row["referrer"] else ""
+                return " · ".join(filter(None,[row["acquisition"],row["source"],name]))
+            fields["acquisition"]={"name":"Acquisition and referral","keep":summary(left),"retire":summary(right)}
     for key, field in Profile().fields.items():
+        if key in source_keys: continue
         if field.read_only or keep[key] == retire[key]:
             continue
         if key == "status" and DNE in (keep[key], retire[key]):
@@ -98,7 +115,9 @@ def merge(request, customer_id):
         raise ValidationError("Resolve every conflict using a listed option.")
     updates = dict(preview["automatic"])
     for key, side in choices.items():
-        if key not in preview["overlap"]:
+        if key=="acquisition":
+            updates.update({k:preview[side][k] for k in ("acquisition","source","referrer")})
+        elif key not in preview["overlap"]:
             updates[key] = conflicts[key][side]
     checked(Profile(target, data=updates, partial=True)).save()
     for key, shared in preview["overlap"].items():

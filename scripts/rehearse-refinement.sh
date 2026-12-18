@@ -1,9 +1,9 @@
 #!/bin/bash
-# Supply a verified export of 0.4.0-dev.1 as the first argument.
+# Supply a verified export of 0.4.0-dev.2 as the first argument.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ $(psql -At -d postgres -c 'SHOW data_directory') == /tmp/pg_virtualenv.*/data/18/regress ]]
-[[ $(cat "$1/VERSION") == 0.4.0-dev.1 ]]
+[[ $(cat "$1/VERSION") == 0.4.0-dev.2 ]]
 umask 077
 base=$(mktemp -d)
 trap 'rm -rf -- "$base"' EXIT
@@ -19,8 +19,8 @@ from django.contrib.auth.models import User
 from customers.models import Customer
 from equipment.models import Asset,Backup
 from equipment.vault import cipher,context
-c=Customer.objects.create(name="Synthetic",kind="Business",status="Client")
-a=Asset.objects.create(customer=c,name="Switch")
+c=Customer.objects.create(name="Synthetic",source="Legacy community reference",kind="Business",status="Client")
+a=Asset.objects.create(customer=c,name="Switch",specifications="Retain this original")
 actor=User.objects.create_superuser("operator")
 from files.models import Node,Blob,Link,Revision,Event
 node=Node.objects.create(name="Fixture.txt",current=1)
@@ -44,7 +44,7 @@ for pass in 1 2; do
  python - <<'PY'
 from scripts.verify_stage4 import snapshot, verify
 import os
-verify(snapshot(["pg_restore","--data-only","-f","-",os.environ["SNAPSHOT"]]),snapshot(["pg_dump","--no-owner","jasperone"],legacy=os.environ["PASS"]=="1"))
+verify(snapshot(["pg_restore","--data-only","-f","-",os.environ["SNAPSHOT"]]),snapshot(["pg_dump","--no-owner","jasperone"],acceptance=os.environ["PASS"]=="1"))
 PY
  export SNAPSHOT="$base/installed.dump"
  pg_dump -Fc jasperone > "$SNAPSHOT"
@@ -71,6 +71,10 @@ from foundation.ledger import verify,replay
 with connection.cursor() as cur:
     cur.execute("SELECT current_database()")
     assert cur.fetchone()[0]=="restored"
+from equipment.models import Asset
+from customers.models import Customer
+assert Customer.objects.get().source=="Legacy community reference" and Customer.objects.get().acquisition=="Unrecorded"
+assert Asset.objects.get().specifications=="Retain this original" and Asset.objects.get().inventory==[]
 assert [unpack(b)[1] for b in Backup.objects.order_by("revision")]==[b"fixture-1",b"fixture-2"]
 assert verify()[0]==1 and replay()[0].action=="customer.updated"
 print("Two restored encrypted revisions, business replay and audit chain verified")'
@@ -80,10 +84,10 @@ from django.db import connection
 from foundation.search import results
 from foundation.overview import dashboard
 with connection.cursor() as cur:
-    cur.execute("""INSERT INTO customers_customer(id,created,updated,name,kind,status,version,legal_name,industry,website,email,phone,source,preferences,tags,notes)
-    SELECT gen_random_uuid(),now(),now(),concat(md5(i::text),i),$$Business$$,$$Client$$,1,$$$$,$$$$,$$$$,$$$$,$$$$,$$$$,$$$$,$$$$,$$$$ FROM generate_series(1,10000) i""")
-    cur.execute("""INSERT INTO equipment_asset(id,created,name,customer_id,version,manufacturer,model,serial,mac,specifications,firmware)
-    SELECT gen_random_uuid(),now(),concat($$Device $$,serial),id,1,$$Example$$,$$Switch$$,concat($$QA-$$,serial),$$$$,$$$$,$$$$ FROM customers_customer""")
+    cur.execute("""INSERT INTO customers_customer(acquisition,id,created,updated,name,kind,status,version,legal_name,industry,website,email,phone,source,preferences,tags,notes)
+    SELECT $$Unrecorded$$,gen_random_uuid(),now(),now(),concat(md5(i::text),i),$$Business$$,$$Client$$,1,$$$$,$$$$,$$$$,$$$$,$$$$,$$$$,$$$$,$$$$,$$$$ FROM generate_series(1,10000) i""")
+    cur.execute("""INSERT INTO equipment_asset(category,inventory,notes,placement,id,created,name,customer_id,version,manufacturer,model,serial,mac,specifications,firmware)
+    SELECT $$General equipment$$,$$[]$$::jsonb,$$$$,$$$$,gen_random_uuid(),now(),concat($$Device $$,serial),id,1,$$Example$$,$$Switch$$,concat($$QA-$$,serial),$$$$,$$$$,$$$$ FROM customers_customer""")
     cur.execute("ANALYZE")
 for label,call in [("serial",lambda:results("QA-9826")),("fuzzy",lambda:results("Devic")),("overview",dashboard)]:
     samples=[]

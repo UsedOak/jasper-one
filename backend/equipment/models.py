@@ -10,7 +10,13 @@ def ref(model, optional=False):
     )
 
 
+from foundation.catalog import TYPES
+
 class Asset(Identity):
+    category=m.CharField(max_length=32,choices=[(x,x) for x in TYPES],default=TYPES[0])
+    placement=m.CharField(max_length=180,blank=True)
+    notes=m.TextField(max_length=3000,blank=True)
+    inventory=m.JSONField(default=list,blank=True)
     number = m.BigIntegerField(
         unique=True,
         editable=False,
@@ -36,6 +42,7 @@ class Asset(Identity):
 
     class Meta:
         constraints = [
+            m.CheckConstraint(condition=m.Q(category__in=TYPES),name="asset_category"),
             m.CheckConstraint(condition=m.Q(number__gt=0), name="equipment_positive")
         ]
 

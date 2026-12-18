@@ -1,0 +1,342 @@
+.content :where(section, fieldset, label, article, .suggest, .origin, .partFields, .assetSections) {
+  min-width: 0;
+}
+.content :where(h1, h2, h3, dd, dt, .opRow, .badge) {
+  overflow-wrap: anywhere;
+}
+.content .account {
+  margin-block-end: clamp(14px, 2cqi, 32px);
+}
+.content .systemGrid,
+.assetSections,
+.parts,
+.partFields,
+.content .crm .filters {
+  display: grid;
+  gap: clamp(12px, 1.2cqi, 22px);
+  align-items: start;
+}
+.content .systemGrid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 34rem), 1fr));
+}
+.systemPage .sectionTitle {
+  margin-top: 0;
+}
+.systemPage p {
+  max-width: 65ch;
+  line-height: 1.6;
+  margin-block: 12px;
+}
+.systemPage dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 12px;
+}
+.systemPage dl div {
+  flex-direction: column;
+  align-items: start;
+  gap: 6px;
+}
+.systemPage dd {
+  text-align: start;
+}
+.content .crm .filters {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16.5rem), 1fr));
+  align-items: start;
+  margin-block: 16px;
+}
+.content .crm .filters > * {
+  min-width: 0;
+  grid-column: auto;
+}
+.content .crm .filters select {
+  font-size: 15px;
+}
+.content .crm .filters .suggest label {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.content .crm .filters button {
+  min-height: 48px;
+}
+.content .crm .origin {
+  grid-column: 1/-1;
+  border-block: 1px solid var(--edge);
+  padding-block: 14px;
+}
+.origin > div:first-child {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 12px;
+}
+.origin > label,
+.origin > .joPicker {
+  margin-top: 12px;
+}
+.content .assetEdit {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  padding: 0;
+}
+.assetSections {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
+  align-items: stretch;
+}
+.assetSections > section,
+.parts > fieldset,
+.parts > article {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  padding: clamp(14px, 1.55cqi, 26px);
+  background: var(--surface);
+}
+.assetSections h3,
+.inventory legend {
+  font-weight: 680;
+  font-size: 17px;
+}
+.inventory legend {
+  padding-inline: 6px;
+  color: var(--accent);
+}
+.assetSections label,
+.suggest > label {
+  display: block;
+  font-size: 14px;
+  font-weight: 580;
+}
+.assetSections label input,
+.assetSections label select,
+.assetSections label textarea,
+.suggest > input {
+  margin-top: 6px;
+}
+.content .crm .filters .suggest input {
+  margin: 0;
+}
+.content .assignment .avatar,
+.content .assignment .avatar img,
+.content .assignment .joResult img {
+  display: block;
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 12px;
+  flex: 0 0 44px;
+}
+.content .assignment .joResult {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.assignment .joResult > span:nth-last-child(2) {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+.assignment .joResults {
+  max-height: min(32dvh, 18rem);
+  overflow: auto;
+}
+.content .assignment .joChoice {
+  display: grid;
+  gap: 8px;
+}
+.content .eq .assetSections textarea {
+  resize: vertical;
+  min-height: 9rem;
+}
+.parts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+}
+.partFields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr));
+}
+.assetSections .wide {
+  grid-column: 1/-1;
+}
+.componentTools {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.componentTools button,
+.content .suggestions [aria-selected='true'],
+.suggestions button:hover {
+  background: var(--soft);
+  color: var(--accent);
+}
+.content .suggestions {
+  display: grid;
+  max-height: 13rem;
+  overflow: auto;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 4px;
+}
+.content .suggestions button {
+  padding: 8px 10px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: start;
+  border-radius: 9px;
+  color: var(--ink);
+}
+.content .command .why {
+  color: var(--accent);
+}
+.content .eqForm:not(.assetEdit) {
+  max-inline-size: 68ch;
+  margin-inline: 0;
+}
+.content .eqForm:has(video) {
+  max-inline-size: 84ch;
+}
+.content .eqForm.assetEdit > .eqRow {
+  padding-block: 12px;
+}
+.content .eqForm.assetEdit > label {
+  max-width: 65ch;
+}
+.content :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@container workspace (min-width:74rem) {
+  .content .crm .filters .search {
+    grid-column: span 2;
+  }
+  .content .overview .opGrid.pair {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
+  }
+  .content .eq .eqColumns[data-section='all'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .content .crm dialog:not(.fmDialog) {
+    width: min(58rem, 90vw);
+  }
+}
+@container workspace (min-width:108rem) {
+  .content .eq .eqColumns[data-section='all'] > div {
+    display: contents;
+  }
+  .content .eq .eqColumns[data-section='all'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: start;
+  }
+  .content .crm .summaryGrid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 36rem), 1fr));
+  }
+  .content .assetSections {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .content .assetSections section:not(.inventory) {
+    justify-content: flex-start;
+  }
+}
+@container workspace (max-width:36rem) {
+  .content .crm .filters,
+  .assetSections,
+  .partFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .content .crm .filters select {
+    font-size: 16px;
+  }
+  .content .assetSections .wide {
+    grid-column: auto;
+  }
+}
+
+.content .assetEdit > h2 {
+  font-size: clamp(24px, 3cqi, 36px);
+  font-weight: 660;
+}
+.content .eq .assetSections label,
+.content .eq .assetSections .suggest label {
+  min-height: 0;
+  line-height: 1.5;
+}
+.content .eq .assetSections input,
+.content .eq .assetSections select {
+  line-height: 1.4;
+}
+@supports (appearance: base-select) {
+  .content .eq select.joSelect {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+}
+@container workspace (min-width:40rem) and (max-width:52rem) {
+  .content .assetSections {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container workspace (min-width:82rem) {
+  .content .assetSections {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container workspace (min-width:138rem) {
+  .content .assetSections > section:not(.inventory) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+  }
+  .content
+    .assetSections
+    > section:not(.inventory)
+    > :is(h3, .partFields, .joChoice, .joPicker, label:has(textarea), :only-child) {
+    grid-column: 1/-1;
+  }
+}
+
+.content .crm .gridCards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+}
+.content .inventory .componentTools button,
+.content .shortcuts a,
+.content .account .launch {
+  min-height: 44px;
+}
+.content .eq .assetSections .joPicker {
+  min-width: 0;
+}
+.content .eq .assetSections .joPicker input {
+  max-width: 100%;
+}
+.content .eq .assetSections .joPicker button {
+  white-space: normal;
+}
+.content .crm .origin .joChoice {
+  margin-top: 12px;
+}
+.content .crm .origin .joResult small {
+  overflow-wrap: anywhere;
+}
+.content .eq .assetSections section:not(.inventory) {
+  align-content: start;
+}
+.content .eq .eqTimeline details {
+  overflow-wrap: anywhere;
+}
+.content .eq .eqTimeline details summary {
+  cursor: pointer;
+}
+@container workspace (max-width:40rem) {
+  .content .crm .filters select {
+    font-size: 16px;
+  }
+}

@@ -148,6 +148,10 @@ def project(row):
         ):
             if key in row.changes:
                 safe[key] = row.changes[key]
+        for key in ("placement","inventory"):
+            if key in row.changes:
+                safe[key+"_mac"]=salted_hmac("jo.asset."+key,json.dumps(row.changes[key],sort_keys=True),algorithm="sha256").hexdigest()
+        if "category" in row.changes: safe["category"]=row.changes["category"]
         event = {
             "Customer merged": "equipment.assigned",
             "Label merged": "qr.reassigned",
@@ -257,7 +261,7 @@ def publish(row):
             metadata={
                 k: v
                 for k, v in safe.items()
-                if k not in ("reason_mac", "left", "right")
+                if not k.endswith("_mac") and k not in ("left","right")
             },
         )
     a.digest = signature(a, b)

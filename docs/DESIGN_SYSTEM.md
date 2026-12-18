@@ -30,3 +30,9 @@ Use Select for short option lists. Retain native form, keyboard, focus, viewport
 ## Record workspaces and search
 
 Use RecordHeader and RecordTabs for record identity, photo, reference, contextual status and accessible section buttons. Keep the existing directory return links, edit actions, module-specific timelines and error recovery. Use RelationshipPicker with name, context and optional reference for cross-record selection, including merge review. The responsive side navigation folds into Menu. Keep Search visible in the account row. Ctrl+K, Cmd+K and touch open the same dialog. Arrows move between results, Enter follows a selection and Escape closes. Quick actions open workflows without saving. Use live data and empty states, visible restriction text and existing light/dark tokens.
+
+## Mandatory adaptive layout · JO-22
+
+All existing and future screens share the fluid content shell, responsive gutters and workspace container. Measure available content after navigation. Scope the 382px limit exclusively to login. Use shared page headers, search and account controls, compact selector portraits, semantic labels, 44px touch targets, clear focus and accessible empty states. Use auto-fit or auto-fill grids with minmax for filters, cards, fields and repeated components. Stack on narrow containers. Keep text measures readable and constrain dialogs to available viewport height with independently scrollable bodies. Compact tables must reflow with their available columns. Avoid module-level page caps.
+
+Before acceptance resize continuously across phone, tablet, desktop and ultrawide widths. Inspect both themes and orientation transitions, focus, scrolling, modal controls, overflow and productive use of space. Run frontend/tests/review.spec.ts through the browser harness with CAPTURE=1 for comparable synthetic screenshots. Physical device testing remains separate.

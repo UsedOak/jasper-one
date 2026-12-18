@@ -94,6 +94,7 @@ def sign_out(request):
     return session_data(request)
 
 
+from foundation.suggestions import suggest
 from foundation.search import search as universal
 from foundation.overview import dashboard
 from foundation.policy import Owner, is_owner
@@ -107,6 +108,7 @@ def overview(request):
 
 
 urlpatterns = [
+    path("api/suggest",suggest),
     path("api/search", universal),
     path("equipment", index),
     path("equipment/<uuid:key>", lambda request, key: index(request)),

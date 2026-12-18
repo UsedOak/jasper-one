@@ -105,3 +105,7 @@ Use the existing pinned Python and npm environment. PostgreSQL 18 must provide t
 - Run pg_virtualenv -v 18 bash scripts/rehearse-refinement.sh /absolute/path/to/verified-dev1-export for upgrade, exact reinstall comparison, isolated two-revision recovery, journal replay and synthetic timing. Use fictional data only.
 - Review the independent restore and pause all user activity during deployment. Run bash scripts/deploy-refinement.sh --backup-confirmed <assigned-ipv4> <verified-commit> from the exact verified tree. The first comparison allows new UUID columns, two registered models, eight permissions and three migrations. The second compares the complete installed baseline. Stop for any unexpected change and inspect before recovery. Keep the original backup.
 - Verify sudo /opt/jasper-one/manage verifyledger, checkobjects, service state, host rejection and LAN and external HTTPS. Record the external backup location outside Git. No external routing changes.
+
+## Routine VM deployment · 0.4.0-dev.3
+
+The current AGENTS.md development policy supersedes the earlier deployment gates. Use bash scripts/deploy-refinement.sh --development <assigned-ipv4> <verified-sha> in a verified checkout. The wrapper validates VM identity, hostnames, keys, storage, journal, release version, migration status, service state and local health. Verify external HTTPS after installation. The clean-application test covers reinstall in isolation. Human authentication ends the turn until the owner confirms. Do not poll for completion.

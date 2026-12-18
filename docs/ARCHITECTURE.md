@@ -48,3 +48,19 @@ Use replay(after=last_committed_position, limit=100) in ascending order, up to 5
 Register typed server-owned providers in foundation.search. Each must enforce visibility before ranking, limiting and returning any description. Today the only authorized application role is the active staff owner. POST /api/search uses session, CSRF and a bounded JSON q. Never put queries in URLs. Use internal links, eight visible hits per group and one extra row to indicate refinement. Parameterized PostgreSQL LIKE and pg_trgm similarity use lower-case GIN indexes. Reference numbers, serials, normalized MACs and exact QR matches take priority. QR targets resolve to internal records only. Suppress recycled files, retired assignments, vault data, private notes and secrets. Archived and restricted records remain clearly marked. No external index.
 
 GET /api/overview reads current counts, warning windows, recent non-vault business events, unique file object bytes, available volume space and database version. Relationship counts exclude merged identities. The current-customer total excludes archives. Active equipment matches the registry default. Expirations include today and use America/New_York. No activity is backfilled. The customer directory batches retired identifiers by merge depth, pages by 24 and retains name and contact lookup.
+
+## Search field register · 0.4.0-dev.3
+
+Every future module must document searchable fields, excluded fields and their privacy rationale, authorization, result context, pagination, directory behavior and tests before acceptance. All providers require active owner access. More fetches the next eight matches in the selected category using a stable ordering. The shared Suggest control uses POST /api/suggest with a server allowlist, explicit selection, prefix and frequency ranking, case-insensitive grouping and optional manufacturer scope. Exclude archived, merged, retired and restricted sources from suggestions.
+
+| Provider | Included operational fields |
+| --- | --- |
+| Customers | Display and legal name, industry, tags, acquisition category and detail, referrer name, website, phone, email, CUS number |
+| Contacts | Name, role, email, phone, customer name |
+| Locations | Name, address, city, region, country, postal code, customer name |
+| Opportunities | Name, stage, next step, customer name |
+| Equipment | Name, category, manufacturer, model, serial, MAC, firmware, EQ number, customer, placement, site name, address, city, postal code and structured component values |
+| Documents and forms | Name, category and file type. Revision and linked customer names provide context |
+| QR | Active identifier, purpose and associated customer or asset name. Opaque input only, never a destination |
+
+Customer and contact notes, preferences, opportunity commentary, site instructions, equipment notes, legacy specifications, warranty terms and revision notes may contain private information unrelated to finding a record. Exclude them from discovery. No file bodies, configuration data or metadata, credentials, security records, audit payloads, cryptographic material or raw QR targets in returned descriptions. Never suggest serials, MACs or record identifiers. The shared foundation catalog defines acquisition options and hardware validation. No configuration GUI is activated.
