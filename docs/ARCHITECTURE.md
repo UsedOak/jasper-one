@@ -68,3 +68,11 @@ Customer and contact notes, preferences, opportunity commentary, site instructio
 ## Visual refinement · dev.4
 
 The owner-only overview aggregates decimal opportunity estimates, stage counts and limited follow-up lists. Reuse customer queries for industry and source facets and the equipment list for warranty counts. PostgreSQL groups distinct eligible IDs before pagination. Component keys are additive in foundation.catalog. No new tables, background workers or external data sources.
+
+## Projects and websites
+
+See modules/PROJECTS.md. The projects app shares PostgreSQL and the customer/file advisory transaction lock. Optimistic project versions cover edits and links. A separate website version protects edits across projects. Before a customer merge the signed preview also binds project identities and versions. Transfer projects, sites and existing resource owners atomically. Reject ambiguous duplicate website domains within the survivor. Preserve event customer IDs, deployment snapshots and original encrypted revision context.
+
+Every project write appends a protected Event via record_history. The shared audit projection binds changes and reasons by HMAC. Business events carry the project identity and version without arbitrary free text. Configuration associations, manual tests, exports and preview requests do not publish business events. Milestones have protected UUIDs and logical removal. Deployment, Material and Configuration use typed foreign keys and uniqueness constraints. Future work orders and tickets can reference Project and Deployment without transferring asset ownership. Financial and signing links must respect external identifiers and activation rules.
+
+Search contracts cover project name, reference, type, lifecycle, customer, service location, website name and domain. Websites search by name, domain, platform and customer. The directory also filters infrastructure discipline. Autocomplete allows platform, hosting provider and registrar only from eligible sites. Exclude technical entries, network addresses, notes, internal checklists, protected configuration associations, repository URLs and handover details.

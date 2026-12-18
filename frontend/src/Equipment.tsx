@@ -99,14 +99,22 @@ export function Timeline({ items }: { items: History[] }) {
     </ol>
   )
 }
-function Editor({
+import { ProjectList } from './Projects'
+export function Editor({
+  fixedOwner,
   csrf,
   a,
   customer,
   mode,
   done,
   cancel,
-}: Props & { a?: Asset; mode: string; done: (id: string) => void; cancel: () => void }) {
+}: Props & {
+  fixedOwner?: boolean
+  a?: Asset
+  mode: string
+  done: (id: string) => void
+  cancel: () => void
+}) {
   const [category, classify] = useState(a?.category || types[0])
   const [maker, brand] = useState(a?.manufacturer || '')
   const [owner, choose] = useState<CustomerOption | null>(a?.customer || customer || null)
@@ -166,15 +174,19 @@ function Editor({
               <h3>Customer &amp; location</h3>
               <div className="editPair">
                 <div>
-                  <RelationshipPicker
-                    compact
-                    label="Find customer"
-                    hint="Search by name or contact"
-                    search={search}
-                    selected={owner}
-                    onSelect={choose}
-                    render={customerLabel}
-                  />
+                  {fixedOwner ? (
+                    <strong>{owner?.name}</strong>
+                  ) : (
+                    <RelationshipPicker
+                      compact
+                      label="Find customer"
+                      hint="Search by name or contact"
+                      search={search}
+                      selected={owner}
+                      onSelect={choose}
+                      render={customerLabel}
+                    />
+                  )}
                   {owner && blocked(owner) && (
                     <p role="alert">{owner.status} · Choose an eligible customer.</p>
                   )}
@@ -571,6 +583,7 @@ function Registry({ csrf, customer, id }: Props & { id?: string }) {
           <div>
             <section className="panel">
               <h2>Equipment details</h2>
+              <ProjectList csrf={csrf} asset={a.id} />
               <dl>
                 {Object.entries({
                   ...fields,

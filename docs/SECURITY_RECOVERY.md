@@ -35,3 +35,8 @@ The development helper scripts/recovery-check.sh accepts capture or restore and 
 Keep an independent record of the verified chain head and time with each future backup. Repeat after material changes. The one-time development rehearsal does not establish scheduled backups or test bare-metal recovery.
 
 For routine disposable VM releases, the 2026-12-18 policy in AGENTS.md supersedes earlier backup and recovery gates. The recovery instructions above remain available on explicit request.
+
+## Stage 5 boundaries
+Project records contain internal business and technical details. Keep passwords, tokens and native configurations out of ordinary uploads, URL fields and notes. Only the existing protected vault can link vendor revisions to infrastructure deployments. Website exports select ordinary revisions explicitly. The operator must review their contents before release. No automatic export delivery or sensitive-content inspection.
+
+Manual HTTPS tests require the owner session, CSRF, current project and website versions, the exact saved domain and per-request authorization. Only bare public DNS names are accepted. Resolve absolute A records with a bounded system resolver, reject nonpublic or mixed IPv4 answers, connect directly to one numeric address on 443 and validate TLS against the original domain. Send a single HEAD / with no credentials, cookies, proxy, redirect following, script execution or response body processing. Store timing, status, TLS version and certificate expiry or a bounded failure category. No automatic checks or IPv6 transport. The test suite uses mocks exclusively.

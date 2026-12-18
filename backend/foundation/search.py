@@ -239,6 +239,15 @@ for category, table, tab, details in [
     )
 
 
+register(Provider("Projects",
+    "projects_project p JOIN customers_customer c ON c.id=p.customer_id LEFT JOIN projects_website s ON s.id=p.site_id LEFT JOIN customers_location l ON l.id=p.location_id",
+    """p.name, concat_ws(' · ','PRJ-'||lpad(p.number::text,greatest(length(p.number::text),6),'0'),p.kind,c.name),
+    concat_ws(' · ',CASE WHEN p.archived THEN 'Archived' ELSE p.status END,c.status),'/projects/'||p.id,p.id""",
+    ("p.name","c.name","s.domain","s.name","l.name","p.kind","p.status"),number="p.number",prefix="prj"))
+register(Provider("Websites","projects_website s JOIN customers_customer c ON c.id=s.customer_id",
+    "s.name,concat_ws(' · ',s.domain,c.name),c.status,'/projects?site='||s.id,s.id",
+    ("s.name","s.domain","s.platform","c.name")))
+
 def results(raw, category=None, offset=0):
     term = unicodedata.normalize("NFC", raw.strip()).lower()
     if not term:

@@ -40,3 +40,6 @@ Stage 4 functionally accepted. Owner authorized 0.4.0-dev.2, the initial command
 0.4.0-dev.3 covers JO-15 through JO-22 and stops for owner acceptance. Stage 3 physical-device checks remain outstanding. Stage 5 requires separate authorization.
 
 0.4.0-dev.4 covers visual and usability refinements JO-23–28. Stop for owner acceptance. Stage 3 device checks remain open.
+
+## Stage 5 · 0.5.0-dev.1
+The owner accepted dev.4. Website and infrastructure projects plus JO-29 are authorized for development. Stop for Stage 5 owner review. Live preview provisioning awaits separate approval. Carry forward Stage 3 and 4 physical-device checks. Stage 6 is not authorized.

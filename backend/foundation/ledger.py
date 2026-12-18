@@ -62,7 +62,14 @@ def project(row):
     event = None
     entity = "session"
     safe = {}
-    if source == "core.event":
+    if source=="projects.event":
+        entity="project"
+        subject=row.project_id
+        safe["version"]=row.version
+        safe["changes_mac"]=salted_hmac("jo.project",json.dumps(row.changes,sort_keys=True),algorithm="sha256").hexdigest()
+        if action not in ("configuration_linked","handover_exported","website_checked","preview_publish_requested","preview_remove_requested"):
+            event="project."+action
+    elif source == "core.event":
         actor = row.actor
         entity = "account"
     elif source == "customers.activity":

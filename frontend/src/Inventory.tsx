@@ -64,10 +64,45 @@ function fields(p: Part) {
         : k,
   )
 }
+// Decimal micro-GB. Round only the final displayed hundredths.
+export function storageTotal(parts: Part[]) {
+  const drives = parts.filter((p) => p.kind === 'Storage')
+  if (!drives.length) return null
+  let sum = 0n,
+    known = 0
+  for (const drive of drives) {
+    const amount = String(drive.capacityTB ?? drive.capacityGB ?? '')
+    if (!/^[0-9]{1,9}(?:[.][0-9]{1,6})?$/.test(amount)) continue
+    const [whole, fraction = ''] = amount.split('.')
+    const units = BigInt(whole + fraction.padEnd(6, '0'))
+    if (units === 0n) continue
+    sum += units * (drive.capacityTB != null ? 1000n : 1n)
+    known++
+  }
+  const tb = sum >= 1000000000n
+  const divisor = tb ? 10000000n : 10000n
+  const value = (sum + divisor / 2n) / divisor
+  const digits = String(value % 100n)
+    .padStart(2, '0')
+    .replace(/0+$/, '')
+  const label = !known
+    ? 'Unknown'
+    : value === 0n
+      ? '<0.01 GB'
+      : String(value / 100n) + (digits ? '.' + digits : '') + (tb ? ' TB' : ' GB')
+  return (
+    <p className="rawTotal" aria-live="polite">
+      <b>Raw installed storage: {label}</b>
+      {known !== drives.length && ' · Incomplete inventory (' + known + ' of ' + drives.length + ' drives)'}
+      <small>Decimal units · Before RAID or formatting</small>
+    </p>
+  )
+}
 export function Parts({ parts }: { parts: Part[] }) {
   return (
     <div className="parts">
       {memory(parts)}
+      {storageTotal(parts)}
       {Object.keys(groups)
         .flatMap((kind) => parts.filter((p) => p.kind === kind))
         .map((part, i) => (
@@ -98,7 +133,12 @@ export function Inventory({ csrf, initial, computer }: { csrf: string; initial: 
         if (r.key !== key) return r
         const p = { ...r.p }
         if (!value.trim()) delete p[field]
-        else p[field] = limits[field] ? Number(value) : value
+        else
+          p[field] =
+            limits[field] &&
+            !(p.kind === 'Storage' && field.startsWith('capacity') && !/^[0-9]+$/.test(value))
+              ? Number(value)
+              : value
         return { ...r, p }
       }),
     )
@@ -141,7 +181,13 @@ export function Inventory({ csrf, initial, computer }: { csrf: string; initial: 
           disabled={rows.length >= 128}
           add={() => set([...rows, { key: crypto.randomUUID(), p: { kind }, unit: 'GB' }])}
           remove={(key) => set(rows.filter((r) => r.key !== key))}
-          total={kind === 'Memory' ? memory(rows.map((r) => r.p)) : null}
+          total={
+            kind === 'Memory'
+              ? memory(rows.map((r) => r.p))
+              : kind === 'Storage'
+                ? storageTotal(rows.map((r) => r.p))
+                : null
+          }
           render={({ key, p, unit: u }) =>
             fields(p).map((field) => {
               const legacy = kind === 'Memory' && field === 'capacityGB'
@@ -167,8 +213,8 @@ export function Inventory({ csrf, initial, computer }: { csrf: string; initial: 
                     {legacy ? 'Legacy capacity (GB, basis unknown)' : caption(k)}
                     <input
                       type="number"
-                      min={1}
-                      step={1}
+                      min={kind === 'Storage' ? 0.000001 : 1}
+                      step={kind === 'Storage' ? 0.000001 : 1}
                       max={limits[k]}
                       defaultValue={p[k]}
                       onChange={(e) => change(key, k, e.target.value)}

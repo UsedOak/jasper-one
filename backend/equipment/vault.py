@@ -120,6 +120,11 @@ def vault(request):
     if not unlocked(request.session, a.id, now):
         log("Vault access denied")
         return Response({"detail": "Verify your password again."}, status=403)
+    if action=="project":
+        from projects.api import pin
+        pin(actor,a,get(Backup,asset=a,pk=uid(d.get("backup"))),d,request.session)
+        log("Configuration associated")
+        return Response({})
     if action == "lock":
         request.session.pop("vault", None)
         log("Vault locked")
@@ -170,6 +175,7 @@ def vault(request):
                 result.append(
                     dict(
                         meta,
+                        projects=list(b.configuration_set.filter(deployment__project__customer=a.customer).values_list("deployment__project__name",flat=True)),
                         id=b.pk,
                         revision=b.revision,
                         at=b.created,

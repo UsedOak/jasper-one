@@ -1,0 +1,121 @@
+from django.db import models as m
+from django.db.models.expressions import RawSQL
+from customers.models import Identity, Customer, Opportunity, Location
+from equipment.models import Asset, Backup
+from files.models import Revision
+
+STATES = ["Planning", "In progress", "In review", "On hold", "Completed"]
+KINDS = ["Website", "Infrastructure"]
+ROLES = ["Document", "Photo", "Screenshot", "Branding", "Media", "Deliverable"]
+
+
+def ref(model, optional=False):
+    return m.ForeignKey(model, on_delete=m.PROTECT, null=optional, blank=optional)
+
+
+class Website(Identity):
+    customer = m.ForeignKey(Customer, on_delete=m.PROTECT, related_name="sites")
+    name = m.CharField(max_length=160)
+    domain = m.CharField(max_length=253)
+    platform = m.CharField(max_length=100)
+    wordpress = m.BooleanField(default=False)
+    metadata = m.JSONField(default=dict)
+    result = m.JSONField(default=dict)
+    version = m.PositiveBigIntegerField(default=1)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["customer", "domain"], name="site_per_customer")
+        ]
+
+
+class Project(Identity):
+    number = m.BigIntegerField(
+        unique=True,
+        editable=False,
+        db_default=RawSQL("nextval('projects_number_seq')", ()),
+    )
+    customer = ref(Customer)
+    location = ref(Location, True)
+    origin = ref(Opportunity, True)
+    site = ref(Website, True)
+    kind = m.CharField(max_length=20)
+    name = m.CharField(max_length=160)
+    status = m.CharField(max_length=32, default=STATES[0])
+    archived = m.BooleanField(default=False)
+    version = m.PositiveBigIntegerField(default=1)
+    details = m.JSONField(default=dict)
+    preview = m.JSONField(default=dict)
+
+    class Meta:
+        indexes = [m.Index(fields=["archived", "status", "name"])]
+        constraints = [
+            m.CheckConstraint(
+                condition=m.Q(number__gt=0, status__in=STATES), name="project_state"
+            ),
+            m.CheckConstraint(
+                condition=m.Q(kind="Website", site__isnull=False)
+                | m.Q(kind="Infrastructure", site__isnull=True),
+                name="project_type",
+            ),
+        ]
+
+    @property
+    def code(self):
+        return f"PRJ-{self.number:06d}"
+
+
+class Milestone(Identity):
+    project = ref(Project)
+    name = m.CharField(max_length=160)
+    expected = m.DateField(null=True, db_index=True)
+    actual = m.DateField(null=True)
+    removed = m.BooleanField(default=False)
+
+
+class Deployment(Identity):
+    project = ref(Project)
+    asset = ref(Asset)
+    placement = m.CharField(max_length=180)
+    location = ref(Location, True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["project", "asset"], name="one_deployment")
+        ]
+
+
+class Configuration(Identity):
+    deployment = ref(Deployment)
+    backup = ref(Backup)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["deployment", "backup"], name="one_project_backup"
+            )
+        ]
+
+
+class Material(Identity):
+    project = ref(Project)
+    revision = ref(Revision)
+    role = m.CharField(max_length=24)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["project", "revision", "role"], name="project_revision_role"
+            ),
+            m.CheckConstraint(condition=m.Q(role__in=ROLES), name="material_role"),
+        ]
+
+
+class Event(Identity):
+    project = ref(Project)
+    customer = ref(Customer)
+    actor = m.ForeignKey("auth.User", on_delete=m.PROTECT, related_name="+")
+    action = m.CharField(max_length=64)
+    version = m.PositiveBigIntegerField()
+    changes = m.JSONField(default=dict)
+    reason = m.CharField(max_length=500, blank=True)

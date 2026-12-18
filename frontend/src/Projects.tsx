@@ -1,0 +1,1309 @@
+import { useMemo, useState, type FormEvent } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Globe, Network, Plus, ArrowLeft, FileText, ArrowUpRight } from 'lucide-react'
+import { Suggest } from './Suggest'
+import { Button } from './Button'
+import { RelationshipPicker, customerLabel, customerSearch, Select, type CustomerOption } from './Selection'
+import { RecordHeader, RecordTabs } from './Overview'
+import { RepeatRows } from './RepeatRows'
+import { Files } from './files/Files'
+import { Editor } from './Equipment'
+import { Vault } from './Vault'
+import { post, blocked, useTask, when, type Asset, type Doc, type Options } from './equipmentApi'
+import './projects.css'
+
+type Props = { csrf: string }
+type Site = {
+  id: string
+  domain: string
+  platform: string
+  siteName: string
+  wordpress: boolean
+  version: number
+  metadata: Record<string, string>
+  result: { tested?: string; error?: string; status?: number; ms?: number; tls?: string; expires?: string }
+}
+type Choice = { id: string; name: string; address: string; stage: string }
+type Choices = { sites: Site[]; locations: Choice[]; opportunities: Choice[] }
+type Line = { id?: string; name?: string; done?: boolean; actual?: string; expected?: string } & Record<
+  string,
+  string | boolean | undefined
+>
+type Summary = {
+  id: string
+  kind: string
+  customer: CustomerOption
+  code: string
+  name: string
+  archived: boolean
+  version: number
+  place: string
+  location: string
+  domain: string
+  photo?: string
+  status: string
+  site: string
+  origin: string
+  opportunity: string
+}
+type Detail = Summary & {
+  website?: Site
+  details: {
+    scope: string
+    notes: string
+    description: string
+    technical: string
+    discipline: string
+    network: Line[]
+    installation: string
+    commissioning: string
+    subdomain: string
+    checklist: Line[]
+    workflow: Record<string, string>
+  }
+  milestones: Line[]
+  files: (Doc & { key: string; role: string; original: string })[]
+  assets: { id: string; name: string; code: string; current: boolean; placement: string; location: string }[]
+  events: { action: string; created: string; actor__username: string; reason: string; version: number }[]
+  preview: { request?: string; desired?: string; state?: string }
+}
+const states = ['Planning', 'In progress', 'In review', 'On hold', 'Completed']
+const siteFields = {
+  hosting: 'Hosting provider',
+  hostOwner: 'Hosting account owner',
+  registrar: 'Domain registrar',
+  domainOwner: 'Domain owner',
+  renewal: 'Renewal details',
+  repository: 'Source repository URL',
+  registered: 'Registration date',
+  domainRenewal: 'Domain renewal',
+  hostingRenewal: 'Hosting renewal',
+  launch: 'Launch date',
+}
+const workflow = {
+  development: 'Development',
+  review: 'Internal review',
+  customerReview: 'Customer review',
+  revisions: 'Revisions',
+  approval: 'Final approval',
+  paymentVerified: 'Payment verified in Inkvoice',
+  handoff: 'Hosting handoff',
+  retained: 'Deliverables retained',
+}
+const network = {
+  vlan: 'VLAN ID',
+  description: 'Description',
+  subnet: 'Subnet / prefix',
+  port: 'Port assignment',
+  connection: 'Connected to',
+  placement: 'Equipment location',
+}
+const stages = () => states.map((v) => <option key={v}>{v}</option>)
+async function request<T>(csrf: string, data: object): Promise<T> {
+  const response = await fetch('/api/projects', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+    body: JSON.stringify(data),
+  })
+  if (!response.ok) {
+    const err = await response.json().catch(() => null)
+    throw Error(err?.detail || err?.[0] || 'Request failed. Reload and check access.')
+  }
+  return response.headers.has('content-disposition') ? (response.blob() as Promise<T>) : response.json()
+}
+function Art({ p }: { p: Summary }) {
+  const Icon = p.kind === 'Website' ? Globe : Network
+  return <div className="projectArt">{p.photo ? <img src={p.photo} alt="" /> : <Icon />}</div>
+}
+function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
+  const [q, find] = useState(''),
+    [page, turn] = useState(1),
+    [all, include] = useState(false)
+  const args = { action: 'websites', q, customer, page, all }
+  const list = useQuery({
+    queryKey: ['projects', args],
+    queryFn: () =>
+      request<{ count: number; items: (Site & { customer: CustomerOption; photo: string })[] }>(csrf, args),
+  })
+  return (
+    <>
+      <div className="projectFields">
+        <input
+          aria-label="Search websites"
+          type="search"
+          placeholder="Website, domain or customer"
+          value={q}
+          onChange={(e) => {
+            turn(1)
+            find(e.target.value)
+          }}
+        />
+        <label className="toggle">
+          <input
+            type="checkbox"
+            checked={all}
+            onChange={() => {
+              turn(1)
+              include(!all)
+            }}
+          />
+          Include archived projects
+        </label>
+      </div>
+      {list.isError ? (
+        <p role="alert">Website list unavailable.</p>
+      ) : !list.data ? (
+        <p>Loading websites…</p>
+      ) : (
+        <>
+          {!list.data.count && (
+            <p>No matching websites. Register a website when creating its first project.</p>
+          )}
+          <div className="projectGrid">
+            {list.data.items.map((s) => (
+              <Link className="panel projectCard" key={s.id} to={'/projects?site=' + s.id}>
+                <div className="projectArt">{s.photo ? <img src={s.photo} alt="" /> : <Globe />}</div>
+                <h2>{s.siteName}</h2>
+                <b>{s.domain}</b>
+                <small>
+                  {s.customer.name} · {s.platform}
+                </small>
+                <span className="projectState">{s.customer.status}</span>
+              </Link>
+            ))}
+          </div>
+          {(page > 1 || list.data.count > 24) && (
+            <div className="projectLine">
+              <Button disabled={page === 1} onClick={() => turn(page - 1)}>
+                Previous
+              </Button>
+              {page}
+              <Button disabled={page * 24 >= list.data.count} onClick={() => turn(page + 1)}>
+                Next
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+    </>
+  )
+}
+export function ProjectList({
+  csrf,
+  customer,
+  asset,
+  site,
+}: { customer?: string; asset?: string; site?: string } & Props) {
+  const [q, find] = useState(''),
+    [status, filter] = useState(''),
+    [kind, choose] = useState(''),
+    [all, include] = useState(!!site || !!asset),
+    [page, turn] = useState(1)
+  const [gallery, show] = useState(false)
+  const args = { action: 'list', q, customer, kind, status, all, page, site, deployment__asset: asset }
+  const list = useQuery({
+    queryKey: ['projects', args],
+    enabled: !gallery,
+    queryFn: () => request<{ items: Summary[]; count: number }>(csrf, args),
+    retry: false,
+  })
+  return (
+    <div className="projectArea">
+      <div className="projectLine">
+        {asset || customer ? <h2>Projects</h2> : <h1>{site ? 'Website projects' : 'Projects'}</h1>}
+        {site && <Link to="/projects">All projects</Link>}
+        {!asset && (
+          <Button variant="primary" asChild>
+            <Link to={'/projects?new=1' + (customer ? '&customer=' + customer : '')}>
+              <Plus />
+              New project
+            </Link>
+          </Button>
+        )}
+      </div>
+      {!asset && !site && (
+        <div className="tabs">
+          <Button aria-pressed={!gallery} onClick={() => show(false)}>
+            Project directory
+          </Button>
+          <Button aria-pressed={gallery} onClick={() => show(true)}>
+            Websites
+          </Button>
+        </div>
+      )}
+      {gallery ? (
+        <SiteGallery csrf={csrf} customer={customer} />
+      ) : (
+        <>
+          {!asset && (
+            <div className="projectFields">
+              <input
+                type="search"
+                aria-label="Search projects"
+                placeholder="Project, customer or site"
+                value={q}
+                onChange={(e) => {
+                  turn(1)
+                  find(e.target.value)
+                }}
+              />
+              <Select
+                aria-label="Project category"
+                value={kind}
+                onChange={(e) => {
+                  turn(1)
+                  choose(e.target.value)
+                }}
+              >
+                <option value="">All categories</option>
+                <option>Website</option>
+                <option>Infrastructure</option>
+              </Select>
+              <Select
+                aria-label="Project status filter"
+                value={status}
+                onChange={(e) => {
+                  turn(1)
+                  filter(e.target.value)
+                }}
+              >
+                <option value="">All statuses</option>
+                {stages()}
+              </Select>
+              <label className="toggle">
+                <input
+                  type="checkbox"
+                  checked={all}
+                  onChange={() => {
+                    turn(1)
+                    include(!all)
+                  }}
+                />
+                Include archived
+              </label>
+            </div>
+          )}
+          {list.isError ? (
+            <p role="alert">
+              Projects unavailable. <Button onClick={() => list.refetch()}>Retry</Button>
+            </p>
+          ) : !list.data ? (
+            <p>Loading projects…</p>
+          ) : (
+            <>
+              {!list.data.items.length && <p className="projectEmpty">No matching projects.</p>}
+              <div className="projectGrid">
+                {list.data.items.map((p) => (
+                  <Link key={p.id} className="panel projectCard" to={'/projects/' + p.id}>
+                    {!asset && <Art p={p} />}
+                    <p className="eyebrow">
+                      {p.code} · {p.kind}
+                    </p>
+                    <h2>{p.name}</h2>
+                    <p>{p.customer.name}</p>
+                    <small>{[p.domain, p.place].filter(Boolean).join(' · ')}</small>
+                    <span className="projectState">{p.archived ? 'Archived' : p.status}</span>
+                    {blocked(p.customer) && <strong className="dangerText">{p.customer.status}</strong>}
+                  </Link>
+                ))}
+              </div>
+              {(page > 1 || list.data.count > 24) && (
+                <div className="projectLine">
+                  <Button disabled={page === 1} onClick={() => turn(page - 1)}>
+                    Previous
+                  </Button>
+                  {page}
+                  <Button disabled={page * 24 >= list.data.count} onClick={() => turn(page + 1)}>
+                    Next
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
+function Field({
+  title,
+  k,
+  v,
+  type = 'text',
+  required = false,
+}: {
+  title: string
+  k: string
+  v?: string
+  type?: string
+  required?: boolean
+}) {
+  return (
+    <label>
+      {title}
+      {type === 'area' ? (
+        <textarea name={k} maxLength={5000} defaultValue={v || ''} />
+      ) : (
+        <input
+          type={type}
+          name={k}
+          maxLength={k === 'repository' ? 400 : k === 'domain' ? 253 : 160}
+          defaultValue={v || ''}
+          required={required}
+        />
+      )}
+    </label>
+  )
+}
+function SiteFields({ site, csrf }: { site?: Site } & Props) {
+  return (
+    <>
+      <h3>Website identity</h3>
+      <div className="projectFields">
+        <Field k="siteName" title="Website name" v={site?.siteName} required />
+        <Field k="domain" title="Domain" v={site?.domain} required />
+        <Suggest
+          csrf={csrf}
+          component="Website"
+          field="platform"
+          name="platform"
+          label="Platform"
+          initial={site?.platform}
+          maxLength={100}
+          required
+        />
+      </div>
+      <h3>Ownership & renewal</h3>
+      <div className="projectFields">
+        {Object.entries(siteFields).map(([k, title]) =>
+          ['hosting', 'registrar'].includes(k) ? (
+            <Suggest
+              key={k}
+              csrf={csrf}
+              component="Website"
+              field={k}
+              name={k}
+              label={title}
+              initial={site?.metadata[k]}
+              maxLength={180}
+            />
+          ) : (
+            <Field
+              key={k}
+              title={title}
+              k={k}
+              type={['registered', 'domainRenewal', 'hostingRenewal', 'launch'].includes(k) ? 'date' : 'text'}
+              v={site?.metadata[k]}
+            />
+          ),
+        )}
+      </div>
+    </>
+  )
+}
+function formData(e: FormEvent<HTMLFormElement>) {
+  e.preventDefault()
+  const values = Object.fromEntries(new FormData(e.currentTarget))
+  return { ...values, metadata: Object.fromEntries(Object.keys(siteFields).map((k) => [k, values[k] || ''])) }
+}
+function useLines(initial: Line[] = []) {
+  const [rows, set] = useState(() => initial.map((r) => ({ ...r, key: crypto.randomUUID() })))
+  function render(title: string, noun: string, fields: Record<string, string>) {
+    return (
+      <RepeatRows
+        title={title}
+        noun={noun}
+        rows={rows}
+        disabled={rows.length >= 128}
+        add={() => set([...rows, { key: crypto.randomUUID() }])}
+        remove={(key) => set(rows.filter((r) => r.key !== key))}
+        render={(r) =>
+          Object.entries(fields).map(([k, label]) => (
+            <label key={k} className={k === 'done' ? 'toggle' : ''}>
+              {label}
+              <input
+                type={k === 'done' ? 'checkbox' : ['expected', 'actual'].includes(k) ? 'date' : 'text'}
+                required={k === 'name'}
+                maxLength={160}
+                defaultChecked={k === 'done' ? !!r.done : undefined}
+                defaultValue={k === 'done' ? undefined : String((r as Line)[k] || '')}
+                onChange={(e) => {
+                  const val = k === 'done' ? e.target.checked : e.target.value
+                  set((old) => old.map((x) => (x.key === r.key ? { ...x, [k]: val } : x)))
+                }}
+              />
+            </label>
+          ))
+        }
+      />
+    )
+  }
+  return { rows, render }
+}
+function ProjectForm({
+  csrf,
+  p,
+  initial,
+  origin = '',
+  cancel,
+  saved,
+}: {
+  p?: Detail
+  initial?: CustomerOption
+  origin?: string
+  cancel: () => void
+  saved: (d: Detail) => void
+} & Props) {
+  const [owner, set] = useState<CustomerOption | null>(p?.customer || initial || null),
+    [kind, choose] = useState(p?.kind || 'Website'),
+    [source, select] = useState(origin),
+    [site, associate] = useState(p?.site || ''),
+    [wp, wordpress] = useState(false)
+  const search = useMemo(() => customerSearch(csrf), [csrf])
+  const options = useQuery({
+    queryKey: ['projectOptions', owner?.id],
+    enabled: !!owner,
+    queryFn: () => request<Choices>(csrf, { action: 'options', customer: owner?.id }),
+  })
+  const d = p?.details,
+    dates = useLines(p?.milestones),
+    checks = useLines(d?.checklist),
+    net = useLines(d?.network)
+  const task = useTask(),
+    website = kind === 'Website',
+    word = site ? (p?.website || options.data?.sites.find((s) => s.id === site))?.wordpress : wp
+  return (
+    <form
+      className="projectForm panel assignment"
+      onSubmit={(e) => {
+        const data = formData(e),
+          confirmed = new FormData(e.currentTarget).has('confirmed')
+        task.run(async () =>
+          saved(
+            await request<Detail>(csrf, {
+              ...data,
+              id: p?.id,
+              version: p?.version,
+              siteVersion: p?.website?.version,
+              action: p ? 'edit' : 'create',
+              customer: owner?.id,
+              kind,
+              site: website ? site : '',
+              wordpress: word,
+              origin: source,
+              confirmed,
+              milestones: dates.rows,
+              network: net.rows,
+              checklist: checks.rows,
+            }),
+          ),
+        )
+      }}
+    >
+      <h1>{p ? 'Edit project' : 'New project'}</h1>
+      <p>
+        Internal planning only. Creating a project does not authorize work or change the sales pipeline. Keep
+        credentials out of project records.
+      </p>
+      <h3>Customer & scope</h3>
+      {p ? (
+        <strong>
+          {p.customer.name} · {kind}
+        </strong>
+      ) : (
+        <RelationshipPicker
+          compact
+          search={search}
+          label="Find customer"
+          hint="Search by name"
+          selected={owner}
+          onSelect={(c) => {
+            set(c)
+            select('')
+            associate('')
+          }}
+          render={customerLabel}
+        />
+      )}
+      {owner && blocked(owner) && <p role="alert">{owner.status} · New work restricted</p>}
+      {options.isError && <p role="alert">Unable to load customer options.</p>}
+      <div className="projectFields">
+        {!p && (
+          <label>
+            Project type
+            <Select value={kind} onChange={(e) => choose(e.target.value)}>
+              <option>Website</option>
+              <option>Infrastructure</option>
+            </Select>
+          </label>
+        )}
+        <Field title="Project name" k="name" v={p?.name} required />
+        <label>
+          Status
+          <Select name="status" defaultValue={p?.status}>
+            {stages()}
+          </Select>
+        </label>
+        <label>
+          Service location
+          <Select key={owner?.id} name="location" defaultValue={p?.location || ''}>
+            <option value="">No location</option>
+            {p?.location && !options.data?.locations.some((l) => l.id === p.location) && (
+              <option value={p.location}>{p.place}</option>
+            )}
+            {options.data?.locations.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name} · {l.address}
+              </option>
+            ))}
+          </Select>
+        </label>
+        {!p && (
+          <label>
+            Originating opportunity
+            <Select value={source} onChange={(e) => select(e.target.value)}>
+              {source && !options.data?.opportunities.some((o) => o.id === source) && (
+                <option disabled value={source}>
+                  Unavailable
+                </option>
+              )}
+              <option value="">No opportunity</option>
+              {options.data?.opportunities.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name} · {o.stage}
+                </option>
+              ))}
+            </Select>
+          </label>
+        )}
+      </div>
+      {source && options.data && !options.data.opportunities.some((o) => o.id === source) && (
+        <p role="alert">This opportunity is no longer eligible. Select another or clear the origin.</p>
+      )}
+      {source && (
+        <label className="toggle">
+          <input name="confirmed" type="checkbox" required />
+          Confirm creation from this opportunity without changing its stage
+        </label>
+      )}
+      <div className="projectFields">
+        <Field k="description" title="Description" type="area" v={d?.description} />
+        <Field k="scope" title="Scope & objectives" type="area" v={d?.scope} />
+      </div>
+      {website ? (
+        <>
+          <h3>Website workflow</h3>
+          {!p && (
+            <label>
+              Website
+              <Select value={site} onChange={(e) => associate(e.target.value)}>
+                <option value="">Register website</option>
+                {options.data?.sites.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.siteName} · {s.domain}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          )}
+          {!site && (
+            <>
+              <label className="toggle">
+                <input type="checkbox" checked={wp} onChange={() => wordpress(!wp)} />
+                WordPress · Use intended hosting account
+              </label>
+              <SiteFields csrf={csrf} />
+            </>
+          )}
+          {word ? (
+            <p>
+              Develop and review in the intended hosting account. Retain documentation and backups. Transfer
+              ownership after approval and verified payment.
+            </p>
+          ) : (
+            <Field
+              k="subdomain"
+              title="Desired preview subdomain · label before .jasperitfl.com"
+              v={d?.subdomain}
+            />
+          )}
+          <h3>Progress & handoff</h3>
+          <p>Record actual dates only. Payment is verified separately in Inkvoice.</p>
+          <div className="projectFields">
+            {Object.entries(workflow).map(([k, title]) => (
+              <Field key={k} title={title} k={k} type="date" v={d?.workflow?.[k]} />
+            ))}
+          </div>
+        </>
+      ) : (
+        <>
+          <h3>Infrastructure</h3>
+          <div className="projectFields">
+            <label>
+              Deployment type
+              <Select name="discipline" defaultValue={d?.discipline}>
+                <option value="">Unrecorded</option>
+                {['Networking', 'Surveillance', 'Servers', 'Workstations', 'Structured cabling', 'Mixed'].map(
+                  (x) => (
+                    <option key={x}>{x}</option>
+                  ),
+                )}
+              </Select>
+            </label>
+            <Field title="Installation date" k="installation" type="date" v={d?.installation} />
+            <Field title="Commissioning date" k="commissioning" type="date" v={d?.commissioning} />
+          </div>
+          {net.render('Network & connection details', 'connection', network)}
+          <Field k="technical" title="Technical details" type="area" v={d?.technical} />
+        </>
+      )}
+      <h3>Schedule & completion</h3>
+      {dates.render('Milestones', 'milestone', {
+        name: 'Milestone name',
+        expected: 'Expected date',
+        actual: 'Actual date',
+      })}
+      {checks.render('Internal checklist', 'checklist item', { name: 'Checklist item', done: 'Complete' })}
+      <Field k="notes" title="Internal notes" type="area" v={d?.notes} />
+      {task.error && <p role="alert">{task.error}</p>}
+      <div className="projectLine">
+        <Button type="button" onClick={cancel}>
+          Cancel
+        </Button>
+        <Button
+          variant="primary"
+          disabled={
+            task.busy ||
+            !owner ||
+            blocked(owner) ||
+            !options.data ||
+            (!!source && !options.data.opportunities.some((o) => o.id === source))
+          }
+        >
+          {p ? 'Save project' : 'Create project'}
+        </Button>
+      </div>
+    </form>
+  )
+}
+type Action = (action: string, extra?: object) => void
+function Materials({
+  csrf,
+  p,
+  write,
+  busy,
+  change,
+}: { p: Detail; write: boolean; busy: boolean; change: Action } & Props) {
+  const [upload, open] = useState(false),
+    [chosen, choose] = useState<string[]>([]),
+    [filter, search] = useState('')
+  const docs = useQuery({
+    queryKey: ['projectFiles', p.customer.id],
+    enabled: write && !upload,
+    queryFn: () => post<Options>(csrf, { action: 'options', customer: p.customer.id }),
+  })
+  if (upload)
+    return (
+      <>
+        <Button
+          onClick={() => {
+            open(false)
+            void docs.refetch()
+          }}
+        >
+          <ArrowLeft />
+          Choose uploaded files
+        </Button>
+        <Files customer={p.customer} csrf={csrf} />
+      </>
+    )
+  return (
+    <>
+      {write && (
+        <form
+          className="panel projectForm"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const data = new FormData(e.currentTarget),
+              r = docs.data?.files.find((f) => f.id === data.get('node'))
+            if (r) change('material', { node: r.id, number: r.number, role: data.get('role') })
+          }}
+        >
+          <div className="projectLine">
+            <h2>Link a file revision</h2>
+            <Button type="button" onClick={() => open(true)}>
+              Upload or manage customer files
+            </Button>
+          </div>
+          <p>
+            Choose a saved revision. New uploads stay in customer files until linked here. Only explicitly
+            selected deliverables enter the handover.
+          </p>
+          {docs.isError && <p role="alert">Files unavailable.</p>}
+          <div className="projectFields">
+            <label>
+              Find file
+              <input type="search" value={filter} onChange={(e) => search(e.target.value)} />
+            </label>
+            <label>
+              Customer file
+              <Select name="node" required>
+                <option value="">Choose a file</option>
+                {docs.data?.files
+                  .filter((f) => f.name.toLowerCase().includes(filter.toLowerCase()))
+                  .map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name} · v{f.number}
+                    </option>
+                  ))}
+              </Select>
+            </label>
+            <label>
+              Use as
+              <Select name="role">
+                {[
+                  'Document',
+                  'Photo',
+                  'Media',
+                  ...(p.site ? ['Screenshot', 'Branding', 'Deliverable'] : []),
+                ].map((r) => (
+                  <option key={r}>{r}</option>
+                ))}
+              </Select>
+            </label>
+          </div>
+          <Button variant="primary" disabled={busy || !docs.data}>
+            Link revision
+          </Button>
+        </form>
+      )}
+      {!p.files.length && <p className="projectEmpty">No project files linked yet.</p>}
+      <div className="projectGrid">
+        {p.files.map((f) => (
+          <article key={f.key} className="panel projectCard">
+            {f.photo ? <img className="projectArt" src={f.photo} alt={f.name} /> : <FileText />}
+            <b>
+              {f.name} · v{f.number}
+            </b>
+            <small>
+              {f.role} · {f.original}
+            </small>
+            <a className="opRow" href={f.download}>
+              Download <ArrowUpRight />
+            </a>
+            {write && f.role === 'Deliverable' && (
+              <label className="toggle">
+                <input
+                  type="checkbox"
+                  checked={chosen.includes(f.key)}
+                  onChange={(e) =>
+                    choose(e.target.checked ? [...chosen, f.key] : chosen.filter((k) => k !== f.key))
+                  }
+                />
+                Include in handover
+              </label>
+            )}
+          </article>
+        ))}
+      </div>
+      {p.site && write && (
+        <Button
+          variant="primary"
+          disabled={!chosen.length || busy}
+          onClick={() => change('export', { selected: chosen })}
+        >
+          Download handover ({chosen.length})
+        </Button>
+      )}
+    </>
+  )
+}
+function Assets({
+  csrf,
+  p,
+  write,
+  busy,
+  change,
+}: { p: Detail; write: boolean; busy: boolean; change: Action } & Props) {
+  const [a, select] = useState<Asset | null>(null),
+    [adding, create] = useState(false),
+    [vault, unlock] = useState<Asset>()
+  const task = useTask()
+  const search = useMemo(
+    () => (q: string, page: number, signal: AbortSignal) =>
+      post<{ count: number; items: Asset[] }>(
+        csrf,
+        { action: 'list', customer: p.customer.id, q, page },
+        signal,
+      ),
+    [csrf, p.customer.id],
+  )
+  if (vault)
+    return (
+      <div className="eq">
+        <Vault
+          csrf={csrf}
+          a={vault}
+          project={write ? { id: p.id, version: p.version } : undefined}
+          close={() => {
+            unlock(undefined)
+            change('detail')
+          }}
+        />
+      </div>
+    )
+  if (adding)
+    return (
+      <div className="eq">
+        <Editor
+          csrf={csrf}
+          customer={p.customer}
+          fixedOwner
+          mode="create"
+          cancel={() => create(false)}
+          done={(id) => {
+            create(false)
+            change('asset', { asset: id })
+          }}
+        />
+      </div>
+    )
+  return (
+    <>
+      {write && (
+        <div className="panel projectForm assignment">
+          <div className="projectLine">
+            <h2>Use registered equipment</h2>
+            <Button onClick={() => create(true)}>Register new equipment</Button>
+          </div>
+          <p>
+            Search before registering a device. Existing assets keep their warranty, configuration and service
+            history.
+          </p>
+          <RelationshipPicker
+            selected={a}
+            onSelect={select}
+            label="Find equipment"
+            hint="Name, model or serial"
+            compact
+            search={search}
+            render={(x) => (
+              <span>
+                {x.name} · {x.code} · {x.site} {x.placement}
+              </span>
+            )}
+          />
+          <Button
+            disabled={busy || !a}
+            onClick={() => {
+              change('asset', { asset: a?.id })
+              select(null)
+            }}
+          >
+            Link equipment
+          </Button>
+        </div>
+      )}
+      {task.error && <p role="alert">{task.error}</p>}
+      {!p.assets.length && <p>No equipment associated.</p>}
+      <div className="projectGrid">
+        {p.assets.map((x) => (
+          <article className="panel projectCard" key={x.id}>
+            <b>
+              {x.name} · {x.code}
+            </b>
+            <small>
+              At assignment ·{' '}
+              {[x.location, x.placement].filter(Boolean).join(' · ') || 'No placement recorded'}
+            </small>
+            {x.current && (
+              <Link className="opRow" to={'/equipment/' + x.id}>
+                Equipment record <ArrowUpRight />
+              </Link>
+            )}
+            {x.current && write && !p.site && (
+              <Button
+                disabled={task.busy}
+                onClick={() =>
+                  task.run(async () => unlock(await post<Asset>(csrf, { action: 'detail', id: x.id })))
+                }
+              >
+                Configuration vault
+              </Button>
+            )}
+          </article>
+        ))}
+      </div>
+    </>
+  )
+}
+function WebsiteView({
+  p,
+  change,
+  write,
+  busy,
+  csrf,
+}: {
+  csrf: string
+  p: Detail
+  change: Action
+  write: boolean
+  busy: boolean
+}) {
+  const s = p.website!,
+    r = s.result
+  const [edit, set] = useState(false),
+    [allow, authorize] = useState(false)
+  if (edit)
+    return (
+      <form className="panel projectForm" onSubmit={(e) => change('website', formData(e))}>
+        <p>Changes apply to this website across all its projects.</p>
+        <SiteFields csrf={csrf} site={s} />
+        <div className="projectLine">
+          <Button type="button" onClick={() => set(false)}>
+            Cancel
+          </Button>
+          <Button variant="primary" disabled={busy}>
+            Save website
+          </Button>
+        </div>
+      </form>
+    )
+  return (
+    <div className="projectGrid rich">
+      <section className="panel projectCard">
+        <h2>{s.siteName}</h2>
+        <b>
+          {s.domain} · {s.platform}
+        </b>
+        <p>
+          {s.wordpress
+            ? 'WordPress · Develop and review on the intended host. Transfer ownership only after payment verification.'
+            : 'Independent hosting · Review through an isolated preview when provisioned.'}
+        </p>
+        {Object.entries(siteFields).map(
+          ([k, v]) =>
+            s.metadata[k] && (
+              <p key={k}>
+                {v} · {s.metadata[k]}
+              </p>
+            ),
+        )}
+        {write && <Button onClick={() => set(true)}>Edit website</Button>}
+        <Link className="opRow" to={'/projects?site=' + s.id}>
+          Other projects for this website <ArrowUpRight />
+        </Link>
+      </section>
+      <section className="panel projectCard">
+        <h2>Progress & handoff</h2>
+        {Object.entries(workflow).map(([k, v]) => (
+          <div className="opRow" key={k}>
+            {v}
+            <strong>{p.details.workflow[k] || 'Unrecorded'}</strong>
+          </div>
+        ))}
+      </section>
+      {!s.wordpress && (
+        <section className="panel projectCard">
+          <h2>Temporary preview</h2>
+          <b>
+            {p.details.subdomain
+              ? p.details.subdomain + '.jasperitfl.com'
+              : 'Set a desired label in Edit project'}
+          </b>
+          <p>
+            Provisioning disconnected. These actions record requests only. No website will be published or
+            removed.
+          </p>
+          {write && (
+            <div className="projectLine">
+              {['publish', 'remove'].map((k) => (
+                <Button key={k} disabled={busy || !p.details.subdomain} onClick={() => change(k)}>
+                  {k === 'publish' ? 'Publish' : <span className="dangerText">Remove Preview</span>}
+                </Button>
+              ))}
+            </div>
+          )}
+          {p.preview.request && (
+            <p role="status">
+              Last request · {p.preview.request} {p.preview.desired} · {p.preview.state}
+            </p>
+          )}
+        </section>
+      )}
+      <section className="panel projectCard">
+        <h2>Public HTTPS</h2>
+        {r.tested ? (
+          <>
+            <p>
+              {when(r.tested)} · {r.ms} ms
+            </p>
+            <b>{r.error || 'HTTP ' + r.status}</b>
+            {r.tls && (
+              <small>
+                {r.tls} · Certificate expires {r.expires}
+              </small>
+            )}
+          </>
+        ) : (
+          <p>No check recorded.</p>
+        )}
+        {write && (
+          <>
+            <label className="toggle">
+              <input type="checkbox" checked={allow} onChange={(e) => authorize(e.target.checked)} />I am
+              authorized to test https://{s.domain}/ once
+            </label>
+            <Button
+              disabled={!allow || busy}
+              onClick={() => {
+                authorize(false)
+                change('test', { authorized: true, domain: s.domain })
+              }}
+            >
+              Test
+            </Button>
+          </>
+        )}
+      </section>
+    </div>
+  )
+}
+function Workspace({ csrf, p, save }: { p: Detail; save: (p: Detail) => void } & Props) {
+  const tabs = {
+    summary: 'Overview',
+    website: 'Website',
+    equipment: 'Equipment',
+    files: 'Files & gallery',
+    history: 'Activity',
+  }
+  type Tab = keyof typeof tabs
+  const [tab, choose] = useState<Tab>('summary'),
+    [edit, set] = useState(false)
+  const task = useTask(),
+    write = !p.archived && !blocked(p.customer),
+    d = p.details
+  function change(action: string, extra: object = {}) {
+    task.run(async () => {
+      const args = { action, id: p.id, version: p.version, siteVersion: p.website?.version, ...extra }
+      if (action === 'export') {
+        const blob = await request<Blob>(csrf, args),
+          a = document.createElement('a')
+        a.href = URL.createObjectURL(blob)
+        a.download = p.code + '-handover.zip'
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+      } else save(await request<Detail>(csrf, args))
+    })
+  }
+  if (edit)
+    return (
+      <ProjectForm
+        csrf={csrf}
+        p={p}
+        saved={(item) => {
+          save(item)
+          set(false)
+        }}
+        cancel={() => set(false)}
+      />
+    )
+  return (
+    <>
+      <div className="projectLine">
+        <Link to="/projects">Projects</Link>
+        <Link to={'/customers/' + p.customer.id + '?tab=projects'}>{p.customer.name}</Link>
+        {p.origin && (
+          <Link to={'/customers/' + p.customer.id + '?tab=opportunities#' + p.origin}>{p.opportunity}</Link>
+        )}
+      </div>
+      <RecordHeader
+        style="projectHero"
+        title={p.name}
+        reference={p.code + ' · ' + p.kind}
+        art={
+          <Art p={{ ...p, photo: p.files.find((f) => ['Screenshot', 'Photo'].includes(f.role))?.photo }} />
+        }
+        actions={write && <Button onClick={() => set(true)}>Edit project</Button>}
+      >
+        <p>
+          {p.place} {p.domain}
+        </p>
+        <span className="projectState">{p.archived ? 'Archived' : p.status}</span> {p.customer.status}
+      </RecordHeader>
+      <RecordTabs
+        items={(Object.keys(tabs) as Tab[]).filter((k) => k !== 'website' || p.website)}
+        titles={tabs}
+        current={tab}
+        choose={(v) => {
+          task.fail('')
+          choose(v)
+        }}
+      />
+      {task.error && <p role="alert">{task.error}</p>}
+      {task.busy && <p role="status">Working…</p>}
+      {tab === 'summary' && (
+        <div className="projectGrid rich">
+          <article className="panel projectCard">
+            <h2>Scope & objectives</h2>
+            <p>{d.description}</p>
+            <p>{d.scope || 'No scope recorded.'}</p>
+            {d.notes && (
+              <>
+                <h3>Internal notes</h3>
+                <p>{d.notes}</p>
+              </>
+            )}
+          </article>
+          <article className="panel projectCard">
+            <h2>Milestones</h2>
+            {!p.milestones.length && <p>No milestones recorded.</p>}
+            {p.milestones.map((m) => (
+              <div className="opRow" key={m.id}>
+                <b>{m.name}</b>
+                <span>
+                  Expected · {m.expected || '—'}
+                  <small>Actual · {m.actual || '—'}</small>
+                </span>
+              </div>
+            ))}
+            <h3>Checklist</h3>
+            {!d.checklist.length && <p>No items recorded.</p>}
+            {d.checklist.map((r, i) => (
+              <p key={i}>
+                {r.done ? '✓ Complete' : 'Open'} · {r.name}
+              </p>
+            ))}
+          </article>
+          {!p.site && (
+            <article className="panel projectCard">
+              <h2>{d.discipline || 'Infrastructure'}</h2>
+              <p>
+                Installed · {d.installation || '—'}
+                <br />
+                Commissioned · {d.commissioning || '—'}
+              </p>
+              <p>{d.technical}</p>
+              {d.network.map((row, i) => (
+                <div className="projectNetwork" key={i}>
+                  {Object.entries(network).map(
+                    ([k, title]) =>
+                      row[k] && (
+                        <p key={k}>
+                          {title} · {row[k]}
+                        </p>
+                      ),
+                  )}
+                </div>
+              ))}
+            </article>
+          )}
+        </div>
+      )}
+      {tab === 'website' && (
+        <WebsiteView
+          csrf={csrf}
+          key={p.website?.version}
+          p={p}
+          write={write}
+          change={change}
+          busy={task.busy}
+        />
+      )}
+      {tab === 'equipment' && <Assets csrf={csrf} p={p} change={change} write={write} busy={task.busy} />}
+      {tab === 'files' && <Materials csrf={csrf} p={p} change={change} write={write} busy={task.busy} />}
+      {tab === 'history' && (
+        <section className="panel projectCard">
+          <h2>Project history</h2>
+          {p.events.map((e, i) => (
+            <p key={i}>
+              {when(e.created)} · {e.actor__username} · {e.action.replaceAll('_', ' ')} · v{e.version}{' '}
+              {e.reason}
+            </p>
+          ))}
+        </section>
+      )}
+      {!blocked(p.customer) && tab === 'summary' && (
+        <form
+          className="projectLine"
+          onSubmit={(e) => {
+            e.preventDefault()
+            change(p.archived ? 'restore' : 'archive', {
+              reason: new FormData(e.currentTarget).get('reason'),
+            })
+            e.currentTarget.reset()
+          }}
+        >
+          <input
+            name="reason"
+            aria-label="Archive or restore reason"
+            required
+            placeholder="Reason for archive or restore"
+            maxLength={500}
+          />
+          <Button disabled={task.busy}>{p.archived ? 'Restore project' : 'Archive project'}</Button>
+        </form>
+      )}
+    </>
+  )
+}
+export function Projects({ csrf }: Props) {
+  const { id } = useParams(),
+    [query] = useSearchParams(),
+    nav = useNavigate(),
+    cache = useQueryClient()
+  const customer = query.get('customer'),
+    site = query.get('site'),
+    adding = query.has('new')
+  const record = useQuery({
+    queryKey: ['project', id],
+    enabled: !!id,
+    queryFn: () => request<Detail>(csrf, { action: 'detail', id }),
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+  const owner = useQuery({
+    queryKey: ['customer', customer],
+    enabled: !!customer && adding,
+    queryFn: async () => {
+      const r = await fetch('/api/customers/' + customer)
+      if (!r.ok) throw Error()
+      return r.json() as Promise<CustomerOption>
+    },
+  })
+  function save(p: Detail) {
+    cache.setQueryData(['project', p.id], p)
+    for (const key of ['projects', 'overview', 'projectOptions', 'equipment', 'asset'])
+      void cache.invalidateQueries({ queryKey: [key] })
+    if (!id) nav('/projects/' + p.id, { replace: true })
+  }
+  return (
+    <section className="projectArea" key={id || query.toString()}>
+      {record.isError || owner.isError ? (
+        <p role="alert">Project unavailable. Check access and reload.</p>
+      ) : id ? (
+        record.data ? (
+          <Workspace csrf={csrf} p={record.data} save={save} />
+        ) : (
+          <p>Loading project…</p>
+        )
+      ) : adding ? (
+        customer && !owner.data ? (
+          <p>Loading customer…</p>
+        ) : (
+          <ProjectForm
+            csrf={csrf}
+            initial={owner.data}
+            origin={query.get('origin') || ''}
+            cancel={() => nav('/projects')}
+            saved={save}
+          />
+        )
+      ) : (
+        <ProjectList csrf={csrf} site={site || undefined} />
+      )}
+    </section>
+  )
+}

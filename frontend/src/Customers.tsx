@@ -20,7 +20,8 @@ type Child={id:string,name:string,archived:boolean,person?:Person,shared?:boolea
   billing?:boolean,notes:string,address?:string,city?:string,region?:string,postal?:string,country?:string,
   stage?:string,value?:string,next_step?:string,follow_up?:string}
 type Group='contacts'|'locations'|'opportunities'
-type Tab='summary'|Group|'activity'|'files'|'equipment'
+import {ProjectList} from './Projects'
+type Tab='projects'|'summary'|Group|'activity'|'files'|'equipment'
 type Event={id:string,origin:string,version:number,actor:string,created:string,action:string,reason:string,subject:string,
   changes:Record<string,true|[string|null,string]>}
 type Comparison={name?:string,keep:unknown,retire:unknown}
@@ -35,8 +36,8 @@ type Editor={group:'profile'|Group,row?:Child,archive?:boolean}
 type Issue={detail:string,id?:string,duplicate?:string}
 const DNE='Do Not Engage'
 const labels={profile:'customer',contacts:'contact',locations:'location',opportunities:'opportunity'}
-const tabs:Tab[]=['summary','contacts','locations','opportunities','equipment','files','activity']
-const titles={summary:'Overview',contacts:'Contacts',locations:'Locations',opportunities:'Opportunities',files:'Files',equipment:'Equipment',activity:'Activity'}
+const tabs:Tab[]=['summary','contacts','locations','opportunities','projects','equipment','files','activity']
+const titles={projects:'Projects',summary:'Overview',contacts:'Contacts',locations:'Locations',opportunities:'Opportunities',files:'Files',equipment:'Equipment',activity:'Activity'}
 const groups:Group[]=['contacts','locations','opportunities']
 
 function describe(data:unknown):string {
@@ -268,13 +269,13 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
         </section>
         <section className="panel"><h2>Recent activity</h2><Timeline c={c} limit={3}/>
           <Button onClick={()=>changeTab('activity')}>All activity <ArrowRight/></Button></section>
-      </div></div></>:tab==='equipment'?<Equipment key={c.id} csrf={csrf} customer={c}/>:tab==='files'?<Files key={c.id} csrf={csrf} customer={c}/>:tab==='activity'?<section className="panel"><h2>Activity timeline</h2><Timeline c={c}/></section>:
-      <Related restricted={c.status===DNE||c.status==='Archived'} key={tab} group={tab} rows={c[tab]} edit={edit}/>}
+      </div></div></>:tab==='projects'?<ProjectList csrf={csrf} customer={c.id}/>:tab==='equipment'?<Equipment key={c.id} csrf={csrf} customer={c}/>:tab==='files'?<Files key={c.id} csrf={csrf} customer={c}/>:tab==='activity'?<section className="panel"><h2>Activity timeline</h2><Timeline c={c}/></section>:
+      <Related customer={c.id} restricted={c.status===DNE||c.status==='Archived'} key={tab} group={tab} rows={c[tab]} edit={edit}/>}
     {editor&&<EditDialog options={c} csrf={csrf} customer={c} editor={editor} close={()=>edit(undefined)}/>}
   </>
 }
 
-function Related({group,rows,edit,restricted}:{restricted:boolean,group:Group,rows:Child[],edit:(e:Editor)=>void}){
+function Related({customer,group,rows,edit,restricted}:{customer:string,restricted:boolean,group:Group,rows:Child[],edit:(e:Editor)=>void}){
   const {hash}=useLocation()
   const [archived,show]=useState(false)
   useEffect(()=>{if(hash)show(!!rows.find(r=>'#'+r.id===hash)?.archived)},[hash,rows])
@@ -293,6 +294,7 @@ function Related({group,rows,edit,restricted}:{restricted:boolean,group:Group,ro
       <h2>{row.person?.name||row.name}</h2>
       {row.person&&<><p>{row.role}</p><Reach item={row.person}/></>}
       {row.address&&<p>{[row.address,row.city,row.region,row.postal,row.country].filter(Boolean).join(', ')}</p>}
+      {group==='opportunities'&&!restricted&&!archived&&['Accepted','Converted'].includes(row.stage||'')&&<Button asChild><Link to={'/projects?new=1&customer='+customer+'&origin='+row.id}>Create project</Link></Button>}
       {row.value&&<p>Estimate · {currency.format(Number(row.value))}</p>}
       {row.next_step&&<p>{row.next_step}</p>}{row.follow_up&&<small><CalendarDays/><time>{dateOnly(row.follow_up)}</time></small>}
       {row.notes&&<p>{row.notes}</p>}
@@ -583,7 +585,7 @@ function MergeDialog({customer,csrf,close}:{customer:Workspace,csrf:string,close
           <h3 className="mergeReview" tabIndex={-1}>Retire {preview.retire.number} · {preview.retire.name}</h3>
           <p>The retired number and old links will open {customer.number}. Both profiles and histories will be preserved.</p>
           {preview.restricted&&<div className="notice restricted">Do Not Engage will remain in force.</div>}
-          <p>Move {preview.move.contacts.length} contact links, {preview.move.locations.length} locations and {preview.move.opportunities.length} opportunities, including archived records. Transfer {preview.move.equipment.length} equipment records, {preview.move.labels.length} customer QR labels and {preview.move.files.length} file links and keep the destination photo if both have one. Shared contacts combined · {Object.keys(preview.overlap).length}.</p>
+          <p>Move {preview.move.contacts.length} contact links, {preview.move.locations.length} locations and {preview.move.opportunities.length} opportunities, including archived records. Transfer {preview.move.projects?.length||0} projects, {preview.move.equipment.length} equipment records, {preview.move.labels.length} customer QR labels and {preview.move.files.length} file links and keep the destination photo if both have one. Shared contacts combined · {Object.keys(preview.overlap).length}.</p>
           {Object.entries(preview.automatic).map(([key,value])=><p key={key}>{fieldTitle(key)} · {value}</p>)}
           {Object.entries(preview.conflicts).map(([key,conflict])=><fieldset key={key}>
             <legend>{conflict.name?'Contact link · '+conflict.name:fieldTitle(key)}</legend>

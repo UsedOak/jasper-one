@@ -46,3 +46,6 @@ Before acceptance resize continuously across phone, tablet, desktop and ultrawid
 - Adapt every page to its available container. Check intermediate widths, touch, both themes and keyboard access.
 
 The salesBoard grid places independent semantic sections in reading order. Keep widget sizing separate from data and use content-based spans. Position editing remains deferred. Use editor container queries for paired fields, dates and component rows. Preserve each component's label and remove action at phone widths. The form patterns draw on Carbon forms and PatternFly form demos while keeping Jasper One tokens.
+
+## Project workspaces
+Use the shared navigation, RecordHeader, RecordTabs, RelationshipPicker and RepeatRows. Project and website galleries use actual linked images or category icons. Prioritize the status and customer in each card. Keep technical rows and date pairs inside the continuous editor. Use explicit confirmation for opportunity origins and HTTPS checks. Show preview requests as blocked until independent provisioning can be verified.

@@ -107,7 +107,12 @@ def overview(request):
     return Response(dashboard())
 
 
+from projects.api import projects
+
 urlpatterns = [
+    path("api/projects",projects),
+    path("projects",index),
+    path("projects/<uuid:project_id>",lambda request,project_id:index(request)),
     path("api/suggest",suggest),
     path("api/search", universal),
     path("equipment", index),

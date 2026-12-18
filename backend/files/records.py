@@ -16,6 +16,9 @@ def associate(node, customer, actor, action):
         if not links.get_or_create(node=node, customer=customer)[1]:
             raise Conflict("Already linked to this customer.")
     elif action == "unlink":
+        from projects.models import Material
+        if Material.objects.filter(revision__node=node,project__customer=customer).exists():
+            raise Conflict("Retain the customer link for project history. Archive the file instead.")
         get_object_or_404(links, node=node).delete()
     else:
         current = get_object_or_404(links, node=node)

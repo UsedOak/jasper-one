@@ -19,7 +19,23 @@ type Group = {
   more: boolean
   items: { why: string; id: string; name: string; url: string; context: string; status: string }[]
 }
+type Due = {
+  id: string
+  name: string
+  expected: string
+  project_id: string
+  project__name: string
+  project__customer__status: string
+}
 export type Data = {
+  projects: {
+    count: number
+    late: number
+    attention: number
+    due: Due[]
+    next: Due[]
+    active: { id: string; name: string; status: string; customer__name: string }[]
+  }
   today: string
   sales: {
     count: number
@@ -53,7 +69,9 @@ export type Data = {
   recent: { id: string; action: string; at: string; customer: string; url: string }[]
 }
 
+import { FolderKanban } from 'lucide-react'
 const actions = [
+  ['New Project', '/projects?new=1', FolderKanban],
   ['New Customer', '/customers?new=1', Users],
   ['New Opportunity', '/opportunities?deal=1', Target],
   ['Add Equipment', '/equipment?new=1', Server],
@@ -282,6 +300,23 @@ export function Dashboard({ data: d }: { data: Data }) {
       <div className="salesBoard">
         <section className="panel attention">
           <h2>Action required</h2>
+          <p>
+            {d.projects.late} overdue milestones · {d.projects.attention} projects due for review
+          </p>
+          {d.projects.due.map((m) => (
+            <Link className="opRow" key={m.id} to={'/projects/' + m.project_id}>
+              <span>
+                <b>{m.name}</b>
+                <small>
+                  {m.project__name} · {m.project__customer__status}
+                </small>
+              </span>
+              <strong className="dangerText">
+                {m.expected < d.today ? 'Overdue' : 'Today'}
+                <small>{m.expected}</small>
+              </strong>
+            </Link>
+          ))}
           <p>{s.due} follow-ups due through today</p>
           <FollowRows rows={s.actions} today={d.today} />
           {!s.due && <small>No overdue or current follow-ups.</small>}
@@ -325,7 +360,31 @@ export function Dashboard({ data: d }: { data: Data }) {
           </Button>
         </section>
         <section className="panel">
-          <h2>Upcoming follow-ups</h2>
+          <h2>Active projects · {d.projects.count}</h2>
+          {d.projects.active.map((p) => (
+            <Link className="opRow" key={p.id} to={'/projects/' + p.id}>
+              <span>
+                {p.name}
+                <small>{p.customer__name}</small>
+              </span>
+              <strong>{p.status}</strong>
+            </Link>
+          ))}
+          <Link className="opRow" to="/projects">
+            All projects <ArrowUpRight />
+          </Link>
+          <h2>Upcoming milestones</h2>
+          {d.projects.next.map((m) => (
+            <Link className="opRow" key={m.id} to={'/projects/' + m.project_id}>
+              <span>
+                {m.name}
+                <small>{m.project__name}</small>
+              </span>
+              <strong>{m.expected}</strong>
+            </Link>
+          ))}
+          {!d.projects.next.length && <small>No scheduled milestones.</small>}
+          <h2 className="mt-5">Upcoming follow-ups</h2>
           <FollowRows rows={s.upcoming} today={d.today} />
           {!s.upcoming.length && <small>No future follow-ups scheduled.</small>}
           <Link className="opRow" to="/opportunities">

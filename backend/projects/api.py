@@ -1,0 +1,679 @@
+import io, json, re, zipfile, ipaddress
+from datetime import date
+from django.core.serializers.json import DjangoJSONEncoder
+from django.db import transaction
+from django.db.models import Q, F, OuterRef, Subquery
+from django.http import FileResponse
+from django.shortcuts import get_object_or_404 as get
+from django.utils import timezone
+from rest_framework.decorators import api_view, permission_classes, parser_classes
+from rest_framework.parsers import JSONParser
+from rest_framework.response import Response
+from rest_framework.exceptions import ValidationError, PermissionDenied
+from core.websites import WebsiteField
+from customers.models import Customer, Location, Opportunity
+from equipment.api import uid, words, customer_info, file_info
+from equipment.models import Asset
+from files import storage
+from files.models import Revision
+from foundation.ledger import record_history
+from foundation.policy import (
+    Owner,
+    Conflict,
+    expect_version,
+    require_new_business,
+    active_asset,
+    owned,
+)
+from .checks_https import domain, test_site, LABEL
+from .models import (
+    Project,
+    Website,
+    Event,
+    Deployment,
+    Material,
+    Configuration,
+    Milestone,
+    STATES,
+    KINDS,
+    ROLES,
+)
+
+
+def check(ok, message="Check the project details."):
+    if not ok:
+        raise ValidationError(message)
+
+
+def day(d, k):
+    value = words(d, k, 10)
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(value).isoformat()
+    except ValueError:
+        raise ValidationError("Check the date.")
+
+
+def items(d, k):
+    rows = d.get(k, [])
+    check(
+        isinstance(rows, list)
+        and len(rows) <= 128
+        and all(isinstance(i, dict) for i in rows)
+    )
+    return rows
+
+
+def metadata(d):
+    check(isinstance(d, dict))
+    repo = words(d, "repository", 400)
+    if repo:
+        repo = WebsiteField().run_validation(repo)
+        check(
+            repo.startswith("https://") and "?" not in repo and "#" not in repo,
+            "Use a public HTTPS repository URL without tokens.",
+        )
+    return dict(
+        repository=repo,
+        **{
+            k: words(d, k, 180)
+            for k in ["hosting", "hostOwner", "registrar", "domainOwner", "renewal"]
+        },
+        **{
+            k: day(d, k)
+            for k in ["registered", "domainRenewal", "hostingRenewal", "launch"]
+        },
+    )
+
+
+def site_values(d):
+    return dict(
+        name=words(d, "siteName", 160, True),
+        domain=domain(words(d, "domain", 253, True)),
+        platform=words(d, "platform", 100, True),
+        metadata=metadata(d.get("metadata", {})),
+    )
+
+
+def site_data(s):
+    return dict(
+        id=s.pk,
+        siteName=s.name,
+        platform=s.platform,
+        domain=s.domain,
+        metadata=s.metadata,
+        wordpress=s.wordpress,
+        version=s.version,
+        result=s.result,
+    )
+
+
+def details(d, p):
+    info = {k: words(d, k, 5000) for k in ["description", "scope", "notes"]}
+    if p.site_id:
+        label = words(d, "subdomain", 63).lower()
+        check(
+            not label or (not p.site.wordpress and re.fullmatch(LABEL, label)),
+            "Choose a single preview label for a non-WordPress project.",
+        )
+        info["subdomain"] = label
+        info["workflow"] = {
+            k: day(d, k)
+            for k in (
+                "development",
+                "review",
+                "customerReview",
+                "revisions",
+                "approval",
+                "paymentVerified",
+                "handoff",
+                "retained",
+            )
+        }
+        w = info["workflow"]
+        check(
+            not w["handoff"]
+            or (
+                w["approval"]
+                and w["paymentVerified"]
+                and max(w["approval"], w["paymentVerified"]) <= w["handoff"]
+            ),
+            "Record approval and verify payment before handoff.",
+        )
+    else:
+        info.update(
+            installation=day(d, "installation"),
+            commissioning=day(d, "commissioning"),
+            discipline=words(d, "discipline", 100),
+            technical=words(d, "technical", 5000),
+        )
+        info["network"] = []
+        for row in items(d, "network"):
+            r = {
+                k: words(row, k, 160)
+                for k in [
+                    "vlan",
+                    "description",
+                    "subnet",
+                    "port",
+                    "connection",
+                    "placement",
+                ]
+            }
+            if r["vlan"]:
+                check(
+                    r["vlan"].isascii()
+                    and r["vlan"].isdigit()
+                    and 1 <= int(r["vlan"]) <= 4094,
+                    "VLAN must be 1–4094.",
+                )
+            if r["subnet"]:
+                try:
+                    ipaddress.ip_network(r["subnet"])
+                except ValueError:
+                    raise ValidationError("Enter a network address with its prefix.")
+            check(any(r.values()), "Complete or remove the empty network row.")
+            info["network"].append(r)
+    info["checklist"] = [
+        dict(name=words(r, "name", 160, True), done=r.get("done") is True)
+        for r in items(d, "checklist")
+    ]
+    return info
+
+
+def milestones(p):
+    return (
+        p.milestone_set.filter(removed=False)
+        .order_by("created")
+        .values("id", "name", "expected", "actual")
+    )
+
+
+def set_dates(p, d):
+    remaining = {r.id: r for r in p.milestone_set.filter(removed=False)}
+    for row in items(d, "milestones"):
+        m = (
+            remaining.pop(uid(row["id"]), None)
+            if row.get("id")
+            else Milestone(project=p)
+        )
+        check(m, "Milestone does not belong to this project.")
+        m.name = words(row, "name", 160, True)
+        m.expected = day(row, "expected")
+        m.actual = day(row, "actual")
+        m.save()
+    p.milestone_set.filter(id__in=remaining).update(removed=True)
+
+
+def summary(p):
+    return dict(
+        id=p.id,
+        code=p.code,
+        name=p.name,
+        kind=p.kind,
+        status=p.status,
+        archived=p.archived,
+        version=p.version,
+        customer=customer_info(p.customer),
+        location=p.location_id,
+        place=p.location.name if p.location else "",
+        origin=p.origin_id,
+        opportunity=p.origin.name if p.origin else "",
+        site=p.site_id,
+        domain=p.site.domain if p.site else "",
+    )
+
+
+def snapshot(p):
+    return dict(
+        name=p.name,
+        status=p.status,
+        archived=p.archived,
+        customer=p.customer_id,
+        location=p.location_id,
+        origin=p.origin_id,
+        site=p.site_id,
+        details=p.details,
+        milestones=list(milestones(p)),
+    )
+
+
+def history(p, actor, action, reason="", **changes):
+    record_history(
+        Event,
+        project=p,
+        actor=actor,
+        customer=p.customer,
+        version=p.version,
+        action=action,
+        reason=reason,
+        changes=json.loads(json.dumps(changes, cls=DjangoJSONEncoder)),
+    )
+
+
+def changed(p, actor, action, reason="", **changes):
+    p.version += 1
+    p.save()
+    history(p, actor, action, reason, **changes)
+
+
+def transfer(source, target, actor):
+    if source.sites.filter(domain__in=target.sites.values("domain")).exists():
+        raise Conflict(
+            "Both customers have the same website domain. Resolve website identities before merging."
+        )
+    source.sites.update(customer=target, version=F("version") + 1)
+    for p in Project.objects.filter(customer=source):
+        p.customer = target
+        changed(p, actor, "customer_merged", before=source.id, after=target.id)
+
+
+def writable(p, d):
+    expect_version(p.version, d.get("version"))
+    require_new_business(p.customer)
+    if p.archived:
+        raise PermissionDenied("Archived project is read-only.")
+
+
+def pin(actor, asset, backup, d, session):
+    from foundation.policy import unlocked
+
+    storage.lock()
+    check(unlocked(session, asset.id, timezone.now()), "Verify access again.")
+    p = get(Project, pk=uid(d.get("project")), kind="Infrastructure")
+    writable(p, d)
+    link = get(Deployment, asset=asset, project=p)
+    check(
+        Asset.objects.filter(pk=asset.pk, customer=p.customer, retired=None).exists()
+        and backup.customer_id == p.customer_id,
+        "Check the original owner.",
+    )
+    check(
+        Configuration.objects.get_or_create(deployment=link, backup=backup)[1],
+        "Revision already linked.",
+    )
+    changed(p, actor, "configuration_linked", link=link.id, revision=backup.id)
+
+
+def export(p, d, actor):
+    check(p.site_id, "Handover is available for websites only.")
+    ids = d.get("selected")
+    check(isinstance(ids, list) and 0 < len(ids) <= 500, "Select deliverables.")
+    files = p.material_set.filter(
+        pk__in=[uid(i) for i in ids],
+        role="Deliverable",
+        revision__node__state="active",
+        revision__node__link__customer=p.customer,
+    ).select_related("revision__blob")
+    check(files.count() == len(ids), "Choose active deliverables from this project.")
+    output = io.BytesIO()
+    total = 0
+    with zipfile.ZipFile(output, "w") as z:
+        for i, item in enumerate(files.order_by("created"), 1):
+            r = item.revision
+            total += r.blob.size
+            check(total <= 128 << 20, "Select up to 128 MiB.")
+            name = re.sub(r"[^\w. -]", "_", r.original).strip(". ") or "file"
+            try:
+                z.writestr(f"Deliverables/{i:03}-{name}", storage.read(r.blob))
+            except OSError:
+                raise ValidationError("File integrity check failed.")
+    history(p, actor, "handover_exported", materials=ids)
+    output.seek(0)
+    return FileResponse(output, as_attachment=True, filename=p.code + "-handover.zip")
+
+
+def read(p):
+    result = summary(p)
+    links = []
+    for link in p.deployment_set.select_related("asset", "location"):
+        a = link.asset
+        current = a.customer_id == p.customer_id
+        links.append(
+            dict(
+                id=a.id,
+                name=a.name if current else "Transferred equipment",
+                code=a.code,
+                placement=link.placement,
+                location=link.location.name if link.location else "",
+                current=current,
+            )
+        )
+    return dict(
+        **result,
+        details=p.details,
+        milestones=list(milestones(p)),
+        preview=p.preview,
+        website=site_data(p.site) if p.site else None,
+        assets=links,
+        files=[
+            dict(
+                **file_info(m.revision),
+                key=m.pk,
+                role=m.role,
+                original=m.revision.original,
+            )
+            for m in p.material_set.select_related(
+                "revision__node", "revision__blob"
+            ).order_by("-created")
+        ],
+        events=list(
+            p.event_set.order_by("-created").values(
+                "created", "action", "version", "actor__username", "reason"
+            )
+        ),
+    )
+
+
+def websites(d):
+    rows = Website.objects.select_related("customer").order_by("name", "id")
+    if d.get("customer"):
+        rows = rows.filter(customer=uid(d["customer"]))
+    if not d.get("all"):
+        rows = (
+            rows.exclude(customer__status="Archived")
+            .filter(project__archived=False)
+            .distinct()
+        )
+    q = words(d, "q", 180)
+    if q:
+        rows = rows.filter(
+            Q(name__icontains=q)
+            | Q(domain__icontains=q)
+            | Q(platform__icontains=q)
+            | Q(customer__name__icontains=q)
+        )
+    cover = Material.objects.filter(
+        project__site=OuterRef("pk"), role="Screenshot"
+    ).order_by("-created")
+    rows = rows.annotate(
+        photo=Subquery(cover.values("revision__node_id")[:1]),
+        edition=Subquery(cover.values("revision__number")[:1]),
+    )
+    page = d.get("page", 1)
+    check(type(page) is int and 1 <= page <= 100000)
+    return dict(
+        count=rows.count(),
+        items=[
+            dict(
+                id=s.id,
+                siteName=s.name,
+                domain=s.domain,
+                platform=s.platform,
+                customer=customer_info(s.customer),
+                photo=f"/api/files/{s.photo}/{s.edition}/thumb" if s.photo else "",
+            )
+            for s in rows[(page - 1) * 24 : page * 24]
+        ],
+    )
+
+
+def listing(d):
+    rows = Project.objects.select_related(
+        "customer", "location", "origin", "site"
+    ).order_by("-created")
+    for key in ["customer", "site", "origin"]:
+        if d.get(key):
+            rows = rows.filter(**{key: uid(d[key])})
+    if d.get("deployment__asset"):
+        rows = rows.filter(
+            customer_id=F("deployment__asset__customer_id"),
+            deployment__asset=uid(d["deployment__asset"]),
+        )
+    if not d.get("all"):
+        rows = rows.filter(archived=False).exclude(customer__status="Archived")
+    for key in ["status", "kind"]:
+        if d.get(key):
+            rows = rows.filter(**{key: words(d, key)})
+    q = words(d, "q", 180)
+    if q:
+        match = (
+            Q(name__icontains=q)
+            | Q(customer__name__icontains=q)
+            | Q(site__name__icontains=q)
+            | Q(site__domain__icontains=q)
+            | Q(location__name__icontains=q)
+            | Q(details__discipline__icontains=q)
+        )
+        if re.fullmatch(r"(?:PRJ-)?[0-9]{1,18}", q.upper()):
+            match |= Q(number=int(q.upper().removeprefix("PRJ-")))
+        rows = rows.filter(match)
+    cover = Material.objects.filter(
+        project_id=OuterRef("pk"),
+        role__in=["Screenshot", "Photo"],
+        revision__blob__kind__in=["JPEG", "PNG", "WEBP", "GIF"],
+    ).order_by("-created")
+    rows = rows.annotate(
+        photo=Subquery(cover.values("revision__node_id")[:1]),
+        edition=Subquery(cover.values("revision__number")[:1]),
+    )
+    page = d.get("page", 1)
+    check(type(page) is int and 1 <= page <= 100000)
+    return dict(
+        count=rows.count(),
+        items=[
+            dict(
+                **summary(p),
+                photo=f"/api/files/{p.photo}/{p.edition}/thumb" if p.photo else "",
+            )
+            for p in rows[(page - 1) * 24 : page * 24]
+        ],
+    )
+
+
+def create(d, actor):
+    c = get(Customer, pk=uid(d.get("customer")))
+    require_new_business(c)
+    kind = words(d, "kind")
+    check(kind in KINDS)
+    p = Project(customer=c, kind=kind)
+    if d.get("origin"):
+        p.origin = owned(Opportunity, c, uid(d["origin"]))
+        check(
+            not p.origin.archived
+            and p.origin.stage in ["Accepted", "Converted"]
+            and d.get("confirmed") is True,
+            "Confirm an accepted or converted opportunity. No authorization is implied.",
+        )
+    if kind == "Website":
+        if d.get("site"):
+            p.site = owned(Website, c, uid(d["site"]))
+        else:
+            values = site_values(d)
+            check(
+                not c.sites.filter(domain=values["domain"]).exists(),
+                "Select the existing website for this domain.",
+            )
+            check(type(d.get("wordpress", False)) is bool)
+            check(
+                "wordpress" not in values["platform"].casefold()
+                or d.get("wordpress") is True,
+                "Choose the WordPress workflow for this platform.",
+            )
+            p.site = Website.objects.create(
+                customer=c, wordpress=d.get("wordpress") is True, **values
+            )
+    else:
+        check(not d.get("site"))
+    return p
+
+
+@transaction.atomic
+def change(d, actor, action, result=None):
+    storage.lock()
+    if action == "create":
+        p = create(d, actor)
+    else:
+        p = get(Project, pk=uid(d.get("id")))
+        expect_version(p.version, d.get("version"))
+        require_new_business(p.customer)
+        if action in ("archive", "restore"):
+            check(p.archived != (action == "archive"))
+            p.archived = action == "archive"
+            changed(
+                p, actor, action, words(d, "reason", 500, True), archived=p.archived
+            )
+            return Response(read(p))
+        writable(p, d)
+    if action == "edit":
+        check(
+            isinstance(d.get("milestones"), list)
+            and isinstance(d.get("checklist"), list)
+            and (p.site_id or isinstance(d.get("network"), list)),
+            "Submit the complete project form.",
+        )
+    if action in ("create", "edit"):
+        before = snapshot(p) if action == "edit" else None
+        p.name = words(d, "name", 160, True)
+        p.status = words(d, "status", 32, True)
+        check(p.status in STATES)
+        if d.get("location"):
+            site = owned(Location, p.customer, uid(d["location"]))
+            check(
+                not site.archived or site.pk == p.location_id,
+                "Choose an active location.",
+            )
+            p.location = site
+        else:
+            p.location = None
+        if before and p.site:
+            expect_version(p.site.version, d.get("siteVersion"))
+        p.details = details(d, p)
+        if before:
+            p.version += 1
+        p.save()
+        set_dates(p, d)
+        history(
+            p,
+            actor,
+            "created" if not before else "updated",
+            before=before,
+            after=snapshot(p),
+        )
+    elif action in ("website", "test"):
+        s = p.site
+        check(s)
+        expect_version(s.version, d.get("siteVersion"))
+        before = site_data(s)
+        if action == "website":
+            values = site_values(d)
+            check(
+                not s.customer.sites.exclude(pk=s.pk)
+                .filter(domain=values["domain"])
+                .exists(),
+                "Domain already recorded.",
+            )
+            check(
+                s.wordpress or "wordpress" not in values["platform"].casefold(),
+                "Workflow changes need review. Do not use preview tools for WordPress.",
+            )
+            if s.domain != values["domain"]:
+                s.result = {}
+            for k, v in values.items():
+                setattr(s, k, v)
+        else:
+            check(result and result["domain"] == s.domain)
+            s.result = result
+        s.version += 1
+        s.save()
+        changed(
+            p,
+            actor,
+            "website_updated" if action == "website" else "website_checked",
+            before=before,
+            after=site_data(s),
+        )
+    elif action in ("publish", "remove"):
+        check(
+            p.site and not p.site.wordpress and p.details["subdomain"],
+            "Save a non-WordPress preview label first.",
+        )
+        label = p.details["subdomain"]
+        p.preview = dict(
+            request=action,
+            desired=label + ".jasperitfl.com",
+            state="Blocked · provisioning is not connected. No hosting changes made.",
+        )
+        changed(p, actor, "preview_" + action + "_requested", **p.preview)
+    elif action == "asset":
+        a = owned(Asset, p.customer, uid(d.get("asset")))
+        active_asset(a)
+        check(
+            not p.deployment_set.filter(asset=a).exists(),
+            "Equipment already associated.",
+        )
+        deployment = Deployment.objects.create(
+            project=p, asset=a, location=a.location, placement=a.placement
+        )
+        changed(p, actor, "equipment_linked", asset=a.id, deployment=deployment.id)
+    elif action == "material":
+        role = words(d, "role")
+        check(
+            role in ROLES
+            and (p.site_id or role not in ["Deliverable", "Screenshot", "Branding"]),
+            "Choose an applicable file role.",
+        )
+        revision = get(
+            Revision,
+            node_id=uid(d.get("node")),
+            node__link__customer=p.customer,
+            node__state="active",
+            number=F("node__current"),
+        )
+        expect_version(revision.number, d.get("number"))
+        if role in ("Photo", "Screenshot"):
+            check(file_info(revision)["photo"], "Choose an image.")
+        check(
+            Material.objects.get_or_create(project=p, revision=revision, role=role)[1],
+            "Already linked.",
+        )
+        changed(p, actor, "material_linked", revision=revision.identity, role=role)
+    elif action == "export":
+        return export(p, d, actor)
+    else:
+        raise ValidationError("Unknown project operation.")
+    return Response(read(p))
+
+
+@api_view(["POST"])
+@permission_classes([Owner])
+@parser_classes([JSONParser])
+def projects(request):
+    d = request.data
+    check(isinstance(d, dict))
+    action = words(d, "action", 32, True)
+    actor = request.user
+    if action == "list":
+        return Response(listing(d))
+    if action == "websites":
+        return Response(websites(d))
+    if action == "detail":
+        return Response(read(get(Project, pk=uid(d.get("id")))))
+    if action == "options":
+        c = get(Customer, pk=uid(d.get("customer")))
+        return Response(
+            dict(
+                sites=[site_data(s) for s in c.sites.order_by("name")],
+                locations=list(
+                    c.location_set.filter(archived=False).values(
+                        "id", "name", "address"
+                    )
+                ),
+                opportunities=list(
+                    c.opportunity_set.filter(
+                        archived=False, stage__in=["Accepted", "Converted"]
+                    ).values("id", "stage", "name")
+                ),
+            )
+        )
+    if action == "test":
+        p = get(Project, pk=uid(d.get("id")))
+        writable(p, d)
+        check(
+            p.site and d.get("authorized") is True and d.get("domain") == p.site.domain,
+            "Confirm permission for the saved public domain.",
+        )
+        expect_version(p.site.version, d.get("siteVersion"))
+        return change(d, actor, action, test_site(p.site.domain))
+    return change(d, actor, action)

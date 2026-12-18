@@ -39,3 +39,8 @@ Placement is a description within a service location. Changing placement require
 Warranty controls filter distinct equipment within the current registry or customer and search. One asset may match both windows for different warranties. A missing expiration or future start does not count. Warning windows include today and their last day.
 
 The versioned equipment JSON accepts additive moduleGB, moduleTB and storage capacityTB keys. Keep legacy memory capacityGB with its original meaning unspecified. Do not sum it. Memory totals require an explicit per-module amount and quantity on every row. Unit selection labels the typed amount without converting it. History, vault policy and general-equipment retention are unchanged. No destructive data migration or schema change is needed.
+
+## JO-29 and Stage 5
+Storage amounts support positive whole or decimal GB and TB with up to six decimal places. Preserve the unit on each drive. Sum integer micro-GB, with 1 TB equal to 1,000 GB. Round only the final display to at most two decimal places. The sample 1 TB + 500 GB + 4 TB + 256 GB equals 5.756 TB and displays 5.76 TB. Missing drive amounts flag a partial total. Raw capacity precedes formatting or RAID. Memory units remain separate.
+
+Projects reference existing assets and capture placement at association. A new registration saves independently, then links it. If the link conflicts, reload and select the saved asset. Never register a second copy for a later project. To link a configuration, open the infrastructure project's Equipment section, enter the protected vault and explicitly select the revision. Existing reauthentication, integrity checks, compatibility details, encryption and download logging apply.

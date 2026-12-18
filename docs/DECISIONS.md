@@ -105,3 +105,11 @@ D31. The revised AGENTS.md policy supersedes earlier backup gates for routine di
 D32. Owner authorized JO-23 through JO-28 only for 0.4.0-dev.4. Opportunity entry uses the existing pipeline and customer editor. Routine warranties live in Equipment and storage in System. Keep manual transitions and existing controls. No Stage 5, notification engine or movable dashboard editor.
 
 D33. Review assumptions for the owner. Open estimates include Accepted until conversion, excluding Deferred, Lost and Converted. Scheduled deferred follow-ups remain visible. Restricted relationships display a review warning. Memory totals use 1024 GB per TB. The legacy capacity basis remains unknown. No stored value is converted automatically.
+
+D34. Owner accepted 0.4.0-dev.4 and authorized Stage 5 and JO-29 only. Preserve the disposable VM deployment policy. No live customer data, production services, external provisioning, project repository integration or Stage 6.
+
+O03 project proposal for owner review. The prototype uses PRJ- plus at least six digits and Planning, In progress, In review, On hold and Completed. Archive is independent. Active means unarchived and incomplete, including on hold. Accepted and Converted opportunities are offered as optional origins with explicit confirmation. These labels, eligibility and counts are provisional. No automatic conversion, authorization, relationship change or billing.
+
+O06 remains open. Publish and Remove Preview log a local request and identify the blocked state. A future approved implementation needs an isolated artifact host, separate origin and credentials, restricted file selection, cleanup policy and independently verified public URL. No preview content is served from Jasper One.
+
+D35. Persistent website records belong to customers. Projects can reuse them. Account metadata contains no credentials. Handoff dates require prior approval and payment verification dates, recorded manually against external authorities. JO-29 uses decimal storage and keeps the existing memory convention separate.

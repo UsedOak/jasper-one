@@ -42,20 +42,88 @@ def dashboard():
         .exclude(action__startswith="configuration.")
         .order_by("-position")[:8]
     )
-    deals=Opportunity.objects.filter(archived=False,customer__in=customers.exclude(status="Archived"))
-    active=deals.exclude(stage__in=["Converted","Lost","Deferred"])
-    totals=active.aggregate(count=Count("id"),total=Sum("value"),estimated=Count("value"))
-    stages=dict(active.values_list("stage").annotate(n=Count("id")).order_by())
-    scheduled=deals.exclude(stage__in=["Converted","Lost"]).filter(follow_up__isnull=False).select_related("customer").order_by("follow_up","id")
+    deals = Opportunity.objects.filter(
+        archived=False, customer__in=customers.exclude(status="Archived")
+    )
+    active = deals.exclude(stage__in=["Converted", "Lost", "Deferred"])
+    totals = active.aggregate(
+        count=Count("id"), total=Sum("value"), estimated=Count("value")
+    )
+    stages = dict(active.values_list("stage").annotate(n=Count("id")).order_by())
+    scheduled = (
+        deals.exclude(stage__in=["Converted", "Lost"])
+        .filter(follow_up__isnull=False)
+        .select_related("customer")
+        .order_by("follow_up", "id")
+    )
+
     def actions(items):
-        return [dict(id=o.id,customer=o.customer_id,client=o.customer.name,status=o.customer.status,
-                     stage=o.stage,name=o.name,date=o.follow_up,next=o.next_step) for o in items[:6]]
-    pending=scheduled.filter(follow_up__lte=today)
+        return [
+            dict(
+                id=o.id,
+                customer=o.customer_id,
+                client=o.customer.name,
+                status=o.customer.status,
+                stage=o.stage,
+                name=o.name,
+                date=o.follow_up,
+                next=o.next_step,
+            )
+            for o in items[:6]
+        ]
+
+    pending = scheduled.filter(follow_up__lte=today)
+    from projects.models import Project, Milestone
+
+    work = Project.objects.filter(
+        archived=False, customer__in=customers.exclude(status="Archived")
+    ).exclude(status="Completed")
+    dates = Milestone.objects.filter(
+        project__in=work, removed=False, actual=None, expected__isnull=False
+    ).order_by("expected", "id")
+
+    def targets(query):
+        return list(
+            query.values(
+                "id",
+                "name",
+                "expected",
+                "project_id",
+                "project__name",
+                "project__customer__status",
+            )[:5]
+        )
+
+    overdue = dates.filter(expected__lt=today)
     return dict(
-        sales=dict(count=totals["count"],estimated=totals["estimated"],
-                   value=str(totals["total"]) if totals["total"] is not None else None,
-                   stages={s:stages.get(s,0) for s in STAGES if s not in ("Converted","Lost","Deferred")},
-                   due=pending.count(),actions=actions(pending),upcoming=actions(scheduled.filter(follow_up__gt=today))),
+        projects=dict(
+            count=work.count(),
+            late=overdue.count(),
+            attention=dates.filter(expected__lte=today)
+            .values("project_id")
+            .distinct()
+            .count(),
+            due=targets(dates.filter(expected__lte=today)),
+            next=targets(dates.filter(expected__gt=today)),
+            active=list(
+                work.order_by("-created").values(
+                    "id", "name", "status", "customer__name"
+                )[:5]
+            ),
+        ),
+        sales=dict(
+            count=totals["count"],
+            estimated=totals["estimated"],
+            value=str(totals["total"]) if totals["total"] is not None else None,
+            stages={
+                s: stages.get(s, 0)
+                for s in STAGES
+                if s not in ("Converted", "Lost", "Deferred")
+            },
+            due=pending.count(),
+            actions=actions(pending),
+            upcoming=actions(scheduled.filter(follow_up__gt=today)),
+        ),
         version=settings.VERSION,
         build=settings.BUILD,
         database=database,
@@ -87,7 +155,9 @@ def dashboard():
                 at=b.created,
                 customer=b.customer.name if b.customer else "",
                 url=(
-                    "/equipment/" + str(b.subject)
+                    "/projects/" + str(b.subject)
+                    if b.entity == "project"
+                    else "/equipment/" + str(b.subject)
                     if b.entity == "equipment"
                     else "/files?record=" + str(b.subject)
                     if b.entity == "document"

@@ -1,0 +1,227 @@
+.projectArea {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  container: projects/inline-size;
+}
+.projectArea :is(h2, h3, h4) {
+  font-weight: 660;
+  line-height: 1.3;
+}
+.projectArea h2 {
+  font-size: 1.14rem;
+}
+.projectArea h3 {
+  font-size: 0.88rem;
+  color: var(--accent);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border-top: 1px solid var(--edge);
+  padding-top: 20px;
+}
+.projectLine,
+.projectArea .tabs,
+.projectArea .profileActions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-block: 16px;
+}
+.projectLine :is(h1, h2) {
+  margin-right: auto;
+}
+.projectArea .projectLine a:not(.bg-blue-600),
+.projectCard a {
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.projectArea .tabs button[aria-pressed='true'],
+.projectState {
+  color: var(--accent);
+  background: var(--soft);
+}
+.projectState {
+  font-size: 0.84rem;
+  font-weight: 640;
+  padding: 6px 12px;
+  border-radius: 20px;
+  width: fit-content;
+  display: inline-block;
+  margin: 6px 0;
+}
+.projectArea .projectGrid {
+  display: grid;
+  gap: clamp(12px, 1.4cqi, 24px);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  margin-block: 18px;
+  align-items: stretch;
+}
+.projectArea .projectGrid.rich {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  align-items: start;
+}
+.projectArea .projectCard,
+.projectArea .projectForm,
+.projectArea .projectHero {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: clamp(16px, 2cqi, 28px);
+  color: var(--ink);
+  text-decoration: none;
+}
+.projectArea .projectCard p {
+  white-space: pre-wrap;
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+.projectArea .projectCard small,
+.projectForm > p,
+.projectEmpty,
+.rawTotal small {
+  color: var(--muted);
+  line-height: 1.55;
+}
+.projectArea a.projectCard:hover {
+  border-color: var(--accent);
+}
+.projectArea .projectArt {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: clamp(100px, 11cqi, 172px);
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--soft), var(--bg));
+  color: var(--accent);
+  object-fit: cover;
+  overflow: hidden;
+}
+.projectArt img {
+  height: 100%;
+  width: 100%;
+  min-height: 0;
+  object-fit: cover;
+}
+.projectArt svg {
+  width: 42px;
+  height: 42px;
+  stroke-width: 1.55;
+}
+.projectArea .projectHero {
+  align-items: start;
+}
+.projectHero > div {
+  min-width: 0;
+}
+.projectArea .projectForm {
+  width: 100%;
+  max-width: 84rem;
+  margin-inline: auto;
+  gap: 18px;
+  container: editor/inline-size;
+}
+.projectArea .projectFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 14px;
+  align-items: end;
+}
+.projectArea
+  :is(.projectFields, .projectForm, .projectLine)
+  :is(input:not([type='checkbox']), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--edge);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  min-height: 46px;
+  padding: 10px 12px;
+  border-radius: 11px;
+}
+.projectArea .projectLine input[name='reason'] {
+  flex: 0 1 26rem;
+}
+.projectArea .projectForm textarea {
+  min-height: 7rem;
+  resize: vertical;
+}
+.projectArea .projectForm label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.9rem;
+  font-weight: 560;
+  min-width: 0;
+}
+.projectArea label.toggle {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 46px;
+  cursor: pointer;
+}
+.projectArea .toggle input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.projectArea .projectForm .repeatFields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  grid-auto-flow: row;
+}
+.projectArea .projectNetwork {
+  border-top: 1px solid var(--edge);
+  padding-top: 12px;
+}
+.projectArea [role='alert'] {
+  color: var(--ink);
+  border-left: 4px solid #dc3545;
+  padding: 12px;
+  background: var(--soft);
+  margin-block: 14px;
+}
+.projectArea :is(button, a).bg-blue-600 {
+  width: fit-content;
+  min-height: 46px;
+  max-width: 100%;
+}
+.projectArea button {
+  white-space: normal;
+  min-height: 44px;
+}
+.projectEmpty {
+  padding: 20px 0;
+}
+.projectArea .projectCard {
+  max-width: 52rem;
+}
+.rawTotal {
+  grid-column: 1/-1;
+  padding: 12px;
+  background: var(--soft);
+  border-radius: 12px;
+}
+@container projects (min-width:45rem) {
+  .projectArea .projectHero {
+    display: grid;
+    grid-template-columns: minmax(9rem, 16%) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 24px;
+  }
+}
+@container projects (max-width:32rem) {
+  .projectArea .projectLine > * {
+    flex: 1 1 auto;
+  }
+  .projectArea .tabs button {
+    flex: auto;
+  }
+  .projectArea .projectForm {
+    padding: 14px;
+  }
+}

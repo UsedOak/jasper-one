@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0-dev.1 — 2026-12-18
+
+- Stage 5 introduces Projects, a persistent website gallery, infrastructure workspaces and manual opportunity associations. Project creation leaves sales, customer relationships and authorizations unchanged.
+- Track milestone dates, checklists and handoff evidence. See upcoming and late milestones on Overview. Project archive and restore preserve related records.
+- Reuse equipment, protected configuration revisions and customer files. Build website handovers only from explicitly selected deliverable revisions.
+- Non-WordPress preview requests are recorded locally. Hosting and routing are disconnected. WordPress projects track intended-host development. A confirmed manual public HTTPS test uses one pinned IPv4 connection.
+- JO-29 totals mixed decimal drive capacities immediately, including saved records. Incomplete inventories are marked. No RAID estimate.
+- Pending owner review of workflow terminology, project references and preview provisioning. Physical-device acceptance remains open.
+
 ## 0.4.0-dev.4 — 2026-12-18
 
 - JO-23 and JO-25 prioritize dated follow-ups, open pipeline estimates and stage links in content-sized widgets. Opportunities opens the existing workflow. Warranty filters and storage details move to Equipment and System.

@@ -35,6 +35,8 @@ cipher()
 assert not Asset.objects.exists()
 c = Client(HTTP_HOST="localhost")
 assert c.get("/healthz", secure=True).json()["ready"]
+assert c.get("/projects", secure=True).status_code == 200
+assert c.post("/api/projects", {}, secure=True).status_code == 403
 assert c.get("/equipment", secure=True).status_code == 200
 assert c.post("/api/equipment", {}, secure=True).status_code == 403'
     echo "Application install pass $pass OK"

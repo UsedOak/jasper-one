@@ -311,6 +311,9 @@ def apply(node, action, data, user, customer):
             if node.node_set.filter(state="active").exists():
                 raise Conflict("Move or archive the folder contents first.")
             if action == "trash":
+                from projects.models import Material
+                if Material.objects.filter(revision__node=node).exists():
+                    raise Conflict("Used by a project. Archive instead.")
                 from equipment.models import Attachment
                 linked = Attachment.objects.filter(revision__node=node).select_related("asset").first()
                 if linked:

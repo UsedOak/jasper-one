@@ -27,7 +27,11 @@ def suggest(request):
     base = "customers_customer c"
     where = "c.status NOT IN ('Archived','Do Not Engage') AND NOT EXISTS (SELECT FROM customers_merge m WHERE m.source_id=c.id)"
     params = []
-    if not component and field in ("industry", "tags"):
+    if component=="Website" and field in ("platform","hosting","registrar"):
+        base+=" JOIN projects_website s ON s.customer_id=c.id"
+        where+=" AND EXISTS (SELECT FROM projects_project p WHERE p.site_id=s.id AND NOT p.archived)"
+        expr={"platform":"s.platform","hosting":"s.metadata->>'hosting'","registrar":"s.metadata->>'registrar'"}[field]
+    elif not component and field in ("industry", "tags"):
         expr = "regexp_replace(c.industry,'[[:space:]]+',' ','g')"
         if field=="industry":
             q=" ".join(q.split())

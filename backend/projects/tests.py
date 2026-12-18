@@ -1,0 +1,297 @@
+import io, zipfile
+from unittest.mock import patch, Mock
+from django.contrib.auth.models import User
+from django.test import TestCase
+from rest_framework.exceptions import ValidationError
+from customers.models import Customer, Opportunity, Location
+from equipment.models import Asset, Backup
+from files.models import Node, Revision, Blob, Link
+from foundation.ledger import verify
+from foundation.models import Business
+from foundation.search import results
+from foundation.overview import dashboard
+from .models import Project, Website
+from .checks_https import test_site as probe, domain, resolve
+
+
+class Projects(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_superuser("operator")
+        self.client.force_login(self.user)
+        self.c = Customer.objects.create(
+            name="Iris", status="Prospect", kind="Business"
+        )
+        self.other = Customer.objects.create(
+            name="Other", status="Client", kind="Business"
+        )
+        self.base = dict(
+            customer=str(self.c.pk),
+            name="Lab deployment",
+            kind="Infrastructure",
+            status="Planning",
+        )
+        self.site = dict(
+            self.base,
+            kind="Website",
+            domain="example.org",
+            platform="Static",
+            siteName="Orchid",
+            subdomain="orchid",
+        )
+
+    def post(self, data, code=200, path="projects"):
+        r = self.client.post(
+            "/api/" + path, data, secure=True, content_type="application/json"
+        )
+        self.assertEqual(r.status_code, code, getattr(r, "data", None))
+        return r.json() if code == 200 and not r.streaming else r
+
+    def test_flow(self):
+        o = Opportunity.objects.create(customer=self.c, name="Lab", stage="Accepted")
+        d = dict(
+            self.base,
+            action="create",
+            origin=str(o.id),
+            milestones=[dict(name="Review", expected="2020-01-02")],
+        )
+        self.post(d, 400)
+        self.post(dict(d, confirmed=True, customer=str(self.other.id)), 404)
+        p = self.post(dict(d, confirmed=True))
+        self.assertEqual(dashboard()["projects"]["late"], 1)
+        self.assertEqual(results(p["code"])[0]["items"][0]["id"], p["id"])
+        o.refresh_from_db()
+        self.c.refresh_from_db()
+        self.assertEqual((o.stage, self.c.status), ("Accepted", "Prospect"))
+        loc = Location.objects.create(customer=self.other, name="Remote")
+        self.post(
+            dict(
+                self.base,
+                id=p["id"],
+                action="edit",
+                checklist=[],
+                milestones=[],
+                network=[],
+                version=1,
+                location=str(loc.pk),
+            ),
+            404,
+        )
+        self.post(
+            dict(
+                self.base,
+                id=p["id"],
+                action="edit",
+                version=1,
+                checklist=[],
+                milestones=[],
+                network=[dict(vlan="4095")],
+            ),
+            400,
+        )
+        a = Asset.objects.create(customer=self.other, name="Router")
+        link = dict(action="asset", asset=str(a.id), version=1, id=p["id"])
+        self.post(link, 404)
+        a.customer = self.c
+        a.save()
+        self.post(link)
+        self.post(link, 409)
+        self.post(dict(action="archive", reason="Finished", version=2, id=p["id"]))
+        self.post(dict(link, version=3), 403)
+        self.assertEqual(self.post(dict(action="list"))["count"], 0)
+        self.assertEqual(self.post(dict(action="list", all=True))["count"], 1)
+        self.assertIsNone(Asset.objects.get().retired)
+        self.assertEqual(verify()[0], 3)
+        self.assertEqual(Business.objects.count(), 3)
+
+    def test_restrictions(self):
+        for status in ("Archived", "Do Not Engage"):
+            self.c.status = status
+            self.c.save()
+            self.post(dict(self.base, action="create"), 403)
+        self.client.logout()
+        self.post(dict(action="list"), 403)
+
+    def test_sites(self):
+        p = self.post(dict(self.site, action="create"))
+        self.post(dict(self.base, kind="Website", action="create", site=p["site"]))
+        self.assertEqual(Website.objects.count(), 1)
+        self.assertEqual(self.post({"action": "websites"})["count"], 1)
+        self.assertEqual(
+            self.post(
+                {"field": "platform", "component": "Website", "q": "St"}, path="suggest"
+            ),
+            ["Static"],
+        )
+        self.assertTrue(results("Orchid", "Websites"))
+        d = dict(id=p["id"], version=1)
+        self.post(dict(d, action="test"), 400)
+        with patch(
+            "projects.api.test_site",
+            return_value={"domain": "example.org", "status": 200},
+        ):
+            r = self.post(
+                dict(
+                    d,
+                    action="test",
+                    authorized=True,
+                    siteVersion=1,
+                    domain="example.org",
+                )
+            )
+            self.assertEqual(r["website"]["result"]["status"], 200)
+        with patch("socket.socket", side_effect=AssertionError):
+            for i, action in enumerate(["publish", "remove"], 2):
+                r = self.post(dict(id=p["id"], version=i, action=action))
+                self.assertIn("Blocked", r["preview"]["state"])
+        wp = self.post(
+            dict(
+                self.site,
+                domain="example.net",
+                wordpress=True,
+                subdomain="",
+                action="create",
+            )
+        )
+        self.post(dict(id=wp["id"], version=1, action="publish"), 400)
+        self.post(
+            dict(
+                self.base,
+                id=wp["id"],
+                version=1,
+                siteVersion=1,
+                checklist=[],
+                milestones=[],
+                action="edit",
+                handoff="2026-01-01",
+            ),
+            400,
+        )
+
+    def test_network(self):
+        for host in [
+            "localhost",
+            "192.168.0.1",
+            "https://example.org",
+            "example.org:22",
+            "example.org/path",
+            "user@example.org",
+            "bad.local",
+        ]:
+            with self.assertRaises(ValidationError):
+                domain(host)
+        for address in [
+            "127.0.0.1",
+            "10.0.0.1",
+            "169.254.169.254",
+            "100.64.0.1",
+            "224.0.0.1",
+        ]:
+            with patch(
+                "subprocess.run",
+                return_value=Mock(stdout="8.8.8.8 STREAM\n" + address + " STREAM"),
+            ):
+                with self.assertRaises(ValueError):
+                    resolve("example.org")
+        with (
+            patch("projects.checks_https.resolve", return_value="8.8.8.8"),
+            patch("socket.socket") as sock,
+            patch("ssl.create_default_context") as ctx,
+        ):
+            tls = ctx.return_value.wrap_socket.return_value.__enter__.return_value
+            tls.getpeercert.return_value = {"notAfter": "test"}
+            tls.recv.return_value = (
+                b"HTTP/1.1 302 Found\r\nLocation: https://localhost/\r\n"
+            )
+            self.assertEqual(probe("example.org")["status"], 302)
+            sock.return_value.__enter__.return_value.connect.assert_called_once_with(
+                ("8.8.8.8", 443)
+            )
+            tls.sendall.assert_called_once()
+
+    def test_handover(self):
+        p = self.post(dict(self.site, action="create", notes="Private"))
+        node = Node.objects.create(name="Logo", current=1)
+        blob = Blob.objects.create(digest="a" * 64, size=4, kind="PNG", pages=1)
+        Revision.objects.create(
+            node=node, number=1, actor=self.user, blob=blob, original="logo.png"
+        )
+        d = dict(
+            id=p["id"],
+            version=1,
+            action="material",
+            role="Document",
+            node=str(node.id),
+            number=1,
+        )
+        self.post(d, 404)
+        Link.objects.create(node=node, customer=self.c)
+        r = self.post(d)
+        self.post(
+            dict(
+                id=p["id"], action="export", version=2, selected=[r["files"][0]["key"]]
+            ),
+            400,
+        )
+        r = self.post(dict(d, version=2, role="Deliverable"))
+        with patch("files.storage.read", return_value=b"logo"):
+            z = self.post(
+                dict(
+                    action="export",
+                    version=3,
+                    id=p["id"],
+                    selected=[r["files"][0]["key"]],
+                )
+            )
+            archive = zipfile.ZipFile(io.BytesIO(b"".join(z.streaming_content)))
+            self.assertEqual(archive.namelist(), ["Deliverables/001-logo.png"])
+
+    def test_protected_configuration(self):
+        a = Asset.objects.create(customer=self.c, name="Device")
+        b = Backup.objects.create(
+            customer=self.c, asset=a, revision=1, actor=self.user, encrypted=b"fixture"
+        )
+        p = self.post(dict(self.base, action="create"))
+        self.post(dict(id=p["id"], action="asset", asset=str(a.pk), version=1))
+        d = dict(
+            id=str(a.pk), project=p["id"], action="project", version=2, backup=str(b.pk)
+        )
+        self.post(d, 403, "equipment/vault")
+        from django.utils import timezone
+
+        session = self.client.session
+        session["vault"] = [str(a.id), timezone.now().timestamp()]
+        session.save()
+        self.post(d, 200, "equipment/vault")
+        self.assertEqual(b.configuration_set.count(), 1)
+        self.assertEqual(Backup.objects.count(), 1)
+
+    def test_merge_binding_and_history(self):
+        path = "customers/" + str(self.other.pk) + "/merge"
+        args = {
+            "action": "preview",
+            "source": self.c.number,
+            "version": self.other.version,
+        }
+
+        def confirm():
+            preview = self.post(args, path=path)
+            return dict(
+                args,
+                action="confirm",
+                confirmed=True,
+                token=preview["token"],
+                reason="Test merge",
+                choices={k: "keep" for k in preview["conflicts"]},
+            )
+
+        stale = confirm()
+        p = self.post(dict(self.site, action="create"))
+        self.post(stale, 409, path)
+        self.post(confirm(), 200, path)
+        self.assertEqual(Project.objects.get().customer, self.other)
+        self.assertEqual(Website.objects.get().customer, self.other)
+        self.assertEqual(
+            Project.objects.get().event_set.get(action="created").customer, self.c
+        )
+        self.assertEqual(p["code"], Project.objects.get().code)
+        verify()

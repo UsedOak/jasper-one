@@ -8,7 +8,7 @@ from equipment.models import Asset, Backup, Label, Warranty, Event
 from files.models import Node
 from .ledger import publish, record_history, replay, verify
 from .models import Audit, Business
-from .search import results
+from .search import providers, results
 
 
 class FoundationTests(TestCase):
@@ -181,7 +181,11 @@ class FoundationTests(TestCase):
                 for i in range(30)
             ]
         )
-        with self.assertNumQueries(8):
+        self.assertTrue({"Projects","Websites"}.issubset(providers))
+        for category in providers:
+            with self.subTest(category=category), self.assertNumQueries(1):
+                results("Tideglass", category)
+        with self.assertNumQueries(len(providers)):
             group = results("Tideglass")[0]
         self.assertTrue(group["more"])
         self.assertEqual(len(group["items"]), 8)

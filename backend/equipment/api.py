@@ -74,6 +74,11 @@ class Profile(s.ModelSerializer):
                 if key=="kind": continue
                 if key not in COMPONENTS[r["kind"]]:
                     raise ValidationError("Unexpected component detail.")
+                if r["kind"]=="Storage" and key in ("capacityGB","capacityTB") and isinstance(value,str):
+                    from decimal import Decimal
+                    if not re.fullmatch(r"[0-9]{1,9}(?:[.][0-9]{1,6})?",value) or not 0<Decimal(value)<=LIMITS[key]:
+                        raise ValidationError("Enter a positive storage capacity with up to six decimal places.")
+                    continue
                 if key in LIMITS:
                     if type(value) is not int or not 1<=value<=LIMITS[key]:
                         raise ValidationError("Enter a positive whole number within the indicated range.")

@@ -9,6 +9,8 @@ import './style.css'
 import './layout.css'
 import './refinement.css'
 import {Button} from './Button'
+import {Projects} from './Projects'
+import {FolderKanban} from 'lucide-react'
 import {Customers} from './Customers'
 import {Equipment} from './Equipment'
 import {Target,Server} from 'lucide-react'
@@ -94,8 +96,8 @@ function System({data}:{data:Data}){
         Integrations:'Disabled','Backup monitoring':'Not configured'}).map(([key,value])=>
         <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
     </section>
-    <section className="panel sectionTitle"><h2>Owner review · 0.4.0-dev.4</h2>
-      <p>Sales overview, Opportunities navigation, source and industry counts, unified asset editing and repeatable component rows. Development only.</p>
+    <section className="panel sectionTitle"><h2>Owner review · 0.5.0-dev.1</h2>
+      <p>Website and infrastructure projects, milestone review, controlled handovers and raw storage totals. Preview provisioning remains disconnected. Development only.</p>
       <p>Pending owner review · Stage 3 physical devices, mobile camera and refinement workflows.</p>
     </section></div></div>
 }
@@ -122,6 +124,7 @@ function Workspace({session}:{session:Session}){
       <NavLink end to="/"><LayoutDashboard/>Overview</NavLink>
       <NavLink to="/customers"><Users/>Customers</NavLink>
       <NavLink to="/opportunities"><Target/>Opportunities</NavLink>
+      <NavLink to="/projects"><FolderKanban/>Projects</NavLink>
       <NavLink to="/equipment"><Server/>Equipment</NavLink>
       <NavLink to="/files"><FolderOpen/>Files</NavLink>
       <NavLink to="/forms"><Forms/>Forms</NavLink>
@@ -135,6 +138,7 @@ function Workspace({session}:{session:Session}){
         <Route path="/opportunities" element={<Customers key="pipeline" csrf={session.csrf}/>}/>
         <Route path="/customers" element={<Customers csrf={session.csrf}/>}/>
         <Route path="/customers/:id" element={<Customers csrf={session.csrf}/>}/>
+        <Route path="/projects/:id?" element={<Projects csrf={session.csrf}/>}/>
         <Route path="/equipment" element={<Equipment csrf={session.csrf}/>}/>
         <Route path="/equipment/:id" element={<Equipment csrf={session.csrf}/>}/>
         <Route path="/files" element={<Files key="files" csrf={session.csrf}/>}/>

@@ -3,6 +3,7 @@ import { Button } from './Button'
 import { post, useTask, blocked, when, type Asset } from './equipmentApi'
 
 type Revision = {
+  projects: string[]
   id: string
   revision: number
   at: string
@@ -16,10 +17,21 @@ type Revision = {
   actor: string
 }
 type Comparison = { identical: boolean; bytesChanged: number; removed?: number; added?: number }
-export function Vault({ csrf, a, close }: { csrf: string; a: Asset; close: () => void }) {
+export function Vault({
+  csrf,
+  a,
+  close,
+  project,
+}: {
+  project?: { id: string; version: number }
+  csrf: string
+  a: Asset
+  close: () => void
+}) {
   const [items, show] = useState<Revision[]>(),
     [diff, result] = useState<Comparison>(),
     [end, until] = useState(0)
+  const [pv, bump] = useState(project?.version || 0)
   const [version, update] = useState(a.version)
   const { busy, error, run, fail } = useTask()
   const expires = useRef(0)
@@ -139,7 +151,8 @@ export function Vault({ csrf, a, close }: { csrf: string; a: Asset; close: () =>
           )}
           {diff && (
             <p role="status">
-              {diff.identical ? 'Identical' : 'Different'} · Current minus selected · {diff.bytesChanged} bytes
+              {diff.identical ? 'Identical' : 'Different'} · Current minus selected · {diff.bytesChanged}{' '}
+              bytes
               {diff.removed != null
                 ? ' · ' + diff.added + ' lines added, ' + diff.removed + ' removed (order ignored)'
                 : ' · Binary or large file'}
@@ -154,6 +167,21 @@ export function Vault({ csrf, a, close }: { csrf: string; a: Asset; close: () =>
               <small>
                 {when(b.at)} · {b.actor} · {b.owner} {b.site}
               </small>
+              {b.projects.length > 0 && <p>Projects · {b.projects.join(', ')}</p>}
+              {project && (
+                <Button
+                  disabled={busy}
+                  onClick={() =>
+                    run(async () => {
+                      await call('project', { backup: b.id, project: project.id, version: pv })
+                      bump(pv + 1)
+                      await history()
+                    })
+                  }
+                >
+                  Link v{b.revision} to project
+                </Button>
+              )}
               <p>{b.compatibility}</p>
               <p>{b.notes}</p>
               <small>

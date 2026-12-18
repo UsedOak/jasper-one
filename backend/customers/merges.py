@@ -65,7 +65,8 @@ def plan(target, source):
         if link_values(old) != link_values(new):
             fields[key] = overlap[key]
     from equipment.models import Asset, Label
-    move = {"equipment": [str(a) for a in Asset.objects.filter(customer=source).values_list("pk", flat=True)],
+    move = {"projects":[str(pk) for pk in source.project_set.values_list("pk",flat=True)],
+            "equipment": [str(a) for a in Asset.objects.filter(customer=source).values_list("pk", flat=True)],
             "labels": [str(a) for a in Label.objects.filter(customer=source).values_list("pk", flat=True)],
             "files": [str(x) for x in source.link_set.values_list("node_id", flat=True)],
             "contacts": [str(row.pk) for p, row in incoming.items() if p not in existing],
@@ -93,6 +94,8 @@ def merge(request, customer_id):
     source = get_object_or_404(active, serial=int(match[1]))
     mergeable(source,target,data.get("version"))
     binding = [request.user.pk, str(target.pk), target.version, str(source.pk), source.version]
+    from projects.models import Project
+    binding.append([[str(pk),version] for pk,version in Project.objects.filter(customer__in=[target,source]).order_by("pk").values_list("pk","version")])
     preview = plan(target, source)
     if data.get("action") == "preview":
         return Response({**preview, "token": signing.dumps(binding, salt=SALT)})
@@ -129,6 +132,8 @@ def merge(request, customer_id):
     transfer(source, target, request.user)
     from equipment.api import transfer as transfer_equipment
     transfer_equipment(source, target, request.user)
+    from projects.api import transfer as transfer_projects
+    transfer_projects(source,target,request.user)
     Merge.objects.create(source=source, target=target, actor=request.user, reason=reason,
                          snapshot={**preview, "choices": choices})
     audit(source, request.user, target.pk, "Retired into " + target.number, {}, reason)
