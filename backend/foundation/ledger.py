@@ -62,7 +62,14 @@ def project(row):
     event = None
     entity = "session"
     safe = {}
-    if source=="projects.event":
+    if source=="workflows.log":
+        subject=row.subject
+        entity="workflow"
+        safe["changes_mac"]=salted_hmac("jo.workflow",json.dumps(row.changes,sort_keys=True),algorithm="sha256").hexdigest()
+        if row.project_id:
+            safe["project"]=str(row.project_id)
+            event=action
+    elif source=="projects.event":
         entity="project"
         subject=row.project_id
         safe["version"]=row.version
@@ -275,6 +282,9 @@ def publish(row):
     a.save(force_insert=True)
     if b:
         b.save(force_insert=True)
+        if source=="projects.event":
+            from workflows.engine import project_event
+            project_event(b,row)
     return a
 
 

@@ -2,12 +2,12 @@
 # Run against an authenticated, reviewed export on the dedicated VM, with writes paused.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ $(hostname -s) == jasper-one && $EUID != 0 && $(cat VERSION) == 0.5.0-dev.1 ]]
+[[ $(hostname -s) == jasper-one && $EUID != 0 && $(cat VERSION) == 0.5.0-dev.2 ]]
 [[ $1 == --development && $2 =~ ^[0-9.]+$ && $3 =~ ^[0-9a-f]{40}$ ]]
 ip=$2
 sha=$3
 hostname -I | tr ' ' '\n' | grep -Fxq "$ip"
-grep -Ex '0\.(4\.0-dev\.4|5\.0-dev\.1)' /opt/jasper-one/VERSION
+grep -Ex '0\.5\.0-dev\.[12]' /opt/jasper-one/VERSION
 python3 backend/core/hosts.py "$ip,jasper-one,localhost" /etc/jasper-one/extra-hosts
 grep -Fxq one.jasperitfl.com /etc/jasper-one/extra-hosts
 for script in install.sh scripts/manage scripts/deploy-refinement.sh; do bash -n "$script"; done
@@ -37,6 +37,7 @@ verify_install(){
  [[ $(sudo sha256sum /etc/jasper-one/vault.key) == "$key" ]]
  sudo /opt/jasper-one/manage verifyledger
  systemctl is-enabled jasper-one
+ systemctl is-active jasper-workflows.timer
  echo "Verified version, files, keys, migrations, audit chain and hosts"
 }
 verify_install

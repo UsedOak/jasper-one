@@ -109,7 +109,9 @@ def overview(request):
 
 from projects.api import projects
 
+from workflows.api import endpoint
 urlpatterns = [
+    path("business",index),path("api/workflows",endpoint),
     path("api/projects",projects),
     path("projects",index),
     path("projects/<uuid:project_id>",lambda request,project_id:index(request)),

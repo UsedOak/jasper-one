@@ -1,0 +1,187 @@
+"""Durable inbox and action transitions, serialized with customer writes."""
+from dataclasses import dataclass
+from datetime import datetime,timedelta
+from uuid import uuid4
+from django.db import transaction
+from django.db.models import Q
+from django.utils.timezone import now
+from django.core.serializers.json import DjangoJSONEncoder
+import json
+from foundation.policy import require_new_business,is_owner,expect_version,Conflict
+from foundation.ledger import record_history
+from files.storage import lock
+from .models import Recipe,Signal,Task,Log
+from . import rules as R
+
+def snapshot(data):
+    return json.loads(json.dumps(data,cls=DjangoJSONEncoder))
+
+def log(actor,action,subject,p=None,reason="",**changes):
+    return record_history(Log,project=p,customer=p.customer if p else None,subject=subject,actor=actor,
+        action=action,reason=reason,changes=snapshot(changes))
+
+def latest():
+    return Recipe.objects.order_by("series","-version").distinct("series")
+
+def context(p):
+    platform=""
+    if p.site_id:
+        platform="WordPress" if p.site.wordpress else "Static" if p.site.platform.lower() in ("static","static / custom website","custom","html") else "Other"
+    return dict(platform=platform,category=p.kind,classification=p.details.get("discipline",""))
+
+def allowed(p):
+    return not p.archived and p.status not in ("Completed","Cancelled") and p.customer.status not in ("Archived","Do Not Engage") and not hasattr(p.customer,"retirement")
+
+def applies(s,event,ctx):
+    return (s["trigger"]==event and s["category"] in ("Any",ctx["category"]) and
+        (not s["classification"] or s["classification"].casefold()==ctx["classification"].casefold()) and
+        (event!="Action completed" or not s["completedName"] or s["completedName"]==ctx.get("completed")) and
+        R.matches(s["condition"],ctx))
+
+@dataclass(frozen=True)
+class VerifiedEvent:
+    source:str
+    external_id:str
+    kind:str
+    occurred:datetime
+
+@transaction.atomic
+def ingest_verified(p,actor,envelope,facts):
+    """Internal adapter boundary. No HTTP binding. Future adapters authenticate evidence first."""
+    lock()
+    p.refresh_from_db()
+    require_new_business(p.customer)
+    R.require(is_owner(actor) and allowed(p) and envelope.source in R.SOURCES and R.VERIFIED.get(envelope.kind)==envelope.source)
+    return enqueue(p,actor,envelope.kind,envelope.source,envelope.source+":"+R.text(envelope.external_id,120),
+        envelope.occurred,facts)
+
+def enqueue(p,actor,name,origin,token,occurred,facts=None,chain=None):
+    R.require(name in R.TRIGGERS and occurred.tzinfo and occurred<=now())
+    if name in R.VERIFIED:R.require(R.VERIFIED[name]==origin)
+    prior=Signal.objects.filter(token=token).first()
+    if prior:
+        if prior.project_id!=p.id or prior.name!=name:raise Conflict("Event key already used.")
+        return prior
+    ctx=context(p)
+    for key in ("domain","hosting","completed"):
+        if facts and key in facts:ctx[key]=facts[key]
+    revisions=[str(r.pk) for r in latest() if r.spec["enabled"] and applies(r.spec,name,ctx)]
+    signal=Signal.objects.create(project=p,actor=actor,name=name,origin=origin,token=token,
+        occurred=occurred,context=ctx,chain=chain or [],recipes=revisions,retry=now())
+    log(actor,"workflow.event",signal.pk,p,event=name,origin=origin,occurred=occurred,context=ctx,recipes=revisions)
+    return signal
+
+def project_event(b,row):
+    if b.action not in R.TRIGGERS or not allowed(row.project):return
+    if not any(r.spec["enabled"] and r.spec["trigger"]==b.action for r in latest()):return
+    signal=enqueue(row.project,row.actor,b.action,"Projects","ledger:"+str(b.id),b.created)
+    attempt(signal)
+
+def state(t):
+    return dict(version=t.version,state=t.state,priority=t.config["priority"],deadline=t.deadline,
+        original=t.original,completed=t.completed,activated=t.activated,recipe=t.recipe_id)
+
+def update(t,actor,before,reason,action="workflow.changed"):
+    t.version+=1
+    t.save()
+    log(actor,action,t.pk,t.project,reason,before=before,after=state(t))
+
+def generate(signal,recipe,row,actor,slot=None):
+    t=Task.objects.create(project=signal.project,signal=signal,recipe=recipe,
+        slot=slot or str(recipe.series)+":"+row["config"]["key"],original=row["deadline"],**row)
+    log(actor,"workflow.generated",t.pk,t.project,after=state(t),config=t.config,signal=signal.pk)
+    return t
+
+def finish(t,actor,reason,at):
+    before=state(t)
+    t.state="Completed"
+    t.completed=at
+    update(t,actor,before,reason,"workflow.completed")
+    automatic=t.config["type"]=="Event"
+    name=t.config["title"] if automatic else "Action completed"
+    trail=t.signal.chain+[str(t.recipe.series) if t.recipe else str(t.pk)]
+    facts={**t.signal.context,"completed":t.config["title"]}
+    child=enqueue(t.project,actor,name,"Workflow","task:"+str(t.pk),at,facts,trail)
+    attempt(child)
+    peers={a.config["key"]:a for a in Task.objects.filter(signal=t.signal,slot__startswith=t.slot.split(":")[0]+":")}
+    for item in peers.values():
+        cfg=item.config
+        if item.state!="Pending prerequisites" or not all(k in peers and peers[k].state=="Completed" for k in cfg["deps"]):continue
+        old=state(item)
+        item.state="Ready"
+        item.activated=now()
+        if cfg["anchor"]!="Event" and cfg["unit"]!="Fixed":
+            item.deadline=R.due(cfg,item.signal.occurred,item.activated,peers[cfg["base"]].completed if cfg["base"] else None)
+            if not item.original:item.original=item.deadline
+        update(item,actor,old,"Prerequisites complete","workflow.activated")
+
+def process(s):
+    R.require(len(s.chain)<=12,"Maximum workflow depth.")
+    if not allowed(s.project) or not is_owner(s.actor):raise ValueError("Restricted project")
+    if s.name in R.VERIFIED and R.VERIFIED[s.name]==s.origin:
+        for t in Task.objects.filter(project=s.project,config__criteria=s.name,activated__lte=s.occurred,state__in=["Ready","In progress","Waiting"]):
+            finish(t,s.actor,s.origin,s.occurred)
+    for recipe in Recipe.objects.filter(id__in=s.recipes):
+        R.require(str(recipe.series) not in s.chain,"Workflow loop.")
+        for row in R.plan(recipe.spec,s.context,s.occurred,now()):
+            generate(s,recipe,row,s.actor)
+    s.processed=now()
+    s.retry=None
+    s.save(update_fields=["processed","retry"])
+
+def attempt(s):
+    if s.processed:return
+    try:
+        with transaction.atomic():process(s)
+    except Exception:
+        s.refresh_from_db()
+        s.failures+=1
+        s.retry=now()+timedelta(minutes=2**s.failures) if s.failures<5 else None
+        s.save(update_fields=["failures","retry"])
+        log(s.actor,"workflow.failed",s.pk,s.project,attempt=s.failures)
+
+@transaction.atomic
+def drain():
+    lock()
+    for s in Signal.objects.filter(processed=None,retry__lte=now()).order_by("retry")[:25]:attempt(s)
+    due=Task.objects.filter(config__type="Event",state="Ready",deadline__lte=now(),project__archived=False).exclude(
+        project__customer__status__in=["Archived","Do Not Engage"]).exclude(project__status__in=["Completed","Cancelled","On hold"])
+    for t in due.order_by("deadline")[:25]:
+        if is_owner(t.signal.actor):finish(t,t.signal.actor,"Scheduled internal event",t.deadline)
+
+def edit(t,actor,d,reason):
+    expect_version(t.version,d.get("version"))
+    R.require(t.state not in R.FINAL,"Closed action.")
+    before=state(t)
+    state_to=d.get("state",t.state)
+    R.require(state_to in R.STATES[1:] or state_to==t.state)
+    if t.state=="Pending prerequisites":R.require(state_to in ("Pending prerequisites","Skipped","Cancelled"),"Prerequisites are incomplete.")
+    if state_to=="Completed":
+        R.require(t.config["criteria"]=="Manual" and t.config["type"]=="Action","Requires authoritative verification.")
+        finish(t,actor,reason,now())
+        return
+    if "priority" in d:
+        R.require(d["priority"] in R.PRIORITIES)
+        t.config["priority"]=d["priority"]
+    if "deadline" in d:
+        R.require(t.activated,"Set deadlines on active actions only.")
+        t.deadline=R.local(d["deadline"]) if d["deadline"] else None
+    t.state=state_to
+    update(t,actor,before,reason)
+
+def task_data(t,at):
+    return dict(**state(t),id=t.id,title=t.config["title"],party="Prerequisite" if t.state=="Pending prerequisites" else t.config["party"],
+        type=t.config["type"],criteria=t.config["criteria"],project=t.project_id,projectName=t.project.name,
+        event=t.signal.name,origin=t.signal.origin,signal=t.signal_id,series=t.recipe.series if t.recipe else None,
+        revision=t.recipe.version if t.recipe else None,created=t.created,occurred=t.signal.occurred,
+        timing=R.timing(t.deadline,at) if t.state not in R.FINAL else "",notify=t.config["notify"])
+
+def overview():
+    rows=Task.objects.filter(project__archived=False,config__type="Action").exclude(state__in=R.FINAL).exclude(
+        project__customer__status__in=["Archived","Do Not Engage"]).exclude(project__status__in=["Cancelled","Completed"])
+    at=now()
+    active=rows.filter(state__in=["Ready","In progress"],config__party="Operator").exclude(project__status="On hold")
+    urgent=active.filter(Q(deadline__lte=at+timedelta(minutes=1))|Q(config__priority="Critical"))
+    def top(qs):
+        return [task_data(t,at) for t in qs.select_related("project","signal","recipe").order_by("deadline","created")[:6]]
+    return dict(urgent=top(urgent),ready=top(active.exclude(id__in=urgent.values("pk"))),waiting=top(rows.exclude(id__in=active.values("pk"))))

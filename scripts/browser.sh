@@ -11,7 +11,7 @@ python backend/manage.py migrate --noinput >/dev/null
 python backend/manage.py shell -c 'import os; from django.contrib.auth.models import User; User.objects.create_superuser("operator",password=os.environ["TEST_PASSWORD"])'
 psql -X -v ON_ERROR_STOP=1 -d jasperone -c "CREATE ROLE jasperone" -f scripts/runtime.sql
 export PGOPTIONS="-c role=jasperone"
-[[ $(psql -XAt -d jasperone -c "SELECT bool_and(NOT has_table_privilege(current_user,t,'UPDATE,DELETE,TRUNCATE')) FROM unnest(ARRAY['files_event','files_revision','files_blob','equipment_event','equipment_backup','equipment_attachment','foundation_audit','foundation_business','projects_event','projects_configuration','projects_material']) t") == t ]]
+[[ $(psql -XAt -d jasperone -c "SELECT bool_and(NOT has_table_privilege(current_user,t,'UPDATE,DELETE,TRUNCATE')) FROM unnest(ARRAY['files_event','files_revision','files_blob','equipment_event','equipment_backup','equipment_attachment','foundation_audit','foundation_business','workflows_log','workflows_recipe','projects_event','projects_configuration','projects_material']) t") == t ]]
 temp=$(mktemp -d)
 export JASPER_STORAGE="$temp/objects"
 mkdir -m 700 "$JASPER_STORAGE"

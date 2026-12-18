@@ -1,0 +1,183 @@
+import {useState} from 'react'
+import {useQuery,useQueryClient} from '@tanstack/react-query'
+import {Link} from 'react-router-dom'
+import {Button} from './Button'
+import {RepeatRows} from './RepeatRows'
+import {useTask} from './equipmentApi'
+import './workflows.css'
+
+type Row={key:string,title:string,type:string,condition:string,unit:string,amount:number,priority:string,party:string,criteria:string,anchor:string,deps:string[],base:string,fixed:string,notify:boolean}
+type Spec={name:string,description:string,trigger:string,module:string,category:string,classification:string,completedName:string,condition:string,enabled:boolean,holidays:string[],rows:Row[]}
+type Definition={id:string,series:string,version:number,spec:Spec,actor:string,at:string}
+type Catalog={recipes:Definition[],manual:string[],events:string[],triggers:string[],criteria:string[],conditions:string[],units:string[],priorities:string[],parties:string[],states:string[],timezone:string}
+export type Work={id:string,title:string,project:string,projectName:string,priority:string,party:string,state:string,timing:string,deadline:string,original:string,completed:string,activated:string,occurred:string,event:string,origin:string,series:string,revision:number,version:number,criteria:string,type:string,signal:string}
+type History={id:string,subject:string,actor:string,action:string,reason:string,event:string,origin:string,at:string,before?:Work,after?:Work}
+type Board={editable:boolean,tasks:Work[],history:History[],failures:{id:string,name:string,failures:number,retry:string}[]}
+type Review={changes:{title:string,change:string,before:string,after:string,state:string,priority:string}[],token:string}
+const zone='America/New_York'
+export const clock=(s?:string)=>s?new Date(s).toLocaleString('en-US',{timeZone:zone,dateStyle:'medium',timeStyle:'short'}):'No deadline'
+function row(title='',unit='Immediately',priority='Standard'):Row{
+ return {key:crypto.randomUUID(),title,type:'Action',condition:'Always',unit,amount:1,priority,party:'Operator',criteria:'Manual',anchor:'Activation',deps:[],base:'',fixed:'',notify:false}
+}
+function example():Spec{
+ return {name:'Website kickoff',description:'Plan purchases and the initial design after a 50% deposit.',trigger:'Deposit verified',module:'Projects',category:'Website',classification:'',completedName:'',condition:'Always',enabled:false,holidays:[],
+ rows:[{...row('Purchase domain','Immediately','High'),condition:'Needs domain'},{...row('Purchase hosting','Immediately','High'),condition:'Needs hosting'},
+ {...row('Produce first customer design preview','Hours'),amount:72,anchor:'Event'}]}
+}
+async function call<T>(csrf:string,body:object):Promise<T>{
+ const r=await fetch('/api/workflows',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf},body:JSON.stringify(body)})
+ const data=await r.json()
+ if(!r.ok)throw Error(data.detail||data[0]||'Check access and reload.')
+ return data
+}
+function useCatalog(csrf:string){return useQuery({queryKey:['recipes'],queryFn:()=>call<Catalog>(csrf,{action:'catalog'}),retry:false})}
+function select(title:string,values:string[],value:string,change:(v:string)=>void){
+ return <label>{title}<select value={value} onChange={e=>change(e.target.value)}>{values.map(k=><option key={k}>{k}</option>)}</select></label>
+}
+function Timing({r,update,c}:{r:Row,update:(v:Partial<Row>)=>void,c:Catalog}){
+ return <>
+ {select('Due',c.units,r.unit,unit=>update({unit,anchor:unit==='Immediately'?'Activation':r.anchor}))}
+ {!['Immediately','None','Fixed'].includes(r.unit)&&<label>Interval<input type="number" min="0" max="3660" required value={r.amount} onChange={e=>update({amount:Number(e.target.value)})}/></label>}
+ {r.unit==='Fixed'?<label>Deadline · Eastern<input type="datetime-local" value={r.fixed} required onChange={e=>update({fixed:e.target.value})}/></label>:r.unit!=='None'&&select('Count from',['Activation','Event',...(r.deps.length?['Prerequisite']:[])],r.anchor,anchor=>update({anchor}))}
+ {select('Priority',c.priorities,r.priority,priority=>update({priority}))}
+ {select('Responsible',c.parties,r.party,party=>update({party}))}
+ </>
+}
+function Preview({s}:{s:Spec}){
+ return <div className="flowPreview"><h3>When · {s.trigger} {s.completedName}</h3>
+ <p>{s.category} · {s.classification||'All services'} · {s.condition} · {s.enabled?'Enabled on save':'Disabled'}</p>
+ {s.rows.map((r,i)=><p key={r.key}><b>{i+1}. {r.type} · {r.title}</b> · {r.condition} · {r.unit==='Fixed'?r.fixed:r.unit==='None'?'No deadline':(r.unit==='Immediately'?'Immediately':r.amount+' '+r.unit)+' from '+r.anchor} · {r.priority} · {r.party} · {r.criteria}
+ {r.deps.length?' · After '+r.deps.map(k=>s.rows.find(a=>a.key===k)?.title).join(', '):' · Independent'}</p>)}</div>
+}
+function Builder({c,csrf,initial,close}:{c:Catalog,csrf:string,initial?:Definition,close:()=>void}){
+ const [s,set]=useState<Spec>(()=>initial?.spec||example()),[reason,why]=useState(''),[confirmed,confirm]=useState(false)
+ const [facts,fact]=useState({domain:false,hosting:false,platform:'Static'})
+ const [sim,result]=useState<{state:string,deadline:string,config:Row}[]>()
+ const task=useTask(),cache=useQueryClient()
+ function patch(d:Partial<Spec>){set({...s,...d});result(undefined);confirm(false)}
+ function update(r:Row,d:Partial<Row>){patch({rows:s.rows.map(x=>x.key===r.key?{...x,...d}:x)})}
+ function move(i:number,step:number){
+ const rows=[...s.rows];rows.splice(i+step,0,...rows.splice(i,1));patch({rows})
+ }
+ const data={spec:s,series:initial?.series,version:initial?.version||0,reason,confirmed,facts}
+ return <form className="panel projectForm builder" onSubmit={e=>{e.preventDefault();task.run(async()=>{
+ await call(csrf,{...data,action:'save'});await cache.invalidateQueries({queryKey:['recipes']});close()})}}>
+ <h2>{initial?'Revise workflow':'New workflow · editable example'}</h2>
+ <p>Projects · Project record · Eastern time. Each outcome is independent unless it has prerequisites. This creates internal work only.</p>
+ <div className="projectFields">
+ <label>Workflow name<input required value={s.name} onChange={e=>patch({name:e.target.value})}/></label>
+ {select('Applies to',['Website','Infrastructure','Any'],s.category,category=>patch({category}))}
+ <label>Service classification<input placeholder="Any classification" value={s.classification} onChange={e=>patch({classification:e.target.value})}/></label>
+ <label>Description<input value={s.description} onChange={e=>patch({description:e.target.value})}/></label>
+ {select('When',c.triggers,s.trigger,trigger=>patch({trigger,completedName:''}))}
+ {s.trigger==='Action completed'&&<label>Completed action name<input placeholder="Any action" value={s.completedName} onChange={e=>patch({completedName:e.target.value})}/></label>}
+ {select('Only if',c.conditions,s.condition,condition=>patch({condition}))}
+ <label>Business holidays · YYYY-MM-DD<input placeholder="Comma separated" defaultValue={s.holidays.join(', ')} onChange={e=>patch({holidays:e.target.value.split(',').map(x=>x.trim()).filter(Boolean)})}/></label>
+ </div>
+ <small>Verified deposit and agreement events require future authoritative integrations. For manual records choose Deposit attested. A manual record cannot verify payment.</small>
+ <RepeatRows rows={s.rows} title="Then" noun="outcome" disabled={s.rows.length>=24} add={()=>patch({rows:[...s.rows,row()]})}
+ remove={key=>patch({rows:s.rows.filter(x=>x.key!==key)})}
+ render={r=>{
+ const i=s.rows.indexOf(r),change=(d:Partial<Row>)=>update(r,d)
+ return <div className="outcome"><div className="projectLine"><b>Outcome {i+1}</b>
+ <Button type="button" disabled={!i} onClick={()=>move(i,-1)}>Move up</Button><Button type="button" disabled={i===s.rows.length-1} onClick={()=>move(i,1)}>Move down</Button></div>
+ <div className="projectFields">
+ {select('Result',['Action','Event'],r.type,type=>change({type,title:type==='Event'?c.events[0]:'',criteria:'Manual'}))}
+ {r.type==='Action'?<label>Action name<input required value={r.title} onChange={e=>change({title:e.target.value})}/></label>:select('Internal event',c.events,r.title,title=>change({title}))}
+ {select('Branch condition',c.conditions,r.condition,condition=>change({condition}))}
+ <Timing r={r} c={c} update={change}/>
+ {r.type==='Action'&&select('Completion criteria',c.criteria,r.criteria,criteria=>change({criteria}))}
+ <label className="toggle"><input type="checkbox" checked={r.notify} onChange={()=>change({notify:!r.notify})}/>Notify when available · preference only</label>
+ </div>
+ {i>0&&<div><b>Requires completion of</b>{s.rows.slice(0,i).map(x=><label className="toggle" key={x.key}><input type="checkbox" checked={r.deps.includes(x.key)} onChange={e=>{const deps=e.target.checked?[...r.deps,x.key]:r.deps.filter(k=>k!==x.key);change({deps,base:deps[0]||'',anchor:deps.length?r.anchor:'Activation'})}}/>{x.title}</label>)}</div>}
+ {r.deps.some(k=>!s.rows.slice(0,i).some(x=>x.key===k))&&<Button type="button" onClick={()=>change({deps:[],anchor:'Activation',base:''})}>Clear invalid prerequisites</Button>}
+ {r.anchor==='Prerequisite'&&<label>Anchor action<select value={r.base} onChange={e=>change({base:e.target.value})}>{r.deps.map(k=><option key={k} value={k}>{s.rows.find(x=>x.key===k)?.title}</option>)}</select></label>}
+ </div>}}/>
+ <label className="toggle"><input type="checkbox" checked={s.enabled} onChange={()=>patch({enabled:!s.enabled})}/>Enable for future events</label>
+ <Preview s={s}/>
+ <h3>Simulate · synthetic input only</h3>
+ <div className="projectFields">{(['domain','hosting'] as const).map(k=><label key={k} className="toggle"><input type="checkbox" checked={facts[k]} onChange={()=>{fact({...facts,[k]:!facts[k]});result(undefined)}}/>Existing {k}</label>)}
+ {select('Platform',['Static','WordPress','Other'],facts.platform,platform=>{fact({...facts,platform});result(undefined)})}</div>
+ <Button type="button" disabled={task.busy} onClick={()=>task.run(async()=>result((await call<{simulation:typeof sim}>(csrf,{...data,action:'simulate'})).simulation))}>Run simulation</Button>
+ {sim&&<div role="status">Simulation · No actions saved{!sim.length&&' · Trigger condition unmet'}{sim.map(r=><p key={r.config.key}>{r.config.title} · {r.state} · {r.deadline?clock(r.deadline):r.state==='Pending prerequisites'?'Calculated on activation':'No deadline'}</p>)}</div>}
+ <label>Reason for configuration<input required value={reason} onChange={e=>why(e.target.value)}/></label>
+ <label className="toggle"><input type="checkbox" checked={confirmed} onChange={()=>confirm(!confirmed)}/>I reviewed the workflow and its effects</label>
+ {task.error&&<p role="alert">{task.error}</p>}
+ <div className="projectLine"><Button type="button" onClick={close}>Cancel</Button><Button type="submit" variant="primary" disabled={!confirmed||task.busy}>Save revision</Button></div>
+ </form>
+}
+export function Business({csrf}:{csrf:string}){
+ const {data:c,isError}=useCatalog(csrf),[edit,open]=useState<Definition|null>()
+ if(!c)return <p>{isError?'Configuration unavailable':'Loading workflows…'}</p>
+ const current=c.recipes.filter((r,i)=>c.recipes.findIndex(x=>x.series===r.series)===i)
+ return <section className="projectArea flow"><p className="eyebrow">Business configuration</p><h1>Workflows</h1>
+ {edit!==undefined?<Builder c={c} csrf={csrf} initial={edit||undefined} close={()=>open(undefined)}/>:<>
+ <p>Configure actions and internal events. Revisions apply to new events unless you review and apply changes to a project.</p>
+ <Button variant="primary" onClick={()=>open(null)}>New workflow</Button>
+ {!current.length&&<p>No workflows yet. Start with the editable website kickoff example.</p>}
+ {current.map(r=><section className="panel projectCard" key={r.id}><h2>{r.spec.name} · v{r.version}</h2><p>{r.spec.description}</p><Preview s={r.spec}/><Button onClick={()=>open(r)}>Edit workflow</Button>
+ <details><summary>Revision history</summary>{c.recipes.filter(x=>x.series===r.series).map(v=><div key={v.id}>{clock(v.at)} · {v.actor} · v{v.version}<Preview s={v.spec}/></div>)}</details></section>)}</>}</section>
+}
+const closed=(w:Work)=>['Completed','Skipped','Cancelled'].includes(w.state)
+export function WorkLinks({items,label}:{items:Work[],label:string}){
+ return items?.length?<><h3>{label}</h3>{items.map(w=><Link className="opRow" key={w.id} to={'/projects/'+w.project}><span>{w.title}<small>{w.projectName} · {w.priority} · {w.state} · {w.party}</small></span><span>{w.timing}<small>{w.deadline&&clock(w.deadline)}</small></span></Link>)}</>:null
+}
+export function WorkPanel({csrf,project}:{csrf:string,project:string}){
+ const {data:c,isError}=useCatalog(csrf),cache=useQueryClient(),task=useTask()
+ const queryKey=['work',project]
+ const {data:b,isError:failed}=useQuery({queryKey,queryFn:()=>call<Board>(csrf,{project,action:'list'}),retry:false})
+ const [mode,set]=useState(''),[w,pick]=useState<Work>(),[draft,change]=useState(()=>row('','None'))
+ const [review,show]=useState<Review>(),[key,id]=useState(()=>crypto.randomUUID()),[state,status]=useState(''),[adjust,toggle]=useState(false)
+ if(!c||!b)return <p>{failed||isError?'Actions unavailable. Reload to retry.':'Loading actions…'}</p>
+ function open(m:string,item?:Work){
+ set(m);pick(item);change(row('','None'));toggle(false);status(item?.state||'');show(undefined);id(crypto.randomUUID())
+ if(m==='apply')task.run(async()=>show(await call<Review>(csrf,{action:'review',project,signal:item?.signal,series:item?.series})))
+ }
+ const active=b.tasks.filter(x=>!closed(x)),done=b.tasks.filter(closed)
+ const ready=active.filter(x=>['Ready','In progress'].includes(x.state)&&x.party==='Operator'&&x.type==='Action')
+ const late=ready.filter(x=>x.timing==='Overdue').length
+ function group(title:string,items:Work[]){
+ return items.length?<><h3>{title}</h3>{items.map(x=><div className="workLine" key={x.id}>
+ <div><strong>{x.title}</strong> · {x.state} · {x.party}<p>{x.priority} · <b className={x.timing==='Overdue'?'late':''}>{x.timing}</b> {x.deadline&&clock(x.deadline)} {x.completed&&'Completed '+clock(x.completed)}</p>
+ <small>{x.event} · {x.origin} {x.revision&&' · v'+x.revision} · {x.type==='Event'?'Internal event':x.criteria} · Original due {clock(x.original)}</small></div>
+ {b?.editable&&!closed(x)&&<Button onClick={()=>open('edit',x)}>Manage</Button>}
+ </div>)}</>:null
+ }
+ return <section className="panel projectCard flow"><h2>Project actions</h2>
+ <p>{late?late+' overdue for you':ready.length?'Ready to proceed':'No immediate operator work'} · {done.filter(x=>x.state==='Completed'&&x.type==='Action').length} of {b.tasks.filter(x=>x.type==='Action').length} actions completed · Eastern time</p>
+ {b.editable&&!mode&&<div className="projectLine"><Button variant="primary" onClick={()=>open('add')}>Add action</Button><Button onClick={()=>open('record')}>Record event</Button><Link to="/business">Configure workflows</Link>
+ {b.tasks.filter((x,i,a)=>x.series&&a.findIndex(t=>t.series===x.series&&t.signal===x.signal)===i).map(x=>{
+ const latest=c.recipes.find(r=>r.series===x.series)
+ return latest?.spec.enabled&&latest.version>x.revision?<Button key={x.id} onClick={()=>open('apply',x)}>Review {latest.spec.name} v{latest.version} · {clock(x.occurred)}</Button>:null
+ })}</div>}
+ {b.failures.map(f=><p key={f.id} role="alert">{f.name} · {f.failures} failed attempts · {f.retry?'Retry '+clock(f.retry):'Needs review'} {b.editable&&<Button onClick={()=>open('retry',{id:f.id} as Work)}>Retry event</Button>}</p>)}
+ {mode&&<form key={key} className="projectForm" onSubmit={e=>{
+ e.preventDefault()
+ const f=new FormData(e.currentTarget)
+ task.run(async()=>{
+ const result=await call<Board>(csrf,{project,key,action:mode,id:w?.id,version:w?.version,signal:w?.signal,series:w?.series,token:review?.token,confirmed:f.has('confirmed'),reason:f.get('reason'),
+ ...(mode==='record'?{event:f.get('event'),domain:f.has('domain'),hosting:f.has('hosting'),occurred:f.get('occurred')}:mode==='add'?{spec:{...example(),rows:[draft]}}:mode==='edit'?{state,priority:f.get('priority'),...(adjust?{deadline:f.get('deadline')}:{})}:{})})
+ cache.setQueryData(queryKey,result);void cache.invalidateQueries({queryKey:['overview']});open('')
+ })
+ }}>
+ <h3>{{add:'New project action',record:'Manual attestation',edit:w?.title,apply:'Review changes',retry:'Retry failed event'}[mode]}</h3>
+ {mode==='apply'&&review?.changes.map((d,i)=><p key={i}>{d.change} · {d.title} · {d.state} {d.priority} · {clock(d.before)} → {clock(d.after)}</p>)}
+ {mode==='record'&&<p>Manual evidence cannot verify payment or signature. Confirm the following facts as of the event.</p>}
+ {mode==='edit'&&<p>Only this action changes. Completion releases eligible prerequisites. Skipping or cancelling leaves dependent work blocked.</p>}
+ <div className="projectFields">
+ {mode==='add'&&<><label>Action name<input required value={draft.title} onChange={e=>change({...draft,title:e.target.value})}/></label><Timing c={c} r={draft} update={v=>change({...draft,...v})}/></>}
+ {mode==='record'&&<><label>Event<select name="event">{c.manual.map(x=><option key={x}>{x}</option>)}</select></label><label>Occurred · blank means now<input name="occurred" type="datetime-local"/></label>
+ <label className="toggle"><input type="checkbox" name="domain"/>Domain already available</label><label className="toggle"><input type="checkbox" name="hosting"/>Hosting already available</label></>}
+ {mode==='edit'&&w&&<>{select('Action status',c.states.filter(s=>w.state==='Pending prerequisites'?[w.state,'Skipped','Cancelled'].includes(s):s!==c.states[0]&&(s!=='Completed'||w.criteria==='Manual'&&w.type==='Action')),state,status)}
+ {state!=='Completed'&&<><label>Priority<select name="priority" defaultValue={w.priority}>{c.priorities.map(x=><option key={x}>{x}</option>)}</select></label>
+ {w.activated&&<label className="toggle"><input type="checkbox" checked={adjust} onChange={()=>toggle(!adjust)}/>Change deadline</label>}
+ {adjust&&<label>New deadline · blank removes<input type="datetime-local" name="deadline"/></label>}</>}</>}
+ <label>Reason or evidence<input name="reason" required maxLength={500}/></label>
+ {['apply','record'].includes(mode)&&<label className="toggle"><input name="confirmed" type="checkbox" required/>I confirm this {mode==='apply'?'revision plan':'manual event'}</label>}
+ </div><div className="projectLine"><Button type="button" onClick={()=>open('')}>Cancel</Button><Button type="submit" variant="primary" disabled={task.busy||mode==='apply'&&!review}>Save changes</Button></div></form>}
+ {task.error&&<p role="alert">{task.error}</p>}
+ {group('Next actions',ready)}{group('Waiting, blocked & scheduled events',active.filter(x=>!ready.includes(x)))}
+ {!!done.length&&<details><summary>Closed outcomes ({done.length})</summary>{group('History',done)}</details>}
+ <details><summary>Workflow activity ({b.history.length})</summary>{b.history.map(h=><p key={h.id}>{clock(h.at)} · {h.actor} · {h.action} {h.event} {h.origin} {h.before&&h.before.state+' '+clock(h.before.deadline)+' → '}{h.after&&h.after.state+' '+clock(h.after.deadline)} {h.reason}</p>)}</details>
+ </section>
+}

@@ -87,11 +87,24 @@ def metadata(d):
     )
 
 
+def platform(s):
+    if s.wordpress:return "WordPress"
+    return "Static" if s.platform.lower() in ("static","static / custom website","custom","html") else "Other"
+
 def site_values(d):
+    category=words(d,"platformType",16)
+    value=words(d,"platform",100) or category
+    if category:
+        check(category in ("Static","WordPress","Other"))
+        if category=="Other":
+            value=words(d,"platform",100,True)
+            check(value.lower() not in ("static","static / custom website","custom","html","wordpress"),"Choose the matching platform.")
+        else:value=category
+    check(value,"Choose a website platform.")
     return dict(
         name=words(d, "siteName", 160, True),
         domain=domain(words(d, "domain", 253, True)),
-        platform=words(d, "platform", 100, True),
+        platform=value,wordpress=category=="WordPress" if category else d.get("wordpress") is True,
         metadata=metadata(d.get("metadata", {})),
     )
 
@@ -103,7 +116,7 @@ def site_data(s):
         platform=s.platform,
         domain=s.domain,
         metadata=s.metadata,
-        wordpress=s.wordpress,
+        wordpress=s.wordpress,platformType=platform(s),
         version=s.version,
         result=s.result,
     )
@@ -114,10 +127,10 @@ def details(d, p):
     if p.site_id:
         label = words(d, "subdomain", 63).lower()
         check(
-            not label or (not p.site.wordpress and re.fullmatch(LABEL, label)),
+            not label or (platform(p.site)=="Static" and re.fullmatch(LABEL, label)),
             "Choose a single preview label for a non-WordPress project.",
         )
-        info["subdomain"] = label
+        info["subdomain"] = label if platform(p.site)=="Static" else p.details.get("subdomain","")
         info["workflow"] = {
             k: day(d, k)
             for k in (
@@ -169,6 +182,7 @@ def details(d, p):
                     "VLAN must be 1–4094.",
                 )
             if r["subnet"]:
+                check("/" in r["subnet"],"Include a network prefix.")
                 try:
                     ipaddress.ip_network(r["subnet"])
                 except ValueError:
@@ -225,6 +239,32 @@ def summary(p):
     )
 
 
+def wiring(p):
+    from workflows.models import Wire
+    return [dict(**w.data,source=str(w.source_id or ""),destination=str(w.destination_id or ""))
+            for w in Wire.objects.filter(project=p,removed=False).order_by("created")]
+
+def set_wiring(p,d):
+    from workflows.models import Wire
+    if p.site_id or "wires" not in d:return
+    existing=wiring(p)
+    proposed=[]
+    for row in items(d,"wires"):
+        data={}
+        ends={}
+        for key in ("source","destination"):
+            asset=None
+            if row.get(key):
+                asset=owned(Asset,p.customer,uid(row[key]))
+                check(not asset.retired and (not p.location_id or not asset.location_id or asset.location_id==p.location_id),"Equipment does not match service location.")
+            ends[key]=asset
+            data[key+"Label"]=asset.name if asset else words(row,key+"Label",160,True)
+            data[key+"Port"]=words(row,key+"Port",100,True)
+        proposed.append(Wire(project=p,data=data,**ends))
+    if existing==[dict(**w.data,source=str(w.source_id or ""),destination=str(w.destination_id or "")) for w in proposed]:return
+    Wire.objects.filter(project=p,removed=False).update(removed=True)
+    Wire.objects.bulk_create(proposed)
+
 def snapshot(p):
     return dict(
         name=p.name,
@@ -235,7 +275,7 @@ def snapshot(p):
         origin=p.origin_id,
         site=p.site_id,
         details=p.details,
-        milestones=list(milestones(p)),
+        wires=wiring(p),milestones=list(milestones(p)),
     )
 
 
@@ -343,7 +383,7 @@ def read(p):
     return dict(
         **result,
         details=p.details,
-        milestones=list(milestones(p)),
+        wires=wiring(p),milestones=list(milestones(p)),
         preview=p.preview,
         website=site_data(p.site) if p.site else None,
         assets=links,
@@ -370,6 +410,7 @@ def websites(d):
     rows = Website.objects.select_related("customer").order_by("name", "id")
     if d.get("customer"):
         rows = rows.filter(customer=uid(d["customer"]))
+    exists=rows.exists()
     if not d.get("all"):
         rows = (
             rows.exclude(customer__status="Archived")
@@ -394,7 +435,7 @@ def websites(d):
     page = d.get("page", 1)
     check(type(page) is int and 1 <= page <= 100000)
     return dict(
-        count=rows.count(),
+        exists=exists,count=rows.count(),
         items=[
             dict(
                 id=s.id,
@@ -421,6 +462,7 @@ def listing(d):
             customer_id=F("deployment__asset__customer_id"),
             deployment__asset=uid(d["deployment__asset"]),
         )
+    exists=rows.exists()
     if not d.get("all"):
         rows = rows.filter(archived=False).exclude(customer__status="Archived")
     for key in ["status", "kind"]:
@@ -451,7 +493,7 @@ def listing(d):
     page = d.get("page", 1)
     check(type(page) is int and 1 <= page <= 100000)
     return dict(
-        count=rows.count(),
+        exists=exists,count=rows.count(),
         items=[
             dict(
                 **summary(p),
@@ -488,11 +530,11 @@ def create(d, actor):
             check(type(d.get("wordpress", False)) is bool)
             check(
                 "wordpress" not in values["platform"].casefold()
-                or d.get("wordpress") is True,
+                or values["wordpress"],
                 "Choose the WordPress workflow for this platform.",
             )
             p.site = Website.objects.create(
-                customer=c, wordpress=d.get("wordpress") is True, **values
+                customer=c, **values
             )
     else:
         check(not d.get("site"))
@@ -544,6 +586,7 @@ def change(d, actor, action, result=None):
             p.version += 1
         p.save()
         set_dates(p, d)
+        set_wiring(p,d)
         history(
             p,
             actor,
@@ -568,6 +611,7 @@ def change(d, actor, action, result=None):
                 s.wordpress or "wordpress" not in values["platform"].casefold(),
                 "Workflow changes need review. Do not use preview tools for WordPress.",
             )
+            check(values["wordpress"]==s.wordpress,"Changing hosting workflows requires separate review.")
             if s.domain != values["domain"]:
                 s.result = {}
             for k, v in values.items():
@@ -586,7 +630,7 @@ def change(d, actor, action, result=None):
         )
     elif action in ("publish", "remove"):
         check(
-            p.site and not p.site.wordpress and p.details["subdomain"],
+            p.site and platform(p.site)=="Static" and p.details["subdomain"],
             "Save a non-WordPress preview label first.",
         )
         label = p.details["subdomain"]

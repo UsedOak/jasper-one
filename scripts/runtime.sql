@@ -20,3 +20,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON files_link TO jasperone;
 GRANT USAGE ON SEQUENCE projects_number_seq TO jasperone;
 GRANT SELECT, INSERT ON projects_event, projects_configuration, projects_material, projects_deployment TO jasperone;
 GRANT SELECT, INSERT, UPDATE ON projects_website, projects_project, projects_milestone TO jasperone;
+GRANT SELECT, INSERT ON workflows_recipe, workflows_log, workflows_signal, workflows_task, workflows_wire TO jasperone;
+GRANT UPDATE (processed, retry, failures) ON workflows_signal TO jasperone;
+GRANT UPDATE (recipe_id, config, state, activated, original, deadline, completed, version) ON workflows_task TO jasperone;
+GRANT UPDATE (removed) ON workflows_wire TO jasperone;

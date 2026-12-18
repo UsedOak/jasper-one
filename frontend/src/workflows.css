@@ -1,0 +1,21 @@
+@media(min-width:961px){
+ .shell>aside{align-self:start;position:sticky;top:0;height:100dvh;overflow-y:auto}
+ .shell>aside>*{flex-shrink:0}
+}
+.flow,.flow .projectFields,.wireEnd,.workLine>*{min-width:0;overflow-wrap:anywhere}
+.flow,.wireEnd,.flow .builder .repeatFields>div{display:grid;gap:1rem;align-content:start}
+.projectArea .builder .repeatFields{grid-template-columns:minmax(0,1fr)}
+.flow .projectForm{width:100%;max-width:none}
+.flow .projectForm label{display:grid;align-content:start;gap:.4rem;min-width:0}
+.flow .projectForm .toggle{display:flex;align-items:center;min-height:44px}
+.flow summary,.flow a{color:var(--accent);padding-block:.8rem}
+.flowPreview{padding:1rem;border-inline-start:3px solid var(--accent);background:var(--soft);border-radius:.6rem}
+.flowPreview p,.flow details p{margin-block:.5rem}
+.flow small,.flow details p{color:var(--muted)}
+.flow .late{color:#bd3824}
+.dark .flow .late{color:#ffa592}
+.flow .workLine{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:space-between;padding-block:.8rem;border-top:1px solid var(--edge)}
+.flow h3{font-size:1.08rem;font-weight:650}
+.flow :is(input,select,button){max-width:100%;min-width:0}
+.flow button{white-space:normal}
+.flow label input[type=checkbox]{width:1.15rem;flex-shrink:0}

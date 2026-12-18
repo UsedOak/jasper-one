@@ -1,3 +1,5 @@
+import {Business} from './Workflows'
+import {Workflow} from 'lucide-react'
 import {useState, useEffect, type FormEvent} from 'react'
 import {createRoot} from 'react-dom/client'
 import {BrowserRouter, Routes, Route, NavLink, useLocation} from 'react-router-dom'
@@ -96,7 +98,7 @@ function System({data}:{data:Data}){
         Integrations:'Disabled','Backup monitoring':'Not configured'}).map(([key,value])=>
         <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
     </section>
-    <section className="panel sectionTitle"><h2>Owner review · 0.5.0-dev.1</h2>
+    <section className="panel sectionTitle"><h2>Owner review · 0.5.0-dev.2</h2><p>Business workflows, independent deadlines, action history, network documentation and project refinements.</p><h2>0.5.0-dev.1</h2>
       <p>Website and infrastructure projects, milestone review, controlled handovers and raw storage totals. Preview provisioning remains disconnected. Development only.</p>
       <p>Pending owner review · Stage 3 physical devices, mobile camera and refinement workflows.</p>
     </section></div></div>
@@ -128,6 +130,7 @@ function Workspace({session}:{session:Session}){
       <NavLink to="/equipment"><Server/>Equipment</NavLink>
       <NavLink to="/files"><FolderOpen/>Files</NavLink>
       <NavLink to="/forms"><Forms/>Forms</NavLink>
+      <NavLink to="/business"><Workflow/>Workflows</NavLink>
       <NavLink to="/system"><Cpu/>System</NavLink>
     </nav><Button onClick={leave} aria-label="Sign out"><LogOut/><span>Sign out</span></Button></aside>
     <main className="content">
@@ -143,6 +146,7 @@ function Workspace({session}:{session:Session}){
         <Route path="/equipment/:id" element={<Equipment csrf={session.csrf}/>}/>
         <Route path="/files" element={<Files key="files" csrf={session.csrf}/>}/>
         <Route path="/forms" element={<Files key="forms" forms csrf={session.csrf}/>}/>
+        <Route path="/business" element={<Business csrf={session.csrf}/>}/>
         <Route path="/system" element={<System data={info.data}/>}/>
       </Routes>:<p role="status">Loading workspace…</p>}
     </main>

@@ -27,7 +27,9 @@ type Due = {
   project__name: string
   project__customer__status: string
 }
+import {WorkLinks,type Work} from './Workflows'
 export type Data = {
+  actions:{urgent:Work[],ready:Work[],waiting:Work[]}
   projects: {
     count: number
     late: number
@@ -299,7 +301,7 @@ export function Dashboard({ data: d }: { data: Data }) {
       <Actions />
       <div className="salesBoard">
         <section className="panel attention">
-          <h2>Action required</h2>
+          <h2>Action required</h2><WorkLinks items={d.actions?.urgent} label="Priority work"/>
           <p>
             {d.projects.late} overdue milestones · {d.projects.attention} projects due for review
           </p>
@@ -360,7 +362,7 @@ export function Dashboard({ data: d }: { data: Data }) {
           </Button>
         </section>
         <section className="panel">
-          <h2>Active projects · {d.projects.count}</h2>
+          <WorkLinks items={d.actions?.ready} label="Next project actions"/><WorkLinks items={d.actions?.waiting} label="Waiting or blocked"/><h2>Active projects · {d.projects.count}</h2>
           {d.projects.active.map((p) => (
             <Link className="opRow" key={p.id} to={'/projects/' + p.id}>
               <span>

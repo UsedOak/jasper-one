@@ -4,7 +4,7 @@ from customers.models import Identity, Customer, Opportunity, Location
 from equipment.models import Asset, Backup
 from files.models import Revision
 
-STATES = ["Planning", "In progress", "In review", "On hold", "Completed"]
+STATES = ["Planning", "In progress", "In review", "On hold", "Completed", "Cancelled"]
 KINDS = ["Website", "Infrastructure"]
 ROLES = ["Document", "Photo", "Screenshot", "Branding", "Media", "Deliverable"]
 

@@ -71,16 +71,18 @@ if ! sudo test -f "$etc/tls.crt"; then
     sudo openssl req -x509 -key "$etc/tls.key" -days 365 -subj /CN=jasper-one -addext "subjectAltName=IP:$bind,DNS:jasper-one" -out "$etc/tls.crt"
 fi
 openssl x509 -in "$etc/tls.crt" -noout -fingerprint -sha256
+if systemctl is-active -q jasper-workflows.timer; then sudo systemctl stop jasper-workflows.timer jasper-workflows.service; fi
 if systemctl is-active -q jasper-one.service; then sudo systemctl stop jasper-one.service; fi
 sudo cp -R backend VERSION "$app/"
 sudo cp -R frontend/dist "$app/frontend/"
 sudo install -m 750 scripts/manage "$app/manage"
 sudo -u jaspermigrate bash -c 'export JASPER_MODE=development JASPER_HOSTS=localhost JASPER_SECRET="$(openssl rand -hex 40)"; cd /opt/jasper-one; venv/bin/python backend/manage.py migrate --noinput'
 db -d jasperone < scripts/runtime.sql
-sudo install -m 644 scripts/jasper-one.service /etc/systemd/system/
+sudo install -m 644 scripts/jasper-workflows.service scripts/jasper-workflows.timer scripts/jasper-one.service /etc/systemd/system/
 sudo "$app/manage" verifyledger
 sudo systemctl daemon-reload
 sudo systemctl enable jasper-one
 sudo systemctl restart jasper-one
+sudo systemctl enable --now jasper-workflows.timer
 curl --retry 6 --retry-connrefused --cacert "$etc/tls.crt" -fsS "https://$bind:8443/healthz"
 echo 'Use sudo /opt/jasper-one/manage owner USERNAME for initial setup.'

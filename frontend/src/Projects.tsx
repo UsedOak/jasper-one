@@ -1,3 +1,4 @@
+import {WorkPanel} from './Workflows'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -17,6 +18,7 @@ type Props = { csrf: string }
 type Site = {
   id: string
   domain: string
+  platformType: string
   platform: string
   siteName: string
   wordpress: boolean
@@ -62,13 +64,14 @@ type Detail = Summary & {
     checklist: Line[]
     workflow: Record<string, string>
   }
+  wires: Line[]
   milestones: Line[]
   files: (Doc & { key: string; role: string; original: string })[]
   assets: { id: string; name: string; code: string; current: boolean; placement: string; location: string }[]
   events: { action: string; created: string; actor__username: string; reason: string; version: number }[]
   preview: { request?: string; desired?: string; state?: string }
 }
-const states = ['Planning', 'In progress', 'In review', 'On hold', 'Completed']
+const states = ['Planning', 'In progress', 'In review', 'On hold', 'Completed', 'Cancelled']
 const siteFields = {
   hosting: 'Hosting provider',
   hostOwner: 'Hosting account owner',
@@ -93,7 +96,7 @@ const workflow = {
 }
 const network = {
   vlan: 'VLAN ID',
-  description: 'Description',
+  description: 'Network name',
   subnet: 'Subnet / prefix',
   port: 'Port assignment',
   connection: 'Connected to',
@@ -116,6 +119,11 @@ function Art({ p }: { p: Summary }) {
   const Icon = p.kind === 'Website' ? Globe : Network
   return <div className="projectArt">{p.photo ? <img src={p.photo} alt="" /> : <Icon />}</div>
 }
+function DirectoryEmpty({name,exists,clear,customer}:{name:string,exists:boolean,clear:()=>void,customer?:string}){
+ return <div className="panel projectCard"><h3>{exists?'No matching '+name:'No '+name+' yet'}</h3>
+ {exists?<Button onClick={clear}>Clear filters</Button>:<><p>{name==='projects'?'Manage website development, infrastructure deployments, milestones and project deliverables in one place.':'Register a website with its first project to keep a shared history.'}</p>
+ <Link to={'/projects?new=1'+(customer?'&customer='+customer:'')}>Create your first project</Link></>}</div>
+}
 function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
   const [q, find] = useState(''),
     [page, turn] = useState(1),
@@ -124,7 +132,7 @@ function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
   const list = useQuery({
     queryKey: ['projects', args],
     queryFn: () =>
-      request<{ count: number; items: (Site & { customer: CustomerOption; photo: string })[] }>(csrf, args),
+      request<{ exists:boolean; count: number; items: (Site & { customer: CustomerOption; photo: string })[] }>(csrf, args),
   })
   return (
     <>
@@ -158,7 +166,7 @@ function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
       ) : (
         <>
           {!list.data.count && (
-            <p>No matching websites. Register a website when creating its first project.</p>
+            <DirectoryEmpty name="websites" customer={customer} exists={list.data.exists} clear={()=>{find("");turn(1);include(true)}}/>
           )}
           <div className="projectGrid">
             {list.data.items.map((s) => (
@@ -205,7 +213,7 @@ export function ProjectList({
   const list = useQuery({
     queryKey: ['projects', args],
     enabled: !gallery,
-    queryFn: () => request<{ items: Summary[]; count: number }>(csrf, args),
+    queryFn: () => request<{ exists:boolean; items: Summary[]; count: number }>(csrf, args),
     retry: false,
   })
   return (
@@ -292,7 +300,7 @@ export function ProjectList({
             <p>Loading projects…</p>
           ) : (
             <>
-              {!list.data.items.length && <p className="projectEmpty">No matching projects.</p>}
+              {!list.data.items.length && <DirectoryEmpty name="projects" customer={customer} exists={list.data.exists} clear={()=>{find("");choose("");filter("");turn(1);include(true)}}/>}
               <div className="projectGrid">
                 {list.data.items.map((p) => (
                   <Link key={p.id} className="panel projectCard" to={'/projects/' + p.id}>
@@ -357,23 +365,18 @@ function Field({
     </label>
   )
 }
-function SiteFields({ site, csrf }: { site?: Site } & Props) {
+function SiteFields({ site, csrf,onPlatform }: { site?: Site;onPlatform?:(v:string)=>void } & Props) {
+  const [platform,set]=useState(site?.platformType||'Static')
   return (
     <>
       <h3>Website identity</h3>
       <div className="projectFields">
         <Field k="siteName" title="Website name" v={site?.siteName} required />
         <Field k="domain" title="Domain" v={site?.domain} required />
-        <Suggest
-          csrf={csrf}
-          component="Website"
-          field="platform"
-          name="platform"
-          label="Platform"
-          initial={site?.platform}
-          maxLength={100}
-          required
-        />
+        <label>Website platform<Select name="platformType" value={platform} onChange={e=>{set(e.target.value);onPlatform?.(e.target.value)}}>
+         <option value="Static">Static / Custom website</option><option>WordPress</option><option value="Other">Other platform</option>
+        </Select></label>
+        {platform==='Other'&&<Field k="platform" title="Platform name" v={site?.platform} required/>}
       </div>
       <h3>Ownership & renewal</h3>
       <div className="projectFields">
@@ -460,7 +463,7 @@ function ProjectForm({
     [kind, choose] = useState(p?.kind || 'Website'),
     [source, select] = useState(origin),
     [site, associate] = useState(p?.site || ''),
-    [wp, wordpress] = useState(false)
+    [platform,setPlatform] = useState('Static')
   const search = useMemo(() => customerSearch(csrf), [csrf])
   const options = useQuery({
     queryKey: ['projectOptions', owner?.id],
@@ -471,9 +474,11 @@ function ProjectForm({
     dates = useLines(p?.milestones),
     checks = useLines(d?.checklist),
     net = useLines(d?.network)
+  const [wires,setWires]=useState<(Line&{key:string})[]>(()=> (p?.wires||[]).map(w=>({...w,key:crypto.randomUUID()})))
+  const searchAssets=useMemo(()=> (q:string,page:number,signal:AbortSignal)=>post<{count:number;items:Asset[]}>(csrf,{action:'list',customer:owner?.id,q,page},signal),[csrf,owner?.id])
   const task = useTask(),
     website = kind === 'Website',
-    word = site ? (p?.website || options.data?.sites.find((s) => s.id === site))?.wordpress : wp
+    word = site ? (p?.website || options.data?.sites.find((s) => s.id === site))?.platformType : platform
   return (
     <form
       className="projectForm panel assignment"
@@ -491,7 +496,7 @@ function ProjectForm({
               customer: owner?.id,
               kind,
               site: website ? site : '',
-              wordpress: word,
+              wires: website?[]:wires,
               origin: source,
               confirmed,
               milestones: dates.rows,
@@ -608,34 +613,26 @@ function ProjectForm({
               </Select>
             </label>
           )}
-          {!site && (
-            <>
-              <label className="toggle">
-                <input type="checkbox" checked={wp} onChange={() => wordpress(!wp)} />
-                WordPress · Use intended hosting account
-              </label>
-              <SiteFields csrf={csrf} />
-            </>
-          )}
-          {word ? (
+          {!site && <SiteFields csrf={csrf} onPlatform={setPlatform}/>}
+          {word==='WordPress' ? (
             <p>
               Develop and review in the intended hosting account. Retain documentation and backups. Transfer
               ownership after approval and verified payment.
             </p>
-          ) : (
+          ) : word==='Static'? (
             <Field
               k="subdomain"
               title="Desired preview subdomain · label before .jasperitfl.com"
               v={d?.subdomain}
             />
-          )}
-          <h3>Progress & handoff</h3>
+          ):<p>Use a manual review and handoff workflow for this platform.</p>}
+          {p&&<details><summary>Historical progress &amp; handoff dates</summary>
           <p>Record actual dates only. Payment is verified separately in Inkvoice.</p>
           <div className="projectFields">
             {Object.entries(workflow).map(([k, title]) => (
               <Field key={k} title={title} k={k} type="date" v={d?.workflow?.[k]} />
             ))}
-          </div>
+          </div></details>}
         </>
       ) : (
         <>
@@ -655,11 +652,23 @@ function ProjectForm({
             <Field title="Installation date" k="installation" type="date" v={d?.installation} />
             <Field title="Commissioning date" k="commissioning" type="date" v={d?.commissioning} />
           </div>
-          {net.render('Network & connection details', 'connection', network)}
+          {net.render('Logical networks','network',{vlan:network.vlan,description:network.description,subnet:network.subnet})}
+          <RepeatRows title="Physical connections" noun="connection" rows={wires} disabled={!owner||wires.length>=128}
+           add={()=>setWires([...wires,{key:crypto.randomUUID()}])} remove={k=>setWires(wires.filter(w=>w.key!==k))}
+           render={r=>['source','destination'].map(k=>{
+            const label=k==='source'?'Source':'Destination'
+            const patch=(v:Line)=>setWires(old=>old.map(w=>w.key===r.key?{...w,...v}:w))
+            return <div key={k} className="wireEnd">
+            {r[k]?<Button type="button" onClick={()=>patch({[k]:'',[k+'Label']:''})}>{label} · {r[k+'Label']} · Change</Button>:<>
+            <RelationshipPicker<Asset> selected={null} label={label+' equipment'} compact hint="Name or model" search={searchAssets}
+             onSelect={a=>{if(a)patch({[k]:a.id,[k+'Label']:a.name})}} render={a=><span>{a.name} · {a.code}</span>}/>
+            <label>{label} description if unregistered<input required value={String(r[k+'Label']||'')} onChange={e=>patch({[k+'Label']:e.target.value})}/></label></>}
+            <label>{label} port<input required maxLength={100} value={String(r[k+'Port']||'')} onChange={e=>patch({[k+'Port']:e.target.value})}/></label></div>
+           })}/>
           <Field k="technical" title="Technical details" type="area" v={d?.technical} />
         </>
       )}
-      <h3>Schedule & completion</h3>
+      <h3>Optional milestones &amp; checklist</h3>
       {dates.render('Milestones', 'milestone', {
         name: 'Milestone name',
         expected: 'Expected date',
@@ -981,7 +990,7 @@ function WebsiteView({
         <p>
           {s.wordpress
             ? 'WordPress · Develop and review on the intended host. Transfer ownership only after payment verification.'
-            : 'Independent hosting · Review through an isolated preview when provisioned.'}
+            : s.platformType==='Other'?'Manual workflow': 'Independent hosting · Review through an isolated preview when provisioned.'}
         </p>
         {Object.entries(siteFields).map(
           ([k, v]) =>
@@ -1005,7 +1014,7 @@ function WebsiteView({
           </div>
         ))}
       </section>
-      {!s.wordpress && (
+      {s.platformType==='Static' && (
         <section className="panel projectCard">
           <h2>Temporary preview</h2>
           <b>
@@ -1144,6 +1153,7 @@ function Workspace({ csrf, p, save }: { p: Detail; save: (p: Detail) => void } &
       />
       {task.error && <p role="alert">{task.error}</p>}
       {task.busy && <p role="status">Working…</p>}
+      {tab==='summary'&&<WorkPanel key={p.id} project={p.id} csrf={csrf}/>}
       {tab === 'summary' && (
         <div className="projectGrid rich">
           <article className="panel projectCard">
@@ -1186,6 +1196,7 @@ function Workspace({ csrf, p, save }: { p: Detail; save: (p: Detail) => void } &
                 Commissioned · {d.commissioning || '—'}
               </p>
               <p>{d.technical}</p>
+              {p.wires.map((r,i)=><p key={i}>{r.sourceLabel} {r.sourcePort} → {r.destinationLabel} {r.destinationPort}</p>)}
               {d.network.map((row, i) => (
                 <div className="projectNetwork" key={i}>
                   {Object.entries(network).map(

@@ -13,6 +13,7 @@ import shutil
 
 
 def dashboard():
+    from workflows.engine import overview
     with connection.cursor() as cur:
         cur.execute("SHOW server_version")
         database = cur.fetchone()[0].split()[0]
@@ -77,7 +78,7 @@ def dashboard():
 
     work = Project.objects.filter(
         archived=False, customer__in=customers.exclude(status="Archived")
-    ).exclude(status="Completed")
+    ).exclude(status__in=["Completed","Cancelled"])
     dates = Milestone.objects.filter(
         project__in=work, removed=False, actual=None, expected__isnull=False
     ).order_by("expected", "id")
@@ -96,6 +97,7 @@ def dashboard():
 
     overdue = dates.filter(expected__lt=today)
     return dict(
+        actions=overview(),
         projects=dict(
             count=work.count(),
             late=overdue.count(),
@@ -155,6 +157,7 @@ def dashboard():
                 at=b.created,
                 customer=b.customer.name if b.customer else "",
                 url=(
+                    "/projects/"+b.metadata["project"] if b.entity=="workflow" else
                     "/projects/" + str(b.subject)
                     if b.entity == "project"
                     else "/equipment/" + str(b.subject)
