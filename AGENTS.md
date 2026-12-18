@@ -45,3 +45,9 @@ When a human step is required, provide the exact command, end the turn immediate
 - Match visual prominence to operational importance. Lead with obligations and potential business.
 - Place related fields together in predictable reading and keyboard order. Use RepeatRows for repeated component groups.
 - Adapt every page to its available container. Check intermediate widths, touch, both themes and keyboard access.
+
+## Stage 5 shared workflows · 0.5.0-dev.2
+
+Actions create actions. Events create actions and events. The calendar supports the workflow. It does not drive the workflow.
+
+All modules extend the common registries and transactional scheduler described in docs/modules/WORKFLOWS.md. Keep versioned definitions, independent commitments, verified authority, traceable reasons, idempotency and review before applying revisions. No module-specific schedulers. The owner accepted dev.1 and authorized this refinement only. Stop for review before Stage 6.

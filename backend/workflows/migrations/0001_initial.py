@@ -65,9 +65,13 @@ class Migration(migrations.Migration):
             ("removed",m.BooleanField(default=False)),
         ]),
         migrations.RunSQL("""
-        CREATE TRIGGER workflow_log_guard BEFORE UPDATE OR DELETE ON workflows_log FOR EACH ROW EXECUTE FUNCTION protect_project_identity();
-        CREATE TRIGGER workflow_recipe_guard BEFORE UPDATE OR DELETE ON workflows_recipe FOR EACH ROW EXECUTE FUNCTION protect_project_identity();
+        CREATE FUNCTION preserve_workflow_history() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            RAISE EXCEPTION 'Workflow history is append-only';
+        END $$;
+        CREATE TRIGGER workflow_log_guard BEFORE UPDATE OR DELETE ON workflows_log FOR EACH ROW EXECUTE FUNCTION preserve_workflow_history();
+        CREATE TRIGGER workflow_recipe_guard BEFORE UPDATE OR DELETE ON workflows_recipe FOR EACH ROW EXECUTE FUNCTION preserve_workflow_history();
         CREATE TRIGGER workflow_task_guard BEFORE UPDATE OR DELETE ON workflows_task FOR EACH ROW EXECUTE FUNCTION protect_project_identity();
         CREATE TRIGGER workflow_signal_guard BEFORE UPDATE OR DELETE ON workflows_signal FOR EACH ROW EXECUTE FUNCTION protect_project_identity();
-        ""","DROP TRIGGER workflow_log_guard ON workflows_log; DROP TRIGGER workflow_recipe_guard ON workflows_recipe; DROP TRIGGER workflow_task_guard ON workflows_task; DROP TRIGGER workflow_signal_guard ON workflows_signal;"),
+        ""","DROP TRIGGER workflow_log_guard ON workflows_log; DROP TRIGGER workflow_recipe_guard ON workflows_recipe; DROP TRIGGER workflow_task_guard ON workflows_task; DROP TRIGGER workflow_signal_guard ON workflows_signal; DROP FUNCTION preserve_workflow_history();"),
     ]

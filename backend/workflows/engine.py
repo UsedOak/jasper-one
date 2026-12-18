@@ -78,12 +78,12 @@ def project_event(b,row):
     attempt(signal)
 
 def state(t):
-    return dict(version=t.version,state=t.state,priority=t.config["priority"],deadline=t.deadline,
+    return dict(title=t.config["title"],party=t.config["party"],version=t.version,state=t.state,priority=t.config["priority"],deadline=t.deadline,
         original=t.original,completed=t.completed,activated=t.activated,recipe=t.recipe_id)
 
 def update(t,actor,before,reason,action="workflow.changed"):
     t.version+=1
-    t.save()
+    t.save(update_fields=["state","config","activated","original","deadline","completed","version","recipe"])
     log(actor,action,t.pk,t.project,reason,before=before,after=state(t))
 
 def generate(signal,recipe,row,actor,slot=None):
@@ -121,7 +121,10 @@ def process(s):
     if s.name in R.VERIFIED and R.VERIFIED[s.name]==s.origin:
         for t in Task.objects.filter(project=s.project,config__criteria=s.name,activated__lte=s.occurred,state__in=["Ready","In progress","Waiting"]):
             finish(t,s.actor,s.origin,s.occurred)
+    budget=96
     for recipe in Recipe.objects.filter(id__in=s.recipes):
+        budget-=len(recipe.spec["rows"])
+        R.require(budget>=0,"Too many outcomes for one event.")
         R.require(str(recipe.series) not in s.chain,"Workflow loop.")
         for row in R.plan(recipe.spec,s.context,s.occurred,now()):
             generate(s,recipe,row,s.actor)
@@ -147,7 +150,7 @@ def drain():
     due=Task.objects.filter(config__type="Event",state="Ready",deadline__lte=now(),project__archived=False).exclude(
         project__customer__status__in=["Archived","Do Not Engage"]).exclude(project__status__in=["Completed","Cancelled","On hold"])
     for t in due.order_by("deadline")[:25]:
-        if is_owner(t.signal.actor):finish(t,t.signal.actor,"Scheduled internal event",t.deadline)
+        if allowed(t.project) and is_owner(t.signal.actor):finish(t,t.signal.actor,"Scheduled internal event",max(t.deadline,t.activated))
 
 def edit(t,actor,d,reason):
     expect_version(t.version,d.get("version"))
@@ -166,11 +169,14 @@ def edit(t,actor,d,reason):
     if "deadline" in d:
         R.require(t.activated,"Set deadlines on active actions only.")
         t.deadline=R.local(d["deadline"]) if d["deadline"] else None
+    if "party" in d:
+        R.require(d["party"] in R.PARTIES)
+        t.config["party"]=d["party"]
     t.state=state_to
     update(t,actor,before,reason)
 
 def task_data(t,at):
-    return dict(**state(t),id=t.id,title=t.config["title"],party="Prerequisite" if t.state=="Pending prerequisites" else t.config["party"],
+    return dict({**state(t)},id=t.id,party="Prerequisite" if t.state=="Pending prerequisites" else t.config["party"],
         type=t.config["type"],criteria=t.config["criteria"],project=t.project_id,projectName=t.project.name,
         event=t.signal.name,origin=t.signal.origin,signal=t.signal_id,series=t.recipe.series if t.recipe else None,
         revision=t.recipe.version if t.recipe else None,created=t.created,occurred=t.signal.occurred,

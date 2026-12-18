@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0-dev.2 — 2026-12-18
+
+- Configure and simulate versioned project workflows with independent deadlines, conditional outcomes, prerequisites and audited changes.
+- Manage work from project summaries and open urgent or waiting items from Overview. Preserve exceptional milestones, legacy data and JO-29 storage totals.
+- Select one website platform, document networks and physical connections separately, and keep desktop navigation accessible during long edits.
+- Install a native timer for internal events and retries. No verified external adapters, purchase execution, publishing or notification delivery are enabled.
+
 ## 0.5.0-dev.1 — 2026-12-18
 
 - Stage 5 introduces Projects, a persistent website gallery, infrastructure workspaces and manual opportunity associations. Project creation leaves sales, customer relationships and authorizations unchanged.

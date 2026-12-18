@@ -23,3 +23,7 @@ From Files & gallery open Upload or manage customer files, upload through Files,
 
 ## API
 Owner-only JSON POST /api/projects. Queries use list, websites, options and detail. Changes use create, edit, website, archive, restore, asset, material, export, test, publish and remove. Send the current version and, where applicable, siteVersion. Stale writes return 409. Configuration links use the existing equipment vault endpoint after unlock. Project files and deployment associations are retained for history.
+
+## Dev.2 project workspace
+
+Use [Workflows](WORKFLOWS.md) for actions, timing and historical evidence. Exceptional milestones remain optional. Archiving and six lifecycle states are separate. Select Static / Custom, WordPress or a named Other platform. Legacy descriptions remain in storage. Review unrecognized platforms manually. Preview requests are restricted to static projects and remain disconnected. Record VLAN and subnet independently from physical endpoint pairs. Each endpoint may reference customer equipment at the project location or a manually entered description. Removed links retain their history. No network commands run.

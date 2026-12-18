@@ -133,16 +133,23 @@ function DirectoryView({csrf}:{csrf:string}){
   const location=useLocation()
   // Keep keystrokes and rapid filter changes synchronous while navigation commits.
   const [{filters,query},setView]=useState(()=>({
-    filters:new URLSearchParams([...(location.pathname==="/opportunities"?new URLSearchParams("view=pipeline"):new URLSearchParams()),...paramsFromHistory,...Object.entries(location.state?.facets||{}) as [string,string][]]),query:String(location.state?.customerSearch||'')
+    filters:new URLSearchParams([...(location.pathname==="/opportunities"&&!paramsFromHistory.has("view")?new URLSearchParams("view=pipeline"):new URLSearchParams()),...paramsFromHistory,...Object.entries(location.state?.facets||{}) as [string,string][]]),query:String(location.state?.customerSearch||'')
   }))
+  const [switching, setSwitching] = useState(false)
   function replaceView(next:URLSearchParams,search:string){
-    setView({filters:next,query:search})
     const address=new URLSearchParams(next),facets:Record<string,string>={}
     for(const k of ['industry','tag'])if(address.has(k)){facets[k]=address.get(k)!;address.delete(k)}
     const path=address.get('view')==='pipeline'?'/opportunities':'/customers'
     const options={replace:true,state:{customerSearch:search,facets}}
-    if(path!==location.pathname&&next.get('view')!==filters.get('view'))navigate(path+'?'+address,options)
-    else setFilters(address,options)
+    if(path!==location.pathname&&next.get('view')!==filters.get('view')){
+      setSwitching(true)
+      navigate(path+'?'+address,options)
+    }
+    else {
+      // The other route mounts its own directory. Don't expose a search box that is about to unmount.
+      setView({filters:next,query:search})
+      setFilters(address,options)
+    }
   }
   useEffect(()=>{if(!location.search&&!location.state&&location.pathname==='/opportunities')setView({filters:new URLSearchParams('view=pipeline'),query:''})},[location.key])
   const [deal,start]=useState(false)
@@ -168,9 +175,10 @@ function DirectoryView({csrf}:{csrf:string}){
     if(value) next.set(key,value);else next.delete(key)
     replaceView(next,search)
   }
+  const filtered=!!query||[...filters.keys()].some(k=>k!=="view"&&k!=="page")
   const data=listing.data
   if(listing.isError)return <Failure error={listing.error}/>
-  if(!data)return <p role="status">Loading directory…</p>
+  if(switching||!data)return <p role="status">Loading directory…</p>
   return <>
     <p className="eyebrow">Relationships</p>
     <div className="heading"><h1>{pipeline?'Sales pipeline':'Customers'}</h1>
@@ -195,9 +203,10 @@ function DirectoryView({csrf}:{csrf:string}){
     </div>
     <p className="count" aria-live="polite">{listing.isPlaceholderData?'Searching…':data.count+(pipeline?(data.count===1?' opportunity':' opportunities'):(data.count===1?' customer':' customers'))} · Development data only</p>
     {listing.isPlaceholderData?null:data.count===0?<div className="panel blank"><Users/>
-      <h2>{pipeline?'No matching opportunities':query||filters.size?'No matching customers':'Add your first customer'}</h2>
-      <p>{pipeline?'Add opportunities inside a customer workspace or adjust the filters.':query||filters.size?'Try another name or clear your filters.':'Use fictional records here. Each customer gets a permanent number and a workspace.'}</p>
-      {pipeline?<Button onClick={()=>{replaceView(new URLSearchParams(),'')}}>Open directory</Button>:query||filters.size?<Button onClick={()=>{replaceView(new URLSearchParams(),'')}}>Clear filters</Button>:
+      <h2>{pipeline?(filtered?'No matching opportunities':'No opportunities yet'):filtered?'No matching customers':'Add your first customer'}</h2>
+      <p>{pipeline?(filtered?'Adjust your search or clear filters.':'Track potential work and follow-ups for a customer.'):filtered?'Try another name or clear your filters.':'Use fictional records here. Each customer gets a permanent number and a workspace.'}</p>
+      {filtered?<Button onClick={()=>replaceView(new URLSearchParams(pipeline?'view=pipeline':''),'')}>Clear filters</Button>:
+      pipeline?<Button onClick={()=>start(true)}>Create your first opportunity</Button>:
       <Button onClick={()=>add(true)}><Plus/>Create customer</Button>}
     </div>:data.pipeline?<div className="gridCards">{data.pipeline.map(d=>
       <Link className="panel customerCard" key={d.id} to={'/customers/'+d.customer+'?tab=opportunities#'+d.id}>

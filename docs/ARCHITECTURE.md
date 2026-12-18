@@ -76,3 +76,9 @@ See modules/PROJECTS.md. The projects app shares PostgreSQL and the customer/fil
 Every project write appends a protected Event via record_history. The shared audit projection binds changes and reasons by HMAC. Business events carry the project identity and version without arbitrary free text. Configuration associations, manual tests, exports and preview requests do not publish business events. Milestones have protected UUIDs and logical removal. Deployment, Material and Configuration use typed foreign keys and uniqueness constraints. Future work orders and tickets can reference Project and Deployment without transferring asset ownership. Financial and signing links must respect external identifiers and activation rules.
 
 Search contracts cover project name, reference, type, lifecycle, customer, service location, website name and domain. Websites search by name, domain, platform and customer. The directory also filters infrastructure discipline. Autocomplete allows platform, hosting provider and registrar only from eligible sites. Exclude technical entries, network addresses, notes, internal checklists, protected configuration associations, repository URLs and handover details.
+
+## Stage 5 event processing
+
+Actions create actions. Events create actions and events. The calendar supports the workflow. It does not drive the workflow.
+
+The modular monolith includes a durable inbox, versioned definitions, scheduled actions, protected relationships and append-only workflow logs in the same PostgreSQL transaction as the ledger. A native systemd timer drives bounded internal dispatch and retries. No external broker or scheduling service is required. Business configuration owns the rules. System administration owns service health. See [the workflow contract](modules/WORKFLOWS.md) for registries, time semantics, limits and adapter boundaries.

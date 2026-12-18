@@ -49,3 +49,7 @@ The salesBoard grid places independent semantic sections in reading order. Keep 
 
 ## Project workspaces
 Use the shared navigation, RecordHeader, RecordTabs, RelationshipPicker and RepeatRows. Project and website galleries use actual linked images or category icons. Prioritize the status and customer in each card. Keep technical rows and date pairs inside the continuous editor. Use explicit confirmation for opportunity origins and HTTPS checks. Show preview requests as blocked until independent provisioning can be verified.
+
+## Workflow and navigation patterns
+
+Keep the desktop navigation sticky with independent overflow and the main document as the workspace scroll surface. Maintain the compact mobile menu. Use continuous When and Then forms with ordered repeatable outcomes, a readable preview and an explicit confirmation. Present waiting work separately from operator urgency. Show completed action counts without implying effort percentages. Distinguish a genuinely empty collection with a first action from a filtered miss with a clear-filters action.

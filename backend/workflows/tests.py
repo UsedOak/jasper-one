@@ -89,3 +89,37 @@ class Workflow(TestCase):
         e.drain()
         self.assertEqual(Task.objects.get(config__title="Check").state,"Ready")
         verify()
+
+    def test_delayed_restart_and_immutable_history(self):
+        from django.core.management import call_command
+        from django.db import DatabaseError, transaction
+        from .models import Recipe
+        cfg = spec(outcome("A"), outcome("B", deps=["A"], unit="Hours", amount=72))
+        self.call("save", spec=cfg, version=0)
+        with transaction.atomic():
+            e.enqueue(self.p, self.actor, "Work requested", "Manual attestation",
+                      str(uuid4()), now()-timedelta(days=3), {})
+        call_command("process_workflows")
+        a = Task.objects.get(config__title="A")
+        self.call("edit", id=str(a.id), version=1, deadline=None, state="On hold")
+        call_command("process_workflows")
+        b = Task.objects.get(config__title="B")
+        self.assertIsNone(b.deadline)
+        self.assertEqual(b.state, "Pending prerequisites")
+        self.assertEqual(Task.objects.count(), 2)
+        for model in (Recipe, Log):
+            with self.assertRaises(DatabaseError), transaction.atomic():
+                model.objects.update(created=now())
+        verify()
+
+    def test_directory_and_invalid_network(self):
+        def post(**data):
+            return self.client.post("/api/projects", data, secure=True, content_type="application/json")
+        self.assertFalse(post(action="websites").json()["exists"])
+        result = post(action="list", q="absent").json()
+        self.assertTrue(result["exists"])
+        self.assertEqual(result["count"], 0)
+        for row in ({"vlan":"4095"}, {"subnet":"192.0.2.1/24"}):
+            response = post(action="create", customer=str(self.c.id), kind="Infrastructure",
+                            name="Invalid", status="Planning", network=[row])
+            self.assertEqual(response.status_code, 400)

@@ -52,6 +52,7 @@ def revision(p,d,actor):
             changes.append(dict(title=cfg["title"],change="Preserve "+t.state))
             continue
         if t:
+            R.require(set(t.config["deps"])<=set(cfg["deps"]),"Existing prerequisites cannot be removed from active work.")
             R.require(t.config["criteria"]==cfg["criteria"] and t.config["type"]==cfg["type"],"Protected criteria and outcome type cannot change in place.")
         if row["state"]!="Skipped":
             ready=all(k in old and old[k].state=="Completed" for k in cfg["deps"])
@@ -63,7 +64,9 @@ def revision(p,d,actor):
             after=row["deadline"],state=row["state"],priority=cfg["priority"],dependencies=cfg["deps"]))
         plan.append((t,row))
     removed=[t for k,t in old.items() if k not in keys and t.state not in R.FINAL]
-    for t in removed:changes.append(dict(title=t.config["title"],change="Cancel removed action",before=t.deadline))
+    for t in removed:
+        R.require(t.config["criteria"]=="Manual","Preserve verification requirements.")
+        changes.append(dict(title=t.config["title"],change="Cancel removed action",before=t.deadline))
     review=E.snapshot(dict(actor=actor.pk,signal=signal.id,recipe=recipe.id,anchor=anchor,changes=changes,
         versions={str(t.id):t.version for t in old.values()}))
     if not apply:return Response(dict(changes=changes,token=signing.dumps(review,salt="workflow.review")))
@@ -74,6 +77,7 @@ def revision(p,d,actor):
             E.generate(signal,recipe,row,actor)
         else:
             before=E.state(t)
+            if t.original is None and t.activated is None:t.original=row["deadline"]
             t.recipe=recipe
             for k,v in row.items():setattr(t,k,v)
             E.update(t,actor,before,reason,"workflow.revised")

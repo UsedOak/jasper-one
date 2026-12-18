@@ -474,7 +474,7 @@ function Registry({ csrf, customer, id }: Props & { id?: string }) {
     queryKey: ['equipment', customer?.id, q, all, page, coverage],
     enabled: !id,
     queryFn: ({ signal }) =>
-      post<{ items: Asset[]; count: number; coverageCounts: Record<string, number> }>(
+      post<{ items: Asset[]; count: number; exists: boolean; coverageCounts: Record<string, number> }>(
         csrf,
         { action: 'list', customer: customer?.id, q, all, page, coverage },
         signal,
@@ -761,10 +761,14 @@ function Registry({ csrf, customer, id }: Props & { id?: string }) {
           {!list.data.count && (
             <div className="panel">
               <Server />
-              <h2>{q ? 'No matches' : 'No equipment here yet'}</h2>
-              <p>
-                {q ? 'Try a different name or identifier.' : 'Add equipment or check an existing QR label.'}
-              </p>
+              {list.data.exists ? <>
+                <h2>No matching equipment</h2>
+                <Button onClick={() => { set(''); filterCoverage(''); include(true); turn(1) }}>Clear filters</Button>
+              </> : <>
+                <h2>No equipment here yet</h2>
+                <p>Track devices, service history and warranty coverage.</p>
+                {(!customer || !blocked(customer)) && <Button onClick={() => open('create')}>Add your first device</Button>}
+              </>}
             </div>
           )}
           {(page > 1 || list.data.count > 24) && (

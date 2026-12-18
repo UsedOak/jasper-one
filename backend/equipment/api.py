@@ -377,7 +377,8 @@ def equipment(request):
         rows = assets().order_by("name", "number")
         if d.get("customer"):
             rows = rows.filter(customer_id=uid(d["customer"]))
-        elif not d.get("all"):
+        exists = rows.exists()
+        if not d.get("customer") and not d.get("all"):
             rows = rows.exclude(customer__status="Archived")
         if not d.get("all"):
             rows = rows.filter(retired=None)
@@ -417,7 +418,7 @@ def equipment(request):
             raise ValidationError("Invalid page.")
         return Response(
             dict(
-                count=coverageCounts[selected],coverageCounts=coverageCounts,
+                exists=exists, count=coverageCounts[selected],coverageCounts=coverageCounts,
                 items=[describe(a) for a in rows[(page - 1) * 24 : page * 24]],
             )
         )

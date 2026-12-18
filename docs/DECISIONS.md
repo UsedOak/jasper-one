@@ -113,3 +113,7 @@ O03 project proposal for owner review. The prototype uses PRJ- plus at least six
 O06 remains open. Publish and Remove Preview log a local request and identify the blocked state. A future approved implementation needs an isolated artifact host, separate origin and credentials, restricted file selection, cleanup policy and independently verified public URL. No preview content is served from Jasper One.
 
 D35. Persistent website records belong to customers. Projects can reuse them. Account metadata contains no credentials. Handoff dates require prior approval and payment verification dates, recorded manually against external authorities. JO-29 uses decimal storage and keeps the existing memory convention separate.
+
+## 2026-12-18 · Stage 5 refinement
+
+Owner accepted 0.5.0-dev.1 and brought forward the core reusable workflow engine, scheduling and graphical configuration. Six independent project states are Planning, In progress, In review, On hold, Completed and Cancelled. Archive remains orthogonal. Workflow completion counts measure actions only. Financial and agreement authorities remain external. The 50% deposit example is editable. One platform selection controls hosting guidance. Keep logical networks separate from equipment connections. Delivery engines, live external adapters and Stage 6 remain out of scope.

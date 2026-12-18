@@ -116,3 +116,7 @@ The current AGENTS.md development policy supersedes the earlier deployment gates
 Use the supported VM and scripts/deploy-refinement.sh --development <assigned-ipv4> <verified-sha> for dev.4 to 0.5.0-dev.1 or reinstallation. Use the AGENTS.md routine development policy. No backup gate. The additive projects migrations create seven tables, protected identities and a permanent sequence. scripts/runtime.sql applies grants. The deployment wrapper verifies the existing host configuration, key continuity, objects, migrations and integrity chain. Verify the installed build and both HTTPS routes once after the owner's command.
 
 Regression commands from an activated build environment include pg_virtualenv -v 18 bash scripts/test.sh, cd frontend && npm run build, then from repository root CAPTURE=1 pg_virtualenv -v 18 bash scripts/browser.sh. Run pg_virtualenv -v 18 bash scripts/clean-application.sh in an isolated checkout for two application installs. Use only synthetic data. Physical device, actual public endpoint testing and preview hosting are separate.
+
+## 0.5.0-dev.2 development update
+
+Run the backend and browser suites with isolated PostgreSQL 18 clusters. Use scripts/deploy-refinement.sh --development <assigned-ipv4> <verified-sha> from the verified dev.2 checkout on the dedicated VM. The installer adds jasper-workflows.timer. Check the service result, migrations, ledger, object checks, version and both HTTPS routes. Preserve previous physical-device checks. No routine backup or restore rehearsal is required.

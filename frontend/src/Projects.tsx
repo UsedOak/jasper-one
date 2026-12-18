@@ -122,7 +122,7 @@ function Art({ p }: { p: Summary }) {
 function DirectoryEmpty({name,exists,clear,customer}:{name:string,exists:boolean,clear:()=>void,customer?:string}){
  return <div className="panel projectCard"><h3>{exists?'No matching '+name:'No '+name+' yet'}</h3>
  {exists?<Button onClick={clear}>Clear filters</Button>:<><p>{name==='projects'?'Manage website development, infrastructure deployments, milestones and project deliverables in one place.':'Register a website with its first project to keep a shared history.'}</p>
- <Link to={'/projects?new=1'+(customer?'&customer='+customer:'')}>Create your first project</Link></>}</div>
+ <Link to={'/projects?new=1'+(customer?'&customer='+customer:'')}>{name==='websites'?'Create your first website project':'Create your first project'}</Link></>}</div>
 }
 function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
   const [q, find] = useState(''),

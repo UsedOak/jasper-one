@@ -12,7 +12,7 @@ Proposed engineering sequence, not independent product authorization. Each miles
 | 5 Projects | Website/infrastructure workflows, galleries, handoff, approved preview provisioning | Distinct WordPress/static workflows, explicit publish/unpublish, public-only test restrictions, no customer portal |
 | 6 Service | Intake parser, tickets/work orders, approval/coverage links | Synthetic Gmail intake, dedupe/review, authorization gate, service history, no client-facing report |
 | 7 Integrations | Gmail, Inkvoice, DocuSeal adapters and local synced views | Verify actual API contracts; cutoff tests, retries/reconciliation, external writes disabled unless separately authorized |
-| 8 Operations | Workflows, tasks, push, search, dashboards/reporting, secure vault | Persistent urgent banners, override reasons, end-to-end task verification, no secret leaks, mobile parity |
+| 8 Operations | Extend the Stage 5 workflow engine, tasks, push, search, dashboards/reporting, secure vault | Persistent urgent banners, override reasons, end-to-end task verification, no secret leaks, mobile parity |
 | 9 Administration | Backup/restore, storage/health, release tools, Development Center | Restore on isolated environment; repeatable upgrade, rollback/recovery plan, real version/status |
 | 10 Qualification | Integrated acceptance, security, performance and recovery | Full clean-install/reinstall rehearsal, owner visual acceptance, no critical failures, complete v1.0 docs |
 | 1.0 Production | Clean owner-controlled install and activation | No dev data; verified release, backup destination/key, admin recovery, integration readiness/cutoff; revoke Codex access |
@@ -43,3 +43,7 @@ Stage 4 functionally accepted. Owner authorized 0.4.0-dev.2, the initial command
 
 ## Stage 5 · 0.5.0-dev.1
 The owner accepted dev.4. Website and infrastructure projects plus JO-29 are authorized for development. Stop for Stage 5 owner review. Live preview provisioning awaits separate approval. Carry forward Stage 3 and 4 physical-device checks. Stage 6 is not authorized.
+
+## Stage 5 · 0.5.0-dev.2
+
+Owner accepted dev.1. Core workflow configuration, scheduling and project actions now belong to Stage 5. Future Business Workflows & Automations extends this single engine. Keep physical acceptance gates open and await separate authorization for Stage 6.

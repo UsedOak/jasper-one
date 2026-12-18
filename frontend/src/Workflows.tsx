@@ -146,17 +146,17 @@ export function WorkPanel({csrf,project}:{csrf:string,project:string}){
  return <section className="panel projectCard flow"><h2>Project actions</h2>
  <p>{late?late+' overdue for you':ready.length?'Ready to proceed':'No immediate operator work'} · {done.filter(x=>x.state==='Completed'&&x.type==='Action').length} of {b.tasks.filter(x=>x.type==='Action').length} actions completed · Eastern time</p>
  {b.editable&&!mode&&<div className="projectLine"><Button variant="primary" onClick={()=>open('add')}>Add action</Button><Button onClick={()=>open('record')}>Record event</Button><Link to="/business">Configure workflows</Link>
- {b.tasks.filter((x,i,a)=>x.series&&a.findIndex(t=>t.series===x.series&&t.signal===x.signal)===i).map(x=>{
+ {b.tasks.filter((x,i,a)=>x.series&&a.findIndex(t=>t.series===x.series&&t.signal===x.signal)===i&&!a.some(t=>t.series===x.series&&t.signal===x.signal&&t.revision===c.recipes.find(r=>r.series===x.series)?.version)).map(x=>{
  const latest=c.recipes.find(r=>r.series===x.series)
  return latest?.spec.enabled&&latest.version>x.revision?<Button key={x.id} onClick={()=>open('apply',x)}>Review {latest.spec.name} v{latest.version} · {clock(x.occurred)}</Button>:null
  })}</div>}
  {b.failures.map(f=><p key={f.id} role="alert">{f.name} · {f.failures} failed attempts · {f.retry?'Retry '+clock(f.retry):'Needs review'} {b.editable&&<Button onClick={()=>open('retry',{id:f.id} as Work)}>Retry event</Button>}</p>)}
- {mode&&<form key={key} className="projectForm" onSubmit={e=>{
+ {mode&&<form key={key} ref={el=>{if(el&&el.dataset.open!==key){el.dataset.open=key;el.scrollIntoView({block:"nearest"})}}} className="projectForm" onSubmit={e=>{
  e.preventDefault()
  const f=new FormData(e.currentTarget)
  task.run(async()=>{
  const result=await call<Board>(csrf,{project,key,action:mode,id:w?.id,version:w?.version,signal:w?.signal,series:w?.series,token:review?.token,confirmed:f.has('confirmed'),reason:f.get('reason'),
- ...(mode==='record'?{event:f.get('event'),domain:f.has('domain'),hosting:f.has('hosting'),occurred:f.get('occurred')}:mode==='add'?{spec:{...example(),rows:[draft]}}:mode==='edit'?{state,priority:f.get('priority'),...(adjust?{deadline:f.get('deadline')}:{})}:{})})
+ ...(mode==='record'?{event:f.get('event'),domain:f.has('domain'),hosting:f.has('hosting'),occurred:f.get('occurred')}:mode==='add'?{spec:{...example(),rows:[draft]}}:mode==='edit'?{state,priority:f.get('priority'),...(f.has('party')?{party:f.get('party')}:{}),...(adjust?{deadline:f.get('deadline')}:{})}:{})})
  cache.setQueryData(queryKey,result);void cache.invalidateQueries({queryKey:['overview']});open('')
  })
  }}>
@@ -170,14 +170,15 @@ export function WorkPanel({csrf,project}:{csrf:string,project:string}){
  <label className="toggle"><input type="checkbox" name="domain"/>Domain already available</label><label className="toggle"><input type="checkbox" name="hosting"/>Hosting already available</label></>}
  {mode==='edit'&&w&&<>{select('Action status',c.states.filter(s=>w.state==='Pending prerequisites'?[w.state,'Skipped','Cancelled'].includes(s):s!==c.states[0]&&(s!=='Completed'||w.criteria==='Manual'&&w.type==='Action')),state,status)}
  {state!=='Completed'&&<><label>Priority<select name="priority" defaultValue={w.priority}>{c.priorities.map(x=><option key={x}>{x}</option>)}</select></label>
+ {w.activated&&<label>Responsible<select name="party" defaultValue={w.party}>{c.parties.map(x=><option key={x}>{x}</option>)}</select></label>}
  {w.activated&&<label className="toggle"><input type="checkbox" checked={adjust} onChange={()=>toggle(!adjust)}/>Change deadline</label>}
- {adjust&&<label>New deadline · blank removes<input type="datetime-local" name="deadline"/></label>}</>}</>}
+ {adjust&&<><p>Only this deadline changes. Dependent actions still wait for actual completion.</p><label>New deadline · Eastern · blank removes<input type="datetime-local" name="deadline"/></label></>}</>}</>}
  <label>Reason or evidence<input name="reason" required maxLength={500}/></label>
  {['apply','record'].includes(mode)&&<label className="toggle"><input name="confirmed" type="checkbox" required/>I confirm this {mode==='apply'?'revision plan':'manual event'}</label>}
  </div><div className="projectLine"><Button type="button" onClick={()=>open('')}>Cancel</Button><Button type="submit" variant="primary" disabled={task.busy||mode==='apply'&&!review}>Save changes</Button></div></form>}
  {task.error&&<p role="alert">{task.error}</p>}
  {group('Next actions',ready)}{group('Waiting, blocked & scheduled events',active.filter(x=>!ready.includes(x)))}
  {!!done.length&&<details><summary>Closed outcomes ({done.length})</summary>{group('History',done)}</details>}
- <details><summary>Workflow activity ({b.history.length})</summary>{b.history.map(h=><p key={h.id}>{clock(h.at)} · {h.actor} · {h.action} {h.event} {h.origin} {h.before&&h.before.state+' '+clock(h.before.deadline)+' → '}{h.after&&h.after.state+' '+clock(h.after.deadline)} {h.reason}</p>)}</details>
+ <details><summary>Workflow activity ({b.history.length})</summary>{b.history.map(h=><p key={h.id}>{clock(h.at)} · {h.actor} · {h.action} {h.after?.title} {h.event} {h.origin} {h.before&&h.before.state+" "+h.before.priority+' '+clock(h.before.deadline)+' → '}{h.after&&h.after.state+" "+h.after.priority+' '+clock(h.after.deadline)} {h.reason}</p>)}</details>
  </section>
 }

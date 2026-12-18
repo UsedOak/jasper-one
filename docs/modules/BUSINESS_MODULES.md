@@ -55,3 +55,5 @@ Universal desktop/mobile relational search, Ctrl/Cmd+K, fuzzy names/exact identi
 Internal encrypted customer-linked credential vault with flexible fields and contextual asset/project/site links, masked billing references only (no full card or bank credentials), reveal authentication, auto-lock, masking/copying, permissions, expiration reminders, audit without secret contents, encrypted recovery. No customer accounts, secrets in development, offline secret cache or vault indexing. Separate from service request forms. See security requirements.
 
 System admin: application version/build, service/storage/worker health, integration status and retry/reconciliation queues, backup status/integrity, safe settings and diagnostic tools, update/restore controls with authorization. Development Center exposes actual build history and known/incomplete/fixed/verified status. Owner controls production updates and infrastructure. No arbitrary shell execution in browser.
+
+Business configuration now includes [Workflows](WORKFLOWS.md). All later automation builds on this shared Stage 5 foundation.
