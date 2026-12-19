@@ -54,3 +54,7 @@ Owner accepted dev.1. Core workflow configuration, scheduling and project action
 ## Stage 6 · 0.6.0-dev.1
 
 The December 19 owner decision authorizes [Service implementation](modules/SERVICE.md) using synthetic requests. The first increment stops at ticket handling, isolated intake review and draft orders pending external authorization. Verify the actual website schema before relying on it. Keep physical acceptance and real integration checks open. Coverage, execution, completion and billing review remain release gates for the broader stage. Stage 7 requires separate authorization.
+
+## Stage 6 · 0.6.0-dev.2
+
+This increment adds synthetic Prospect routing, itemized coverage proposals, scoped links, Service workflow definitions and evidence-gated execution and billing review. Review [the walkthrough](modules/SERVICE.md) on the VM. Real evidence remains disconnected. Owner acceptance, physical devices, verified intake and external contract checks remain open. [Stage 7 planning](STAGE-7.md) covers synthetic comparisons and controlled integration qualification. Stage 7 implementation awaits owner authorization.

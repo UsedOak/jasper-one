@@ -12,7 +12,7 @@ Baseline consolidated 2026-12-15 from project planning and available summaries. 
 | D04 | Private GitHub, reproducible installer/releases, disposable development, clean v1.0 install; owner-only production, revoke Codex access. |
 | D05 | Permanent activation cutoff for Inkvoice/DocuSeal; no preactivation records, no backfill, no dev data. Setup Mode and post-restore integration review. |
 | D06 | Visual-first DSM/UniFi/POS design, responsive/mobile parity, light/dark themes, blue/slate direction. |
-| D07 | Customers central, reliable association only, no automatic customer creation. Full Gmail communication; public service form via Gmail, no portal. |
+| D07 | Customers central, reliable association only, no automatic customer creation from ordinary mail. See the verified website exception below. Full Gmail communication; public service form via Gmail, no portal. |
 | D08 | Distinct non-WordPress preview publish/unpublish and WordPress actual-hosting handoff workflows. Manual project repo links; no change scanning. |
 | D09 | No customer-network probing, RMM, visual topology editor or automatic deployment; retain versioned configuration backup files. |
 | D10 | External QR source; scan/import and associate any supported code; no generation/printing. |
@@ -141,3 +141,9 @@ The following decisions remain open.
 The owner approved starting Service development with synthetic requests and a provisional format. This supersedes the earlier planning-only boundary. A ticket can have multiple work orders. Every order needs a ticket. Tickets may remain unmatched pending identification. Both record types support cancellation, and reopening requires a written reason with preserved history. Reuse Critical, High, Standard and Informational. Retain the previous decisions on Work Order Created and verified external authority.
 
 The first increment uses provisional REQ-, TKT- and WO- references and the transitions in [Service](modules/SERVICE.md). Confirm remaining O03 labels and required fields in owner review. O05 awaits an authorized producer or sanitized sample. O07 remains open. No Stage 7 access or production changes were authorized.
+
+## Stage 6 website routing and Stage 7 planning · 2026-12-19
+
+The owner amended D07. Verified qualifying website submissions can create a Prospect. Client is a subsequent operator reassignment. Preserve every existing relationship status. Project and qualified general inquiries create a New Inquiry opportunity. Service requests create tickets. Keep ordinary unknown senders in unmatched review. Require review for uncertain identity, existing-customer claims without evidence, conflicting contacts and restricted records. Never accept verification or qualification from message content.
+
+Provisional development choices include exact name and email corroboration, review of conflicting phone or secondary matches, one business day for first follow-up in Eastern time and itemized billing proposals. These defaults are for synthetic evaluation. Coverage requires verified terms and applicable evidence. A proposal cannot authorize work. Unconnected providers leave execution blocked. Plan [Stage 7](STAGE-7.md) without activating it.

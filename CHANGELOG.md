@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0-dev.2 — Service routing and work review · 2026-12-19
+
+- Add isolated synthetic website project, service and general contact routing. Qualifying inquiries can create Prospects. Client reassignment stays manual. Keep ambiguous identities and restricted profiles under review.
+- Deduplicate source requests and delivery IDs under the customer write lock. Preserve validated attachments in protected storage until customer association. Pin released file revisions and retain immutable relationship history.
+- Add customer-scoped locations, equipment, projects and files, with filtered Service history from related workspaces. Review proposed billing per scope item. Preserve prior revisions and prevent unverified authorization or execution.
+- Extend versioned global workflow definitions with Service triggers, Eastern deadlines and prerequisite actions. Prevent archive from hiding outstanding commitments. Isolated tests exercise approval, revocation, completion, billing review after closure and non-billable follow-up.
+- Add migration service.0003_routing, runtime grants, upgrade coverage, synthetic routing checks and [Stage 7 planning](docs/STAGE-7.md). No real mailbox, external writes, client promotion, invoice creation or signature processing.
+
 ## Stage 6 installation verification · 2026-12-19
 
 - Confirm the installed dev.1 files and served assets match the pinned export. Record the checks and remaining limits in the [development handoff](docs/DEVELOPMENT.md#current-development-handoff).

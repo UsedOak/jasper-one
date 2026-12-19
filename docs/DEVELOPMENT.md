@@ -59,6 +59,28 @@ Isolated verification passed 92 backend tests, 39 Chromium tests, 6 supplemental
 | Stage 5.5 | [Account administration](modules/ACCOUNTS.md) is deployed. Owner acceptance remains open. Use separate browser profiles to check Power User business and workflow access, Admin isolation, session revocation, retirement and historical attribution. |
 | Operations | Closeout checks passed on the VM. No Jasper One backup timer was listed. Independent backup scheduling remains unverified. |
 
+### Stage 6 development · 0.6.0-dev.2
+
+Local implementation `8970f69` on `codex/stage-6-service` extends the [Service workspace](modules/SERVICE.md) and [workflow editor](modules/WORKFLOWS.md). The owner amended D07 to allow automated Prospect creation for verified, qualifying website submissions. Reassignment to Client is manual. Stage 7 is [in planning](STAGE-7.md). No real mailbox, website, Inkvoice or DocuSeal changes are authorized. O05, O07 and O09 remain open.
+
+The development VM still runs dev.1 until the owner installs the pinned dev.2 export and the running version is rechecked. Do not ingest fixtures into installed storage. Verify Service queues, link selection, coverage proposals, workflow dependencies, role separation and physical-device behavior with the owner. Approval-dependent controls remain blocked on this VM. Publication and acceptance remain separate.
+
+Reproduce the isolated checks from the checkout with the activated local environment. The clean application rehearsal runs only in a disposable export. Local logs and launcher commands are in `logs/stage6b/README.md`.
+
+```bash
+source .venv/bin/activate
+pg_virtualenv -v 18 bash scripts/test.sh
+pg_virtualenv -v 18 bash scripts/test-service-upgrade.sh
+pg_virtualenv -v 18 bash scripts/verify-access.sh "$PWD" "$PWD/.venv/bin/python"
+pg_virtualenv -v 18 bash scripts/test-service-routing.sh
+npm --prefix frontend run build
+CAPTURE=1 QR_SAMPLE="$PWD/.venv/qa/qr.png" pg_virtualenv -v 18 bash scripts/browser.sh
+```
+
+December 19 verification passed 113 backend tests, Django system and migration drift checks, populated upgrades from Stage 5.5 and Stage 6 dev.1, runtime access checks and two clean application install passes. The frontend built with directive and size warnings. All 46 Chromium tests passed with 585 verified audit entries. All seven focused Service tests passed in both Chromium and WebKit with 46 verified entries per run. The full browser and WebKit runs began before the final archive guard. The backend, runtime role, clean install and supplemental focused Chromium checks include that guard. Physical devices and live integration behavior remain unverified.
+
+The routing exercise submitted 96 synthetic requests through 192 delivery IDs and 288 attempts. It produced 12 Prospects, 24 opportunities, 12 tickets and 12 ticket follow-ups. The expected 60 requests stayed in review. No additional profiles, orders or duplicate commitments were created. All 204 journal entries verified. These deliberately selected cases measure correctness, not expected real-world review volume.
+
 ### Stage 6 development · 0.6.0-dev.1
 
 The first increment on `codex/stage-6-service` includes manual tickets, isolated request review, ticket-linked draft orders and shared follow-up actions. See the [operator walkthrough](modules/SERVICE.md#operator-walkthrough) and [decisions](DECISIONS.md). External authority remains unavailable. Verify the actual website format from authorized material before enabling any integration. O05 and O07 remain open.
