@@ -135,3 +135,9 @@ The following decisions remain open.
 - **O05** · Verify the intake producer, provenance checks, message format and attachment limits using authorized source material. Keep provisional fixtures isolated.
 - **O07** · Confirm coverage terms and the evidence required for each disposition. Define the coverage review process and how revised scopes affect individual items.
 - **Owner review** · Confirm any deferral of the Stage 5 workflow walkthrough. Preserve open Stage 5.5 account and physical device checks.
+
+## Stage 6 implementation · 2026-12-19
+
+The owner approved starting Service development with synthetic requests and a provisional format. This supersedes the earlier planning-only boundary. A ticket can have multiple work orders. Every order needs a ticket. Tickets may remain unmatched pending identification. Both record types support cancellation, and reopening requires a written reason with preserved history. Reuse Critical, High, Standard and Informational. Retain the previous decisions on Work Order Created and verified external authority.
+
+The first increment uses provisional REQ-, TKT- and WO- references and the transitions in [Service](modules/SERVICE.md). Confirm remaining O03 labels and required fields in owner review. O05 awaits an authorized producer or sanitized sample. O07 remains open. No Stage 7 access or production changes were authorized.

@@ -14,6 +14,7 @@ Jasper One is a private, self-hosted business operating environment, not a gener
 - [Architecture and deployment](docs/ARCHITECTURE.md)
 - [Design system and mobile experience](docs/DESIGN_SYSTEM.md)
 - [Business modules](docs/modules/BUSINESS_MODULES.md)
+- [Service tickets and work orders](docs/modules/SERVICE.md)
 - [Integration contracts](docs/INTEGRATIONS.md)
 - [Security and recovery](docs/SECURITY_RECOVERY.md)
 - [Development and release gates](docs/ROADMAP.md)

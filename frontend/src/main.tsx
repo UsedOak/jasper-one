@@ -1,3 +1,5 @@
+import {Service} from "./Service"
+import {Wrench} from "lucide-react"
 import {Business} from './Workflows'
 import {Workflow} from 'lucide-react'
 import {useState, useEffect, type FormEvent} from 'react'
@@ -102,7 +104,9 @@ function System({data}:{data:Data}){
         Integrations:'Disabled','Backup monitoring':'Not configured'}).map(([key,value])=>
         <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
     </section>
-    <section className="panel sectionTitle"><h2>0.5.5-dev.2</h2>
+    <section className="panel sectionTitle"><h2>0.6.0-dev.1 · Service</h2>
+      <p>Manual tickets, follow-ups and draft orders. Email intake is provisional and limited to isolated tests. External approvals, execution and billing remain unavailable.</p>
+      <h2>0.5.5-dev.2</h2>
       <p>Only current frontend assets are served. Rejected hostnames are omitted from logs. The unused Gunicorn control socket is disabled.</p>
       <h2>Owner review · 0.5.5-dev.1</h2><p>Protected Administrator, Power Users, account history and personal settings.</p><h2>0.5.0-dev.2</h2><p>Business workflows, independent deadlines, action history, network documentation and project refinements.</p><h2>0.5.0-dev.1</h2>
       <p>Website and infrastructure projects, milestone review, controlled handovers and raw storage totals. Preview provisioning remains disconnected. Development only.</p>
@@ -133,6 +137,7 @@ function Workspace({session}:{session:Session}){
       <NavLink to="/customers"><Users/>Customers</NavLink>
       <NavLink to="/opportunities"><Target/>Opportunities</NavLink>
       <NavLink to="/projects"><FolderKanban/>Projects</NavLink>
+      <NavLink to="/service"><Wrench/>Service</NavLink>
       <NavLink to="/equipment"><Server/>Equipment</NavLink>
       <NavLink to="/files"><FolderOpen/>Files</NavLink>
       <NavLink to="/forms"><Forms/>Forms</NavLink>
@@ -148,6 +153,7 @@ function Workspace({session}:{session:Session}){
         <Route path="/customers" element={<Customers csrf={session.csrf}/>}/>
         <Route path="/customers/:id" element={<Customers csrf={session.csrf}/>}/>
         <Route path="/projects/:id?" element={<Projects csrf={session.csrf}/>}/>
+        <Route path="/service/:id?" element={<Service csrf={session.csrf} user={session.user!}/>}/>
         <Route path="/equipment" element={<Equipment csrf={session.csrf}/>}/>
         <Route path="/equipment/:id" element={<Equipment csrf={session.csrf}/>}/>
         <Route path="/files" element={<Files administrator={session.account.administrator} key="files" csrf={session.csrf}/>}/>

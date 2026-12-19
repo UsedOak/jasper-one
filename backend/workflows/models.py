@@ -14,7 +14,8 @@ class Recipe(m.Model):
 class Signal(m.Model):
     id = m.UUIDField(primary_key=True,default=uuid.uuid4,editable=False,serialize=False)
     created = m.DateTimeField(auto_now_add=True)
-    project = m.ForeignKey("projects.Project",related_name="+",on_delete=m.PROTECT)
+    project = m.ForeignKey("projects.Project",related_name="+",on_delete=m.PROTECT,null=True)
+    service = m.ForeignKey("service.Record",related_name="+",on_delete=m.PROTECT,null=True)
     actor = m.ForeignKey("auth.User",related_name="+",on_delete=m.PROTECT)
     token = m.CharField(max_length=160,unique=True)
     name = m.CharField(max_length=80)
@@ -27,10 +28,14 @@ class Signal(m.Model):
     retry = m.DateTimeField(null=True,db_index=True)
     failures = m.PositiveIntegerField(default=0)
 
+    class Meta:
+        constraints = [m.CheckConstraint(condition=m.Q(project__isnull=True,service__isnull=False)|m.Q(project__isnull=False,service__isnull=True),name="signal_one_subject")]
+
 class Task(m.Model):
     id = m.UUIDField(primary_key=True,default=uuid.uuid4,editable=False,serialize=False)
     created = m.DateTimeField(auto_now_add=True)
-    project = m.ForeignKey("projects.Project",related_name="+",on_delete=m.PROTECT)
+    project = m.ForeignKey("projects.Project",related_name="+",on_delete=m.PROTECT,null=True)
+    service = m.ForeignKey("service.Record",related_name="+",on_delete=m.PROTECT,null=True)
     signal = m.ForeignKey("workflows.Signal",related_name="+",on_delete=m.PROTECT)
     recipe = m.ForeignKey("workflows.Recipe",related_name="+",on_delete=m.PROTECT,null=True)
     slot = m.CharField(max_length=100)
@@ -42,7 +47,7 @@ class Task(m.Model):
     completed = m.DateTimeField(null=True)
     version = m.PositiveIntegerField(default=1)
     class Meta:
-        constraints = [m.UniqueConstraint(fields=['signal', 'slot'],name="unique_flow_task")]
+        constraints = [m.CheckConstraint(condition=m.Q(project__isnull=True,service__isnull=False)|m.Q(project__isnull=False,service__isnull=True),name="task_one_subject"),m.UniqueConstraint(fields=['signal', 'slot'],name="unique_flow_task")]
 
 class Log(m.Model):
     id = m.UUIDField(primary_key=True,default=uuid.uuid4,editable=False,serialize=False)

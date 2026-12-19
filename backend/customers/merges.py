@@ -65,7 +65,8 @@ def plan(target, source):
         if link_values(old) != link_values(new):
             fields[key] = overlap[key]
     from equipment.models import Asset, Label
-    move = {"projects":[str(pk) for pk in source.project_set.values_list("pk",flat=True)],
+    move = {"service":[str(pk) for pk in source.record_set.values_list("pk",flat=True)],
+            "projects":[str(pk) for pk in source.project_set.values_list("pk",flat=True)],
             "equipment": [str(a) for a in Asset.objects.filter(customer=source).values_list("pk", flat=True)],
             "labels": [str(a) for a in Label.objects.filter(customer=source).values_list("pk", flat=True)],
             "files": [str(x) for x in source.link_set.values_list("node_id", flat=True)],
@@ -96,6 +97,8 @@ def merge(request, customer_id):
     binding = [request.user.pk, str(target.pk), target.version, str(source.pk), source.version]
     from projects.models import Project
     binding.append([[str(pk),version] for pk,version in Project.objects.filter(customer__in=[target,source]).order_by("pk").values_list("pk","version")])
+    from service.models import Record
+    binding.append([[str(pk), v] for pk, v in Record.objects.filter(customer__in=[target,source]).order_by("pk").values_list("pk","version")])
     preview = plan(target, source)
     if data.get("action") == "preview":
         return Response({**preview, "token": signing.dumps(binding, salt=SALT)})
@@ -134,6 +137,8 @@ def merge(request, customer_id):
     transfer_equipment(source, target, request.user)
     from projects.api import transfer as transfer_projects
     transfer_projects(source,target,request.user)
+    from service.operations import transfer as transfer_service
+    transfer_service(source, target, request.user, reason)
     Merge.objects.create(source=source, target=target, actor=request.user, reason=reason,
                          snapshot={**preview, "choices": choices})
     audit(source, request.user, target.pk, "Retired into " + target.number, {}, reason)

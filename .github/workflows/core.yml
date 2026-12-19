@@ -32,6 +32,7 @@ jobs:
       - run: |
           source .venv/bin/activate
           pg_virtualenv -v 18 bash scripts/test.sh
+          pg_virtualenv -v 18 bash scripts/test-service-upgrade.sh
           CAPTURE=1 pg_virtualenv -v 18 bash scripts/browser.sh
       - uses: actions/upload-artifact@v4
         with:

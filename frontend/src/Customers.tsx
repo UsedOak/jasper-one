@@ -265,7 +265,7 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
         return <button className="panel" key={g} onClick={()=>changeTab(g)}><Icon/><span>{titles[g]}</span>
           <b>{c[g].filter(r=>!r.archived).length}</b><ChevronRight/></button>
       })}</div>
-      <div className="summaryGrid"><section className="panel"><h2>Customer details</h2><Reach item={c}/>
+      <div className="summaryGrid"><section className="panel"><h2>Customer details</h2><Button asChild><Link to={'/service?customer='+c.id}>Service records</Link></Button><Reach item={c}/>
         <dl>{Object.entries({'Legal name':c.legal_name,Industry:c.industry,Website:c.website,
           Source:c.acquisition,'Source details':c.source,'Referred by':c.referredBy?.name,Preferences:c.preferences,Tags:c.tags,'Internal notes':c.notes,
           Created:new Date(c.created).toLocaleDateString(businessLocale)}).filter(([,v])=>v).map(([k,v])=>
@@ -594,7 +594,7 @@ function MergeDialog({customer,csrf,close}:{customer:Workspace,csrf:string,close
           <h3 className="mergeReview" tabIndex={-1}>Retire {preview.retire.number} · {preview.retire.name}</h3>
           <p>The retired number and old links will open {customer.number}. Both profiles and histories will be preserved.</p>
           {preview.restricted&&<div className="notice restricted">Do Not Engage will remain in force.</div>}
-          <p>Move {preview.move.contacts.length} contact links, {preview.move.locations.length} locations and {preview.move.opportunities.length} opportunities, including archived records. Transfer {preview.move.projects?.length||0} projects, {preview.move.equipment.length} equipment records, {preview.move.labels.length} customer QR labels and {preview.move.files.length} file links and keep the destination photo if both have one. Shared contacts combined · {Object.keys(preview.overlap).length}.</p>
+          <p>Move {preview.move.contacts.length} contact links, {preview.move.locations.length} locations and {preview.move.opportunities.length} opportunities, including archived records. Transfer {preview.move.service?.length||0} service records, {preview.move.projects?.length||0} projects, {preview.move.equipment.length} equipment records, {preview.move.labels.length} customer QR labels and {preview.move.files.length} file links and keep the destination photo if both have one. Shared contacts combined · {Object.keys(preview.overlap).length}.</p>
           {Object.entries(preview.automatic).map(([key,value])=><p key={key}>{fieldTitle(key)} · {value}</p>)}
           {Object.entries(preview.conflicts).map(([key,conflict])=><fieldset key={key}>
             <legend>{conflict.name?'Contact link · '+conflict.name:fieldTitle(key)}</legend>

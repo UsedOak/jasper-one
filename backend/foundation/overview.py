@@ -13,6 +13,7 @@ import shutil
 
 
 def dashboard():
+    from service.operations import attention
     from workflows.engine import overview
     with connection.cursor() as cur:
         cur.execute("SHOW server_version")
@@ -98,6 +99,7 @@ def dashboard():
     overdue = dates.filter(expected__lt=today)
     return dict(
         actions=overview(),
+        service=attention(),
         projects=dict(
             count=work.count(),
             late=overdue.count(),
@@ -157,6 +159,7 @@ def dashboard():
                 at=b.created,
                 customer=b.customer.name if b.customer else "",
                 url=(
+                    "/service/"+str(b.subject) if b.entity=="service" else
                     "/projects/"+b.metadata["project"] if b.entity=="workflow" else
                     "/projects/" + str(b.subject)
                     if b.entity == "project"

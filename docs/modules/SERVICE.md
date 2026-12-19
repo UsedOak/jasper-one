@@ -1,8 +1,30 @@
-# Stage 6 Service Management planning draft
+# Service Management · Stage 6
 
-**Planning only · 2026-12-19 UTC.** Candidate release `0.6.0-dev.1`. The installed baseline is `0.5.5-dev.2` at `448afbd`. The December 19 planning brief supplies proposals for review. It does not establish owner acceptance, approve implementation or change the [release gates](../ROADMAP.md).
+## First development increment · 0.6.0-dev.1
 
-## Start with a service request
+The owner authorized implementation on December 19, 2026. Use synthetic requests only. No live email, website writes, customer accounts, approval verification or billing adapters are connected.
+
+### Operator walkthrough
+
+1. Open **Service → New ticket**. Enter the summary and issue description. The source is Manual. Use the name picker if the customer is known, or leave the ticket unmatched. The operator creating the ticket is the initial assignee. Another operator can take ownership with a recorded reason.
+2. Select a ticket to add internal notes, link an eligible customer, or record a status change. Use the shared Critical, High, Standard and Informational priorities. Schedule a follow-up in Eastern time. The shared workflow engine stores the commitment. A due follow-up appears on Overview even during a wait. Completing it records an outcome without resolving the ticket.
+3. Resolve with details and close without an order when appropriate. A cancelled, closed or resolved ticket can return to In Review with a written reason. Cancellation is separate from archive. Restore archived records before reopening. Closing, cancelling or resolving a ticket with an open draft or pending order is blocked until those orders are cancelled.
+4. With a known eligible customer, use **Create draft order** to propose a scope. Each explicit creation adds a separate order and sets the ticket to Work Order Created. Retries with the same request key do not duplicate the order. Revise scope with a reason to return to Draft. Cancel with a reason or reopen to Draft after reopening the originating ticket. No approval, scheduling or performance action is available on orders.
+5. Search by ticket or work order reference, issue title or customer name. Open customer-specific records from Customer details. History records the actor, action, time and reasons. Customer merge previews include service records and bind their versions. Merge retains previous attribution and transfers tickets before orders.
+
+### Provisional intake
+
+The isolated browser suite seeds a fictional request. In **Intake review**, compare exact email match suggestions, select an eligible customer by name if appropriate and create a ticket, link an existing open ticket or dismiss with a reason. There is no automatic match or customer creation. The installed development database receives no fixtures.
+
+The parser runs only inside the disposable PostgreSQL harness. Its provisional test envelope is a message of at most 64 KiB with one JSON attachment named `service-request.json`. Fields are `schema` set to `synthetic-v1`, `request` as a UUID, `title`, `description`, `requester`, a fictional `email` ending in `.test`, and optional `category` and `impact`. This is a fixture contract only. A conflicting identity or malformed message is rejected before new records are written. Replaying the same identity and content returns the original intake. No mailbox route is registered. Unreviewed intake is excluded from universal discovery and searchable only in the Service workspace.
+
+### Release boundaries
+
+This increment covers manual tickets, provisional intake review, linked drafts, authorization waits and manual follow-ups. The queues are All, Intake review, Needs action, Waiting, Draft orders and Awaiting authorization. The design below also describes later work. Remaining work includes richer intake and provenance review, protected file links, equipment and project timelines, configurable Service recipes, verified approvals, itemized coverage, execution and billing review. The deployed website contract, external evidence, physical-device tests and owner acceptance are still open.
+
+## Target workflow
+
+### Start with a service request
 
 A caller reports a failed switch. A Power User records the issue immediately. Two customers share the contact address, so the request stays in review. The operator checks the match evidence, selects the right customer and links the switch. If advice resolves the issue, the operator records the resolution and closes the ticket. If replacement is needed, a draft work order describes that scope. Until the applicable evidence is verified, nobody can schedule or perform the work. Adding cabling later requires a fresh decision for the changed scope. Closing the order cannot hide an outstanding billing review.
 
@@ -10,7 +32,7 @@ Creating the draft moves the ticket to **Work Order Created**. The order itself 
 
 The first demonstration should cover both outcomes using synthetic records, including a second operator attempting a stale edit and a retry of the same request.
 
-## Workspace
+### Workspace
 
 Open Service to five queues. Each count opens the same filtered records that produced it. Preserve filters and scroll position on return. An item may appear in more than one view. Count distinct actionable obligations on Overview.
 
@@ -30,11 +52,11 @@ Use immutable UUIDs and unique permanent references with at least six digits. Th
 
 | Record | Proposed reference | Proposed states |
 |---|---|---|
-| Ticket | TKT-000001 | New, In Review, In Progress, Awaiting Customer, Awaiting Third Party, Work Order Created, Resolved, Closed |
-| Work order | WO-000001 | Draft, Awaiting Authorization, Approved, Scheduled, In Progress, On Hold, Work Completed, Closed |
+| Ticket | TKT-000001 | New, In Review, In Progress, Awaiting Customer, Awaiting Third Party, Work Order Created, Resolved, Closed, Cancelled |
+| Work order | WO-000001 | Draft, Awaiting Authorization, Approved, Scheduled, In Progress, On Hold, Work Completed, Closed, Cancelled |
 
-1. **Ticket intake.** Require a source and issue summary. Collect requester, impact, category, priority, contact, onset, preferred service method, availability, location, links and internal notes as known. Allow an unmatched request to wait. Confirm whether an unmatched manual ticket may also remain open. Require a resolution before resolving. Archive independently.
-2. **Ticket to order.** Recommend one ticket to many explicitly requested orders. Use a unique conversion token per intent. A retry returns the same order. On successful creation, set the ticket status to **Work Order Created** in the same transaction. Preserve the prior status and waiting reason in history. Even a draft can trigger this ticket status. The order retains its own authorization state. A retry must not reset a ticket that has since moved on. Confirm whether standalone orders are ever allowed.
+1. **Ticket intake.** Require a source and issue summary. Collect requester, impact, category, priority, contact, onset, preferred service method, availability, location, links and internal notes as known. Allow an unmatched request to wait. An unmatched manual ticket may remain open. Require a resolution before resolving. Archive independently.
+2. **Ticket to order.** Allow one ticket to many explicitly requested orders. Use a unique conversion token per intent. A retry returns the same order. On successful creation, set the ticket status to **Work Order Created** in the same transaction. Preserve the prior status and waiting reason in history. Even a draft can trigger this ticket status. The order retains its own authorization state. A retry must not reset a ticket that has since moved on. Every order requires an originating ticket.
 3. **Authority.** A draft documents proposed work. Require an eligible customer, a specific scope revision and applicable evidence for approval. Billable scope requires an approved quote and applicable authorization. Recheck on scheduling, start, work recording and completion, including workflow-driven changes. Revocation or scope expansion blocks affected work and preserves prior evidence. Keep diagnostic ticket notes distinct from authorization to perform work.
 4. **Coverage and billing.** Record the agreement or warranty basis for each item. Flag partial, expired, ambiguous or missing evidence. Preserve decision, actor and reason for permissible exceptions. Keep billable, covered, non-billable and unresolved dispositions separate from order state. Require a non-billable basis. Do not infer terms under O07. Confirm which evidence is sufficient for each type of work before enabling it.
 5. **Completion and correction.** Require performed work and outcome. Commit history and one applicable local billing or follow-up action together. Retrying must return the same result. Require written reasons and preserved history for cancellation, reopening and correction. Decide which states permit each operation and how reopened work affects an existing follow-up before coding.
@@ -54,7 +76,7 @@ Use immutable UUIDs and unique permanent references with at least six digits. Th
 
 Keep original requester, assigned operator, person making a change and external approver distinct. When an assignee is disabled or retired, preserve attribution and surface open obligations for reassignment. Never use a former user's session to continue work.
 
-## Delivery sequence after approval
+## Delivery sequence
 
 | Slice | Implementation and exit test |
 |---|---|
@@ -66,7 +88,7 @@ Keep original requester, assigned operator, person making a change and external 
 
 ### Engineering dependencies
 
-- [Workflow models](../../backend/workflows/models.py) currently require a project on signals and tasks. [Dispatch](../../backend/workflows/engine.py) and [ledger projection](../../backend/foundation/ledger.py) also assume project context. Extend the single engine with protected typed relationships and a database constraint requiring exactly one operational subject per signal and task. Preserve existing project relationships, actor attribution, historical event projections, recipe versions and unique outcome slots. Keep a related project as context when the subject is a ticket. Test migration on populated project history and reject mismatched task and signal subjects.
+- [Workflow models](../../backend/workflows/models.py) originally required a project on signals and tasks. [Dispatch](../../backend/workflows/engine.py) and [ledger projection](../../backend/foundation/ledger.py) have project-specific paths. Extend the single engine with protected typed relationships and a database constraint requiring exactly one operational subject per signal and task. Preserve existing project relationships, actor attribution, historical event projections, recipe versions and unique outcome slots. Keep a related project as context when the subject is a ticket. Test migration on populated project history and reject mismatched task and signal subjects.
 - Register review, creation, waiting, follow-up, authorization, scheduling, completion and billing events with the [shared scheduler](WORKFLOWS.md). Recheck access and record eligibility in the transaction. Use the shared history writer, immutable linked evidence and safe event fields. Never project free text, mail, credentials or file contents.
 - Follow [Accounts](ACCOUNTS.md) across routes, APIs, projections, files and exports. Both roles operate Service and configure global business workflows. Personal settings remain account-scoped. Reserve platform controls and global audit for the protected Administrator. Check stale versions, archived records, customer merges and Do Not Engage on every path. Reuse protected [Files](FILES.md) revisions and validate all customer, location, asset and project links.
 - [O05 and the intake contract](../INTEGRATIONS.md#public-service-intake) remain unverified. No producer or sanitized example was identified in this checkout. Treat the proposed JSON filename, schema version, UUID, metadata, limits and provenance checks as provisional. Use synthetic fixtures only. Validate source plus request identity and delivery IDs transactionally. Quarantine conflicting, suspicious, malformed, oversized or unsupported input for safe review or rejection. Never render active content, log raw messages, silently change customer details or create customers without explicit confirmation.

@@ -29,3 +29,7 @@ GRANT INSERT (password,last_login,is_superuser,username,first_name,last_name,ema
       UPDATE (password,email,is_active) ON auth_user TO jasperone;
 GRANT SELECT, INSERT, UPDATE (display,photo,retired,required,generation,version,theme,landing,activity)
     ON core_account TO jasperone;
+GRANT USAGE ON SEQUENCE service_ticket_seq, service_order_seq, service_intake_seq TO jasperone;
+GRANT SELECT, INSERT ON service_event TO jasperone;
+GRANT SELECT, INSERT, UPDATE (version, title, description, status, priority, customer_id, ticket_id,
+    assigned_id, updated, revision, archived, details) ON service_record TO jasperone;

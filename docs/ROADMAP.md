@@ -20,7 +20,7 @@ Proposed engineering sequence, not independent product authorization. Each miles
 
 ## Required cross-cutting checks
 
-Stage 5.5 establishes permanent shared access policies. Stages 6–10 must separately verify business use, business configuration, personal settings and Administrator-only infrastructure. Test both roles and sensitive projections before release. Stage 6 remains unauthorized.
+Stage 5.5 establishes permanent shared access policies. Stages 6–10 must separately verify business use, business configuration, personal settings and Administrator-only infrastructure. Test both roles and sensitive projections before release. Stage 6 implementation is authorized within the development scope below.
 
 Introduce security/audit/search/event/backup foundations at first relevant stage, not delayed until the final row. Automated tests for validation, authorization, cross-record links, migrations, jobs and error paths. Contract tests with fake external services; only authorized sandbox/live checks with clear distinction. Responsive UX at each stage. Synthetic fixtures must never run in production. Check known failure modes: duplicate events, late events, network outage, malformed documents, ambiguous matches, backup failure, interrupted install/migration, untrusted QR, private address URL, offline draft conflict and permission denial. Record evidence in changelog; no pass without verification.
 
@@ -50,3 +50,7 @@ The owner accepted dev.4. Website and infrastructure projects plus JO-29 are aut
 ## Stage 5 · 0.5.0-dev.2
 
 Owner accepted dev.1. Core workflow configuration, scheduling and project actions now belong to Stage 5. Future Business Workflows & Automations extends this single engine. Keep physical acceptance gates open and await separate authorization for Stage 6.
+
+## Stage 6 · 0.6.0-dev.1
+
+The December 19 owner decision authorizes [Service implementation](modules/SERVICE.md) using synthetic requests. The first increment stops at ticket handling, isolated intake review and draft orders pending external authorization. Verify the actual website schema before relying on it. Keep physical acceptance and real integration checks open. Coverage, execution, completion and billing review remain release gates for the broader stage. Stage 7 requires separate authorization.

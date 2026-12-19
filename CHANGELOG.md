@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0-dev.1 — Stage 6 Service workspace · 2026-12-19
+
+- Add manual tickets with optional customer matching, priority, assignment, internal notes, review queues, Eastern time follow-ups and search. Preserve service history during customer merges.
+- Require an eligible customer and originating ticket for every draft order. Support multiple orders, versioned scope revisions, cancellation and reasoned reopening. Order creation sets Work Order Created on the ticket. External authorization, scheduling and performance remain blocked.
+- Add a provisional synthetic request parser and review, link, convert and dismiss operations. No live intake adapter, sample data or simulated approvals are enabled on installation.
+- Extend existing workflow signals and tasks with protected service subjects. Verify migration from populated project workflow tables. Restrict runtime grants, protect immutable evidence and keep private notes out of event projections.
+- Isolated verification passed 102 backend tests, 44 full-suite Chromium tests, the populated upgrade, restricted runtime checks and both clean install passes. After the final queue and display refinements, all five focused Service tests passed in Chromium and WebKit.
+- See the [Service walkthrough and boundaries](docs/modules/SERVICE.md). Coverage, verified execution and billing review remain outstanding.
+
 ## 0.5.5-dev.2 — Stage 5.5 operational closeout
 
 - Disable Gunicorn's unused control socket in the development service and isolated browser harness. Preserve the service sandbox.

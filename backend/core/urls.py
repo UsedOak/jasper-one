@@ -110,7 +110,7 @@ def overview(request):
     data = dashboard()
     if not is_owner(request.user):
         # New diagnostic fields stay private unless explicitly projected.
-        business = ("actions", "projects", "sales", "customers", "equipment", "today",
+        business = ("service", "actions", "projects", "sales", "customers", "equipment", "today",
                     "fileCount", "dueCount", "due", "recent")
         data = {field: data[field] for field in business}
     return Response(data)
@@ -119,7 +119,12 @@ def overview(request):
 from projects.api import projects
 
 from workflows.api import endpoint
+from service.api import endpoint as service_endpoint
 urlpatterns = [
+    path("service", index),
+    path("service/new", index),
+    path("service/<uuid:record_id>", lambda request, record_id: index(request)),
+    path("api/service", service_endpoint),
     path("admin", index), path("profile", index),
     path("api/admin/accounts", accounts.directory),
     path("api/admin/manage", accounts.manage),

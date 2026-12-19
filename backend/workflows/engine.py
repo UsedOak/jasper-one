@@ -92,7 +92,7 @@ def update(t,actor,before,reason,action="workflow.changed"):
     log(actor,action,t.pk,t.project,reason,before=before,after=state(t))
 
 def generate(signal,recipe,row,actor,slot=None):
-    t=Task.objects.create(project=signal.project,signal=signal,recipe=recipe,
+    t=Task.objects.create(project=signal.project,service=signal.service,signal=signal,recipe=recipe,
         slot=slot or str(recipe.series)+":"+row["config"]["key"],original=row["deadline"],**row)
     log(actor,"workflow.generated",t.pk,t.project,after=state(t),config=t.config,signal=signal.pk)
     return t

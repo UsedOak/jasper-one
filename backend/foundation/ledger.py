@@ -72,6 +72,14 @@ def project(row):
         if row.project_id:
             safe["project"]=str(row.project_id)
             event=action
+    elif source == "service.event":
+        subject = row.record_id
+        entity = "service"
+        safe["version"] = row.version
+        safe["snapshot_mac"] = salted_hmac(
+            "jo.service", json.dumps(row.snapshot, sort_keys=True), algorithm="sha256"
+        ).hexdigest()
+        event = "service." + action
     elif source=="projects.event":
         entity="project"
         subject=row.project_id

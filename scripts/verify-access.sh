@@ -47,9 +47,17 @@ c=post("customers",data=dict(name="Synthetic",kind="Business",status="Prospect")
 post("projects",action="create",customer=c["id"],name="Fixture",kind="Infrastructure",status="Planning")
 drain()
 assert Task.objects.get().state == "Ready"
+from uuid import uuid4
+ticket=post("service",action="new",key=str(uuid4()),customer=c["id"],title="Fixture",description="Synthetic")
+order=post("service",action="order",key=str(uuid4()),id=ticket["id"],version=ticket["version"],description="Proposed")
+assert order["parent"]["status"] == "Work Order Created"
+assert employee.post("/api/service",dict(action="status",id=order["id"],version=1,status="Approved",reason="Fixture"),
+    content_type="application/json",secure=True).status_code == 403
 a=Account.objects.get(user__username="SyntheticWorker")
 assert admin.post("/api/admin/manage",dict(action="retire",id=a.id,version=a.version,confirm="yes"),secure=True).status_code == 200
 assert employee.get("/api/overview",secure=True).status_code == 403
+assert employee.get("/api/service",secure=True).status_code == 403
+assert admin.get("/api/service",{"id":ticket["id"]},secure=True).json()["history"][0]["actor"]=="SyntheticWorker"
 assert verify()[0] > 0
 print("Isolated runtime verified: sign-in, forced change, business workflow, restricted administration, retirement and audit")
 PY

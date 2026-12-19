@@ -11,9 +11,10 @@ python backend/manage.py migrate --noinput >/dev/null
 python backend/manage.py migrate --noinput --check
 python backend/manage.py migrate --noinput >/dev/null
 python backend/manage.py shell -c 'import os; from django.contrib.auth.models import User; User.objects.create_superuser("operator",password=os.environ["TEST_PASSWORD"])'
+python backend/manage.py shell -c 'from customers.models import Customer; Customer.objects.create(name="Service Fixture",kind="Business",status="Client"); from service.tests import synthetic; from service.intake import receive; from django.contrib.auth.models import User; from uuid import uuid4; receive(synthetic(uuid4()), User.objects.get(username="operator"))'
 psql -X -v ON_ERROR_STOP=1 -d jasperone -c "CREATE ROLE jasperone" -f scripts/runtime.sql
 export PGOPTIONS="-c role=jasperone"
-[[ $(psql -XAt -d jasperone -c "SELECT bool_and(NOT has_table_privilege(current_user,t,'UPDATE,DELETE,TRUNCATE')) FROM unnest(ARRAY['files_event','files_revision','files_blob','equipment_event','equipment_backup','equipment_attachment','foundation_audit','foundation_business','workflows_log','workflows_recipe','projects_event','projects_configuration','projects_material']) t") == t ]]
+[[ $(psql -XAt -d jasperone -c "SELECT bool_and(NOT has_table_privilege(current_user,t,'UPDATE,DELETE,TRUNCATE')) FROM unnest(ARRAY['service_event','files_event','files_revision','files_blob','equipment_event','equipment_backup','equipment_attachment','foundation_audit','foundation_business','workflows_log','workflows_recipe','projects_event','projects_configuration','projects_material']) t") == t ]]
 temp=$(mktemp -d)
 export JASPER_STORAGE="$temp/objects"
 mkdir -m 700 "$JASPER_STORAGE"
@@ -28,6 +29,6 @@ trap 'kill "$pid" || true; rm -f "$temp/key" "$temp/crt"; rm -rf -- "$temp"' EXI
 curl -kfsS --retry 5 --retry-connrefused https://localhost:18443/healthz
 kill -0 "$pid"
 cd frontend
-npm test -- --workers=1
+npm test -- --workers=1 "$@"
 cd ..
 python backend/manage.py verifyledger

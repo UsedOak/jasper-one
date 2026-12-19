@@ -2,7 +2,7 @@
 
 ## Current development handoff
 
-**Verified 2026-12-19 UTC.** Jasper One Direct runs on the existing development VM. Stage 5.5 is the installed release. The owner requested [Stage 6 planning](modules/SERVICE.md) only. Implementation, production activation, live integrations and preview hosting remain outside the approved scope. This workspace move required no installation, migration or account changes.
+**Verified 2026-12-19 UTC.** Jasper One Direct runs on the existing development VM. Stage 5.5 is the installed release. The owner authorized [Stage 6 implementation](modules/SERVICE.md) using synthetic service requests and a provisional intake schema. Production activation, live integrations and preview hosting remain outside the approved scope. This workspace move required no installation, migration or account changes.
 
 ### Resume on the VM
 
@@ -59,7 +59,13 @@ Isolated verification passed 92 backend tests, 39 Chromium tests, 6 supplemental
 | Stage 5.5 | [Account administration](modules/ACCOUNTS.md) is deployed. Owner acceptance remains open. Use separate browser profiles to check Power User business and workflow access, Admin isolation, session revocation, retirement and historical attribution. |
 | Operations | Closeout checks passed on the VM. No Jasper One backup timer was listed. Independent backup scheduling remains unverified. |
 
-Record the workflow and account review outcomes and obtain explicit owner authorization before implementing [Stage 6](ROADMAP.md). Before coding [service tickets and work orders](modules/BUSINESS_MODULES.md#service-tickets-and-work-orders), validate identifiers, lifecycle states and required fields. Verify the structured service email contract from authorized sources before implementing the parser. Keep intake synthetic and separate from work authorization. See [open decisions](DECISIONS.md) O03, O05 and O07 for these details and pending coverage definitions.
+### Stage 6 development · 0.6.0-dev.1
+
+The first increment on `codex/stage-6-service` includes manual tickets, isolated request review, ticket-linked draft orders and shared follow-up actions. See the [operator walkthrough](modules/SERVICE.md#operator-walkthrough) and [decisions](DECISIONS.md). External authority remains unavailable. Verify the actual website format from authorized material before enabling any integration. O05 and O07 remain open.
+
+Local results on December 19 include 102 backend tests, 44 Chromium tests and 570 verified browser ledger entries. Final queue and display refinements passed five focused Service tests each in Chromium and WebKit. The upgrade, runtime role checks and two isolated install passes succeeded. The local command report is `logs/stage6/README.md`. Publication, VM installation, physical device verification and owner acceptance of this increment are pending.
+
+Run `pg_virtualenv -v 18 bash scripts/test-service-upgrade.sh` alongside the existing backend and browser suites. The upgrade test populates the previous workflow schema in isolation and checks project signals and tasks after migrating. The browser harness uses only synthetic data. Run the two-pass clean application check in an isolated export. Install the reviewed export using `bash scripts/deploy-refinement.sh --development <assigned-ipv4> <verified-sha>`. The wrapper checks the prior dev.2 installation or a reinstall, compares service record counts and tests both roles on a disposable database. Record the actual installed build separately.
 
 Use [AGENTS.md](../AGENTS.md) for permissions, [decisions](DECISIONS.md) for approved scope, [architecture](ARCHITECTURE.md) for shared contracts and the [roadmap](ROADMAP.md) for gates. Historical stage procedures below reflect their original release. The current routine VM policy supersedes earlier backup confirmation and rehearsal instructions. Preserve data, history, keys and host configuration. Use the release-specific deployment wrapper only for an authorized deployment. Never run first-use owner setup on the existing installation.
 

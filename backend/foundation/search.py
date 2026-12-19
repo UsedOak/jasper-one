@@ -248,6 +248,15 @@ register(Provider("Websites","projects_website s JOIN customers_customer c ON c.
     "s.name,concat_ws(' · ',s.domain,c.name),c.status,'/projects?site='||s.id,s.id",
     ("s.name","s.domain","s.platform","c.name")))
 
+for category, kind, prefix in (("Tickets", "ticket", "TKT"), ("Work orders", "order", "WO")):
+    register(Provider(
+        category, "service_record t LEFT JOIN customers_customer c ON c.id=t.customer_id",
+        f"""t.title, concat_ws(' · ','{prefix}-'||lpad(t.number::text,greatest(length(t.number::text),6),'0'),c.name),
+        concat_ws(' · ',CASE WHEN t.archived THEN 'Archived' ELSE t.status END,c.status),'/service/'||t.id,t.id""",
+        ("t.title", "c.name"), f"t.kind='{kind}'", "t.number", prefix.lower()
+    ))
+
+
 def results(raw, category=None, offset=0):
     term = unicodedata.normalize("NFC", raw.strip()).lower()
     if not term:
