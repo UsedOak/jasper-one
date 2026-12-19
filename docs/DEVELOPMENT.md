@@ -19,7 +19,7 @@ cat VERSION /opt/jasper-one/VERSION
 
 The private remote is [UsedOak/jasper-one](https://github.com/UsedOak/jasper-one). Local `main` tracks `origin/main`. Check for local work before switching branches. The previous `jo3` comparison repository has 47 staged paths from the Stage 5 project release and two untracked test helpers. Preserve it, the earlier Stage 3 Files edits and the historical release and QA directories. No unfinished feature was carried into this checkout.
 
-### Last verified deployment
+### Previous deployment
 
 - **2026-12-18 UTC** · `0.5.5-dev.1` · [c11d56580bc85c6a7cf5bc2c55ecb04fbfbb159c](https://github.com/UsedOak/jasper-one/commit/c11d56580bc85c6a7cf5bc2c55ecb04fbfbb159c). This was also GitHub main at reconciliation. Documentation commits do not change the installed build.
 - **Deployment evidence** · The installer applied `core.0003_accounts`. Its pending-migration, sole Administrator, identity preservation, object integrity, audit ledger and isolated role checks passed. These are installation-time results. No privileged account or schema queries were repeated during reconciliation.
@@ -33,9 +33,15 @@ The direct checkout at [3474100](https://github.com/UsedOak/jasper-one/commit/34
 - Frontend · TypeScript and the production build passed. Chromium passed all 39 tests and verified 539 audit entries. Supplemental WebKit passed 6 account and dashboard tests and verified 30 entries. All 198 synthetic PNG captures passed file integrity checks. Physical device and owner acceptance remain open.
 - Tooling · Activate the VM checkout with `source .venv/bin/activate`. The local report at `logs/baseline-3474100/README.md` records commands, tool versions and the project-local WebKit launcher. Ruff reported 267 findings and flagged 55 files for formatting. ShellCheck reported eight warnings and four notes. No fixes were applied.
 
-### Stage 5.5 closeout · 0.5.5-dev.2
+### Last verified deployment
 
-**Prepared on 2026-12-19 UTC. Deployment and owner acceptance pending.** The [documentation merge check](https://github.com/UsedOak/jasper-one/actions/runs/50441314662) passed for `b27327c`. The following fixes are local to the closeout revision until published and installed.
+**2026-12-19 UTC · 0.5.5-dev.2 · `448afbd383a056970755d648b9d5e478a96b488e`.** Stage 5.5 operational closeout is installed on the development VM. Owner review and GitHub publication remain pending. The local branch is `codex/stage-5-5-closeout`. GitHub main was still `b27327c` at verification. Later documentation commits do not identify the running build.
+
+- The owner-run deployment wrapper completed with no migrations to apply. It verified the protected Administrator and business record counts, key and host continuity, five objects with zero orphans, 12 audit entries and isolated runtime role checks.
+- Direct checks at 05:44 UTC matched the release export, installed backend, service units and frontend. The live HTML and all ten assets matched byte for byte. The superseded dev.1 JavaScript URL returned 404. The previous build was retained under a root-only directory.
+- HTTPS health returned 200 over the LAN both with the LAN address and with the approved hostname supplied locally. Public routing was not tested. A synthetic invalid host returned 400 with one redacted warning and no raw hostname or traceback. Gunicorn started with the control socket disabled, zero control errors and zero automatic restarts. PostgreSQL 18 and the workflow timer were active. The last scheduled run succeeded.
+
+### Stage 5.5 closeout details
 
 - Gunicorn 27 attempted to create a control socket under the service user's inaccessible home. The service and browser harness now use `--no-control-socket`. No additional write access is needed.
 - The old recursive copy left 30 extra bundles under the served directory. A sampled old asset returned HTTP 200. The installer now checks the staged build and exchanges directories on the same filesystem with Ubuntu 26.04's `mv -T --exchange`. The previous tree stays under a private `/opt/jasper-one/frontend/.release.*/dist` directory outside WhiteNoise's root. These copies consume space and have no automatic deletion policy.
@@ -44,8 +50,6 @@ The direct checkout at [3474100](https://github.com/UsedOak/jasper-one/commit/34
 
 Isolated verification passed 92 backend tests, 39 Chromium tests, 6 supplemental WebKit tests, the separate role check and two clean application installs. The browser ledgers verified 538 and 30 entries respectively. A synthetic reinstall retained the old file outside the served tree. Current assets matched byte for byte, the obsolete URL returned 404 and an invalid host returned 400. The local command report is at `logs/closeout/README.md`.
 
-Deploy a clean export with `bash scripts/deploy-refinement.sh --development <assigned-ipv4> <verified-sha>`. The wrapper accepts dev.1 or dev.2, checks the active frontend against the build and verifies the service command alongside the usual data and identity checks. After installation, check local HTTPS, the exact approved hostname and a rejected synthetic host, one superseded asset, service startup and workflow timer status. Record deployment separately from isolated tests. No migration or host allowlist change is required.
-
 ### Owner review and remaining work
 
 | Area | Recorded status and next check |
@@ -53,7 +57,7 @@ Deploy a clean export with `bash scripts/deploy-refinement.sh --development <ass
 | Stages 1–4 | Foundation, customers, files, equipment and shared record controls are installed. Stage 4 and its dev.4 refinements have recorded acceptance. Carry forward physical iPhone and iPad file, camera, touch, keyboard and theme checks. |
 | Stage 5 | Owner accepted the initial project release. Confirm review of [workflow refinements](modules/WORKFLOWS.md), including independent deadlines, conditions, prerequisites, overrides and revision previews. Preview provisioning remains disconnected. |
 | Stage 5.5 | [Account administration](modules/ACCOUNTS.md) is deployed. Owner acceptance remains open. Use separate browser profiles to check Power User business and workflow access, Admin isolation, session revocation, retirement and historical attribution. |
-| Operations | Verify the closeout fixes on the VM after installation. No Jasper One backup timer was listed. Independent backup scheduling remains unverified. |
+| Operations | Closeout checks passed on the VM. No Jasper One backup timer was listed. Independent backup scheduling remains unverified. |
 
 Record the workflow and account review outcomes and obtain explicit owner authorization before starting [Stage 6](ROADMAP.md). Before coding [service tickets and work orders](modules/BUSINESS_MODULES.md#service-tickets-and-work-orders), validate identifiers, lifecycle states and required fields. Verify the structured service email contract from authorized sources before implementing the parser. Keep intake synthetic and separate from work authorization. See [open decisions](DECISIONS.md) O03, O05 and O07 for these details and pending coverage definitions.
 

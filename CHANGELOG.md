@@ -6,7 +6,7 @@
 - Replace the active frontend directory on installation. Keep the previous files outside the served root and compare the installed contents to the build.
 - Retain exact host restrictions and emit one redacted warning for each rejected Host header. Preserve unrelated diagnostics.
 - Stop shell checks when temporary credential generation, recovery secret reads or isolated storage setup fails.
-- Isolated verification passed 92 backend, 39 Chromium and 6 supplemental WebKit tests, the runtime role checks and two clean application installs. VM installation and owner review remain pending.
+- Isolated verification passed 92 backend, 39 Chromium and 6 supplemental WebKit tests, the runtime role checks and two clean application installs. Development VM installation passed on 2026-12-19 UTC at `448afbd`. [Post-install checks](docs/DEVELOPMENT.md#last-verified-deployment) passed. Owner review remains open.
 
 ## Development verification — 2026-12-19
 
