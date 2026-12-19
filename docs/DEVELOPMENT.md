@@ -24,7 +24,14 @@ The private remote is [UsedOak/jasper-one](https://github.com/UsedOak/jasper-one
 - **2026-12-18 UTC** · `0.5.5-dev.1` · [c11d56580bc85c6a7cf5bc2c55ecb04fbfbb159c](https://github.com/UsedOak/jasper-one/commit/c11d56580bc85c6a7cf5bc2c55ecb04fbfbb159c). This was also GitHub main at reconciliation. Documentation commits do not change the installed build.
 - **Deployment evidence** · The installer applied `core.0003_accounts`. Its pending-migration, sole Administrator, identity preservation, object integrity, audit ledger and isolated role checks passed. These are installation-time results. No privileged account or schema queries were repeated during reconciliation.
 - **Direct verification** · All 176 tracked files at that commit matched the deployment archive. Installed backend, version, systemd units and all current frontend outputs matched. The live HTML, JavaScript and CSS matched the build. HTTPS `/healthz` returned ready with a database read. PostgreSQL 18, `jasper-one.service` and `jasper-workflows.timer` were active. The scheduled one-shot service last succeeded.
-- **Regression evidence** · Final VM logs record 91 passing backend tests and a separate 15-test browser pass. A full final browser pass remains unconfirmed. [Hosted run 50377806233](https://github.com/UsedOak/jasper-one/actions/runs/50377806233) failed during checkout with HTTP 503 before testing. Obtain a successful run for the release when authorized.
+
+### Isolated regression on 2026-12-19 UTC
+
+The direct checkout at [3474100](https://github.com/UsedOak/jasper-one/commit/3474100e10056ba91e1969c5d0ecb4cc5fae5217) differed from the deployed release only in documentation. The [release retry](https://github.com/UsedOak/jasper-one/actions/runs/50377806233) passed after the earlier checkout failure. The [handoff branch run](https://github.com/UsedOak/jasper-one/actions/runs/50440601043) also passed.
+
+- PostgreSQL 18 · 91/91 backend tests passed. Django found no migration drift. The separate runtime role check passed, including forced password change, workflow access, restricted administration, retirement and audit. Both clean application install passes succeeded. All five disposable clusters were removed.
+- Frontend · TypeScript and the production build passed. Chromium passed all 39 tests and verified 539 audit entries. Supplemental WebKit passed 6 account and dashboard tests and verified 30 entries. All 198 synthetic PNG captures passed file integrity checks. Physical device and owner acceptance remain open.
+- Tooling · Activate the VM checkout with `source .venv/bin/activate`. The local report at `logs/baseline-3474100/README.md` records commands, tool versions and the project-local WebKit launcher. Ruff reported 267 findings and flagged 55 files for formatting. ShellCheck reported eight warnings and four notes. No fixes were applied.
 
 ### Owner review and remaining work
 
@@ -34,6 +41,8 @@ The private remote is [UsedOak/jasper-one](https://github.com/UsedOak/jasper-one
 | Stage 5 | Owner accepted the initial project release. Confirm review of [workflow refinements](modules/WORKFLOWS.md), including independent deadlines, conditions, prerequisites, overrides and revision previews. Preview provisioning remains disconnected. |
 | Stage 5.5 | [Account administration](modules/ACCOUNTS.md) is deployed. Owner acceptance remains open. Use separate browser profiles to check Power User business and workflow access, Admin isolation, session revocation, retirement and historical attribution. |
 | Operations | Investigate the observed Gunicorn control-server permission error. Review 30 older frontend assets and invalid-host rejections before considering changes. Independent backup scheduling was outside the verified evidence. |
+
+Record the workflow and account review outcomes and obtain explicit owner authorization before starting [Stage 6](ROADMAP.md). Before coding [service tickets and work orders](modules/BUSINESS_MODULES.md#service-tickets-and-work-orders), validate identifiers, lifecycle states and required fields. Verify the structured service email contract from authorized sources before implementing the parser. Keep intake synthetic and separate from work authorization. See [open decisions](DECISIONS.md) O03, O05 and O07 for these details and pending coverage definitions.
 
 Use [AGENTS.md](../AGENTS.md) for permissions, [decisions](DECISIONS.md) for approved scope, [architecture](ARCHITECTURE.md) for shared contracts and the [roadmap](ROADMAP.md) for gates. Historical stage procedures below reflect their original release. The current routine VM policy supersedes earlier backup confirmation and rehearsal instructions. Preserve data, history, keys and host configuration. Use the release-specific deployment wrapper only for an authorized deployment. Never run first-use owner setup on the existing installation.
 

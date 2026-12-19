@@ -1,5 +1,9 @@
 # Changelog
 
+## Development verification — 2026-12-19
+
+- Documented the direct VM checkout and [isolated baseline](docs/DEVELOPMENT.md#isolated-regression-on-2026-12-19-utc). All 91 backend, 39 Chromium and 6 supplemental WebKit tests passed. Both clean application install passes and the hosted release retry succeeded. The deployed version remains unchanged.
+
 ## 0.5.5-dev.1 — 2026-12-18
 
 - Preserve the sole Administrator and authorize Power Users for business operations and global workflow configuration.
