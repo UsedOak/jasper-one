@@ -11,8 +11,8 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.utils.timezone import now
 executor=MigrationExecutor(connection)
-targets=[key for key in executor.loader.graph.leaf_nodes() if key[0] not in ("service","workflows")]
-targets.append(("workflows","0001_initial"))
+targets=[key for key in executor.loader.graph.leaf_nodes() if key[0] not in ("service","workflows","core")]
+targets.extend([("workflows","0001_initial"),("core","0003_accounts")])
 executor.migrate(targets)
 before=executor.loader.project_state(targets).apps
 actor=before.get_model("auth","User").objects.create(username="SyntheticUpgrade",is_staff=True,is_superuser=True)
@@ -34,7 +34,12 @@ order=Record.objects.create(kind="order",number=1,title="Existing order",status=
 evidence=apps.get_model("service","Event").objects.create(record=order,actor_id=actor.pk,
     version=1,action="order_created",snapshot={"status":"Draft"})
 executor=MigrationExecutor(connection)
+executor.migrate([("service","0003_routing"),("workflows","0002_service_subjects"),("core","0003_accounts")])
+executor=MigrationExecutor(connection)
 executor.migrate(executor.loader.graph.leaf_nodes())
+from core.models import IntegrationSetting, IntegrationChange
+assert not IntegrationSetting.objects.exists() and not IntegrationChange.objects.exists()
+assert actor.pk==apps.get_model("auth","User").objects.get(username="SyntheticUpgrade").pk
 from service.models import Record, Event
 assert Record.objects.get(pk=order.pk).ticket_id==ticket.pk
 assert Record.objects.get(pk=ticket.pk).version==2

@@ -10,6 +10,11 @@ class Headers:
             size = request.META.get("CONTENT_LENGTH") or "0"
             if not size.isdigit() or len(size)>9 or int(size)>5*1024*1024:
                 return JsonResponse({"detail": "Maximum photo size is 4 MiB."}, status=413)
+        if request.path == "/api/admin/integrations" and request.method == "POST":
+            from django.http import JsonResponse
+            size = request.META.get("CONTENT_LENGTH") or ""
+            if not size.isdigit() or len(size) > 6 or int(size) > 16384:
+                return JsonResponse({"detail": "Setup requires a body up to 16 KiB."}, status=413)
         if request.path == "/api/equipment/vault":
             from django.http import JsonResponse
             size = request.META.get("CONTENT_LENGTH") or ""

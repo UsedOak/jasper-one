@@ -59,6 +59,12 @@ Isolated verification passed 92 backend tests, 39 Chromium tests, 6 supplemental
 | Stage 5.5 | [Account administration](modules/ACCOUNTS.md) is deployed. Owner acceptance remains open. Use separate browser profiles to check Power User business and workflow access, Admin isolation, session revocation, retirement and historical attribution. |
 | Operations | Closeout checks passed on the VM. No Jasper One backup timer was listed. Independent backup scheduling remains unverified. |
 
+### Stage 7 development · 0.7.0-dev.1
+
+The owner waived the separate Stage 6 walkthrough and deferred full usability testing until the dependent integrations are available. The published Stage 6 branch and GitHub main were verified at [3f4d513](https://github.com/UsedOak/jasper-one/commit/3f4d513fc0412d31495c4544185bcb98bf952fd0). Both [branch](https://github.com/UsedOak/jasper-one/actions/runs/50520493020) and [main](https://github.com/UsedOak/jasper-one/actions/runs/50520494871) verification passed. Changes since the installed dev.2 export on that branch are documentation only.
+
+The owner confirmed Gmail, Inkvoice and DocuSeal. The local branch `codex/stage-7-integrations` adds [Administrator setup](modules/INTEGRATION-SETUP.md) and [offline contract preparation](STAGE-7.md). No credential request, external adapter activation, live data, production writes or automatic approval. The owner will enter values later in the application. Do not use genuine credentials for VM tests. Migration core.0004 adds encrypted settings and core.0005 protects the separate change history. The deployment wrapper accepts Stage 6 dev.2 and Stage 7 dev.1. Record actual installation separately.
+
 ### Stage 6 development · 0.6.0-dev.2
 
 Local implementation `8970f69` on `codex/stage-6-service` extends the [Service workspace](modules/SERVICE.md) and [workflow editor](modules/WORKFLOWS.md). The owner amended D07 to allow automated Prospect creation for verified, qualifying website submissions. Reassignment to Client is manual. The owner authorized [Stage 7 preparation](STAGE-7.md). No real mailbox, website, Inkvoice or DocuSeal changes are authorized. O05, O07 and O09 remain open.
@@ -227,3 +233,9 @@ Run the backend and browser suites with isolated PostgreSQL 18 clusters. Use scr
 ## 0.5.5-dev.1
 
 Use the verified Git tree and full commit ID with scripts/deploy-refinement.sh. It compares the existing administrator identity and verifier without printing them, checks business counts and validates the protected profile after migration. It then runs scripts/verify-access.sh inside pg_virtualenv using the installed backend and restricted runtime grants. The synthetic accounts never reach the development database. Require a successful exit, verified ledger, active application and workflow timer, authenticated module checks and separate LAN, external and invalid-host checks. See modules/ACCOUNTS.md for owner acceptance.
+
+## Stage 7 verification commands
+
+For `0.7.0-dev.1` use the Stage 6 dev.2 commands above for backend, upgrade, runtime access, build and browser tests. The routing exercise belongs to Stage 6. Run `pg_virtualenv -v 18 bash scripts/clean-application.sh` in a separate disposable export. Supplemental WebKit uses the VM launcher with `integrations.spec.ts`. See the local command record in `logs/stage7/README.md`. The browser and clean install checks cover the setup application. Offline provider helpers are tested by the backend suite.
+
+December 19 isolated results for dev.1 include 124 passing backend tests, Django migration consistency, populated upgrades from Stage 6, role checks, two clean application passes, TypeScript and Vite build, all 47 Chromium tests with 591 verified audit entries and one supplemental WebKit setup test with 12 verified entries. The build retains the dependency directive and bundle size warnings. Both browsers exercised synthetic setup at 320, 820 and 1440 pixels. The offline history exercise uses 10,000 synthetic changes. End-to-end delivery comparison, physical devices, OAuth consent, verified external access and actual synchronization remain open.

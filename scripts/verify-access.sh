@@ -46,8 +46,12 @@ assert admin.post("/api/admin/manage",data,secure=True).status_code == 200
 assert employee.post("/api/login",dict(username="syntheticworker",password=initial),secure=True).status_code == 200
 assert employee.get("/api/overview",secure=True).status_code == 403
 assert employee.post("/api/password",dict(current=initial,password=secrets.token_urlsafe(32)),secure=True).status_code == 200
-for path in ("/admin","/system","/api/admin/accounts","/api/files/storage"):
+for path in ("/admin","/system","/api/admin/accounts","/api/files/storage","/admin/integrations","/api/admin/integrations"):
     assert employee.get(path,secure=True).status_code == 403
+assert employee.post("/api/admin/integrations",{},secure=True).status_code==403
+profiles=admin.get("/api/admin/integrations",secure=True).json()
+assert {x["provider"] for x in profiles}=={"gmail","inkvoice","docuseal"}
+assert not any(x["saved"] for x in profiles)
 assert "database" not in employee.get("/api/overview",secure=True).json()
 def post(path,**data):
     response = employee.post("/api/"+path,data,secure=True,content_type="application/json")

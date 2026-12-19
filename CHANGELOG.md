@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0-dev.1 — Administrator integration setup · 2026-12-19
+
+- Record the Stage 6 review waiver, publication and fast-forward merge. Defer integrated usability testing to Stage 7.
+- Add **Admin → Integrations** for Gmail, Inkvoice and DocuSeal. Support encrypted local save, replace and clear with Administrator reauthentication, protected history, stale-write rejection and no credential readback. Connections stay disabled.
+- Prepare offline Gmail history and bounded message decoding, submission-level DocuSeal reference handling and activation eligibility checks for normalized billing and signature evidence. No live mailbox, API calls, webhook routes or provider writes.
+- Add runtime permissions, additive migrations, populated upgrade tests, provider fixtures and responsive administrator setup tests. See [setup and limitations](docs/modules/INTEGRATION-SETUP.md).
+
 ## 0.6.0-dev.2 — Service routing and work review · 2026-12-19
 
 - Verified VM files, HTTPS assets, readiness and the installed runtime against a disposable database. See the [handoff](docs/DEVELOPMENT.md#current-development-handoff) for limits and open reviews.

@@ -35,3 +35,5 @@ GRANT SELECT, INSERT, UPDATE (version, title, description, status, priority, cus
     assigned_id, updated, revision, archived, details) ON service_record TO jasperone;
 GRANT SELECT, INSERT ON service_delivery, service_context TO jasperone;
 GRANT UPDATE (opportunity_id) ON service_record TO jasperone;
+GRANT SELECT, INSERT, UPDATE (version, sealed, updated) ON core_integrationsetting TO jasperone;
+GRANT SELECT, INSERT ON core_integrationchange TO jasperone;

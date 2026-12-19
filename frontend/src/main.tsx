@@ -1,3 +1,4 @@
+import {Integrations} from './Integrations'
 import {Service} from "./Service"
 import {Wrench} from "lucide-react"
 import {Business} from './Workflows'
@@ -104,7 +105,7 @@ function System({data}:{data:Data}){
         Integrations:'Disabled','Backup monitoring':'Not configured'}).map(([key,value])=>
         <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
     </section>
-    <section className="panel sectionTitle"><h2>0.6.0-dev.2 · Service</h2>
+    <section className="panel sectionTitle"><h2>0.7.0-dev.1 · Integration setup</h2><p>Administrator-only encrypted local setup for Gmail, Inkvoice and DocuSeal. No connections or external actions are enabled.</p><h2>0.6.0-dev.2 · Service</h2>
       <p>Customer-scoped links, itemized coverage review and synthetic Prospect and opportunity routing. Email intake is provisional and limited to isolated tests. External approvals, execution and billing remain unavailable.</p>
       <h2>0.5.5-dev.2</h2>
       <p>Only current frontend assets are served. Rejected hostnames are omitted from logs. The unused Gunicorn control socket is disabled.</p>
@@ -161,6 +162,7 @@ function Workspace({session}:{session:Session}){
         <Route path="/business" element={<Business csrf={session.csrf}/>}/>
         <Route path="/profile" element={<Profile session={session}/>}/>
         {session.account.administrator&&<Route path="/admin" element={<Admin session={session}/>}/>}
+        {session.account.administrator&&<Route path="/admin/integrations" element={<Integrations csrf={session.csrf}/>}/>}
         {session.account.administrator&&<Route path="/system" element={<System data={info.data}/>}/>}
       </Routes>:<p role="status">Loading workspace…</p>}
     </main>

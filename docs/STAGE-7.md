@@ -1,8 +1,12 @@
-# Stage 7 planning · Integrations and automation qualification
+# Stage 7 · Integrations and automation qualification
 
-Owner direction on December 19, 2026 covers planning. Development, external access and external writes have separate gates. Begin development with synthetic data after authorization. Keep all mailbox and provider connections off in the development VM. Preserve the [integration contract](INTEGRATIONS.md) and [Service decisions](DECISIONS.md).
+On December 19, 2026 the owner authorized preparation and confirmed Gmail, Inkvoice and DocuSeal. The first increment includes [Administrator setup](modules/INTEGRATION-SETUP.md), encrypted write-only storage and offline contract tests. External access, activation and writes have separate gates. Keep all mailbox and provider connections off in the development VM. Preserve the [integration contract](INTEGRATIONS.md) and [Service decisions](DECISIONS.md).
 
-## First deliverable
+## Current qualification boundary
+
+A synthetic 100-page Gmail history test exercises 10,000 changes and replay, including repeated additions, labels and deletions. A separate fixture test passes a decoded message to Service review without inferring a verified website source. Provider tests cover the exact creation cutoff and missing or ambiguous evidence. These checks do not run the 10,000-delivery end-to-end comparison planned below. The full workflow usability review deferred from Stage 6 belongs with the connected scenarios.
+
+## First end-to-end deliverable
 
 Demonstrate one complete fictional day. A new website prospect asks for a network installation. Two deliveries produce one New Inquiry with its original source, reviewed files and follow-up. A reply belongs on that thread. A separate service request from the same business opens a ticket. Replaying either original after an operator edits the records leaves their work intact. The operator alone decides whether to reassign the Prospect to Client. A competing shared address stays in review.
 

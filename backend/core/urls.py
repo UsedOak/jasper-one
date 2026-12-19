@@ -100,7 +100,7 @@ from foundation.suggestions import suggest
 from foundation.search import search as universal
 from foundation.overview import dashboard
 from foundation.policy import BusinessAccess, personal, is_owner
-from . import accounts
+from . import accounts, integrations
 from rest_framework.decorators import permission_classes
 
 
@@ -126,6 +126,7 @@ urlpatterns = [
     path("service/<uuid:record_id>", lambda request, record_id: index(request)),
     path("api/service", service_endpoint),
     path("admin", index), path("profile", index),
+    path("admin/integrations", index), path("api/admin/integrations", integrations.setup),
     path("api/admin/accounts", accounts.directory),
     path("api/admin/manage", accounts.manage),
     path("api/admin/history/<uuid:key>", accounts.history),

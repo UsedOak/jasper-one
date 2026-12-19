@@ -58,3 +58,7 @@ The December 19 owner decision authorizes [Service implementation](modules/SERVI
 ## Stage 6 · 0.6.0-dev.2
 
 This increment adds synthetic Prospect routing, itemized coverage proposals, scoped links, Service workflow definitions and evidence-gated execution and billing review. Review [the walkthrough](modules/SERVICE.md) on the VM. Real evidence remains disconnected. Owner acceptance, physical devices, verified intake and external contract checks remain open. [Stage 7 planning](STAGE-7.md) covers synthetic comparisons and controlled integration qualification. Stage 7 implementation awaits owner authorization.
+
+## Stage 7 · 0.7.0-dev.1
+
+The owner waived standalone Stage 6 review and deferred full usability testing to Stage 7. [Integration setup](modules/INTEGRATION-SETUP.md) is the first local development increment. Retain external authorization, verified production cutoff, durable inbox and outbox, recovery, replay, provider contract and integrated usability gates. See the [qualification plan](STAGE-7.md).

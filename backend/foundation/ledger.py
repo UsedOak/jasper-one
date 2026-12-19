@@ -87,6 +87,13 @@ def project(row):
         safe["changes_mac"]=salted_hmac("jo.project",json.dumps(row.changes,sort_keys=True),algorithm="sha256").hexdigest()
         if action not in ("configuration_linked","handover_exported","website_checked","preview_publish_requested","preview_remove_requested"):
             event="project."+action
+    elif source == "core.integrationchange":
+        entity = "integration"
+        subject = row.setting_id
+        safe["version"] = row.version
+        safe["reason_mac"] = salted_hmac(
+            "jo.setup.reason", bytes(row.protected_reason), algorithm="sha256"
+        ).hexdigest()
     elif source == "core.event":
         actor = row.actor
         subject = row.target or row.pk

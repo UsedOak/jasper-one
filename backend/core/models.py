@@ -39,3 +39,28 @@ def bind_session(sender, user, request, **kwargs):
     from foundation.policy import personal
     if request and personal(user):
         request.session["generation"] = user.account.generation
+
+
+class IntegrationSetting(models.Model):
+    """Administrator-only setup. A saved profile never authorizes a connection."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    provider = models.CharField(max_length=32, unique=True)
+    version = models.PositiveBigIntegerField(default=0)
+    sealed = models.BinaryField(default=bytes)
+    updated = models.DateTimeField(auto_now=True)
+
+
+class IntegrationChange(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    setting = models.ForeignKey(IntegrationSetting, on_delete=models.PROTECT)
+    actor = models.ForeignKey("auth.User", on_delete=models.PROTECT)
+    created = models.DateTimeField(auto_now_add=True)
+    action = models.CharField(max_length=32)
+    version = models.PositiveBigIntegerField()
+    protected_reason = models.BinaryField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["setting", "version"], name="setup_revision")
+        ]

@@ -151,3 +151,7 @@ Provisional development choices include exact name and email corroboration, revi
 ## Stage 6 review waiver · 2026-12-19
 
 The owner waived the standalone Stage 6 review and authorized publication and merge into main. Carry full usability testing into Stage 7 when the dependent integrations are available. No owner walkthrough or physical-device pass is implied. Stage 7 preparation can proceed with public provider documentation and synthetic data. The owner will supply credentials separately through the application. Keep external connections, activation and writes disabled.
+
+## Stage 7 preparation · 2026-12-19
+
+The owner confirmed Gmail, Inkvoice and DocuSeal. Stage 7 development begins with the Administrator setup interface and offline provider preparation. Credential entry is a separate owner step through the frontend. Keep synthetic values only on this development build. Do not request credentials in conversation. No live account access, production activation, external writes or paid dependencies are authorized. The production history window and OAuth permissions remain open under O09. The actual website format and agreement evidence remain open under O05 and O07.
