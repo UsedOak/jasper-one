@@ -1,0 +1,78 @@
+# Stage 6 Service Management planning draft
+
+**Planning only · 2026-12-19 UTC.** Candidate release `0.6.0-dev.1`. The installed baseline is `0.5.5-dev.2` at `448afbd`. The December 19 planning brief supplies proposals for review. It does not establish owner acceptance, approve implementation or change the [release gates](../ROADMAP.md).
+
+## Start with a service request
+
+A caller reports a failed switch. A Power User records the issue immediately. Two customers share the contact address, so the request stays in review. The operator checks the match evidence, selects the right customer and links the switch. If advice resolves the issue, the operator records the resolution and closes the ticket. If replacement is needed, a draft work order describes that scope. Until the applicable evidence is verified, nobody can schedule or perform the work. Adding cabling later requires a fresh decision for the changed scope. Closing the order cannot hide an outstanding billing review.
+
+Creating the draft moves the ticket to **Work Order Created**. The order itself remains a draft and does not authorize work.
+
+The first demonstration should cover both outcomes using synthetic records, including a second operator attempting a stale edit and a retry of the same request.
+
+## Workspace
+
+Open Service to five queues. Each count opens the same filtered records that produced it. Preserve filters and scroll position on return. An item may appear in more than one view. Count distinct actionable obligations on Overview.
+
+| Queue | What the operator sees and can do |
+|---|---|
+| Intake review | See the reason, source and match evidence. Defer, link an existing ticket, create one, or dismiss a duplicate with a reason. |
+| Tickets needing action | See priority, assignee, customer if known, next step and due date. Record diagnostics, follow-up, a wait or a resolution. |
+| Awaiting authorization | Compare scope revisions, missing evidence, coverage gaps and waiting reason. Review the exact revision. |
+| Scheduled or active orders | See the service location, equipment, assignee and schedule. Record work, parts, internal photos, outcome and follow-up. |
+| Billing review | See completed billable work without a confirmed invoice, including closed orders. Show unresolved dispositions separately. |
+
+Surface urgent and overdue items on Overview. Separate waits from work that can be done now. Use existing priority labels and America/New_York deadline rules. Provide manual entry, contextual links, bounded search by reference and permitted names, and name-first selectors. Keep private intake details out of general search. Test both themes, touch, keyboard, dialog focus, narrow and intermediate widths, loading, empty, validation, conflict, permission and retry states.
+
+## Proposed records and decisions
+
+Use immutable UUIDs and unique permanent references with at least six digits. The owner confirmed **Work Order Created** as a ticket status. The remaining labels are proposals under [O03](../DECISIONS.md). They describe available states, not a mandatory sequence.
+
+| Record | Proposed reference | Proposed states |
+|---|---|---|
+| Ticket | TKT-000001 | New, In Review, In Progress, Awaiting Customer, Awaiting Third Party, Work Order Created, Resolved, Closed |
+| Work order | WO-000001 | Draft, Awaiting Authorization, Approved, Scheduled, In Progress, On Hold, Work Completed, Closed |
+
+1. **Ticket intake.** Require a source and issue summary. Collect requester, impact, category, priority, contact, onset, preferred service method, availability, location, links and internal notes as known. Allow an unmatched request to wait. Confirm whether an unmatched manual ticket may also remain open. Require a resolution before resolving. Archive independently.
+2. **Ticket to order.** Recommend one ticket to many explicitly requested orders. Use a unique conversion token per intent. A retry returns the same order. On successful creation, set the ticket status to **Work Order Created** in the same transaction. Preserve the prior status and waiting reason in history. Even a draft can trigger this ticket status. The order retains its own authorization state. A retry must not reset a ticket that has since moved on. Confirm whether standalone orders are ever allowed.
+3. **Authority.** A draft documents proposed work. Require an eligible customer, a specific scope revision and applicable evidence for approval. Billable scope requires an approved quote and applicable authorization. Recheck on scheduling, start, work recording and completion, including workflow-driven changes. Revocation or scope expansion blocks affected work and preserves prior evidence. Keep diagnostic ticket notes distinct from authorization to perform work.
+4. **Coverage and billing.** Record the agreement or warranty basis for each item. Flag partial, expired, ambiguous or missing evidence. Preserve decision, actor and reason for permissible exceptions. Keep billable, covered, non-billable and unresolved dispositions separate from order state. Require a non-billable basis. Do not infer terms under O07. Confirm which evidence is sufficient for each type of work before enabling it.
+5. **Completion and correction.** Require performed work and outcome. Commit history and one applicable local billing or follow-up action together. Retrying must return the same result. Require written reasons and preserved history for cancellation, reopening and correction. Decide which states permit each operation and how reopened work affects an existing follow-up before coding.
+
+**Owner decision on disconnected sources.** Inkvoice owns quotes, USD invoices, balances and payments. DocuSeal owns execution and signatures. Keep all work requiring external approval blocked until that approval is verified. Display “Pending verification” and demonstrate verified outcomes only with isolated tests. A checkbox, file, payment, manual state change or workflow cannot manufacture evidence. No staff override or simulated approval is available in the installed workspace.
+
+### Proposed transition checks
+
+| Operator intent | Evidence to check | If the check fails |
+|---|---|---|
+| Accept an intake | Source identity, delivery identity, payload consistency and a recorded operator decision | Preserve the original, show the conflict and allow a safe retry. Never create a second ticket on replay. |
+| Associate a customer | Present matching contact, business or location evidence and restriction flags | Keep the request in review. A claimed existing relationship cannot update the customer. |
+| Wait on a response | Waiting party, reason and optional follow-up date | Ask for the missing reason. Never fabricate a deadline. A due follow-up can be actionable while the underlying work remains blocked. |
+| Approve or resume an order | Current scope, eligible customer, applicable authorization, per-item evidence and current record version | Show the unmet requirements. Preserve original approval, schedule and work history. |
+| Complete work | Active authority for the work performed, recorded outcome and current order version | Reject incomplete or stale changes. A replay of the same completion returns the recorded result. |
+| Clear billing review | Confirmed invoice for chargeable work or a documented basis for another disposition | Keep unresolved items visible after operational closure. A closed ticket never proves payment. |
+
+Keep original requester, assigned operator, person making a change and external approver distinct. When an assignee is disabled or retired, preserve attribution and surface open obligations for reassignment. Never use a former user's session to continue work.
+
+## Delivery sequence after approval
+
+| Slice | Implementation and exit test |
+|---|---|
+| 1. Manual tickets and shared workflows | Build the queue shell, ticket workspace, customer and equipment links, history, search and follow-up. Demonstrate a project-free ticket, a wait and a resolution without an order. Verify existing project recipes still run unchanged. |
+| 2. Synthetic intake and review | Parse isolated fixture messages, retain provenance and received time, validate attachments, show match evidence and record disposition. Concurrent replay produces one intake with no duplicated files, tickets or events. |
+| 3. Orders and evidence | Add scoped drafts, approval history, coverage review, assignments and scheduling. Exercise multiple orders, restricted customers, cross-customer links, revocation and scope changes through UI, direct API and background paths. |
+| 4. Completion and billing | Update linked timelines and queue the applicable local action exactly once. Test duplicate completion, partial coverage, closure with unresolved billing and correction history. |
+| 5. Release qualification | Verify additive upgrades from dev.2 and clean installs, unchanged identities and historical evidence, runtime grants, storage, ledger, scheduler, stale writes, revocation, search and responsive layouts. Record test, publication, deployment and owner review separately. |
+
+### Engineering dependencies
+
+- [Workflow models](../../backend/workflows/models.py) currently require a project on signals and tasks. [Dispatch](../../backend/workflows/engine.py) and [ledger projection](../../backend/foundation/ledger.py) also assume project context. Extend the single engine with protected typed relationships and a database constraint requiring exactly one operational subject per signal and task. Preserve existing project relationships, actor attribution, historical event projections, recipe versions and unique outcome slots. Keep a related project as context when the subject is a ticket. Test migration on populated project history and reject mismatched task and signal subjects.
+- Register review, creation, waiting, follow-up, authorization, scheduling, completion and billing events with the [shared scheduler](WORKFLOWS.md). Recheck access and record eligibility in the transaction. Use the shared history writer, immutable linked evidence and safe event fields. Never project free text, mail, credentials or file contents.
+- Follow [Accounts](ACCOUNTS.md) across routes, APIs, projections, files and exports. Both roles operate Service and configure global business workflows. Personal settings remain account-scoped. Reserve platform controls and global audit for the protected Administrator. Check stale versions, archived records, customer merges and Do Not Engage on every path. Reuse protected [Files](FILES.md) revisions and validate all customer, location, asset and project links.
+- [O05 and the intake contract](../INTEGRATIONS.md#public-service-intake) remain unverified. No producer or sanitized example was identified in this checkout. Treat the proposed JSON filename, schema version, UUID, metadata, limits and provenance checks as provisional. Use synthetic fixtures only. Validate source plus request identity and delivery IDs transactionally. Quarantine conflicting, suspicious, malformed, oversized or unsupported input for safe review or rejection. Never render active content, log raw messages, silently change customer details or create customers without explicit confirmation.
+
+## Later integration tests
+
+Keep live Gmail, Inkvoice and DocuSeal access outside Stage 6. After separate approval, verify both website project and service paths with quote acceptance, signature completion or refusal, applicable deposit verification, repeated and out-of-order events, outages, reconciliation, scope revisions, completion and invoice confirmation. Preserve the production activation cutoff and prohibit historical backfill. No public write endpoint, customer portal, customer-facing reports, outbound messages, native billing or signature processing.
+
+The Stage 5 workflow walkthrough, Stage 5.5 account review and physical iPhone and iPad checks remain open. The brief proposes deferring the walkthrough until integrations exist. Confirm that decision separately. Keep real integration tests open regardless.

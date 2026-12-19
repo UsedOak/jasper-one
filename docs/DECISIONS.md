@@ -121,3 +121,17 @@ Owner accepted 0.5.0-dev.1 and brought forward the core reusable workflow engine
 ## Stage 5.5 · 2026-12-18
 
 The Administrator manages Jasper One. Power Users operate the business. The existing owner is the only Administrator. Power Users control global business workflows and ordinary operations. Infrastructure, credentials, platform recovery and system-wide evidence remain administrative. A login name is a permanent historical reference. Editable names and photographs belong to the linked UUID profile. Account removal means irreversible retirement. Earlier single-user assumptions are superseded for all current and future business modules.
+
+## Stage 6 planning · 2026-12-19
+
+The owner requested planning only and confirmed two decisions for the [Service draft](modules/SERVICE.md).
+
+- Creating a work order sets the ticket status to Work Order Created. The order has its own lifecycle and authority checks.
+- Work requiring external approval stays blocked until verified. Simulated approvals are restricted to isolated tests. Manual attestations cannot substitute for required external verification.
+
+The following decisions remain open.
+
+- **O03** · Confirm references, required fields, remaining lifecycle transitions, cancellation, reopening and whether orders can originate without a ticket.
+- **O05** · Verify the intake producer, provenance checks, message format and attachment limits using authorized source material. Keep provisional fixtures isolated.
+- **O07** · Confirm coverage terms and the evidence required for each disposition. Define the coverage review process and how revised scopes affect individual items.
+- **Owner review** · Confirm any deferral of the Stage 5 workflow walkthrough. Preserve open Stage 5.5 account and physical device checks.

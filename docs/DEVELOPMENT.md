@@ -2,7 +2,7 @@
 
 ## Current development handoff
 
-**Verified 2026-12-19 UTC.** Jasper One Direct runs on the existing development VM. Stage 5.5 is the current boundary. Stage 6, production activation, live integrations and preview hosting have no authorization. This workspace move required no installation, migration or account changes.
+**Verified 2026-12-19 UTC.** Jasper One Direct runs on the existing development VM. Stage 5.5 is the installed release. The owner requested [Stage 6 planning](modules/SERVICE.md) only. Implementation, production activation, live integrations and preview hosting remain outside the approved scope. This workspace move required no installation, migration or account changes.
 
 ### Resume on the VM
 
@@ -35,7 +35,7 @@ The direct checkout at [3474100](https://github.com/UsedOak/jasper-one/commit/34
 
 ### Last verified deployment
 
-**2026-12-19 UTC · 0.5.5-dev.2 · `448afbd383a056970755d648b9d5e478a96b488e`.** Stage 5.5 operational closeout is installed on the development VM. Owner review and GitHub publication remain pending. The local branch is `codex/stage-5-5-closeout`. GitHub main was still `b27327c` at verification. Later documentation commits do not identify the running build.
+**2026-12-19 UTC · 0.5.5-dev.2 · `448afbd383a056970755d648b9d5e478a96b488e`.** Stage 5.5 operational closeout is installed on the development VM. Owner acceptance remains open. On December 19, GitHub `main` fast-forwarded to the published `codex/stage-5-5-closeout` tip [084afff](https://github.com/UsedOak/jasper-one/commit/084affff733de79eab36fe34a4ed2219a0d8e659). Only the changelog and handoff differ from the installed commit. No redeployment was needed. Both hosted checks passed ([run 50456143827](https://github.com/UsedOak/jasper-one/actions/runs/50456143827) and [run 50456156206](https://github.com/UsedOak/jasper-one/actions/runs/50456156206)).
 
 - The owner-run deployment wrapper completed with no migrations to apply. It verified the protected Administrator and business record counts, key and host continuity, five objects with zero orphans, 12 audit entries and isolated runtime role checks.
 - Direct checks at 05:44 UTC matched the release export, installed backend, service units and frontend. The live HTML and all ten assets matched byte for byte. The superseded dev.1 JavaScript URL returned 404. The previous build was retained under a root-only directory.
@@ -59,7 +59,7 @@ Isolated verification passed 92 backend tests, 39 Chromium tests, 6 supplemental
 | Stage 5.5 | [Account administration](modules/ACCOUNTS.md) is deployed. Owner acceptance remains open. Use separate browser profiles to check Power User business and workflow access, Admin isolation, session revocation, retirement and historical attribution. |
 | Operations | Closeout checks passed on the VM. No Jasper One backup timer was listed. Independent backup scheduling remains unverified. |
 
-Record the workflow and account review outcomes and obtain explicit owner authorization before starting [Stage 6](ROADMAP.md). Before coding [service tickets and work orders](modules/BUSINESS_MODULES.md#service-tickets-and-work-orders), validate identifiers, lifecycle states and required fields. Verify the structured service email contract from authorized sources before implementing the parser. Keep intake synthetic and separate from work authorization. See [open decisions](DECISIONS.md) O03, O05 and O07 for these details and pending coverage definitions.
+Record the workflow and account review outcomes and obtain explicit owner authorization before implementing [Stage 6](ROADMAP.md). Before coding [service tickets and work orders](modules/BUSINESS_MODULES.md#service-tickets-and-work-orders), validate identifiers, lifecycle states and required fields. Verify the structured service email contract from authorized sources before implementing the parser. Keep intake synthetic and separate from work authorization. See [open decisions](DECISIONS.md) O03, O05 and O07 for these details and pending coverage definitions.
 
 Use [AGENTS.md](../AGENTS.md) for permissions, [decisions](DECISIONS.md) for approved scope, [architecture](ARCHITECTURE.md) for shared contracts and the [roadmap](ROADMAP.md) for gates. Historical stage procedures below reflect their original release. The current routine VM policy supersedes earlier backup confirmation and rehearsal instructions. Preserve data, history, keys and host configuration. Use the release-specific deployment wrapper only for an authorized deployment. Never run first-use owner setup on the existing installation.
 
