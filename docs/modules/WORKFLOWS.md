@@ -26,3 +26,9 @@ Project summary separates operator work, dependencies, external waits, closed ou
 Test the draft example, conditionally skipped purchases, calendar and elapsed deadlines, blocked prerequisites, one-off work, duplicate delivery, stale edits, version preview, failure recovery and access restrictions. Confirm the Overview separates actionable work from waits. Test keyboard, touch, light and dark themes. Physical iPhone and iPad acceptance remains open.
 
 Both roles manage global definitions and project actions. Power User edits follow the same version, confirmation, eligibility and evidence checks. Scheduled work runs as System with initiating user attribution. Only the Administrator controls worker and timer infrastructure. Keep administrative events and operations outside the business registry.
+
+## Service · 0.6.0-dev.2
+
+Choose Service while creating a definition. Selecting the module loads its disabled example. Modules are fixed across revisions. Trigger on intake review, new or waiting tickets, scheduled follow-up, draft orders, authorization requests or verification, scheduling, completion or billing review. Only the underlying business transition can emit these triggers. Verification and subsequent execution remain disconnected outside isolated tests.
+
+Service generates internal operator actions with manual outcomes. The shared planner handles priorities, independent deadlines, holidays and prerequisite activation. The Service workspace shows outstanding actions and their workflow revisions. Use **Complete action** with a reason. Additional review actions never fulfill an invoice, authorize work or replace the standard follow-up. Revisions apply to future events. Project-specific conditions, project revision application, external criteria and arbitrary event emission remain outside Service.

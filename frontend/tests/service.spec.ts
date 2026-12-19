@@ -49,6 +49,7 @@ for (const width of [390, 820, 1440, 320]) {
 }
 
 test('provisional intake to ticket and two draft orders', async ({ page }) => {
+  test.setTimeout(60000)
   page.setDefaultTimeout(8000)
   await page.setViewportSize({ width: 820, height: 1024 })
   const button = (name: string) => page.getByRole('button', { name, exact: true })
@@ -69,6 +70,25 @@ test('provisional intake to ticket and two draft orders', async ({ page }) => {
     await label('Proposed scope').fill(scope)
     await button('Create draft order').click()
     await expect(page.getByText(/External approval unavailable/)).toBeVisible()
+    await button('Link record').click()
+    await page.getByRole('combobox', { name: 'Link type' }).selectOption('location')
+    await page.locator('.joResults button').filter({ hasText: 'Service studio' }).click()
+    await label('Reason or resolution').fill('On site')
+    await button('Link record').click()
+    await expect(page.getByRole('link', { name: /Service studio/ })).toBeVisible()
+    await button('Review coverage').click()
+    await label('Work item').fill('Replacement')
+    await page.getByRole('combobox', { name: 'Proposed billing' }).selectOption('Billable')
+    await label('Basis').fill('Proposed quote')
+    await label('Reason or resolution').fill('Itemized')
+    for (const width of [320, 390, 820, 1440]) {
+      await page.setViewportSize({ width, height: 960 })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThan(
+        2,
+      )
+    }
+    await button('Review coverage').click()
+    await expect(page.getByText('Replacement · Billable', { exact: true })).toBeVisible()
     await button('Change status').click()
     const status = page.getByRole('combobox', { name: 'New status' })
     await expect(status.locator('option')).toHaveText([
@@ -84,4 +104,44 @@ test('provisional intake to ticket and two draft orders', async ({ page }) => {
     await expect(page.locator('.svc .eyebrow')).toContainText('Work Order Created')
   }
   await expect(page.locator('.svcCard').filter({ hasText: 'WO-' })).toHaveCount(2)
+})
+
+test('verified synthetic project goes to a Prospect and New Inquiry', async ({ page }) => {
+  await page.goto('/service')
+  await page.getByLabel('Username', { exact: true }).fill('operator')
+  await page.getByLabel('Password', { exact: true }).fill(process.env.TEST_PASSWORD!)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByLabel('Find service records').fill('Synthetic site project')
+  await page.getByLabel('Find service records').press('Enter')
+  await page.locator('.svcCard').filter({ hasText: 'Synthetic site project' }).click()
+  await page.getByRole('link', { name: 'Open opportunity' }).click()
+  await expect(page.getByText('Synthetic site project', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText(/New Inquiry/).first()).toBeVisible()
+})
+
+test('configure a Service workflow and complete its action', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const label = (name: string) => page.getByLabel(name, { exact: true })
+  await page.goto('/business')
+  await label('Username').fill('operator')
+  await label('Password').fill(process.env.TEST_PASSWORD!)
+  await button('Sign in').click()
+  await button('New workflow').click()
+  await page.getByRole('combobox', { name: 'Module' }).selectOption('Service')
+  await label('Enable for future events').check()
+  await label('Reason for configuration').fill('Synthetic review')
+  await label('I reviewed the workflow and its effects').check()
+  await button('Save revision').click()
+  await expect(page.getByRole('heading', { name: 'Ticket review · v1' })).toBeVisible()
+  await page.goto('/service/new')
+  await label('Issue summary').fill('Synthetic workflow ticket')
+  await label('Issue description').fill('Review example')
+  await button('Create ticket').click()
+  await button('Complete action').click()
+  await page.getByRole('combobox', { name: 'Workflow action' }).selectOption({ index: 1 })
+  await label('Reason or resolution').fill('Reviewed')
+  await button('Complete action').click()
+  await expect(page.getByText('Reviewed', { exact: true })).toBeVisible()
+  await expect(button('Complete action')).toHaveCount(0)
 })

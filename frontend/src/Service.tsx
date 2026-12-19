@@ -10,7 +10,32 @@ import {
   Select,
 } from './Selection'
 import { Button } from './Button'
+import { RepeatRows } from './RepeatRows'
 import './service.css'
+type Reference = {
+  id: string
+  name: string
+  version: number
+  link: string
+  url?: string
+  kind: string
+  expires?: string
+  warranties?: { kind: string; start: string; expires: string }[]
+}
+type Item = { item: string; billing: string; basis: string; evidence: string }
+const emptyLine = () => ({
+  item: '',
+  billing: 'Unresolved',
+  basis: '',
+  evidence: '',
+  key: crypto.randomUUID(),
+})
+const relations = {
+  asset: 'Equipment',
+  project: 'Project',
+  location: 'Location',
+  revision: 'File revision',
+}
 
 type Row = {
   id: string
@@ -36,6 +61,7 @@ type Entry = {
   at: string
   reason: string
   version: number
+  previousItems?: Item[]
   scope: string
 }
 type Detail = Row & {
@@ -48,7 +74,42 @@ type Detail = Row & {
   parent?: Row
   linked: Row[]
   history: Entry[]
-  details: { category?: string; impact?: string; email?: string; lastReason?: string }
+  commitments: {
+    id: string
+    version: number
+    title: string
+    revision: number
+    priority: string
+    state: string
+    deadline: string
+  }[]
+  filesHeld: boolean
+  references: Reference[]
+  opportunity?: string
+  verified: boolean
+  details: {
+    attachments?: string[]
+    channel?: string
+    review?: string
+    received?: string
+    business?: string
+    phone?: string
+    onset?: string
+    method?: string
+    location?: string
+    availability?: string
+    existing?: string
+    lines?: Item[]
+    billing?: string
+    scheduled?: string
+    performed?: string
+    parts?: string
+    outcome?: string
+    category?: string
+    impact?: string
+    email?: string
+    lastReason?: string
+  }
   matches?: { id: string; name: string; status: string }[]
 }
 type Listing = { counts: Record<string, number>; rows: Row[] }
@@ -156,6 +217,12 @@ function Directory({ query, position }: { query: string; position: RefObject<Pos
           </Button>
         )}
       </form>
+      {(params.has('asset') || params.has('project')) && (
+        <p>
+          Service history for this {params.has('asset') ? 'equipment record' : 'project'}, including
+          previous links
+        </p>
+      )}
       {params.has('customer') && <p>Showing records for one customer</p>}
       {result.isError ? (
         <p role="alert">
@@ -191,6 +258,18 @@ function Directory({ query, position }: { query: string; position: RefObject<Pos
   )
 }
 const labels: Record<string, string> = {
+  approve: 'Accept verified evidence',
+  schedule: 'Schedule order',
+  start: 'Start work',
+  pause: 'Pause work',
+  resume: 'Resume work',
+  complete: 'Complete work',
+  close: 'Close order',
+  finish: 'Complete action',
+  attach: 'Link record',
+  detach: 'Remove link',
+  coverage: 'Review coverage',
+  route: 'Create opportunity',
   claim: 'Assign to me',
   new: 'Create ticket',
   match: 'Link customer',
@@ -221,6 +300,22 @@ function Editor({
 }) {
   const [key] = useState(() => crypto.randomUUID())
   const [customer, select] = useState<CustomerOption | null>(null)
+  const [relation, choose] = useState('asset')
+  const [target, selectTarget] = useState<Reference | null>(null)
+  const [lines, edit] = useState(
+    () => row?.details.lines?.map((x) => ({ ...emptyLine(), ...x })) || [emptyLine()],
+  )
+  function update(key: string, values: Partial<Item>) {
+    edit(lines.map((x) => (x.key === key ? { ...x, ...values } : x)))
+  }
+  const related = useMemo(
+    () => async (q: string, page: number, signal: AbortSignal) =>
+      load<{ count: number; items: Reference[] }>(
+        new URLSearchParams({ q, id: row?.id || '', relation, page: String(page) }).toString(),
+        signal,
+      ),
+    [relation, row?.id],
+  )
   const [ticket, pick] = useState<Row | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, fail] = useState('')
@@ -251,6 +346,22 @@ function Editor({
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
         body: JSON.stringify({
           ...fields,
+          ...(action === 'finish'
+            ? { targetVersion: row?.commitments.find((x) => x.id === fields.target)?.version }
+            : {}),
+          ...(action === 'attach'
+            ? { relation, target: target?.id, targetVersion: target?.version }
+            : {}),
+          ...(action === 'coverage'
+            ? {
+                lines: lines.map(({ item, billing, basis, evidence }) => ({
+                  item,
+                  billing,
+                  basis,
+                  evidence: evidence || undefined,
+                })),
+              }
+            : {}),
           action,
           key,
           id: row?.id,
@@ -323,9 +434,133 @@ function Editor({
           />
         </label>
       )}
-      {['new', 'match', 'convert'].includes(action) && (
+      {action === 'finish' && (
+        <label>
+          Workflow action
+          <Select required name="target" defaultValue="">
+            <option disabled value="">
+              Choose action
+            </option>
+            {row?.commitments
+              .filter((x) => x.state === 'Ready')
+              .map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.title} · revision {x.revision}
+                </option>
+              ))}
+          </Select>
+        </label>
+      )}
+      {action === 'attach' && (
+        <>
+          <label>
+            Link type
+            <Select
+              value={relation}
+              onChange={(e) => {
+                choose(e.target.value)
+                selectTarget(null)
+              }}
+            >
+              {Object.entries(relations).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <RelationshipPicker
+            key={relation}
+            label="Customer records"
+            hint="Find by name"
+            selected={target}
+            search={related}
+            onSelect={selectTarget}
+            render={(x) => <span>{x.name}</span>}
+          />
+        </>
+      )}
+      {action === 'detach' && (
+        <label>
+          Linked record
+          <Select required name="target" defaultValue="">
+            <option value="" disabled>
+              Choose a link
+            </option>
+            {row?.references.map((x) => (
+              <option key={x.link} value={x.link}>
+                {x.name}
+              </option>
+            ))}
+          </Select>
+        </label>
+      )}
+      {action === 'coverage' && (
+        <RepeatRows
+          title="Scope items"
+          noun="item"
+          rows={lines}
+          disabled={lines.length >= 32}
+          add={() => edit([...lines, emptyLine()])}
+          remove={(key) => edit(lines.filter((x) => x.key !== key))}
+          render={(x) => (
+            <div className="svcStack">
+              <label>
+                Work item
+                <input
+                  required
+                  maxLength={200}
+                  value={x.item}
+                  onChange={(e) => update(x.key, { item: e.target.value })}
+                />
+              </label>
+              <label>
+                Proposed billing
+                <Select value={x.billing} onChange={(e) => update(x.key, { billing: e.target.value })}>
+                  {['Unresolved', 'Billable', 'Covered', 'Non-billable'].map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </Select>
+              </label>
+              <label>
+                Basis
+                <input
+                  required={x.billing !== 'Unresolved'}
+                  maxLength={500}
+                  value={x.basis}
+                  onChange={(e) => update(x.key, { basis: e.target.value })}
+                />
+              </label>
+              <label>
+                Evidence
+                <Select
+                  required={x.billing === 'Covered'}
+                  value={x.evidence}
+                  onChange={(e) => update(x.key, { evidence: e.target.value })}
+                >
+                  <option value="">Choose linked equipment or file</option>
+                  {row?.references
+                    .filter((y) => y.url && ['asset', 'revision'].includes(y.kind))
+                    .map((y) => (
+                      <option key={y.link} value={y.link}>
+                        {y.name}
+                      </option>
+                    ))}
+                </Select>
+              </label>
+            </div>
+          )}
+        />
+      )}
+      {row?.kind === 'order' && ['attach', 'detach', 'coverage', 'revise'].includes(action) && (
+        <p>
+          Saving starts a new draft revision. Changing links or scope clears the current coverage
+          proposals. Previous decisions remain in history.
+        </p>
+      )}
+      {['new', 'match', 'convert', 'route'].includes(action) && (
         <RelationshipPicker
-          label={action === 'match' ? 'Customer' : 'Customer (optional)'}
+          label={['match', 'route'].includes(action) ? 'Customer' : 'Customer (optional)'}
           hint="Find a customer by name"
           compact
           search={lookup}
@@ -362,6 +597,28 @@ function Editor({
           </Select>
         </label>
       )}
+      {action === 'schedule' && (
+        <label>
+          Schedule (Eastern)
+          <input name="deadline" type="datetime-local" required />
+        </label>
+      )}
+      {action === 'complete' && (
+        <>
+          <label>
+            Work performed
+            <textarea required name="performed" maxLength={2000} />
+          </label>
+          <label>
+            Parts used
+            <input name="parts" maxLength={1000} />
+          </label>
+          <label>
+            Outcome
+            <textarea required name="outcome" maxLength={2000} />
+          </label>
+        </>
+      )}
       {action === 'follow' && (
         <label>
           Follow-up time (Eastern)
@@ -381,7 +638,12 @@ function Editor({
       <div className="svcButtons">
         <Button
           disabled={
-            busy || conflict || (action === 'link' && !ticket) || (action === 'match' && !customer)
+            busy ||
+            conflict ||
+            (action === 'link' && !ticket) ||
+            (['match', 'route'].includes(action) && !customer) ||
+            (action === 'attach' && !target) ||
+            (action === 'coverage' && !lines.length)
           }
           variant="primary"
         >
@@ -432,16 +694,40 @@ function Workspace({
     ? ['restore']
     : r.kind === 'intake'
       ? r.status === 'Needs review'
-        ? ['convert', 'link', 'dismiss']
+        ? r.details.channel && r.details.channel !== 'Service'
+          ? ['route', 'dismiss']
+          : ['convert', 'link', 'dismiss']
         : r.status === 'Dismissed'
           ? ['archive']
           : []
       : [
-          'status',
+          ...(order && r.verified
+            ? (
+                {
+                  'Awaiting Authorization': ['approve'],
+                  Approved: ['schedule'],
+                  Scheduled: ['start'],
+                  'In Progress': ['complete'],
+                  'On Hold': ['resume'],
+                } as Record<string, string[]>
+              )[r.status] || []
+            : []),
+          ...(order && r.status === 'In Progress' ? ['pause'] : []),
+          ...(order && r.status === 'Work Completed' ? ['close'] : []),
+          ...(order && r.details.billing === 'Follow-up' ? ['done'] : []),
+          ...(order && ['Scheduled', 'Approved', 'In Progress', 'On Hold'].includes(r.status)
+            ? ['revise']
+            : []),
+          ...(r.choices.length ? ['status'] : []),
           'note',
           ...(active && r.owner !== user ? ['claim'] : []),
           ...(active && ticket ? [r.customer ? 'order' : 'match', r.deadline ? 'done' : 'follow'] : []),
-          ...(active && order ? ['revise'] : []),
+          ...(active && r.customer && (ticket || ['Draft', 'Awaiting Authorization'].includes(r.status))
+            ? ['attach', ...(r.references.length ? ['detach'] : [])]
+            : []),
+          ...(order && ['Draft', 'Awaiting Authorization'].includes(r.status)
+            ? ['revise', 'coverage']
+            : []),
           ...(['Cancelled', 'Closed'].includes(r.status) ? ['archive'] : []),
         ]
   return (
@@ -469,12 +755,107 @@ function Workspace({
             </p>
             <h2>{order ? 'Proposed scope · revision ' + r.revision : 'Issue description'}</h2>
             <p>{r.description}</p>
-            {order && (
+            {order && !r.verified && !['Work Completed', 'Closed', 'Cancelled'].includes(r.status) && (
               <p className="svcNotice">
                 <ShieldCheck />
                 External approval unavailable. Scheduling and work are blocked.
               </p>
             )}
+            {r.details.attachments?.length ? (
+              <p>
+                Submitted files · {r.details.attachments.join(', ')}
+                {r.filesHeld && ' · Held outside Files pending customer association and review.'}
+              </p>
+            ) : null}
+            {r.details.channel && (
+              <p>
+                {r.details.channel} inquiry · {r.details.received && date(r.details.received)}
+              </p>
+            )}
+            {r.status === 'Needs review' && r.details.review && (
+              <p className="svcNotice">{r.details.review}</p>
+            )}
+            {r.opportunity && (
+              <Link to={'/customers/' + r.customerId + '?tab=opportunities#' + r.opportunity}>
+                Open opportunity
+              </Link>
+            )}
+            {(
+              [
+                'business',
+                'phone',
+                'existing',
+                'method',
+                'location',
+                'onset',
+                'availability',
+                'scheduled',
+                'performed',
+                'parts',
+                'outcome',
+                'billing',
+              ] as const
+            ).map(
+              (k) =>
+                r.details[k] && (
+                  <p key={k}>
+                    <b>{k[0].toUpperCase() + k.slice(1)}</b> ·{' '}
+                    {k === 'scheduled' ? date(r.details[k]!) : r.details[k]}
+                  </p>
+                ),
+            )}
+            {order && (
+              <>
+                <h3>Coverage proposals</h3>
+                {!r.details.lines?.length && (
+                  <p>Unresolved · Review scope items before authorization.</p>
+                )}
+                {r.details.lines?.map((x, i) => (
+                  <div key={i}>
+                    <strong>
+                      {x.item} · {x.billing}
+                    </strong>
+                    <p>
+                      {x.basis}{' '}
+                      {x.evidence &&
+                        ' · ' +
+                          (r.references.find((y) => y.link === x.evidence)?.name || 'Review evidence')}
+                    </p>
+                  </div>
+                ))}
+              </>
+            )}
+            {r.commitments.map((x) => (
+              <div key={x.id}>
+                <strong>
+                  {x.title} · {x.priority}
+                </strong>
+                <p>
+                  {x.state} · Workflow revision {x.revision}
+                  {x.deadline && ' · ' + date(x.deadline)}
+                </p>
+              </div>
+            ))}
+            {r.references.map((x) => (
+              <div key={x.link}>
+                {x.url ? (
+                  x.kind === 'revision' ? (
+                    <a href={x.url}>Download {x.name}</a>
+                  ) : (
+                    <Link to={x.url}>{x.name}</Link>
+                  )
+                ) : (
+                  x.name
+                )}
+                {x.expires && <p>File expiry · {x.expires}</p>}
+                {x.warranties?.map((w) => (
+                  <p key={w.kind}>
+                    {w.kind} · {w.start || 'Unknown start'} – {w.expires || 'Unknown expiry'} · Verify
+                    terms
+                  </p>
+                ))}
+              </div>
+            ))}
             {r.details.category && <p>Category · {r.details.category}</p>}
             {r.details.impact && <p>Impact · {r.details.impact}</p>}
             {r.details.email && <p>Synthetic intake · Provisional format · {r.details.email}</p>}
@@ -486,7 +867,8 @@ function Workspace({
             {r.details.lastReason && <p>Last transition · {r.details.lastReason}</p>}
             {r.deadline && (
               <p>
-                Follow-up · {date(r.deadline)} · {r.timing}
+                {r.details.billing === 'Pending invoice' ? 'Billing review' : 'Follow-up'} ·{' '}
+                {date(r.deadline)} · {r.timing}
               </p>
             )}
             {r.restriction ? (
@@ -494,6 +876,9 @@ function Workspace({
             ) : (
               !action && (
                 <div className="svcButtons">
+                  {r.commitments.some((x) => x.state === 'Ready') && !r.archived && (
+                    <Button onClick={() => set('finish')}>Complete action</Button>
+                  )}
                   {actions.map((a) => (
                     <Button key={a} onClick={() => set(a)}>
                       {labels[a]}
@@ -537,6 +922,11 @@ function Workspace({
                 {date(h.at)} · {h.actor}
               </small>
               {h.reason && <p>{h.reason}</p>}
+              {h.previousItems?.map((x, i) => (
+                <p key={i}>
+                  {x.item} · {x.billing} · {x.basis}
+                </p>
+              ))}
               {h.scope && ['order_created', 'scope_revised'].includes(h.action) && <p>{h.scope}</p>}
             </div>
           ))}

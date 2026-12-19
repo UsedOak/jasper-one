@@ -13,8 +13,18 @@ TICKETS = (
     "Closed",
     "Cancelled",
 )
-ORDERS = ("Draft", "Awaiting Authorization", "Cancelled")
-INTAKE = ("Needs review", "Linked", "Dismissed")
+ORDERS = (
+    "Draft",
+    "Awaiting Authorization",
+    "Approved",
+    "Scheduled",
+    "In Progress",
+    "On Hold",
+    "Work Completed",
+    "Closed",
+    "Cancelled",
+)
+INTAKE = ("Needs review", "Linked", "Routed", "Dismissed")
 PREFIX = {"ticket": "TKT", "order": "WO", "intake": "REQ"}
 
 
@@ -30,6 +40,9 @@ class Record(Identity):
     priority = m.CharField(max_length=20, default="Standard")
     customer = m.ForeignKey("customers.Customer", null=True, on_delete=m.PROTECT)
     ticket = m.ForeignKey("self", null=True, on_delete=m.PROTECT, related_name="linked")
+    opportunity = m.OneToOneField(
+        "customers.Opportunity", null=True, on_delete=m.PROTECT
+    )
     assigned = m.ForeignKey("auth.User", null=True, on_delete=m.PROTECT)
     updated = m.DateTimeField(auto_now=True)
     revision = m.PositiveIntegerField(default=1)
@@ -45,6 +58,10 @@ class Record(Identity):
 
     class Meta:
         constraints = [
+            m.CheckConstraint(
+                condition=m.Q(opportunity=None) | m.Q(kind="intake", status="Routed"),
+                name="service_opportunity",
+            ),
             m.UniqueConstraint(fields=["kind", "number"], name="service_reference"),
             m.CheckConstraint(
                 condition=m.Q(priority__in=PRIORITIES, number__gt=0, version__gt=0),
@@ -58,6 +75,13 @@ class Record(Identity):
                         status__in=ORDERS,
                         ticket__isnull=False,
                         customer__isnull=False,
+                    )
+                    | m.Q(
+                        kind="intake",
+                        status="Routed",
+                        opportunity__isnull=False,
+                        customer__isnull=False,
+                        ticket=None,
                     )
                     | m.Q(kind="intake", status="Linked", ticket__isnull=False)
                     | m.Q(
@@ -86,4 +110,44 @@ class Event(Identity):
     class Meta:
         constraints = [
             m.UniqueConstraint(fields=["record", "version"], name="service_version")
+        ]
+
+
+class Delivery(Identity):
+    record = m.ForeignKey(Record, on_delete=m.PROTECT)
+    source = m.CharField(max_length=32)
+    message = m.UUIDField()
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["source", "message"], name="service_delivery_unique"
+            )
+        ]
+
+
+class Context(Identity):
+    record = m.ForeignKey(Record, on_delete=m.PROTECT, related_name="references")
+    asset = m.ForeignKey("equipment.Asset", null=True, on_delete=m.PROTECT)
+    project = m.ForeignKey("projects.Project", null=True, on_delete=m.PROTECT)
+    location = m.ForeignKey("customers.Location", null=True, on_delete=m.PROTECT)
+    revision = m.ForeignKey("files.Revision", null=True, on_delete=m.PROTECT)
+
+    class Meta:
+        constraints = [
+            m.CheckConstraint(
+                condition=(
+                    m.Q(asset__isnull=False, project=None, location=None, revision=None)
+                    | m.Q(
+                        asset=None, project__isnull=False, location=None, revision=None
+                    )
+                    | m.Q(
+                        asset=None, project=None, location__isnull=False, revision=None
+                    )
+                    | m.Q(
+                        asset=None, project=None, location=None, revision__isnull=False
+                    )
+                ),
+                name="service_single_context",
+            )
         ]

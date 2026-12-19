@@ -101,6 +101,18 @@ assert Task.objects.filter(service_id=ticket["id"]).count() == 1
 done = post("service", action="done", id=ticket["id"], version=follow["version"], reason="Contacted")
 assert done["status"] == "Awaiting Customer" and done["deadline"] is None
 print("Service verified: synthetic review, stale rejection, retries, approval block and follow-up")
+line = dict(item="Travel",billing="Unresolved")
+scoped = post("service", action="coverage", id=order["id"], version=order["version"],
+              lines=[line],reason="Review travel")
+assert scoped["revision"] == 2 and not scoped["verified"]
+rule = dict(name="Review",module="Service",category="Any",trigger="Ticket created",
+            condition="Always",enabled=True,rows=[outcome("Inspect")])
+post("workflows",action="save",spec=rule,version=0,confirmed=True,reason="Synthetic")
+new = post("service",action="new",key=str(uuid4()),title="Synthetic task",description="Example")
+task, = new["commitments"]
+checked = post("service",action="finish",id=new["id"],version=new["version"],
+               target=task["id"],targetVersion=task["version"],reason="Checked")
+assert not checked["commitments"]
 a=Account.objects.get(user__username="SyntheticWorker")
 assert admin.post("/api/admin/manage",dict(action="retire",id=a.id,version=a.version,confirm="yes"),secure=True).status_code == 200
 assert employee.get("/api/overview",secure=True).status_code == 403

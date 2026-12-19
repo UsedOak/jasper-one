@@ -2,12 +2,13 @@ from uuid import UUID
 
 from customers.models import Customer
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.shortcuts import get_object_or_404
 from django.utils.timezone import now
 from files.storage import lock
 from foundation.policy import (
     BusinessAccess,
+    Conflict,
     can_operate,
     expect_version,
     require_new_business,
@@ -19,11 +20,35 @@ from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from workflows.rules import PRIORITIES, local, timing
 
+from . import context, execution, routing
 from . import operations as op
-from .models import Record
+from .models import Context, Record
+
+
+class Line(serializers.Serializer):
+    item = serializers.CharField(max_length=200)
+    billing = serializers.ChoiceField(
+        choices=["Unresolved", "Billable", "Covered", "Non-billable"]
+    )
+    basis = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    evidence = serializers.UUIDField(required=False)
+
+    def to_internal_value(self, data):
+        op.check(
+            isinstance(data, dict) and not set(data) - set(self.fields),
+            "Unknown item fields.",
+        )
+        return super().to_internal_value(data)
 
 
 class Input(serializers.Serializer):
+    relation = serializers.ChoiceField(choices=context.KINDS, required=False)
+    target = serializers.UUIDField(required=False)
+    targetVersion = serializers.IntegerField(min_value=1, required=False)
+    lines = Line(many=True, required=False, max_length=32)
+    performed = serializers.CharField(max_length=2000, required=False)
+    parts = serializers.CharField(max_length=1000, required=False, allow_blank=True)
+    outcome = serializers.CharField(max_length=2000, required=False)
     action = serializers.CharField(max_length=32)
     key = serializers.UUIDField(required=False)
     customer = serializers.UUIDField(required=False, allow_null=True)
@@ -69,11 +94,32 @@ def detail(r):
     info = summary(r)
     task = op.followup(r)
     info.update(
+        commitments=[
+            dict(
+                id=t.pk,
+                title=t.config["title"],
+                priority=t.config["priority"],
+                deadline=t.deadline,
+                state=t.state,
+                version=t.version,
+                revision=t.recipe.version,
+            )
+            for t in op.commitments(r).select_related("recipe").order_by("created")
+        ],
+        filesHeld=bool(r.details.get("heldFiles")),
+        references=context.links(r),
+        opportunity=r.opportunity_id,
+        verified=execution.valid(r) if r.kind == "order" else False,
         requester=r.requester,
         description=r.description,
         revision=r.revision,
         choices=op.choices(r),
-        details=r.details,
+        details={
+            k: v
+            for k, v in r.details.items()
+            if k
+            not in ("completionKey", "completionFingerprint", "detached", "heldFiles")
+        },
         deadline=task.deadline if task else None,
         timing=timing(task.deadline, now()) if task else None,
         parent=summary(r.ticket) if r.ticket_id else None,
@@ -91,6 +137,9 @@ def detail(r):
                 at=e.created,
                 reason=e.reason,
                 version=e.version,
+                previousItems=e.snapshot["details"].get("lines")
+                if e.action == "coverage_reviewed"
+                else None,
                 scope=e.snapshot["description"] if r.kind == "order" else "",
             )
             for e in r.history.select_related("actor").order_by("-version")
@@ -117,7 +166,26 @@ def uuid(value):
 def listing(params):
     base = Record.objects.select_related("assigned", "customer")
     if params.get("id"):
-        return detail(get_object_or_404(base, id=uuid(params["id"])))
+        row = get_object_or_404(base, id=uuid(params["id"]))
+        if params.get("relation"):
+            page = params.get("page", "1")
+            op.check(
+                page.isascii() and page.isdigit() and len(page) <= 6 and int(page) > 0,
+                "Invalid page.",
+            )
+            return context.search(
+                row, params["relation"], params.get("q", ""), int(page)
+            )
+        return detail(row)
+    for kind in ("asset", "project"):
+        if params.get(kind):
+            refs = Context.objects.filter(
+                **{
+                    kind + "_id": uuid(params[kind]),
+                    kind + "__customer_id": F("record__customer_id"),
+                }
+            )
+            base = base.filter(pk__in=refs.values("record_id"))
     if params.get("tickets"):
         base = (
             base.filter(kind="ticket", archived=False)
@@ -139,9 +207,9 @@ def listing(params):
 
     base = base.annotate(
         due=Subquery(
-            Task.objects.filter(service=OuterRef("pk"), state="Ready").values(
-                "deadline"
-            )[:1]
+            Task.objects.filter(service=OuterRef("pk"), state="Ready")
+            .order_by("deadline")
+            .values("deadline")[:1]
         )
     )
     active = base.filter(archived=False)
@@ -150,6 +218,20 @@ def listing(params):
         "Intake review": active.filter(kind="intake", status="Needs review"),
         "Needs action": active.filter(pk__in=op.actionable().values("pk")),
         "Waiting": active.filter(kind="ticket", status__in=op.WAIT),
+        "Scheduled or active": active.filter(kind="order", status__in=execution.ACTIVE),
+        "Coverage review": active.filter(
+            kind="order", status__in=["Draft", "Awaiting Authorization"]
+        ).filter(
+            Q(details__lines__isnull=True)
+            | Q(details__lines__contains=[{"billing": "Unresolved"}])
+            | Q(details__lines__contains=[{"billing": "Covered"}])
+        ),
+        "Workflow actions": active.filter(
+            pk__in=Task.objects.filter(
+                service__isnull=False, recipe__isnull=False, state="Ready"
+            ).values("service_id")
+        ).exclude(customer__status__in=["Archived", "Do Not Engage"]),
+        "Billing review": base.filter(kind="order", details__billing="Pending invoice"),
         "Draft orders": active.filter(kind="order", status="Draft"),
         "Awaiting authorization": active.filter(
             kind="order", status="Awaiting Authorization"
@@ -185,6 +267,16 @@ def write(data, actor):
         raise PermissionDenied()
     action = data["action"]
     reason = data.get("reason", "")
+    if action == "complete":
+        op.check(data.get("key"), "Missing completion identity.")
+        previous = Record.objects.filter(kind="order", pk=data.get("id")).first()
+        if previous and previous.details.get("completionKey") == str(data["key"]):
+            require_new_business(previous.customer)
+            if previous.details["completionFingerprint"] != op.fingerprint(
+                [actor.pk, data]
+            ):
+                raise Conflict("Completion changed.")
+            return previous
     if action in ("new", "order", "convert"):
         op.check(data.get("key"), "Missing request identity.")
         key = f"{actor.pk}:{action}:{data['key']}"
@@ -207,7 +299,7 @@ def write(data, actor):
             title=data["title"],
             description=data["description"],
             requester=data.get("requester", ""),
-            details={k: data[k] for k in ("category", "impact") if data.get(k)},
+            details={k: data[k] for k in routing.CONTEXT if data.get(k)},
             priority=data.get("priority", "Standard"),
             assigned=actor,
         )
@@ -222,10 +314,46 @@ def write(data, actor):
             and row.archived == (action == "restore"),
             "Only terminal records can be archived or restored with a reason.",
         )
+        if action == "archive":
+            op.check(
+                not op.commitments(row).exists() and not op.followup(row),
+                "Resolve outstanding workflow actions before archiving.",
+            )
         row.archived = not row.archived
         op.change(row, actor, action, reason)
         return row
     op.check(not row.archived, "Restore this record first.")
+    if action == "done" and row.kind == "order":
+        op.check(
+            row.details.get("billing") == "Follow-up" and op.followup(row) and reason,
+            "Only a non-billable follow-up may be completed here.",
+        )
+        op.finish_followup(row, actor, reason)
+        row.details["billing"] = "Follow-up complete"
+        op.change(row, actor, "followed_up", reason)
+        return row
+    if action == "finish":
+        task = get_object_or_404(op.commitments(row), pk=data.get("target"))
+        expect_version(task.version, data.get("targetVersion"))
+        op.check(
+            reason and task.state == "Ready", "Provide an outcome for a ready action."
+        )
+        op.engine.finish(task, actor, reason, now())
+        op.change(row, actor, "action_completed", reason, task=task.pk)
+        return row
+    if action in ("attach", "detach"):
+        context.update(row, actor, data, reason)
+        return row
+    if action == "coverage":
+        execution.scope(row, actor, data.get("lines"), reason)
+        return row
+    if action in execution.STEPS:
+        if action == "complete":
+            row.details.update(
+                completionKey=str(data["key"]),
+                completionFingerprint=op.fingerprint([actor.pk, data]),
+            )
+        return execution.execute(row, actor, data, reason)
     if row.kind == "intake":
         op.check(row.status == "Needs review", "This request was already reviewed.")
         if action == "dismiss":
@@ -233,6 +361,12 @@ def write(data, actor):
             row.status = "Dismissed"
             op.change(row, actor, "dismissed", reason)
             return row
+        if row.details.get("channel", "Service") != "Service":
+            op.check(
+                action == "route" and data.get("customer") and reason,
+                "Select a customer and explain the qualification.",
+            )
+            return routing.route(row, actor, customer(data), reason)
         if action == "convert":
             ticket = op.create(
                 "ticket",
@@ -246,9 +380,7 @@ def write(data, actor):
                 description=row.description,
                 requester=row.requester,
                 details={
-                    k: row.details[k]
-                    for k in ("category", "impact")
-                    if row.details.get(k)
+                    k: row.details[k] for k in routing.CONTEXT if row.details.get(k)
                 },
                 assigned=actor,
             )
@@ -265,6 +397,7 @@ def write(data, actor):
         row.status = "Linked"
         op.change(row, actor, "linked", reason)
         op.change(ticket, actor, "intake_linked", reason, intake=row.pk)
+        routing.release_files(row, ticket, actor)
         return ticket
     if row.kind == "order" and row.status == "Cancelled" and action == "status":
         op.check(
@@ -285,12 +418,14 @@ def write(data, actor):
         op.change(row, actor, "note_added", reason)
     elif action == "revise" and row.kind == "order":
         op.check(
-            row.status != "Cancelled"
+            row.status in ("Draft", "Awaiting Authorization", *execution.ACTIVE)
             and reason
             and data.get("description")
             and data["description"] != row.description,
             "Change the scope and explain the revision.",
         )
+        for obsolete in ("approval", "scheduled", "lines"):
+            row.details.pop(obsolete, None)
         row.description = data["description"]
         row.revision += 1
         row.status = "Draft"
@@ -306,6 +441,10 @@ def write(data, actor):
             )
             row.customer = customer(data)
             op.change(row, actor, "customer_linked", reason)
+            for intake in row.linked.filter(
+                kind="intake", details__heldFiles__isnull=False
+            ):
+                routing.release_files(intake, row, actor)
         elif action == "order":
             require_new_business(row.customer)
             op.check(data.get("description"), "Enter proposed scope.")
@@ -353,6 +492,7 @@ def write(data, actor):
 def endpoint(request):
     if request.method == "GET":
         return Response(listing(request.query_params))
+    op.check(isinstance(request.data, dict), "Expected an object.")
     form = Input(data=request.data)
     form.is_valid(raise_exception=True)
     op.check(not set(request.data) - set(form.fields), "Unexpected fields.")

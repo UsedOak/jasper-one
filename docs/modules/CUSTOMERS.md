@@ -2,7 +2,7 @@
 
 Development only. Use fictional information. The overview reads saved records. Visit /customers for the searchable directory and sales pipeline. On narrow screens use Menu. Individual and business records share a permanent UUID and a unique CUS- number with at least six digits. Never reassign either. The database blocks changes to both. Archiving uses the relationship field. Archived and Do Not Engage remain clearly labeled and searchable.
 
-Choose a display name, type and relationship. Exact case-insensitive name or email matches offer a review link and require a written explanation to save a separate record. This is a duplicate warning, not a comprehensive matching algorithm. Merges require the owner’s explicit preview and confirmation. No automatic merging or creation from external data. Do not store passwords, financial credentials or private configurations in text fields.
+Choose a display name, type and relationship. Exact case-insensitive name or email matches offer a review link and require a written explanation to save a separate record. This is a duplicate warning, not a comprehensive matching algorithm. Merges require the owner’s explicit preview and confirmation. No automatic merging. The D07 exception allows verified qualifying website submissions to create Prospects. Client reassignment remains manual. See [Service](SERVICE.md) for the isolated routing rules. Do not store passwords, financial credentials or private configurations in text fields.
 
 ## Relationships
 

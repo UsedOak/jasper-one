@@ -102,12 +102,19 @@ def finish(t,actor,reason,at):
     t.state="Completed"
     t.completed=at
     update(t,actor,before,reason,"workflow.completed")
+    if t.project_id:
+        emit_completion(t,actor,at)
+    activate_dependents(t,actor)
+
+def emit_completion(t,actor,at):
     automatic=t.config["type"]=="Event"
     name=t.config["title"] if automatic else "Action completed"
     trail=t.signal.chain+[str(t.recipe.series) if t.recipe else str(t.pk)]
     facts={**t.signal.context,"completed":t.config["title"]}
     child=enqueue(t.project,actor,name,"Workflow","task:"+str(t.pk),at,facts,trail)
     attempt(child)
+
+def activate_dependents(t,actor):
     peers={a.config["key"]:a for a in Task.objects.filter(signal=t.signal,slot__startswith=t.slot.split(":")[0]+":")}
     for item in peers.values():
         cfg=item.config

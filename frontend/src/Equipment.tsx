@@ -538,6 +538,7 @@ function Registry({ csrf, customer, id }: Props & { id?: string }) {
             <ArrowLeft />
             Registry
           </Link>
+          <Link to={'/service?asset='+a.id}>Service history</Link>
           <Link to={'/customers/' + a.customer.id + '?tab=equipment'}>{a.customer.name}</Link>
         </div>
         <RecordHeader

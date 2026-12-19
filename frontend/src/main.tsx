@@ -104,8 +104,8 @@ function System({data}:{data:Data}){
         Integrations:'Disabled','Backup monitoring':'Not configured'}).map(([key,value])=>
         <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
     </section>
-    <section className="panel sectionTitle"><h2>0.6.0-dev.1 · Service</h2>
-      <p>Manual tickets, follow-ups and draft orders. Email intake is provisional and limited to isolated tests. External approvals, execution and billing remain unavailable.</p>
+    <section className="panel sectionTitle"><h2>0.6.0-dev.2 · Service</h2>
+      <p>Customer-scoped links, itemized coverage review and synthetic Prospect and opportunity routing. Email intake is provisional and limited to isolated tests. External approvals, execution and billing remain unavailable.</p>
       <h2>0.5.5-dev.2</h2>
       <p>Only current frontend assets are served. Rejected hostnames are omitted from logs. The unused Gunicorn control socket is disabled.</p>
       <h2>Owner review · 0.5.5-dev.1</h2><p>Protected Administrator, Power Users, account history and personal settings.</p><h2>0.5.0-dev.2</h2><p>Business workflows, independent deadlines, action history, network documentation and project refinements.</p><h2>0.5.0-dev.1</h2>

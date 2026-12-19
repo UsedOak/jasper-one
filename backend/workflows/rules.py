@@ -15,7 +15,9 @@ EMIT=["Review requested","Preview ready","Revision requested","Handoff requested
 TRIGGERS=["project.created","project.updated","project.equipment_linked","project.material_linked","Action completed",*MANUAL,*VERIFIED,*EMIT]
 CONDITIONS=["Always","Needs domain","Has domain","Needs hosting","Has hosting","WordPress","Static","Other"]
 UNITS=["Immediately","Hours","Calendar days","Business days","Weeks","Fixed","None"]
-MODULES={"Projects":["Website","Infrastructure","Any"]}
+SERVICE_TRIGGERS=["Intake review","Ticket created","Ticket waiting","Follow-up scheduled","Order drafted",
+                  "Authorization requested","Authorization verified","Order scheduled","Work completed","Billing review"]
+MODULES={"Projects":["Website","Infrastructure","Any"],"Service":["Any"]}
 SOURCES={"Inkvoice","DocuSeal","Gmail","Customers","Equipment","Service tickets","Work orders","Websites","Infrastructure","Projects"}
 CRITERIA=["Manual","Deposit verified","Agreement executed"]
 TYPES=["Action","Event"]
@@ -71,7 +73,9 @@ def matches(condition,context):
 def validate(spec):
     require(isinstance(spec,dict))
     require(spec.get("module") in MODULES and spec.get("category") in MODULES[spec["module"]])
-    require(spec.get("trigger") in TRIGGERS and spec.get("condition") in CONDITIONS)
+    service=spec["module"]=="Service"
+    require(spec.get("trigger") in (SERVICE_TRIGGERS if service else TRIGGERS) and spec.get("condition") in CONDITIONS)
+    if service:require(spec["condition"]=="Always" and not spec.get("classification"),"Choose a Service trigger.")
     require(type(spec.get("enabled")) is bool)
     items=spec.get("rows")
     require(isinstance(items,list) and 1<=len(items)<=24,"Use 1–24 outcomes.")
@@ -91,6 +95,9 @@ def validate(spec):
         require(r.get("unit") in UNITS and r.get("anchor") in ["Event","Activation","Prerequisite"])
         require(r["anchor"]!="Prerequisite" or r.get("base") in deps,"Select an anchor prerequisite.")
         require(type(r.get("amount")) is int and 0<=r["amount"]<=3660)
+        if service:
+            require(r["type"]=="Action" and r["criteria"]=="Manual" and r["condition"]=="Always" and r["party"]=="Operator",
+                    "Service workflows support internal operator actions only.")
         if r["unit"]=="Fixed":local(r.get("fixed"))
         if r["type"]=="Event":
             require(r.get("title") in EMIT and r["criteria"]=="Manual" and r["unit"]!="None","Select a supported event and timing.")

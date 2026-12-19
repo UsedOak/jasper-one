@@ -33,3 +33,5 @@ GRANT USAGE ON SEQUENCE service_ticket_seq, service_order_seq, service_intake_se
 GRANT SELECT, INSERT ON service_event TO jasperone;
 GRANT SELECT, INSERT, UPDATE (version, title, description, status, priority, customer_id, ticket_id,
     assigned_id, updated, revision, archived, details) ON service_record TO jasperone;
+GRANT SELECT, INSERT ON service_delivery, service_context TO jasperone;
+GRANT UPDATE (opportunity_id) ON service_record TO jasperone;

@@ -1,5 +1,26 @@
 # Service Management · Stage 6
 
+## Current increment · 0.6.0-dev.2
+
+Use fictional data only. Gmail, Inkvoice and DocuSeal are disconnected. The installed workspace has no synthetic ingestion or approval switch. See the [Stage 7 qualification plan](../STAGE-7.md).
+
+### What to try
+
+1. Create a ticket for a synthetic customer, then select **Link record**. Search that customer's active equipment, location, project or saved file revisions. An order has its own links and a path back to the original ticket. **Remove link** preserves the relationship history and requires a reason. Customer, equipment and project workspaces open filtered Service history. A transferred asset no longer reveals its prior customer's Service records.
+2. Create a draft order. Link an agreement revision or equipment first, then choose **Review coverage**. Add individual items. Billable, Covered and Non-billable proposals need a written basis. A Covered proposal also needs linked evidence. Leave uncertain items Unresolved. Editing the scope or order links starts another draft revision and clears earlier proposals. Review the former decisions in History.
+3. Choose **Awaiting Authorization**. The ticket and order keep independent statuses. Missing, partial, ambiguous or expired proof prevents execution. The Coverage review queue includes missing itemization, unresolved work and proposed coverage awaiting verification. The authorization queue also includes proposed billable work. A customer restriction blocks new work for either role.
+4. In **Workflows → New workflow**, choose Service. Try Ticket created with a second action dependent on the first. Simulate, review and save with a reason. Open a new ticket, complete the first action with an outcome and check the second deadline. Disable the definition by saving a new revision. Existing obligations retain the earlier revision. Actions never confer authority.
+5. Scheduled or active and Billing review are expected to be empty without verified evidence. Isolated tests cover verified approval, scheduling, start, revocation, completion and closure. A completed billable order keeps a billing review after closure. No manual invoice confirmation exists. A wholly covered or non-billable order creates a follow-up instead.
+
+### Provisional website intake
+
+The synthetic harness supplies the delivery UUID, verification and general-contact qualification separately from the message. No message field can grant them. Only verified website submissions can route automatically. Contact requires a separate qualification decision. Unverified or ambiguous requests remain in review. Ordinary Gmail messages have no handler in this release.
+
+- Project and qualified contact inquiries start at **New Inquiry**. Service requests produce a ticket. An existing profile needs a unique matching name and email without conflicting phone evidence. Review shared addresses, conflicting contact evidence, restrictions and unsupported claims of an existing relationship.
+- Create a **Prospect** only when eligible and no candidate exists. A later operator reassignment to Client is separate. Preserve existing customer fields, acquisition history and opportunity stages. The provisional follow-up is one business day after receipt in Eastern time, skipping weekends. Opportunities use the pipeline date. Tickets use the shared scheduler.
+- The provisional envelope extends the first fixture below with channel (Service, Project or Contact), business, phone, existing, onset, method, location and availability. Up to three synthetic JPEG, PNG, PDF or text attachments may follow the JSON within the 64 KiB total limit. The fixture harness requires private temporary storage. Validated files wait outside discoverable Files until the request has a customer and a disposition. Dismissed submissions remain held. A routed inquiry retains the original submission, file references and delivery identities. Raw Gmail and MIME retention awaits Stage 7.
+- A stable request can have several delivery IDs. Replays preserve previous operator decisions. Reusing an ID with conflicting information raises a conflict. Invalid envelopes are rejected before routing. Correct the fixture and retry. No production format, mailbox provenance or external eligibility is inferred from these tests.
+
 ## First development increment · 0.6.0-dev.1
 
 The owner authorized implementation on December 19, 2026. Use synthetic requests only. No live email, website writes, customer accounts, approval verification or billing adapters are connected.
@@ -14,13 +35,13 @@ The owner authorized implementation on December 19, 2026. Use synthetic requests
 
 ### Provisional intake
 
-The isolated browser suite seeds a fictional request. In **Intake review**, compare exact email match suggestions, select an eligible customer by name if appropriate and create a ticket, link an existing open ticket or dismiss with a reason. There is no automatic match or customer creation. The installed development database receives no fixtures.
+The isolated browser suite seeds a fictional request. In **Intake review**, compare exact email match suggestions, select an eligible customer by name if appropriate and create a ticket, link an existing open ticket or dismiss with a reason. This unverified fixture requires operator review. The installed development database receives no fixtures.
 
 The parser runs only inside the disposable PostgreSQL harness. Its provisional test envelope is a message of at most 64 KiB with one JSON attachment named `service-request.json`. Fields are `schema` set to `synthetic-v1`, `request` as a UUID, `title`, `description`, `requester`, a fictional `email` ending in `.test`, and optional `category` and `impact`. This is a fixture contract only. A conflicting identity or malformed message is rejected before new records are written. Replaying the same identity and content returns the original intake. No mailbox route is registered. Unreviewed intake is excluded from universal discovery and searchable only in the Service workspace.
 
 ### Release boundaries
 
-This increment covers manual tickets, provisional intake review, linked drafts, authorization waits and manual follow-ups. The queues are All, Intake review, Needs action, Waiting, Draft orders and Awaiting authorization. The design below also describes later work. Remaining work includes richer intake and provenance review, protected file links, equipment and project timelines, configurable Service recipes, verified approvals, itemized coverage, execution and billing review. The deployed website contract, external evidence, physical-device tests and owner acceptance are still open.
+This increment covers manual tickets, provisional intake review, linked drafts, authorization waits and manual follow-ups. The queues are All, Intake review, Needs action, Waiting, Draft orders and Awaiting authorization. The design below also describes later work. The current increment above extends the original six queues and review flow. The deployed website contract, external evidence, physical-device tests and owner acceptance are still open.
 
 ## Target workflow
 

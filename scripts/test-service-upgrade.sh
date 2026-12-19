@@ -23,7 +23,23 @@ signal=before.get_model("workflows","Signal").objects.create(project=project,act
 task=before.get_model("workflows","Task").objects.create(project=project,signal=signal,slot="manual",
     config={"title":"Synthetic follow-up"},state="Ready")
 executor=MigrationExecutor(connection)
+dev1=[("service","0002_integrity"),("workflows","0002_service_subjects")]
+executor.migrate(dev1)
+apps=executor.loader.project_state(dev1).apps
+Record=apps.get_model("service","Record")
+ticket=Record.objects.create(kind="ticket",number=1,title="Existing ticket",status="Work Order Created",
+    customer_id=customer.pk,source="Manual",intent="fixture:ticket",fingerprint="ticket",version=2)
+order=Record.objects.create(kind="order",number=1,title="Existing order",status="Draft",ticket=ticket,
+    customer_id=customer.pk,source="TKT-000001",intent="fixture:order",fingerprint="order")
+evidence=apps.get_model("service","Event").objects.create(record=order,actor_id=actor.pk,
+    version=1,action="order_created",snapshot={"status":"Draft"})
+executor=MigrationExecutor(connection)
 executor.migrate(executor.loader.graph.leaf_nodes())
+from service.models import Record, Event
+assert Record.objects.get(pk=order.pk).ticket_id==ticket.pk
+assert Record.objects.get(pk=ticket.pk).version==2
+assert Event.objects.get(pk=evidence.pk).snapshot==evidence.snapshot
+print("Stage 6 dev.1 ticket, draft, history and relationship preserved.")
 from workflows.models import Task
 live=Task.objects.select_related("signal").get(pk=task.pk)
 assert live.project_id==live.signal.project_id==project.pk

@@ -9,7 +9,7 @@ import './workflows.css'
 type Row={key:string,title:string,type:string,condition:string,unit:string,amount:number,priority:string,party:string,criteria:string,anchor:string,deps:string[],base:string,fixed:string,notify:boolean}
 type Spec={name:string,description:string,trigger:string,module:string,category:string,classification:string,completedName:string,condition:string,enabled:boolean,holidays:string[],rows:Row[]}
 type Definition={id:string,series:string,version:number,spec:Spec,actor:string,at:string}
-type Catalog={recipes:Definition[],manual:string[],events:string[],triggers:string[],criteria:string[],conditions:string[],units:string[],priorities:string[],parties:string[],states:string[],timezone:string}
+type Catalog={serviceTriggers:string[],recipes:Definition[],manual:string[],events:string[],triggers:string[],criteria:string[],conditions:string[],units:string[],priorities:string[],parties:string[],states:string[],timezone:string}
 export type Work={id:string,title:string,project:string,projectName:string,priority:string,party:string,state:string,timing:string,deadline:string,original:string,completed:string,activated:string,occurred:string,event:string,origin:string,series:string,revision:number,version:number,criteria:string,type:string,signal:string}
 type History={id:string,subject:string,actor:string,action:string,reason:string,event:string,origin:string,at:string,before?:Work,after?:Work}
 type Board={editable:boolean,tasks:Work[],history:History[],failures:{id:string,name:string,failures:number,retry:string}[]}
@@ -59,22 +59,24 @@ function Builder({c,csrf,initial,close}:{c:Catalog,csrf:string,initial?:Definiti
  function move(i:number,step:number){
  const rows=[...s.rows];rows.splice(i+step,0,...rows.splice(i,1));patch({rows})
  }
+ const service=s.module==="Service"
  const data={spec:s,series:initial?.series,version:initial?.version||0,reason,confirmed,facts}
  return <form className="panel projectForm builder" onSubmit={e=>{e.preventDefault();task.run(async()=>{
  await call(csrf,{...data,action:'save'});await cache.invalidateQueries({queryKey:['recipes']});close()})}}>
  <h2>{initial?'Revise workflow':'New workflow · editable example'}</h2>
- <p>Projects · Project record · Eastern time. Each outcome is independent unless it has prerequisites. This creates internal work only.</p>
+ <p>{s.module} · Eastern time. Each outcome is independent unless it has prerequisites. This creates internal work only.</p>
  <div className="projectFields">
+ {!initial&&select('Module',['Projects','Service'],s.module,module=>patch(module==='Service'?{...example(),module,category:'Any',trigger:'Ticket created',name:'Ticket review',description:'Review the issue and agree on a next step.',rows:[row('Review ticket')]}:example()))}
  <label>Workflow name<input required value={s.name} onChange={e=>patch({name:e.target.value})}/></label>
- {select('Applies to',['Website','Infrastructure','Any'],s.category,category=>patch({category}))}
- <label>Service classification<input placeholder="Any classification" value={s.classification} onChange={e=>patch({classification:e.target.value})}/></label>
+ {!service&&select('Applies to',['Website','Infrastructure','Any'],s.category,category=>patch({category}))}
+ {!service&&<label>Service classification<input placeholder="Any classification" value={s.classification} onChange={e=>patch({classification:e.target.value})}/></label>}
  <label>Description<input value={s.description} onChange={e=>patch({description:e.target.value})}/></label>
- {select('When',c.triggers,s.trigger,trigger=>patch({trigger,completedName:''}))}
+ {select('When',service?c.serviceTriggers:c.triggers,s.trigger,trigger=>patch({trigger,completedName:''}))}
  {s.trigger==='Action completed'&&<label>Completed action name<input placeholder="Any action" value={s.completedName} onChange={e=>patch({completedName:e.target.value})}/></label>}
- {select('Only if',c.conditions,s.condition,condition=>patch({condition}))}
+ {!service&&select('Only if',c.conditions,s.condition,condition=>patch({condition}))}
  <label>Business holidays · YYYY-MM-DD<input placeholder="Comma separated" defaultValue={s.holidays.join(', ')} onChange={e=>patch({holidays:e.target.value.split(',').map(x=>x.trim()).filter(Boolean)})}/></label>
  </div>
- <small>Verified deposit and agreement events require future authoritative integrations. For manual records choose Deposit attested. A manual record cannot verify payment.</small>
+ {service?<small>Internal operator actions only. Completing a task cannot authorize work. Changes apply to future events.</small>:<small>Verified deposit and agreement events require future authoritative integrations. For manual records choose Deposit attested. A manual record cannot verify payment.</small>}
  <RepeatRows rows={s.rows} title="Then" noun="outcome" disabled={s.rows.length>=24} add={()=>patch({rows:[...s.rows,row()]})}
  remove={key=>patch({rows:s.rows.filter(x=>x.key!==key)})}
  render={r=>{
@@ -82,11 +84,11 @@ function Builder({c,csrf,initial,close}:{c:Catalog,csrf:string,initial?:Definiti
  return <div className="outcome"><div className="projectLine"><b>Outcome {i+1}</b>
  <Button type="button" disabled={!i} onClick={()=>move(i,-1)}>Move up</Button><Button type="button" disabled={i===s.rows.length-1} onClick={()=>move(i,1)}>Move down</Button></div>
  <div className="projectFields">
- {select('Result',['Action','Event'],r.type,type=>change({type,title:type==='Event'?c.events[0]:'',criteria:'Manual'}))}
+ {!service&&select('Result',['Action','Event'],r.type,type=>change({type,title:type==='Event'?c.events[0]:'',criteria:'Manual'}))}
  {r.type==='Action'?<label>Action name<input required value={r.title} onChange={e=>change({title:e.target.value})}/></label>:select('Internal event',c.events,r.title,title=>change({title}))}
- {select('Branch condition',c.conditions,r.condition,condition=>change({condition}))}
- <Timing r={r} c={c} update={change}/>
- {r.type==='Action'&&select('Completion criteria',c.criteria,r.criteria,criteria=>change({criteria}))}
+ {!service&&select('Branch condition',c.conditions,r.condition,condition=>change({condition}))}
+ <Timing r={r} c={service?{...c,parties:['Operator']}:c} update={change}/>
+ {!service&&r.type==='Action'&&select('Completion criteria',c.criteria,r.criteria,criteria=>change({criteria}))}
  <label className="toggle"><input type="checkbox" checked={r.notify} onChange={()=>change({notify:!r.notify})}/>Notify when available · preference only</label>
  </div>
  {i>0&&<div><b>Requires completion of</b>{s.rows.slice(0,i).map(x=><label className="toggle" key={x.key}><input type="checkbox" checked={r.deps.includes(x.key)} onChange={e=>{const deps=e.target.checked?[...r.deps,x.key]:r.deps.filter(k=>k!==x.key);change({deps,base:deps[0]||'',anchor:deps.length?r.anchor:'Activation'})}}/>{x.title}</label>)}</div>}
@@ -96,8 +98,8 @@ function Builder({c,csrf,initial,close}:{c:Catalog,csrf:string,initial?:Definiti
  <label className="toggle"><input type="checkbox" checked={s.enabled} onChange={()=>patch({enabled:!s.enabled})}/>Enable for future events</label>
  <Preview s={s}/>
  <h3>Simulate · synthetic input only</h3>
- <div className="projectFields">{(['domain','hosting'] as const).map(k=><label key={k} className="toggle"><input type="checkbox" checked={facts[k]} onChange={()=>{fact({...facts,[k]:!facts[k]});result(undefined)}}/>Existing {k}</label>)}
- {select('Platform',['Static','WordPress','Other'],facts.platform,platform=>{fact({...facts,platform});result(undefined)})}</div>
+ {!service&&<div className="projectFields">{(['domain','hosting'] as const).map(k=><label key={k} className="toggle"><input type="checkbox" checked={facts[k]} onChange={()=>{fact({...facts,[k]:!facts[k]});result(undefined)}}/>Existing {k}</label>)}
+ {select('Platform',['Static','WordPress','Other'],facts.platform,platform=>{fact({...facts,platform});result(undefined)})}</div>}
  <Button type="button" disabled={task.busy} onClick={()=>task.run(async()=>result((await call<{simulation:typeof sim}>(csrf,{...data,action:'simulate'})).simulation))}>Run simulation</Button>
  {sim&&<div role="status">Simulation · No actions saved{!sim.length&&' · Trigger condition unmet'}{sim.map(r=><p key={r.config.key}>{r.config.title} · {r.state} · {r.deadline?clock(r.deadline):r.state==='Pending prerequisites'?'Calculated on activation':'No deadline'}</p>)}</div>}
  <label>Reason for configuration<input required value={reason} onChange={e=>why(e.target.value)}/></label>

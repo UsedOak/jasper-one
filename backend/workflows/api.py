@@ -92,7 +92,7 @@ def handle(d,actor):
     R.require(isinstance(d,dict))
     action=d.get("action")
     if action=="catalog":
-        return Response(dict(triggers=R.TRIGGERS,events=R.EMIT,manual=R.MANUAL,priorities=R.PRIORITIES,
+        return Response(dict(serviceTriggers=R.SERVICE_TRIGGERS,triggers=R.TRIGGERS,events=R.EMIT,manual=R.MANUAL,priorities=R.PRIORITIES,
             parties=R.PARTIES,criteria=R.CRITERIA,conditions=R.CONDITIONS,units=R.UNITS,states=R.STATES,
             timezone=R.ZONE.key,recipes=[spec_data(r) for r in Recipe.objects.select_related("actor").order_by("-created")]))
     if action in ("save","simulate"):
@@ -100,6 +100,7 @@ def handle(d,actor):
         series=uid(d["series"]) if d.get("series") else uuid4()
         prior=Recipe.objects.filter(series=series).order_by("-version").first()
         expect_version(prior.version if prior else 0,d.get("version"))
+        R.require(not prior or prior.spec["module"]==spec["module"],"Create a new workflow to change modules.")
         R.cycles([r.spec for r in E.latest().exclude(series=series)]+[spec])
         if action=="simulate":
             at=now()

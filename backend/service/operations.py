@@ -87,13 +87,14 @@ def record(row, actor, action, reason="", **extra):
             priority=row.priority,
             assigned=row.assigned_id,
             ticket=row.ticket_id,
+            opportunity=row.opportunity_id,
             revision=row.revision,
             archived=row.archived,
             details=row.details,
             **extra,
         )
     )
-    return record_history(
+    event = record_history(
         Event,
         record=row,
         customer=row.customer,
@@ -102,6 +103,68 @@ def record(row, actor, action, reason="", **extra):
         action=action,
         reason=reason,
         snapshot=snapshot,
+    )
+
+    dispatch(row, event)
+    return event
+
+
+def dispatch(row, event):
+    """Materialize local review obligations in the business transaction."""
+    trigger = {
+        "ticket_created": "Ticket created",
+        "follow_up": "Follow-up scheduled",
+        "order_created": "Order drafted",
+        "order_approve": "Authorization verified",
+        "order_schedule": "Order scheduled",
+        "order_complete": "Work completed",
+    }.get(event.action)
+    if event.action == "order_created" and row.kind != "order":
+        return
+    if event.action == "intake_linked" and event.snapshot.get("deadline"):
+        trigger = "Follow-up scheduled"
+    if event.action == "intake_created" and row.details.get("review"):
+        trigger = "Intake review"
+    if event.action == "status_changed":
+        if row.status in WAIT:
+            trigger = "Ticket waiting"
+        if row.status == "Awaiting Authorization":
+            trigger = "Authorization requested"
+    if not trigger:
+        return
+    triggers = [trigger]
+    if trigger == "Work completed" and row.details.get("billing") == "Pending invoice":
+        triggers.append("Billing review")
+    for name in triggers:
+        recipes = [
+            r
+            for r in engine.latest()
+            if r.spec["enabled"]
+            and r.spec["module"] == "Service"
+            and r.spec["trigger"] == name
+        ]
+        if not recipes:
+            continue
+        signal = Signal.objects.create(
+            service=row,
+            actor=event.actor,
+            name=name,
+            origin="Work orders" if row.kind == "order" else "Service tickets",
+            token=f"service:{event.id}:{name}",
+            occurred=event.created,
+            processed=now(),
+            context={"version": row.version},
+            chain=[],
+            recipes=[str(r.pk) for r in recipes],
+        )
+        for recipe in recipes:
+            for item in rules.plan(recipe.spec, {}, event.created, signal.processed):
+                engine.generate(signal, recipe, item, event.actor)
+
+
+def commitments(row):
+    return Task.objects.filter(service=row, recipe__isnull=False).exclude(
+        state__in=rules.FINAL
     )
 
 
@@ -115,6 +178,7 @@ def change(row, actor, action, reason="", **extra):
             "version",
             "updated",
             "ticket",
+            "opportunity",
             "description",
             "revision",
             "archived",
@@ -126,7 +190,7 @@ def change(row, actor, action, reason="", **extra):
 
 
 def followup(row):
-    return Task.objects.filter(service=row, state="Ready").first()
+    return Task.objects.filter(service=row, state="Ready", recipe=None).first()
 
 
 def finish_followup(row, actor, reason, cancel=False):
@@ -144,12 +208,14 @@ def finish_followup(row, actor, reason, cancel=False):
         )
 
 
-def schedule(row, actor, event, deadline):
+def schedule(row, actor, event, deadline, title="Ticket follow-up"):
     signal = Signal.objects.create(
         service=row,
         actor=actor,
-        origin="Service tickets",
-        name="service.follow_up",
+        origin="Service tickets" if row.kind == "ticket" else "Work orders",
+        name="service.billing_review"
+        if title == "Billing review"
+        else "service.follow_up",
         token="service:" + str(event.id),
         occurred=event.created,
         processed=event.created,
@@ -161,7 +227,7 @@ def schedule(row, actor, event, deadline):
         type="Action",
         party="Operator",
         priority=row.priority,
-        title="Ticket follow-up",
+        title=title,
         criteria="Manual",
         key="follow-up",
         notify=False,
@@ -184,8 +250,8 @@ def schedule(row, actor, event, deadline):
 
 
 def choices(row):
-    if row.kind == "order" and row.status == "Cancelled":
-        return ("Draft",)
+    if row.kind == "order" and row.status not in ("Draft", "Awaiting Authorization"):
+        return ("Draft",) if row.status == "Cancelled" else ()
     return TRANSITIONS.get(row.status, ())
 
 
@@ -202,8 +268,10 @@ def transition(row, actor, status, reason):
     check(reason, "Record a reason, resolution or waiting detail.")
     if row.kind == "ticket" and status in END:
         check(
-            not row.linked.filter(kind="order").exclude(status="Cancelled").exists(),
-            "Cancel open orders before closing or resolving this ticket.",
+            not row.linked.filter(kind="order")
+            .exclude(status__in=["Cancelled", "Closed"])
+            .exists(),
+            "Close or cancel open orders before closing or resolving this ticket.",
         )
         finish_followup(row, actor, reason, True)
     row.status = status
@@ -213,7 +281,7 @@ def transition(row, actor, status, reason):
 
 def transfer(source, target, actor, reason):
     # Tickets must move before their dependent orders.
-    for kind in ("ticket", "order"):
+    for kind in ("ticket", "order", "intake"):
         for row in Record.objects.filter(customer=source, kind=kind).order_by("id"):
             row.customer = target
             change(row, actor, "customer_merged", reason, previous=source.pk)
@@ -229,9 +297,9 @@ def due_ids():
 
 def actionable():
     return (
-        Record.objects.filter(kind="ticket", archived=False)
+        Record.objects.filter(archived=False)
         .exclude(customer__status__in=["Archived", "Do Not Engage"])
-        .filter(Q(status__in=ACTIVE) | Q(pk__in=due_ids()))
+        .filter(Q(kind="ticket", status__in=ACTIVE) | Q(pk__in=due_ids()))
         .distinct()
     )
 

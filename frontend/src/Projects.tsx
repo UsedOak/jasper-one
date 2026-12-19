@@ -1123,6 +1123,7 @@ function Workspace({ csrf, p, save }: { p: Detail; save: (p: Detail) => void } &
     <>
       <div className="projectLine">
         <Link to="/projects">Projects</Link>
+        <Link to={'/service?project='+p.id}>Service history</Link>
         <Link to={'/customers/' + p.customer.id + '?tab=projects'}>{p.customer.name}</Link>
         {p.origin && (
           <Link to={'/customers/' + p.customer.id + '?tab=opportunities#' + p.origin}>{p.opportunity}</Link>

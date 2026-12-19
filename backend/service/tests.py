@@ -19,7 +19,7 @@ from .intake import receive
 from .models import Event, Record
 
 
-def synthetic(key, title="Synthetic switch failure"):
+def synthetic(key, title="Synthetic switch failure", **values):
     m = EmailMessage()
     m.set_content("Synthetic only")
     payload = dict(
@@ -30,12 +30,16 @@ def synthetic(key, title="Synthetic switch failure"):
         email="example@fixture.test",
         description="Lost connectivity",
     )
+    supporting = values.pop("attachments", [])
+    payload.update(values)
     m.add_attachment(
         json.dumps(payload).encode(),
         maintype="application",
         subtype="json",
         filename="service-request.json",
     )
+    for name, body in supporting:
+        m.add_attachment(body, maintype="text", subtype="plain", filename=name)
     return m.as_bytes()
 
 
@@ -252,6 +256,520 @@ class ServiceTests(TestCase):
             Task.objects.get().signal.service_id, Task.objects.get().service_id
         )
 
+    def test_prospect_routes_and_delivery(self):
+        from customers.models import Opportunity
+
+        from .models import Delivery
+
+        delivery = uuid4()
+        raw = synthetic(uuid4(), channel="Project", business="Synthetic Lab")
+        routed = receive(raw, self.staff, verified=True, delivery=delivery)
+        self.assertEqual(routed.status, "Routed")
+        self.assertEqual(routed.customer.status, "Prospect")
+        self.assertEqual(routed.customer.acquisition, "Business website")
+        self.assertEqual(routed.opportunity.stage, "New Inquiry")
+        self.assertIn(routed.code, routed.opportunity.notes)
+        self.assertLess(routed.opportunity.follow_up.weekday(), 5)
+        self.assertEqual(
+            receive(raw, self.staff, verified=True, delivery=uuid4()).pk, routed.pk
+        )
+        self.assertEqual(Delivery.objects.count(), 2)
+        self.assertEqual(Opportunity.objects.count(), 1)
+        with self.assertRaises(Conflict):
+            receive(synthetic(uuid4()), self.staff, delivery=delivery, verified=True)
+        service = receive(
+            synthetic(
+                uuid4(), business="Synthetic Lab", method="Remote", location="Studio"
+            ),
+            self.staff,
+            verified=True,
+        )
+        self.assertEqual(service.ticket.customer_id, routed.customer_id)
+        self.assertEqual(service.ticket.details["location"], "Studio")
+        self.assertEqual(Task.objects.get().service_id, service.ticket_id)
+        contact = synthetic(uuid4(), business="Synthetic Lab", channel="Contact")
+        self.assertEqual(
+            receive(contact, self.staff, verified=True, qualified=True).status, "Routed"
+        )
+        self.assertEqual(Customer.objects.count(), 2)
+        self.assertEqual(Opportunity.objects.count(), 2)
+        self.assertGreater(verify()[0], 0)
+        self.assertNotIn(
+            "example@fixture.test", str(list(Business.objects.values("metadata")))
+        )
+
+    def test_ambiguous_or_unqualified_review(self):
+        from customers.models import Opportunity
+
+        for options in (dict(existing="Yes"), dict(channel="Contact")):
+            row = receive(synthetic(uuid4(), **options), self.staff, verified=True)
+            self.assertEqual(row.status, "Needs review")
+            self.assertTrue(row.details["review"])
+        self.assertEqual(Customer.objects.count(), 1)
+        req = dict(id=str(row.id), version=1)
+        self.post("convert", req, 400, key=str(uuid4()))
+        self.post("route", req, customer=str(self.c.pk), reason="Qualified")
+        self.assertEqual(Opportunity.objects.get().customer, self.c)
+        self.c.email = "example@fixture.test"
+        self.c.status = "Do Not Engage"
+        self.c.save()
+        for status in ("Do Not Engage", "Archived", "Client"):
+            self.c.status = status
+            self.c.save()
+            row = receive(synthetic(uuid4()), self.staff, verified=True)
+            self.assertEqual(row.status, "Needs review")
+        Customer.objects.create(
+            name="Synthetic caller",
+            email=self.c.email,
+            kind="Individual",
+            status="Prospect",
+        )
+        self.assertEqual(
+            receive(synthetic(uuid4()), self.staff, verified=True).status,
+            "Needs review",
+        )
+        self.assertFalse(Record.objects.filter(kind="ticket").exists())
+        for payload in (
+            dict(verified="Yes"),
+            dict(schema="other"),
+            dict(email="someone@example.com"),
+        ):
+            with self.assertRaises(ValidationError):
+                receive(synthetic(uuid4(), **payload), self.staff, verified=True)
+
+    def test_scope_links_and_history(self):
+        from customers.models import Location
+        from equipment.models import Asset
+        from files.models import Blob, Link, Node, Revision
+        from projects.models import Project
+
+        ticket = self.ticket(customer=str(self.c.pk))
+        other = Customer.objects.create(
+            name="Unrelated", kind="Individual", status="Client"
+        )
+        asset = Asset.objects.create(name="Synthetic switch", customer=other)
+        params = dict(
+            target=str(asset.pk), targetVersion=1, relation="asset", reason="Diagnosis"
+        )
+        self.post("attach", ticket, 404, **params)
+        asset.customer = self.c
+        asset.version = 2
+        asset.save()
+        self.post("attach", ticket, 409, **params)
+        params["targetVersion"] = 2
+        linked = self.post("attach", ticket, **params)
+        self.post("attach", linked, 400, **params)
+        project = Project.objects.create(
+            name="Network", customer=self.c, kind="Infrastructure"
+        )
+        location = Location.objects.create(
+            name="Studio", address="Synthetic", customer=self.c
+        )
+        node = Node.objects.create(name="Evidence", current=1)
+        Link.objects.create(node=node, customer=self.c)
+        revision = Revision.objects.create(
+            node=node,
+            number=1,
+            actor=self.staff,
+            original="file",
+            blob=Blob.objects.create(digest="1" * 64, size=2, kind="TXT", pages=0),
+        )
+        for kind, pk in (
+            ("project", project.pk),
+            ("location", location.pk),
+            ("revision", revision.identity),
+        ):
+            opts = self.client.get(
+                "/api/service", {"id": ticket["id"], "relation": kind}, secure=True
+            ).json()
+            self.assertEqual(opts["items"][0]["id"], str(pk))
+            linked = self.post(
+                "attach",
+                linked,
+                target=str(pk),
+                targetVersion=1,
+                relation=kind,
+                reason="Reference",
+            )
+        self.assertEqual(len(linked["references"]), 4)
+        self.assertEqual(
+            self.client.get(
+                "/api/service", {"project": str(project.pk)}, secure=True
+            ).json()["counts"]["All"],
+            1,
+        )
+        asset.customer = other
+        asset.save()
+        view = self.client.get("/api/service", {"id": ticket["id"]}, secure=True).json()
+        self.assertNotIn("Synthetic switch", str(view["references"]))
+        self.assertEqual(
+            self.client.get(
+                "/api/service", {"asset": str(asset.pk)}, secure=True
+            ).json()["counts"]["All"],
+            0,
+        )
+        detached = self.post(
+            "detach", linked, target=linked["references"][0]["link"], reason="Moved"
+        )
+        self.assertEqual(len(detached["references"]), 3)
+        self.assertGreater(verify()[0], 0)
+
+    def test_verified_order_and_billing_review(self):
+        from datetime import timedelta
+        from unittest.mock import patch
+
+        from django.utils.timezone import now
+
+        ticket = self.ticket(customer=str(self.c.pk))
+        order = self.post("order", ticket, key=str(uuid4()), description="Install")
+        for line in (
+            dict(item="Labor", billing="Non-billable"),
+            dict(item="Labor", billing="Covered", basis="Unverified"),
+            dict(item="Test", billing="Unresolved", approved=True),
+        ):
+            self.post("coverage", order, 400, lines=[line], reason="Test")
+        lines = [dict(item="Labor", billing="Billable", basis="Proposed quote")]
+        draft = self.post("coverage", order, lines=lines, reason="Itemize")
+        pending = self.post(
+            "status", draft, status="Awaiting Authorization", reason="Verify"
+        )
+        self.post("approve", pending, 403, reason="Bypass")
+        proof = dict(
+            verified=True,
+            order=order["id"],
+            customer=str(self.c.pk),
+            revision=1,
+            signature="fixture",
+            expires=now() + timedelta(days=1),
+        )
+        with patch("service.execution.authority", return_value=proof):
+            self.post("approve", pending, 403, reason="Old revision")
+            proof["revision"] = draft["revision"]
+            self.post("approve", pending, 403, reason="Missing quote")
+            proof["quote"] = "Synthetic"
+            approved = self.post("approve", pending, reason="Verified")
+            scheduled = self.post(
+                "schedule", approved, deadline="2099-01-01T10:00", reason="Agreed"
+            )
+            proof["verified"] = False
+            self.post("start", scheduled, 403, reason="Revoked")
+            proof["verified"] = True
+            running = self.post("start", scheduled, reason="Begin")
+            work = dict(
+                reason="Finished",
+                key=str(uuid4()),
+                performed="Connected",
+                outcome="Tested",
+            )
+            self.post("complete", running, 400, key=str(uuid4()), reason="Incomplete")
+            proof["verified"] = False
+            self.post("complete", running, 403, **work)
+            proof["verified"] = True
+            done = self.post("complete", running, **work)
+            self.assertEqual(
+                self.post("complete", running, **work)["version"], done["version"]
+            )
+            self.post("complete", running, 409, **dict(work, outcome="Changed"))
+            closed = self.post("close", done, reason="Accepted")
+            self.post("archive", closed, 400, reason="Billing still due")
+            self.post("done", closed, 400, reason="Cannot confirm invoice manually")
+        self.assertEqual(Task.objects.get().config["title"], "Billing review")
+        self.assertEqual(
+            self.client.get(
+                "/api/service", {"queue": "Billing review"}, secure=True
+            ).json()["counts"]["Billing review"],
+            1,
+        )
+        self.assertEqual(Event.objects.filter(action="order_complete").count(), 1)
+        self.assertGreater(verify()[0], 0)
+
+    def test_nonbillable_completion_and_followup(self):
+        from datetime import timedelta
+        from unittest.mock import patch
+
+        from django.utils.timezone import now
+
+        ticket = self.ticket(customer=str(self.c.pk))
+        order = self.post("order", ticket, key=str(uuid4()), description="Inspect")
+        draft = self.post(
+            "coverage",
+            order,
+            lines=[
+                dict(
+                    item="Inspect", billing="Non-billable", basis="Courtesy inspection"
+                )
+            ],
+            reason="Review",
+        )
+        pending = self.post(
+            "status", draft, status="Awaiting Authorization", reason="Verify"
+        )
+        proof = dict(
+            verified=True,
+            order=order["id"],
+            customer=str(self.c.pk),
+            revision=draft["revision"],
+            signature="fixture",
+            expires=now() + timedelta(days=1),
+        )
+        with patch("service.execution.authority", return_value=proof):
+            approved = self.post("approve", pending, reason="Confirmed")
+            scheduled = self.post(
+                "schedule",
+                approved,
+                reason="Confirmed",
+                deadline=(now() + timedelta(hours=1)).isoformat(),
+            )
+            started = self.post("start", scheduled, reason="Begin")
+            paused = self.post("pause", started, reason="Access wait")
+            proof.update(signature="Replaced")
+            self.post("resume", paused, 403, reason="Changed evidence")
+            proof.update(signature="fixture")
+            running = self.post("resume", paused, reason="Access restored")
+            completed = self.post(
+                "complete",
+                running,
+                key=str(uuid4()),
+                performed="Inspected",
+                outcome="Clear",
+                reason="Finished",
+            )
+            closed = self.post("close", completed, reason="Accepted")
+        self.assertEqual(Task.objects.get().config["title"], "Order follow-up")
+        self.post("archive", closed, 400, reason="Outstanding action")
+        followed = self.post("done", closed, reason="Confirmed")
+        self.post("archive", followed, reason="Completed")
+        self.assertEqual(Task.objects.get().state, "Completed")
+        self.assertEqual(
+            self.client.get("/api/service", secure=True).json()["counts"][
+                "Billing review"
+            ],
+            0,
+        )
+        self.assertGreater(verify()[0], 0)
+
+    def test_attachments(self):
+        from tempfile import TemporaryDirectory
+
+        from files.models import Revision
+        from files.records import associate
+        from files.storage import read
+
+        from .models import Context
+
+        with (
+            TemporaryDirectory(prefix="jo-fixture-", dir="/tmp") as root,
+            self.settings(JASPER_STORAGE=root),
+        ):
+            key = uuid4()
+
+            def submit(name, body):
+                return receive(
+                    synthetic(key, attachments=[(name, body)]),
+                    self.staff,
+                    verified=True,
+                )
+
+            for name, body in (
+                ("bad.html", b"unsafe"),
+                ("bad.txt", b"<script>"),
+                ("../bad.txt", b"unsafe"),
+            ):
+                with self.assertRaises(ValidationError):
+                    submit(name, body)
+            self.assertFalse(Record.objects.exists())
+            row = submit("safe.txt", b"synthetic")
+            submit("safe.txt", b"synthetic")
+            with self.assertRaises(Conflict):
+                submit("safe.txt", b"changed")
+            ref = Context.objects.get()
+            self.assertEqual(ref.record_id, row.ticket_id)
+            self.assertEqual(read(Revision.objects.get().blob), b"synthetic")
+            with self.assertRaises(Conflict):
+                associate(ref.revision.node, row.customer, self.staff, "unlink")
+            self.assertGreater(verify()[0], 0)
+
+    def test_review_files_wait_for_association(self):
+        from tempfile import TemporaryDirectory
+
+        from files.models import Revision
+
+        with (
+            TemporaryDirectory(prefix="jo-fixture-", dir="/tmp") as root,
+            self.settings(JASPER_STORAGE=root),
+        ):
+            req = receive(
+                synthetic(uuid4(), attachments=[("details.txt", b"fiction")]),
+                self.staff,
+            )
+            self.assertFalse(Revision.objects.exists())
+            ticket = self.post(
+                "convert", dict(id=str(req.pk), version=1), key=str(uuid4())
+            )
+            self.assertFalse(Revision.objects.exists())
+            matched = self.post(
+                "match", ticket, customer=str(self.c.pk), reason="Confirmed"
+            )
+            self.assertEqual(len(matched["references"]), 1)
+            self.assertEqual(Revision.objects.count(), 1)
+            self.assertGreater(verify()[0], 0)
+
+    def test_service_recipe(self):
+        from workflows.test_rules import outcome
+
+        spec = dict(
+            name="Intake review",
+            module="Service",
+            category="Any",
+            enabled=True,
+            condition="Always",
+            trigger="Ticket created",
+            rows=[outcome("Check"), outcome("Discuss", deps=["Check"])],
+        )
+
+        def save(code, **extra):
+            response = self.client.post(
+                "/api/workflows",
+                dict(
+                    action="save",
+                    spec=spec,
+                    confirmed=True,
+                    reason="Fixture",
+                    version=extra.pop("version", 0),
+                    **extra,
+                ),
+                content_type="application/json",
+                secure=True,
+            )
+            self.assertEqual(response.status_code, code, response.content[:150])
+            return response.json()
+
+        spec["rows"][0]["criteria"] = "Deposit verified"
+        save(400)
+        spec["rows"][0]["criteria"] = "Manual"
+        recipe = save(200)
+        ticket = self.ticket()
+        self.assertEqual(
+            [x["state"] for x in ticket["commitments"]],
+            ["Ready", "Pending prerequisites"],
+        )
+        spec["enabled"] = False
+        save(200, series=recipe["series"], version=1)
+        self.assertFalse(self.ticket()["commitments"])
+
+        def finish(record, idx, code=200):
+            t = record["commitments"][idx]
+            return self.post(
+                "finish",
+                record,
+                code,
+                target=t["id"],
+                targetVersion=t["version"],
+                reason="Complete",
+            )
+
+        finish(ticket, 1, 400)
+        second = finish(ticket, 0)
+        self.assertEqual(second["commitments"][0]["revision"], 1)
+        self.assertEqual(second["commitments"][0]["state"], "Ready")
+        self.assertFalse(finish(second, 0)["commitments"])
+        self.assertGreater(verify()[0], 0)
+
+    def test_partial_coverage_remains_unresolved(self):
+        from datetime import timedelta
+        from unittest.mock import patch
+
+        from django.utils.timezone import now
+        from equipment.models import Asset
+
+        asset = Asset.objects.create(name="Synthetic switch", customer=self.c)
+        ticket = self.ticket(customer=str(self.c.pk))
+        order = self.post("order", ticket, key=str(uuid4()), description="Service")
+        linked = self.post(
+            "attach",
+            order,
+            relation="asset",
+            target=str(asset.pk),
+            targetVersion=1,
+            reason="Check warranty",
+        )
+        item = dict(
+            item="Switch",
+            billing="Covered",
+            basis="Proposed warranty",
+            evidence=linked["references"][0]["link"],
+        )
+        draft = self.post(
+            "coverage",
+            linked,
+            lines=[item, dict(item="Travel", billing="Unresolved")],
+            reason="Partial",
+        )
+        pending = self.post(
+            "status", draft, status="Awaiting Authorization", reason="Review"
+        )
+        self.assertEqual(
+            self.client.get("/api/service", secure=True).json()["counts"][
+                "Coverage review"
+            ],
+            1,
+        )
+        proof = dict(
+            verified=True,
+            order=order["id"],
+            customer=str(self.c.pk),
+            revision=pending["revision"],
+            signature="fixture",
+            expires=now() + timedelta(days=1),
+            covered=["0"],
+        )
+        with patch("service.execution.authority", return_value=proof):
+            self.post("approve", pending, 403, reason="Unresolved travel")
+            fixed = self.post(
+                "coverage", pending, lines=[item], reason="Travel withdrawn"
+            )
+            pending = self.post(
+                "status", fixed, status="Awaiting Authorization", reason="Verify"
+            )
+            proof.update(revision=fixed["revision"], expires=now() - timedelta(days=1))
+            self.post("approve", pending, 403, reason="Expired")
+            proof.update(expires=now() + timedelta(days=1), covered=[])
+            self.post("approve", pending, 403, reason="Missing item approval")
+            proof.update(covered=["0"])
+            self.post("approve", pending, 403, reason="Unknown warranty")
+            warranty = asset.warranty_links.create(
+                kind="Manufacturer",
+                start=now().date() - timedelta(days=30),
+                expires=now().date() - timedelta(days=2),
+                terms="Fixture only",
+            )
+            self.post("approve", pending, 403, reason="Expired warranty")
+            warranty.expires = now().date() + timedelta(days=30)
+            warranty.save()
+            approved = self.post("approve", pending, reason="Verified")
+            revised = self.post(
+                "revise", approved, description="More work", reason="Expansion"
+            )
+            self.assertFalse(revised["verified"])
+            self.assertNotIn("approval", revised["details"])
+            self.assertEqual(revised["status"], "Draft")
+
+    def test_existing_profile_is_never_promoted(self):
+        self.c.email = "example@fixture.test"
+        self.c.status = "Prospect"
+        self.c.save()
+        for channel in ("Project", "Service"):
+            req = receive(
+                synthetic(uuid4(), business=self.c.name, channel=channel),
+                self.staff,
+                verified=True,
+            )
+            self.assertEqual(req.customer_id, self.c.pk)
+        self.c.refresh_from_db()
+        self.assertEqual(self.c.status, "Prospect")
+        self.assertEqual(Customer.objects.count(), 1)
+        self.assertEqual(self.c.acquisition, "Unrecorded")
+
 
 class ConcurrentIntake(TransactionTestCase):
     def test_replay(self):
@@ -267,3 +785,24 @@ class ConcurrentIntake(TransactionTestCase):
         with ThreadPoolExecutor(max_workers=2) as pool:
             self.assertEqual(len(set(pool.map(attempt, range(2)))), 1)
         self.assertEqual(Event.objects.count(), 1)
+
+    def test_concurrent_routing(self):
+        from customers.models import Opportunity
+
+        actor = operator()
+        raw = synthetic(uuid4(), channel="Project")
+
+        def submit(_):
+            try:
+                return receive(
+                    raw, User.objects.get(pk=actor.pk), verified=True, delivery=uuid4()
+                ).pk
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            self.assertEqual(len(set(pool.map(submit, range(8)))), 1)
+        self.assertEqual(Customer.objects.filter(status="Prospect").count(), 1)
+        self.assertEqual(Opportunity.objects.count(), 1)
+        self.assertEqual(Event.objects.count(), 2)
+        self.assertGreater(verify()[0], 0)
