@@ -13,7 +13,18 @@ trap 'rmdir "$JASPER_STORAGE"' EXIT
 createdb jasperone
 manage=("$python" "$root/backend/manage.py")
 "${manage[@]}" migrate --noinput >/dev/null
-"${manage[@]}" shell -c 'from django.contrib.auth.models import User; User.objects.create_superuser("SyntheticOwner")' >/dev/null
+"${manage[@]}" shell <<'PY' >/dev/null
+from uuid import uuid4
+from django.contrib.auth.models import User
+from service.intake import receive
+from service.tests import synthetic
+
+owner = User.objects.create_superuser("SyntheticOwner")
+# Only the isolated fixture loader can inspect the PostgreSQL data directory.
+message = synthetic(uuid4())
+request = receive(message, owner)
+assert receive(message, owner).pk == request.pk
+PY
 psql -Xq -v ON_ERROR_STOP=1 -d jasperone -c 'CREATE ROLE jasperone' -f scripts/runtime.sql
 export PGOPTIONS="-c role=jasperone"
 "${manage[@]}" shell <<'PY'
@@ -48,11 +59,48 @@ post("projects",action="create",customer=c["id"],name="Fixture",kind="Infrastruc
 drain()
 assert Task.objects.get().state == "Ready"
 from uuid import uuid4
-ticket=post("service",action="new",key=str(uuid4()),customer=c["id"],title="Fixture",description="Synthetic")
-order=post("service",action="order",key=str(uuid4()),id=ticket["id"],version=ticket["version"],description="Proposed")
+from service.models import Event, Record
+
+request = Record.objects.get(kind="intake")
+def read_service(client, pk):
+    response = client.get("/api/service", {"id": str(pk)}, secure=True)
+    assert response.status_code == 200
+    return response.json()
+
+review = read_service(admin, request.pk)
+assert review["status"] == "Needs review"
+assert read_service(employee, request.pk)["version"] == review["version"]
+convert = dict(action="convert", key=str(uuid4()), id=review["id"],
+               version=review["version"], customer=c["id"])
+ticket = post("service", **convert)
+assert ticket["customerId"] == c["id"]
+assert post("service", **convert)["id"] == ticket["id"]
+stale = dict(convert, key=str(uuid4()))
+assert admin.post("/api/service", stale, secure=True, content_type="application/json").status_code == 409
+assert read_service(admin, request.pk)["parent"]["id"] == ticket["id"]
+assert Record.objects.filter(kind="ticket").count() == 1
+
+draft = dict(action="order", key=str(uuid4()), id=ticket["id"],
+             version=ticket["version"], description="Proposed")
+order = post("service", **draft)
 assert order["parent"]["status"] == "Work Order Created"
-assert employee.post("/api/service",dict(action="status",id=order["id"],version=1,status="Approved",reason="Fixture"),
-    content_type="application/json",secure=True).status_code == 403
+waiting = post("service", action="status", id=ticket["id"], version=order["parent"]["version"],
+               status="Awaiting Customer", reason="Confirm access")
+events = Event.objects.count()
+assert post("service", **draft)["id"] == order["id"]
+assert Record.objects.filter(kind="order").count() == 1
+assert read_service(admin, ticket["id"])["status"] == "Awaiting Customer"
+approval = dict(action="status", id=order["id"], version=order["version"], status="Approved", reason="Fixture")
+for client in (employee, admin):
+    assert client.post("/api/service", approval, content_type="application/json", secure=True).status_code == 403
+assert read_service(admin, order["id"])["status"] == "Draft"
+assert Event.objects.count() == events
+
+follow = post("service", action="follow", id=ticket["id"], version=waiting["version"], deadline="2026-01-01T08:00")
+assert Task.objects.filter(service_id=ticket["id"]).count() == 1
+done = post("service", action="done", id=ticket["id"], version=follow["version"], reason="Contacted")
+assert done["status"] == "Awaiting Customer" and done["deadline"] is None
+print("Service verified: synthetic review, stale rejection, retries, approval block and follow-up")
 a=Account.objects.get(user__username="SyntheticWorker")
 assert admin.post("/api/admin/manage",dict(action="retire",id=a.id,version=a.version,confirm="yes"),secure=True).status_code == 200
 assert employee.get("/api/overview",secure=True).status_code == 403

@@ -1,5 +1,10 @@
 # Changelog
 
+## Stage 6 installation verification · 2026-12-19
+
+- Confirm the installed dev.1 files and served assets match the pinned export. Record the checks and remaining limits in the [development handoff](docs/DEVELOPMENT.md#current-development-handoff).
+- Extend the disposable runtime check with two-operator intake review, retries after ticket changes, blocked approvals for both roles and independent follow-up completion.
+
 ## 0.6.0-dev.1 — Stage 6 Service workspace · 2026-12-19
 
 - Add manual tickets with optional customer matching, priority, assignment, internal notes, review queues, Eastern time follow-ups and search. Preserve service history during customer merges.
