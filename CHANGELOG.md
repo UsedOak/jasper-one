@@ -2,6 +2,7 @@
 
 ## 0.6.0-dev.2 — Service routing and work review · 2026-12-19
 
+- Verified VM files, HTTPS assets, readiness and the installed runtime against a disposable database. See the [handoff](docs/DEVELOPMENT.md#current-development-handoff) for limits and open reviews.
 - Add isolated synthetic website project, service and general contact routing. Qualifying inquiries can create Prospects. Client reassignment stays manual. Keep ambiguous identities and restricted profiles under review.
 - Deduplicate source requests and delivery IDs under the customer write lock. Preserve validated attachments in protected storage until customer association. Pin released file revisions and retain immutable relationship history.
 - Add customer-scoped locations, equipment, projects and files, with filtered Service history from related workspaces. Review proposed billing per scope item. Preserve prior revisions and prevent unverified authorization or execution.

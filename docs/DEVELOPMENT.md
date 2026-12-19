@@ -2,7 +2,7 @@
 
 ## Current development handoff
 
-**Verified 2026-12-19 UTC.** Jasper One Direct runs on the existing development VM. Stage 6 Service `0.6.0-dev.1` is installed. The owner authorized [Stage 6 implementation](modules/SERVICE.md) using synthetic service requests and a provisional intake schema. Production activation, live integrations and preview hosting remain outside the approved scope. This workspace move required no installation, migration or account changes.
+**Verified 2026-12-19 UTC.** Jasper One Direct runs on the existing development VM. Stage 6 Service `0.6.0-dev.2` is installed. The owner authorized [Stage 6 implementation](modules/SERVICE.md) using synthetic service requests and a provisional intake schema. Production activation, live integrations and preview hosting remain outside the approved scope. This workspace move required no installation, migration or account changes.
 
 ### Resume on the VM
 
@@ -63,7 +63,11 @@ Isolated verification passed 92 backend tests, 39 Chromium tests, 6 supplemental
 
 Local implementation `8970f69` on `codex/stage-6-service` extends the [Service workspace](modules/SERVICE.md) and [workflow editor](modules/WORKFLOWS.md). The owner amended D07 to allow automated Prospect creation for verified, qualifying website submissions. Reassignment to Client is manual. Stage 7 is [in planning](STAGE-7.md). No real mailbox, website, Inkvoice or DocuSeal changes are authorized. O05, O07 and O09 remain open.
 
-The development VM still runs dev.1 until the owner installs the pinned dev.2 export and the running version is rechecked. Do not ingest fixtures into installed storage. Verify Service queues, link selection, coverage proposals, workflow dependencies, role separation and physical-device behavior with the owner. Approval-dependent controls remain blocked on this VM. Publication and acceptance remain separate.
+**Installed December 19 · `c8e073c16ccd2e49447ec4f1854d409e845faacb`.** The owner confirmed installation. All 198 tracked files matched the pinned export. Installed backend, version, frontend and three systemd units matched. Certificate-verified local HTTPS returned ready for the LAN address and configured Host header. Service, New ticket, Workflows and ten served assets matched the export. Anonymous Service access returned 403 and an unknown Host returned 400. The application and PostgreSQL 18 were active, the workflow timer was active and its last run succeeded. No automatic application restarts or startup errors were observed.
+
+The installed runtime passed `pg_virtualenv -v 18 bash scripts/verify-access.sh` with disposable accounts and data, including coverage, action completion, stale review, retries, blocked approval, retirement and ledger verification. The disposable cluster was removed. The installer checks the build variable, migrations, object integrity, preserved data and ledger with elevated access. These privileged results were not independently observed. Public routing was not tested.
+
+Do not ingest fixtures into installed storage. Verify Service queues, link selection, coverage proposals, workflow dependencies, role separation and physical-device behavior with the owner. Approval-dependent controls remain blocked on this VM. Publication and acceptance remain separate.
 
 Reproduce the isolated checks from the checkout with the activated local environment. The clean application rehearsal runs only in a disposable export. Local logs and launcher commands are in `logs/stage6b/README.md`.
 
