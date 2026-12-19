@@ -1,6 +1,6 @@
 # AGENTS.md — Jasper One engineering contract
 
-Read this file and relevant documents under `docs/` before any implementation. These are root-level instructions for all modules, stages and agent sessions. The business owner determines product scope. Codex implements, tests, documents and reports; it does not redefine the product.
+Read this file, the [current development handoff](docs/DEVELOPMENT.md#current-development-handoff) and relevant documents under `docs/` before any implementation. These are root-level instructions for all modules, stages and agent sessions. The business owner determines product scope. Codex implements, tests, documents and reports; it does not redefine the product.
 
 ## Non-negotiable boundaries
 

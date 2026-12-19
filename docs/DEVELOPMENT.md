@@ -1,20 +1,61 @@
 # Development VM runbook
 
-This build accepts only the dedicated, backed-up jasper-one development VM. Use a clean Ubuntu Server 26.04.1 LTS amd64 host with working Ubuntu repositories, Git, sudo, an assigned LAN IPv4 address and no conflicting roles, paths or services. Confirm the independent full VM backup first. The installer uses Ubuntu security updates within the supported series. It checks Python 3.14, Node 22.12+ within 22.x and PostgreSQL 18. Python dependencies and npm packages are pinned. Installation needs network access to Ubuntu, PyPI and npm.
+## Current development handoff
 
-## Installation
+**Verified 2026-12-19 UTC.** Jasper One Direct runs on the existing development VM. Stage 5.5 is the current boundary. Stage 6, production activation, live integrations and preview hosting have no authorization. This workspace move required no installation, migration or account changes.
+
+### Resume on the VM
+
+Work directly as `jarrett` on `jasper-one`. Start in the permanent full-history checkout. A previous Codex session may still open in `/home/jarrett/jo3`.
+
+```bash
+cd /home/jarrett/jasper-one
+git status --short --branch
+git branch -vv
+git log -1 --oneline
+git ls-remote origin refs/heads/main
+cat VERSION /opt/jasper-one/VERSION
+```
+
+The private remote is [UsedOak/jasper-one](https://github.com/UsedOak/jasper-one). Local `main` tracks `origin/main`. Check for local work before switching branches. The previous `jo3` comparison repository has 47 staged paths from the Stage 5 project release and two untracked test helpers. Preserve it, the earlier Stage 3 Files edits and the historical release and QA directories. No unfinished feature was carried into this checkout.
+
+### Last verified deployment
+
+- **2026-12-18 UTC** · `0.5.5-dev.1` · [c11d56580bc85c6a7cf5bc2c55ecb04fbfbb159c](https://github.com/UsedOak/jasper-one/commit/c11d56580bc85c6a7cf5bc2c55ecb04fbfbb159c). This was also GitHub main at reconciliation. Documentation commits do not change the installed build.
+- **Deployment evidence** · The installer applied `core.0003_accounts`. Its pending-migration, sole Administrator, identity preservation, object integrity, audit ledger and isolated role checks passed. These are installation-time results. No privileged account or schema queries were repeated during reconciliation.
+- **Direct verification** · All 176 tracked files at that commit matched the deployment archive. Installed backend, version, systemd units and all current frontend outputs matched. The live HTML, JavaScript and CSS matched the build. HTTPS `/healthz` returned ready with a database read. PostgreSQL 18, `jasper-one.service` and `jasper-workflows.timer` were active. The scheduled one-shot service last succeeded.
+- **Regression evidence** · Final VM logs record 91 passing backend tests and a separate 15-test browser pass. A full final browser pass remains unconfirmed. [Hosted run 50377806233](https://github.com/UsedOak/jasper-one/actions/runs/50377806233) failed during checkout with HTTP 503 before testing. Obtain a successful run for the release when authorized.
+
+### Owner review and remaining work
+
+| Area | Recorded status and next check |
+|---|---|
+| Stages 1–4 | Foundation, customers, files, equipment and shared record controls are installed. Stage 4 and its dev.4 refinements have recorded acceptance. Carry forward physical iPhone and iPad file, camera, touch, keyboard and theme checks. |
+| Stage 5 | Owner accepted the initial project release. Confirm review of [workflow refinements](modules/WORKFLOWS.md), including independent deadlines, conditions, prerequisites, overrides and revision previews. Preview provisioning remains disconnected. |
+| Stage 5.5 | [Account administration](modules/ACCOUNTS.md) is deployed. Owner acceptance remains open. Use separate browser profiles to check Power User business and workflow access, Admin isolation, session revocation, retirement and historical attribution. |
+| Operations | Investigate the observed Gunicorn control-server permission error. Review 30 older frontend assets and invalid-host rejections before considering changes. Independent backup scheduling was outside the verified evidence. |
+
+Use [AGENTS.md](../AGENTS.md) for permissions, [decisions](DECISIONS.md) for approved scope, [architecture](ARCHITECTURE.md) for shared contracts and the [roadmap](ROADMAP.md) for gates. Historical stage procedures below reflect their original release. The current routine VM policy supersedes earlier backup confirmation and rehearsal instructions. Preserve data, history, keys and host configuration. Use the release-specific deployment wrapper only for an authorized deployment. Never run first-use owner setup on the existing installation.
+
+Update this section after releases, owner decisions or interrupted work. Record the deployed SHA separately from the current branch, dated verification and gaps, preserved changes, acceptance evidence and next authorized scope. Keep detailed changes in the [changelog](../CHANGELOG.md) and unresolved product decisions in the decision register.
+
+## Installation prerequisites
+
+Use only the dedicated jasper-one development VM. Use a clean Ubuntu Server 26.04.1 LTS amd64 host with working Ubuntu repositories, Git, sudo, an assigned LAN IPv4 address and no conflicting roles, paths or services. The installer uses Ubuntu security updates within the supported series. It checks Python 3.14, Node 22.12+ within 22.x and PostgreSQL 18. Python dependencies and npm packages are pinned. Installation needs network access to Ubuntu, PyPI and npm.
+
+## Fresh development installation
 
 Check out the private repository at the reviewed revision using owner-authorized access or transfer its verified clean tree. Never place access tokens in URLs. From that tree run as an ordinary sudo user, replacing the placeholders locally.
 
 ```bash
 git status --porcelain
 git rev-parse HEAD
-bash install.sh --backup-confirmed <assigned-ipv4>
+bash install.sh --development <assigned-ipv4>
 ```
 
 For an exact exported tree without .git supply the full verified commit SHA as third argument. Never label an edited tree as a commit. Internal test archives use candidate- followed by the first twelve SHA256 hex digits. Re-run the same revision with the same address. The script installs OS dependencies, builds as the calling user, provisions local peer roles and a database, migrates, grants runtime rights, prepares development TLS and enables systemd. The web process cannot create owners or modify historical audit rows. Local database owners and root are trusted. Build files in /opt/jasper-one, configuration and TLS keys in /etc/jasper-one, reserved file storage in /var/lib/jasper-one and database in the native 18/main cluster. No external live storage.
 
-## First use
+## First use on a fresh installation
 
 ```bash
 sudo /opt/jasper-one/manage owner jarrett

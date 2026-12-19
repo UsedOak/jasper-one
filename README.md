@@ -8,9 +8,8 @@ Jasper One is a private, self-hosted business operating environment, not a gener
 
 ## Start here
 
-- [User management and personal preferences](docs/modules/ACCOUNTS.md)
-
 - [AGENTS.md](AGENTS.md) — mandatory instructions for Codex and other contributors.
+- [Current development handoff](docs/DEVELOPMENT.md#current-development-handoff) — source, deployment, verification and open reviews.
 - [Product scope and exclusions](docs/PRODUCT_SCOPE.md)
 - [Architecture and deployment](docs/ARCHITECTURE.md)
 - [Design system and mobile experience](docs/DESIGN_SYSTEM.md)
@@ -21,10 +20,12 @@ Jasper One is a private, self-hosted business operating environment, not a gener
 - [Decisions and unresolved items](docs/DECISIONS.md)
 - [Changelog](CHANGELOG.md)
 
-## Status
+## Development sandbox
 
-[Website and infrastructure projects](docs/modules/PROJECTS.md) · 0.5.0-dev.1. Stage 4 accepted. [Shared engineering standards and event contracts](docs/ARCHITECTURE.md). [Equipment, warranties, QR and configuration vault](docs/modules/EQUIPMENT.md). [Storage, Files & Forms](docs/modules/FILES.md). [Customer directory and workspace](docs/modules/CUSTOMERS.md). [Install, verify and initialize the owner](docs/DEVELOPMENT.md). See the changelog for tested behavior and remaining gates. Development only, no production activation.
+See [VERSION](VERSION) for the source version and the [handoff](docs/DEVELOPMENT.md#current-development-handoff) for the last verified deployment. Owner acceptance and production activation are separate decisions.
+
+- [Customers](docs/modules/CUSTOMERS.md), [Files & Forms](docs/modules/FILES.md) and [Equipment](docs/modules/EQUIPMENT.md)
+- [Projects](docs/modules/PROJECTS.md) and [Workflows](docs/modules/WORKFLOWS.md)
+- [User management and personal preferences](docs/modules/ACCOUNTS.md)
 
 Private/internal project. No public distribution or license grant is implied. Never put credentials, customer records, live configuration backups or production exports in Git. Deployment details and secrets belong in owner-controlled local configuration.
-
-[Stage 5 workflows and project actions](docs/modules/WORKFLOWS.md) · 0.5.0-dev.2
