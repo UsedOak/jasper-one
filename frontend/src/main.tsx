@@ -102,7 +102,9 @@ function System({data}:{data:Data}){
         Integrations:'Disabled','Backup monitoring':'Not configured'}).map(([key,value])=>
         <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
     </section>
-    <section className="panel sectionTitle"><h2>Owner review · 0.5.5-dev.1</h2><p>Protected Administrator, Power Users, account history and personal settings.</p><h2>0.5.0-dev.2</h2><p>Business workflows, independent deadlines, action history, network documentation and project refinements.</p><h2>0.5.0-dev.1</h2>
+    <section className="panel sectionTitle"><h2>0.5.5-dev.2</h2>
+      <p>Only current frontend assets are served. Rejected hostnames are omitted from logs. The unused Gunicorn control socket is disabled.</p>
+      <h2>Owner review · 0.5.5-dev.1</h2><p>Protected Administrator, Power Users, account history and personal settings.</p><h2>0.5.0-dev.2</h2><p>Business workflows, independent deadlines, action history, network documentation and project refinements.</p><h2>0.5.0-dev.1</h2>
       <p>Website and infrastructure projects, milestone review, controlled handovers and raw storage totals. Preview provisioning remains disconnected. Development only.</p>
       <p>Pending owner review · Stage 3 physical devices, mobile camera and refinement workflows.</p>
     </section></div></div>

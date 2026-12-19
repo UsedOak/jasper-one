@@ -2,11 +2,13 @@
 # Run as the unprivileged operator inside a fresh pg_virtualenv after upgrading.
 set -euo pipefail
 [[ $(psql -XAt -d postgres -c "SHOW data_directory") == /tmp/pg_virtualenv.*/data/18/regress ]]
-export JASPER_SECRET="$(openssl rand -hex 40)" JASPER_HOSTS=localhost JASPER_MODE=development
+JASPER_SECRET="$(openssl rand -hex 40)"
+export JASPER_SECRET JASPER_HOSTS=localhost JASPER_MODE=development
 export PYTHONDONTWRITEBYTECODE=1
 root=${1:-/opt/jasper-one}
 python=${2:-/opt/jasper-one/venv/bin/python}
-export JASPER_STORAGE="$(mktemp -d)"
+JASPER_STORAGE="$(mktemp -d)"
+export JASPER_STORAGE
 trap 'rmdir "$JASPER_STORAGE"' EXIT
 createdb jasperone
 manage=("$python" "$root/backend/manage.py")

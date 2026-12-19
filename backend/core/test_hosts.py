@@ -1,4 +1,6 @@
+import logging
 import secrets
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -38,6 +40,20 @@ class HostTests(TestCase):
                                  HTTP_X_FORWARDED_HOST=REMOTE).status_code, 400)
         self.assertEqual(self.client.get("/api/session", HTTP_HOST=REMOTE,
                          HTTP_X_FORWARDED_PROTO="https").status_code, 301)
+
+    def test_invalid_host_log_is_redacted(self):
+        handler = logging.getHandlerByName("console")
+        output = StringIO()
+        previous = handler.setStream(output)
+        try:
+            response = self.client.get("/healthz", secure=True, HTTP_HOST="unknown.example.test")
+            logging.getLogger("django").warning("diagnostic %s", "preserved")
+        finally:
+            handler.setStream(previous)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(output.getvalue().splitlines(), [
+            "Rejected invalid HTTP Host header", "diagnostic preserved"
+        ])
 
     def test_external_login_session_and_csrf(self):
         password = secrets.token_urlsafe(32)

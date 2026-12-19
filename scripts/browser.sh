@@ -2,8 +2,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ $(psql -At -d postgres -c "SHOW data_directory") == /tmp/pg_virtualenv.*/data/18/regress ]] || exit 1
-export JASPER_SECRET="$(openssl rand -hex 40)" JASPER_HOSTS=localhost JASPER_MODE=development
-export TEST_PASSWORD="$(openssl rand -hex 32)"
+JASPER_SECRET="$(openssl rand -hex 40)"
+export JASPER_SECRET JASPER_HOSTS=localhost JASPER_MODE=development
+TEST_PASSWORD="$(openssl rand -hex 32)"
+export TEST_PASSWORD
 createdb jasperone
 python backend/manage.py migrate --noinput >/dev/null
 python backend/manage.py migrate --noinput --check
@@ -20,7 +22,7 @@ openssl rand 32 > "$temp/vault.key"
 export SAMPLES="$temp/samples"
 python scripts/samples.py
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj /CN=localhost -keyout "$temp/key" -out "$temp/crt"
-gunicorn --threads 4 --chdir backend --bind 127.0.0.1:18443 --certfile "$temp/crt" --keyfile "$temp/key" core.wsgi:application &
+gunicorn --no-control-socket --threads 4 --chdir backend --bind 127.0.0.1:18443 --certfile "$temp/crt" --keyfile "$temp/key" core.wsgi:application &
 pid=$!
 trap 'kill "$pid" || true; rm -f "$temp/key" "$temp/crt"; rm -rf -- "$temp"' EXIT
 curl -kfsS --retry 5 --retry-connrefused https://localhost:18443/healthz

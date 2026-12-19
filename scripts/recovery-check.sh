@@ -58,7 +58,8 @@ elif [[ $mode == restore ]]; then
  mv opt/jasper-one/backend "$safe/"
  mv opt/jasper-one/VERSION "$safe/"
  cd "$safe"
- export JASPER_SECRET="$(cat restored/snapshot/etc/jasper-one/secret)"
+ JASPER_SECRET="$(cat restored/snapshot/etc/jasper-one/secret)"
+ export JASPER_SECRET
  chmod 700 restored
  chown -R jasperone:jasperone database.dump backend objects vault.key VERSION
  chown jasperone:jasperone "$safe"

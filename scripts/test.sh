@@ -1,7 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export JASPER_SECRET="$(openssl rand -hex 40)" JASPER_HOSTS=localhost JASPER_MODE=development
+JASPER_SECRET="$(openssl rand -hex 40)"
+export JASPER_SECRET JASPER_HOSTS=localhost JASPER_MODE=development
 [[ $(psql -At -d postgres -c "SHOW data_directory") == /tmp/pg_virtualenv.*/data/18/regress ]] || { echo 'Run inside pg_virtualenv'; exit 1; }
 createdb jasperone
 python backend/manage.py check

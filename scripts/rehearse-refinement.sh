@@ -7,7 +7,8 @@ cd "$(dirname "$0")/.."
 umask 077
 base=$(mktemp -d)
 trap 'rm -rf -- "$base"' EXIT
-export JASPER_MODE=development JASPER_HOSTS=localhost JASPER_SECRET="$(openssl rand -hex 40)"
+JASPER_SECRET="$(openssl rand -hex 40)"
+export JASPER_MODE=development JASPER_HOSTS=localhost JASPER_SECRET
 export CREDENTIALS_DIRECTORY=$base JASPER_STORAGE=$base/objects
 mkdir "$JASPER_STORAGE"
 openssl rand 32 > "$base/vault.key"

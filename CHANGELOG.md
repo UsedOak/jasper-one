@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.5-dev.2 — Stage 5.5 operational closeout
+
+- Disable Gunicorn's unused control socket in the development service and isolated browser harness. Preserve the service sandbox.
+- Replace the active frontend directory on installation. Keep the previous files outside the served root and compare the installed contents to the build.
+- Retain exact host restrictions and emit one redacted warning for each rejected Host header. Preserve unrelated diagnostics.
+- Stop shell checks when temporary credential generation, recovery secret reads or isolated storage setup fails.
+- Isolated verification passed 92 backend, 39 Chromium and 6 supplemental WebKit tests, the runtime role checks and two clean application installs. VM installation and owner review remain pending.
+
 ## Development verification — 2026-12-19
 
 - Documented the direct VM checkout and [isolated baseline](docs/DEVELOPMENT.md#isolated-regression-on-2026-12-19-utc). All 91 backend, 39 Chromium and 6 supplemental WebKit tests passed. Both clean application install passes and the hosted release retry succeeded. The deployed version remains unchanged.

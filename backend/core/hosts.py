@@ -1,9 +1,19 @@
 """Exact development hosts. Shared by service startup and installer preflight."""
+import logging
 import re
 import sys
 from pathlib import Path
 
 LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+
+
+class HostSafeFormatter(logging.Formatter):
+    """Keep a rejection count without emitting the supplied host or traceback."""
+
+    def format(self, record):
+        if record.name == "django.security.DisallowedHost":
+            return "Rejected invalid HTTP Host header"
+        return super().format(record)
 
 
 def allowed_hosts(base, extra_file=None):

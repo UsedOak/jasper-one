@@ -74,7 +74,7 @@ openssl x509 -in "$etc/tls.crt" -noout -fingerprint -sha256
 if systemctl is-active -q jasper-workflows.timer; then sudo systemctl stop jasper-workflows.timer jasper-workflows.service; fi
 if systemctl is-active -q jasper-one.service; then sudo systemctl stop jasper-one.service; fi
 sudo cp -R backend VERSION "$app/"
-sudo cp -R frontend/dist "$app/frontend/"
+sudo bash scripts/install-frontend.sh "$app/frontend"
 sudo install -m 750 scripts/manage "$app/manage"
 sudo -u jaspermigrate bash -c 'export JASPER_MODE=development JASPER_HOSTS=localhost JASPER_SECRET="$(openssl rand -hex 40)"; cd /opt/jasper-one; venv/bin/python backend/manage.py migrate --noinput'
 db -d jasperone < scripts/runtime.sql

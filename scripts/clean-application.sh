@@ -6,7 +6,8 @@ cd "$(dirname "$0")/.."
 base=$(mktemp -d)
 trap 'rm -rf -- "$base"' EXIT
 umask 077
-export JASPER_MODE=development JASPER_HOSTS=localhost JASPER_SECRET="$(openssl rand -hex 40)"
+JASPER_SECRET="$(openssl rand -hex 40)"
+export JASPER_MODE=development JASPER_HOSTS=localhost JASPER_SECRET
 export CREDENTIALS_DIRECTORY=$base JASPER_STORAGE=$base/objects
 mkdir "$JASPER_STORAGE" "$base/frontend"
 openssl rand 32 > "$base/vault.key"
@@ -19,7 +20,15 @@ for pass in 1 2; do
     "$base/venv/bin/pip" check
     (cd frontend && npm ci --ignore-scripts --no-fund --no-audit && npm run build)
     cp -R backend VERSION "$base/"
-    cp -R frontend/dist "$base/frontend/"
+    if [[ $pass == 2 ]]; then
+        touch "$base/frontend/dist/assets/obsolete.js"
+    fi
+    bash scripts/install-frontend.sh "$base/frontend"
+    diff -qr frontend/dist "$base/frontend/dist"
+    if [[ $pass == 2 ]]; then
+        previous=("$base"/frontend/.release.*/dist/assets/obsolete.js)
+        [[ ${#previous[@]} == 1 && -f ${previous[0]} ]]
+    fi
     manage=("$base/venv/bin/python" "$base/backend/manage.py")
     "${manage[@]}" migrate --noinput
     "${manage[@]}" migrate --check

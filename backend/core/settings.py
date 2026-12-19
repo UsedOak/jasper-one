@@ -53,6 +53,7 @@ AUTH_PASSWORD_VALIDATORS = [
 ] + [{"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
       "OPTIONS": {"min_length": 14}}]
 LOGGING = {"version": 1, "disable_existing_loggers": False,
-           "handlers": {"console": {"class": "logging.StreamHandler"}},
+           "formatters": {"safe": {"()": "core.hosts.HostSafeFormatter"}},
+           "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "safe"}},
            "loggers": {"django": {"handlers": ["console"], "propagate": False,
                                   "level": "WARNING"}}}
