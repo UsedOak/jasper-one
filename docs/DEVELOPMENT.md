@@ -61,13 +61,13 @@ Isolated verification passed 92 backend tests, 39 Chromium tests, 6 supplemental
 
 ### Stage 6 development · 0.6.0-dev.2
 
-Local implementation `8970f69` on `codex/stage-6-service` extends the [Service workspace](modules/SERVICE.md) and [workflow editor](modules/WORKFLOWS.md). The owner amended D07 to allow automated Prospect creation for verified, qualifying website submissions. Reassignment to Client is manual. Stage 7 is [in planning](STAGE-7.md). No real mailbox, website, Inkvoice or DocuSeal changes are authorized. O05, O07 and O09 remain open.
+Local implementation `8970f69` on `codex/stage-6-service` extends the [Service workspace](modules/SERVICE.md) and [workflow editor](modules/WORKFLOWS.md). The owner amended D07 to allow automated Prospect creation for verified, qualifying website submissions. Reassignment to Client is manual. The owner authorized [Stage 7 preparation](STAGE-7.md). No real mailbox, website, Inkvoice or DocuSeal changes are authorized. O05, O07 and O09 remain open.
 
 **Installed December 19 · `c8e073c16ccd2e49447ec4f1854d409e845faacb`.** The owner confirmed installation. All 198 tracked files matched the pinned export. Installed backend, version, frontend and three systemd units matched. Certificate-verified local HTTPS returned ready for the LAN address and configured Host header. Service, New ticket, Workflows and ten served assets matched the export. Anonymous Service access returned 403 and an unknown Host returned 400. The application and PostgreSQL 18 were active, the workflow timer was active and its last run succeeded. No automatic application restarts or startup errors were observed.
 
 The installed runtime passed `pg_virtualenv -v 18 bash scripts/verify-access.sh` with disposable accounts and data, including coverage, action completion, stale review, retries, blocked approval, retirement and ledger verification. The disposable cluster was removed. The installer checks the build variable, migrations, object integrity, preserved data and ledger with elevated access. These privileged results were not independently observed. Public routing was not tested.
 
-Do not ingest fixtures into installed storage. Verify Service queues, link selection, coverage proposals, workflow dependencies, role separation and physical-device behavior with the owner. Approval-dependent controls remain blocked on this VM. Publication and acceptance remain separate.
+Do not ingest fixtures into installed storage. Verify Service queues, link selection, coverage proposals, workflow dependencies, role separation and physical-device behavior with the owner. Approval-dependent controls remain blocked on this VM. The owner waived separate Stage 6 review and authorized publication and merge. Carry usability testing forward to Stage 7.
 
 Reproduce the isolated checks from the checkout with the activated local environment. The clean application rehearsal runs only in a disposable export. Local logs and launcher commands are in `logs/stage6b/README.md`.
 

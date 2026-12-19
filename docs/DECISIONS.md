@@ -147,3 +147,7 @@ The first increment uses provisional REQ-, TKT- and WO- references and the trans
 The owner amended D07. Verified qualifying website submissions can create a Prospect. Client is a subsequent operator reassignment. Preserve every existing relationship status. Project and qualified general inquiries create a New Inquiry opportunity. Service requests create tickets. Keep ordinary unknown senders in unmatched review. Require review for uncertain identity, existing-customer claims without evidence, conflicting contacts and restricted records. Never accept verification or qualification from message content.
 
 Provisional development choices include exact name and email corroboration, review of conflicting phone or secondary matches, one business day for first follow-up in Eastern time and itemized billing proposals. These defaults are for synthetic evaluation. Coverage requires verified terms and applicable evidence. A proposal cannot authorize work. Unconnected providers leave execution blocked. Plan [Stage 7](STAGE-7.md) without activating it.
+
+## Stage 6 review waiver · 2026-12-19
+
+The owner waived the standalone Stage 6 review and authorized publication and merge into main. Carry full usability testing into Stage 7 when the dependent integrations are available. No owner walkthrough or physical-device pass is implied. Stage 7 preparation can proceed with public provider documentation and synthetic data. The owner will supply credentials separately through the application. Keep external connections, activation and writes disabled.
