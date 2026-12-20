@@ -310,3 +310,227 @@ class Monitoring(fixtures.Protected):
         self.assertEqual(value.isoformat(), "2026-01-01T00:00:00+00:00")
         with self.assertRaises(ReviewRequired):
             sync.timestamp("2026-01-01", True)
+
+    def test_website_payment_first(self):
+        self.website_trial(payment_first=True)
+
+    def test_website_signatures_first(self):
+        self.website_trial(payment_first=False)
+
+    def website_trial(self, *, payment_first):
+        """Bridge dev.5 snapshots to kickoff only inside this isolated test."""
+        from datetime import datetime
+        from uuid import uuid4
+
+        from workflows.models import Recipe
+        from workflows.test_rules import outcome, spec
+
+        from . import kickoff as gate
+
+        self.enable()
+        self.enable("docuseal")
+        quote_id = "b" * 32
+        self.link(key=quote_id, purpose="quote")
+        self.link()
+        self.link(key="73", purpose="agreement")
+        ink = InboxStream.objects.get(provider="inkvoice")
+        doc = InboxStream.objects.get(provider="docuseal")
+        stamp = self.record["created_at"]
+        quote = {
+            **self.record,
+            "id": quote_id,
+            "items": [{"description": "JO7-01 static website"}],
+            "total": 400,
+            "status": "draft",
+        }
+        invoice = {**self.record, "amount_paid": 0, "status": "draft"}
+        parties = [{"id": i, "status": "pending", "created_at": stamp} for i in (1, 2)]
+        agreement = {
+            "id": 73,
+            "status": "pending",
+            "submitters": parties,
+            "created_at": stamp,
+            "updated_at": stamp,
+        }
+        payments = []
+
+        def fetch(host, path, headers):
+            if path == "/api/user":
+                return self.user
+            if path == "/api/submissions/73":
+                return agreement
+            if path == "/api/v1/auth/me":
+                return self.me
+            return {
+                "success": True,
+                "data": {
+                    f"/api/v1/quotes/{quote_id}": quote,
+                    f"/api/v1/invoices/{self.key}": invoice,
+                    f"/api/v1/invoices/{self.key}/payments": payments,
+                }[path],
+            }
+
+        def cycle():
+            ProviderLink.objects.update(due=now())
+            with patch("core.connections.exchange", side_effect=fetch) as reads:
+                call_command("process_workflows")
+                self.assertEqual(reads.call_count, 8)
+            jobs = ProviderLink.objects.all()
+            self.assertTrue(all(j.snapshot_id and not j.problem for j in jobs))
+            return {
+                sync.binding(j)["purpose"]: sync.reveal(
+                    j.snapshot, j.snapshot.original
+                )["facts"]
+                for j in jobs
+            }
+
+        baseline = cycle()
+        self.assertEqual(
+            [baseline[k]["state"] for k in ("quote", "deposit", "agreement")],
+            ["draft", "draft", "pending"],
+        )
+        rev = baseline["quote"]["revision"]
+        customer = baseline["quote"]["customer"]
+        roles = (("Buyer", "1"), ("Supplier", "2"))
+        scope = gate.Scope(
+            quote_id,
+            rev,
+            self.key,
+            "73",
+            customer,
+            "Site",
+            roles,
+            40000,
+            20000,
+            "Static",
+            False,
+            False,
+            "eligible",
+        )
+        self.gate = gate.bind(self.owner, self.opp, ink, doc, scope)
+        Recipe.objects.create(
+            actor=self.owner,
+            series=uuid4(),
+            version=1,
+            spec=spec(
+                outcome("domain", title="Buy domain", condition="Needs domain"),
+                outcome("hosting", title="Buy hosting", condition="Needs hosting"),
+                outcome(
+                    "preview",
+                    title="First design preview",
+                    unit="Hours",
+                    amount=72,
+                    anchor="Event",
+                ),
+                trigger="Website release verified",
+            ),
+        )
+
+        def evaluate(*, accepted=True, captured=True):
+            rows = cycle()
+            facts = []
+            # Scope, roles, occurrence times, customer consent and file provenance
+            # are independent fixture assertions. Monitoring never issues these.
+            for purpose, stream, key in (
+                ("quote", ink, quote_id),
+                ("deposit", ink, self.key),
+                ("agreement", doc, "73"),
+            ):
+                row = rows[purpose]
+                facts.append(
+                    gate.Fact(
+                        str(stream.account),
+                        key,
+                        datetime.fromisoformat(row["created"]),
+                        "Site",
+                        row["state"],
+                        datetime.fromisoformat(row["updated"]),
+                        customer_ref=row.get("customer", ""),
+                        revision=row.get("revision", ""),
+                        currency="USD",
+                        cents=row.get("total", 0),
+                        applied=tuple(row.get("applied", {}).items()),
+                        parties=tuple(
+                            (role, who)
+                            for role, who in roles
+                            if row.get("signers", {}).get(who) == "completed"
+                        ),
+                        authenticated=True,
+                        precise=True,
+                        customer_accepted=accepted,
+                    )
+                )
+            self.gate = gate.reconcile(
+                self.gate.pk,
+                self.owner,
+                self.gate.version,
+                tuple(facts),
+                b"fixture" if captured else None,
+                b"audit",
+            )
+            return self.gate.state
+
+        quote.update(status="accepted", updated_at=now().isoformat())
+        invoice.update(
+            status="partially_paid", amount_paid=100, updated_at=now().isoformat()
+        )
+        payments.append(
+            {"id": "first", "invoice_id": self.key, "amount": 100, "created_at": stamp}
+        )
+        parties[0]["status"] = "completed"
+        self.assertIn("deposit", evaluate())
+
+        def paid():
+            payments.append({**payments[0], "id": "second"})
+            invoice.update(status="paid", amount_paid=200, updated_at=now().isoformat())
+
+        def signed():
+            parties[1]["status"] = "completed"
+            agreement.update(status="completed", updated_at=now().isoformat())
+
+        first, last = (paid, signed) if payment_first else (signed, paid)
+        first()
+        self.assertIn("signers" if payment_first else "deposit", evaluate())
+        last()
+        self.assertIn("acceptance", evaluate(accepted=False))
+        self.assertIn("audit", evaluate(captured=False))
+        self.assertEqual(evaluate(), gate.READY)
+        self.assertFalse(Task.objects.exists())
+        response = self.client.post(
+            "/api/projects",
+            {
+                "action": "create",
+                "name": "JO7-01",
+                "customer": str(self.customer.pk),
+                "kind": "Website",
+                "status": "Planning",
+                "origin": str(self.opp.pk),
+                "confirmed": True,
+                "domain": "example.org",
+                "siteName": "Studio",
+                "platform": "Static",
+                "scope": "Site",
+                "milestones": [],
+            },
+            secure=True,
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.gate.refresh_from_db()
+        self.assertEqual(evaluate(), gate.RELEASED)
+        self.assertEqual(Signal.objects.count(), 1)
+        self.assertEqual(Task.objects.count(), 3)
+        self.assertEqual(
+            Task.objects.get(config__key="preview").deadline,
+            self.gate.eligible + timedelta(hours=72),
+        )
+        payments.pop()
+        invoice.update(
+            status="partially_paid", amount_paid=100, updated_at=now().isoformat()
+        )
+        self.assertIn("deposit", evaluate())
+        self.assertEqual(Task.objects.filter(state="On hold").count(), 3)
+        self.customer.refresh_from_db()
+        self.assertEqual(self.customer.status, "Prospect")
+        self.transport.assert_not_called()
+        verify()
