@@ -78,6 +78,41 @@ def enable(provider, payload, actor, utc):
     }
 
 
+TIMEZONE = "Provider timezone is unverified. Review the UTC setting."
+LEGACY_MISSING = (
+    "Endpoint unavailable. Check the provider version or mailbox history window."
+)
+
+
+def confirm_utc(payload, actor, reason):
+    from .models import DiscoveryScan
+
+    monitor = payload["monitor"]
+    check(not monitor.get("utc"), "UTC already confirmed.")
+    stream = InboxStream.objects.get(
+        pk=monitor["stream"], account=monitor["account"], provider="inkvoice"
+    )
+    check(
+        account_key("inkvoice", connections.probe("inkvoice", payload["settings"]))
+        == str(stream.account),
+        IDENTITY,
+    )
+    lock()
+    monitor["utc"] = True
+    for job in ProviderLink.objects.select_for_update().filter(
+        stream=stream, active=True, problem=TIMEZONE, due=None, lease=None
+    ):
+        job.due = now()
+        job.failures = 0
+        job.version += 1
+        job.save(update_fields=["due", "failures", "version"])
+        note(job, actor, "refresh", reason)
+    if monitor.get("discovery"):
+        DiscoveryScan.objects.filter(
+            stream=stream, problem=TIMEZONE, lease=None, failures=0
+        ).update(due=now())
+
+
 def health(payload):
     from .discovery_jobs import health as discovery_health
 
@@ -87,6 +122,7 @@ def health(payload):
     jobs = ProviderLink.objects.filter(stream_id=monitor["stream"], active=True)
     return {
         "since": monitor["since"],
+        "utc": monitor.get("utc", False),
         "discovery": discovery_health(monitor),
         "count": jobs.count(),
         "issues": jobs.exclude(problem="").count(),
@@ -282,6 +318,8 @@ def present(job, enabled):
     supported = job.stream_id in enabled
     valid = valid_target(job, data)
     problem = job.problem if valid else STALE
+    if problem == LEGACY_MISSING:
+        problem = f"{job.stream.provider.title()} returned 404. Check access and whether the linked record still exists."
     if not valid:
         current = None
     stale = not job.checked or job.checked < now() - timedelta(
@@ -441,9 +479,7 @@ def timestamp(value, utc):
         raise ReviewRequired("Review the provider timestamp.") from None
     if result.utcoffset() is None:
         if not utc or not re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d", value):
-            raise ReviewRequired(
-                "Provider timezone is unverified. Review the UTC setting."
-            )
+            raise ReviewRequired(TIMEZONE)
         result = result.replace(tzinfo=UTC)
     return result
 
@@ -463,7 +499,13 @@ def observe(stream, payload, data):
     utc = provider == "inkvoice" and payload["monitor"]["utc"]
 
     def fetch(resource):
-        response = connections.targeted_read(provider, settings, resource, key)
+        try:
+            response = connections.targeted_read(provider, settings, resource, key)
+        except connections.Missing:
+            label = "Inkvoice" if provider == "inkvoice" else "DocuSeal"
+            raise ReviewRequired(
+                f"{label} returned 404 for the linked {resource}. Check access and whether the record still exists."
+            ) from None
         if provider == "inkvoice":
             validate(response.get("success") is True)
             return response.get("data")

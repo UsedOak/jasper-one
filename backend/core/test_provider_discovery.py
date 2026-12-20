@@ -298,3 +298,129 @@ class Discovery(test_connections.Protected):
             jobs.run("docuseal")
             self.assertIsNone(DiscoveryScan.objects.get().due)
             self.assertEqual(probe.call_count, 2)
+
+    def test_confirm_utc_keeps_stream_and_retries_only_timestamp_errors(self):
+        from unittest.mock import patch
+
+        self.enable()
+        initial = self.send("inkvoice", "discover", 3)
+        self.url = f"/api/provider-links/opportunity/{self.opp.pk}"
+        post = test_provider_sync.Monitoring.post
+        post(self, action="link", key=self.key, purpose="invoice")
+        with patch(
+            "core.connections.exchange",
+            side_effect=[
+                self.me,
+                {
+                    "success": True,
+                    "data": dict(self.record, created_at="2026-01-01 00:00:00"),
+                },
+            ],
+        ):
+            sync.tick("inkvoice")
+        self.assertEqual(ProviderLink.objects.get().problem, sync.TIMEZONE)
+        self.send("inkvoice", "confirmUTC", 4, status=400)
+        self.send("docuseal", "confirmUTC", 4, {"utc": "on"}, status=400)
+        self.send("inkvoice", "confirmUTC", 3, {"utc": "on"}, status=409)
+        from .connections import Unavailable
+
+        with patch("core.connections.exchange", side_effect=Unavailable("offline")):
+            self.send("inkvoice", "confirmUTC", 4, {"utc": "on"}, status=400)
+        self.assertFalse(sync.configuration("inkvoice")[3]["monitor"]["utc"])
+        with patch("core.connections.exchange", return_value=self.me):
+            result = self.send("inkvoice", "confirmUTC", 4, {"utc": "on"})
+        self.assertTrue(result["monitor"]["utc"])
+        self.assertEqual(initial["monitor"]["since"], result["monitor"]["since"])
+        self.assertEqual(len(result["monitor"]["discovery"]["scans"]), 2)
+        self.assertIsNotNone(ProviderLink.objects.get().due)
+        with patch(
+            "core.connections.exchange",
+            side_effect=[
+                self.me,
+                {
+                    "success": True,
+                    "data": dict(self.record, created_at="2026-01-01 00:00:00"),
+                },
+            ],
+        ):
+            sync.tick("inkvoice")
+        self.assertIn(
+            "Outside the development window", ProviderLink.objects.get().problem
+        )
+
+    def test_missing_quote_is_not_mailbox_error(self):
+        from unittest.mock import patch
+
+        from . import connections
+
+        self.enable()
+        self.url = f"/api/provider-links/opportunity/{self.opp.pk}"
+        test_provider_sync.Monitoring.post(
+            self, action="link", key=self.key, purpose="quote"
+        )
+        with patch(
+            "core.connections.exchange",
+            side_effect=[self.me, connections.Missing("legacy")],
+        ):
+            sync.tick("inkvoice")
+        job = ProviderLink.objects.get()
+        self.assertIn("404 for the linked quote", job.problem)
+        self.assertNotIn("mailbox", job.problem)
+        self.assertIsNone(job.due)
+        job.problem = sync.LEGACY_MISSING
+        self.assertNotIn("mailbox", sync.present(job, {job.stream_id})["problem"])
+
+    def test_unchanged_agreement_reconsidered_after_contact_correction(self):
+        from unittest.mock import patch
+
+        from customers.models import Contact, Person
+
+        from . import discovery_jobs as jobs
+        from .models import DiscoveryScan
+
+        self.enable("docuseal")
+        self.send("docuseal", "discover", 3)
+        at = now().isoformat()
+        row = {
+            "created_at": at,
+            "updated_at": at,
+            "id": 42,
+            "name": self.opp.name,
+            "status": "pending",
+            "submitters": [
+                {
+                    "name": "Example",
+                    "email": "buyer@example.test",
+                    "role": "Buyer",
+                    "submission_id": 42,
+                    "id": 12,
+                    "created_at": at,
+                    "status": "pending",
+                }
+            ],
+        }
+
+        def scan():
+            DiscoveryScan.objects.update(due=now())
+            with patch(
+                "core.connections.exchange",
+                side_effect=[
+                    self.user,
+                    {"data": [row], "pagination": {"next": None}},
+                    row,
+                ],
+            ):
+                jobs.run("docuseal")
+
+        scan()
+        scan()
+        stream = DiscoveryScan.objects.get().stream_id
+        self.assertIn("email", jobs.choices([stream])[0]["why"])
+        self.assertFalse(ProviderLink.objects.exists())
+        Contact.objects.create(
+            customer=self.customer,
+            person=Person.objects.create(name="Example", email="buyer@example.test"),
+        )
+        scan()
+        self.assertEqual(ProviderLink.objects.get().target, self.opp.pk)
+        self.assertFalse(jobs.choices([stream]))

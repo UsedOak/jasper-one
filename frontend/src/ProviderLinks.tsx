@@ -28,7 +28,12 @@ type Item = {
   history: { at: string; action: string; state: string | null; detail: string | null }[]
   busy: boolean
 }
-type Candidate = { id: string; title: string; kind: 'submission' | 'quote' | 'invoice' }
+type Candidate = {
+  why?: string
+  id: string
+  title: string
+  kind: 'submission' | 'quote' | 'invoice'
+}
 type Data = { candidates: Candidate[]; discovery: string[]; items: Item[]; providers: string[] }
 type Props = { csrf: string; subject: string; id: string; version: number; restricted: boolean }
 const provider = (purpose: Purpose) =>
@@ -229,6 +234,12 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
                   ))}
                 </select>
               </label>
+              {candidate && (
+                <div role="status">
+                  <strong>{candidate.title}</strong>
+                  {candidate.why && <p>{candidate.why}</p>}
+                </div>
+              )}
               {candidate && (
                 <label>
                   Record purpose

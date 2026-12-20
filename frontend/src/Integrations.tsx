@@ -42,6 +42,7 @@ type Profile = {
   pending: boolean
   authorized: boolean
   monitor?: {
+    utc?: boolean
     discovery?: {
       reviews: number
       scans: { kind: string; checked: string | null; problem: string; due: string | null }[]
@@ -71,6 +72,7 @@ const actions = {
   check: 'Check access',
   disconnect: 'Disconnect',
   sync: 'Import new test mail',
+  confirmUTC: 'Confirm UTC',
   discover: 'Start discovery',
   enable: 'Enable automatic sync',
   pause: 'Pause automatic sync',
@@ -161,6 +163,7 @@ export function Integrations({ csrf }: { csrf: string }) {
                 switch: ' consent requested.',
                 check: ' access verified.',
                 disconnect: ' disconnected locally.',
+                confirmUTC: ' UTC confirmed. Blocked timestamp checks queued.',
                 discover: ' discovery scheduled.',
                 enable: ' automatic sync enabled.',
                 pause: ' automatic sync paused.',
@@ -306,6 +309,13 @@ export function Integrations({ csrf }: { csrf: string }) {
                           <span>
                             {row.monitor.count} linked · {row.monitor.issues} need review
                           </span>
+                          {row.provider === 'inkvoice' && (
+                            <small>
+                              {row.monitor.utc
+                                ? 'SQLite timestamps confirmed as UTC'
+                                : 'Timezone-free timestamps blocked until UTC is confirmed'}
+                            </small>
+                          )}
                           {row.monitor.discovery ? (
                             <>
                               <strong>
@@ -383,6 +393,9 @@ export function Integrations({ csrf }: { csrf: string }) {
                         {row.monitor ? 'Pause automatic sync' : 'Enable automatic sync'}
                       </Button>
                     )}
+                    {row.provider === 'inkvoice' && row.monitor && !row.monitor.utc && (
+                      <Button onClick={() => open(row, 'confirmUTC')}>Confirm UTC</Button>
+                    )}
                     {row.monitor &&
                       (!row.monitor.discovery ||
                         row.monitor.discovery.scans.some((s) => !s.due)) && (
@@ -428,7 +441,19 @@ export function Integrations({ csrf }: { csrf: string }) {
                 : actions[edit.action]}{' '}
               {selected.title}
             </h2>
-            {edit.action === 'discover' ? (
+            {edit.action === 'confirmUTC' ? (
+              <>
+                <p>
+                  Confirm only if this Inkvoice installation stores timezone-free SQLite timestamps
+                  in UTC. This preserves the original eligibility date and retries blocked timestamp
+                  checks. Your browser timezone does not determine the server setting.
+                </p>
+                <label>
+                  <input type="checkbox" required name="utc" />
+                  <span>I verified UTC storage on this Inkvoice installation.</span>
+                </label>
+              </>
+            ) : edit.action === 'discover' ? (
               <p>
                 Use a synthetic development account only. Jasper One will read document lists,
                 ignore older records and match eligible records by exact job and party details.

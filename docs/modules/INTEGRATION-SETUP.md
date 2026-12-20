@@ -1,4 +1,4 @@
-# Development connections · 0.7.0-dev.6
+# Development connections · 0.7.0-dev.7
 
 For Inkvoice and DocuSeal see [automatic discovery and review](../STAGE-7-LINKS.md). Start discovery separately on each synthetic account after reviewing the Inkvoice quote expiry warning. Enable each provider before creating the fictional records to monitor.
 

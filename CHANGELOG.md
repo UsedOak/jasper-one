@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0-dev.7 · Integration review · 2026-12-20
+
+- [Confirm verified Inkvoice UTC](docs/STAGE-7-LINKS.md) without resetting the original window. Distinguish missing provider records from Gmail failures.
+- Expand open opportunity panels, display full document labels and reasons, and reconsider unchanged unmatched records after local corrections. No migration.
+
 ## 0.7.0-dev.6 · Discover billing and signature records · 2026-12-20
 
 - Add account-scoped scheduled discovery, exact opportunity matching and protected review by document title. Remove provider ID entry from Billing & agreements. Retain existing monitoring and unlink history.

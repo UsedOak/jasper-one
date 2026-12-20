@@ -212,6 +212,7 @@ def prepare(request):
             "callback",
             "switch",
             "discover",
+            "confirmUTC",
             "enable",
             "pause",
         )
@@ -231,6 +232,8 @@ def prepare(request):
             and isinstance(data["settings"], dict)
             and set(data["settings"]) == {"client", "secret"}
         )
+    elif action == "confirmUTC":
+        check(provider == "inkvoice" and data["settings"] == {"utc": "on"})
     elif action == "enable" and provider == "inkvoice":
         check(data["settings"] in ({"utc": "on"}, {}))
     elif action != "callback":
@@ -265,7 +268,12 @@ def prepare(request):
         audit = "setup." + action
         content.pop("failure", None)
         try:
-            if action == "discover":
+            if action == "confirmUTC":
+                check(
+                    state["verified"] and content.get("monitor"), "Enable sync first."
+                )
+                provider_sync.confirm_utc(content, actor, reason.strip())
+            elif action == "discover":
                 from .discovery_jobs import configure
 
                 check(
@@ -364,6 +372,12 @@ def prepare(request):
                     )
                 content["verified"] = timezone.now().isoformat()
         except (connections.Unavailable, ReviewRequired) as exc:
+            if action == "confirmUTC":
+                raise ValidationError(
+                    {
+                        "detail": "Could not verify Inkvoice access. UTC and sync settings are unchanged."
+                    }
+                ) from None
             if action != "sync" and not (action == "callback" and state["authorized"]):
                 content.pop("verified", None)
             if not gmail:

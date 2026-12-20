@@ -64,7 +64,12 @@ def choices(streams):
     for entry in pending(streams).order_by("-evidence__created")[:300]:
         data = reveal(entry.evidence, entry.evidence.original)
         result.append(
-            {"id": entry.evidence_id, "title": data["summary"], "kind": data["kind"]}
+            {
+                "id": entry.evidence_id,
+                "title": data["summary"],
+                "kind": data["kind"],
+                "why": data.get("why", ""),
+            }
         )
     return result
 
@@ -100,13 +105,13 @@ def text(value):
     )
 
 
-def match(kind, row):
+def assess(kind, row):
     """Exact composite match only. Never infer a deposit, coverage or authority."""
     if kind == "submission":
         title = text(row.get("name"))
         people = [p for p in row["submitters"] if p.get("role") == "Buyer"]
         if len(people) != 1:
-            return
+            return None, "Expected one signer with the Buyer role."
         name, email = text(people[0].get("name")), text(people[0].get("email"))
     else:
         items = row.get("items")
@@ -115,18 +120,18 @@ def match(kind, row):
             or len(items) != 1
             or not isinstance(items[0], dict)
         ):
-            return
+            return None, "Expected one line describing the opportunity."
         title = text(items[0].get("description"))
         name, email = text(row.get("customer_name")), text(row.get("customer_email"))
     if not title or not name or not email or "@" not in email:
-        return
+        return None, "Missing job title, party name or email."
     owners = list(
         Customer.objects.filter(
             Q(email__iexact=email) | Q(contacts__email__iexact=email)
         ).distinct()[:2]
     )
     if len(owners) != 1:
-        return
+        return None, "The email does not identify one customer."
     customer = owners[0]
     if kind == "submission":
         if not (
@@ -140,17 +145,21 @@ def match(kind, row):
             ).count()
             == 1
         ):
-            return
+            return None, "Buyer details do not match a current contact or individual."
     elif customer.name != name or customer.email.lower() != email.lower():
-        return
+        return None, "Billing name or primary email differs."
     jobs = list(Opportunity.objects.filter(customer=customer, name=title)[:2])
     if len(jobs) != 1 or jobs[0].stage in ("Lost", "Converted"):
-        return
+        return None, "The title does not identify one current opportunity."
     try:
         sync.scope(jobs[0])
     except PermissionDenied:
-        return
-    return jobs[0]
+        return None, "The opportunity is unavailable or restricted."
+    return jobs[0], ""
+
+
+def match(kind, row):
+    return assess(kind, row)[0]
 
 
 def label(kind, row):
@@ -224,6 +233,7 @@ def fetch_batch(cfg, scan):
     seen = set()
     visible = []
     reads = 0
+    revisit = scan.available[0] if scan.available else None
     problem = ""
     for row in rows:
         try:
@@ -257,7 +267,9 @@ def fetch_batch(cfg, scan):
             if previous:
                 prior = reveal(previous.evidence, previous.evidence.original)
                 validate(prior["created"] == row["created_at"])
-                if prior["updated"] == row.get("updated_at"):
+                if prior["updated"] == row.get("updated_at") and (
+                    identity != revisit or reads >= 4 or time.monotonic() >= deadline
+                ):
                     visible.append(identity)
                     continue
             if reads >= 4 or time.monotonic() >= deadline:
@@ -298,6 +310,12 @@ def fetch_batch(cfg, scan):
             visible.append(identity)
         except ReviewRequired as exc:
             problem = str(exc)[:160]
+    # Rotate previously unmatched rows so local corrections can resolve them.
+    order = {identity: n for n, identity in enumerate(scan.available)}
+    visible.sort(key=lambda key: order.get(key, len(order)))
+    if revisit in visible:
+        visible.remove(revisit)
+        visible.append(revisit)
     return found, problem, visible
 
 
@@ -319,14 +337,19 @@ def finish(cfg, scan, found, problem, retry=None, visible=None):
     for identity, key, detail, summary in found:
         if ProviderLink.objects.filter(stream=stream, identity=identity).exists():
             continue
+        opportunity, why = assess(kind, detail)
         evidence = store(
             stream,
             actor,
-            "discover:" + identity + ":" + detail["updated_at"],
+            "match:"
+            + identity
+            + ":"
+            + digest(detail["updated_at"] + "|" + why + "|" + summary),
             identity,
             "Discovery",
             {
                 "summary": summary,
+                "why": why,
                 "kind": kind,
                 "key": key,
                 "updated": detail["updated_at"],
@@ -339,7 +362,6 @@ def finish(cfg, scan, found, problem, retry=None, visible=None):
         DiscoveryRecord.objects.update_or_create(
             stream=stream, identity=identity, defaults={"evidence": evidence}
         )
-        opportunity = match(kind, detail)
         if opportunity:
             purpose = "agreement" if kind == "submission" else kind
             sync.add(

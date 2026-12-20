@@ -217,7 +217,14 @@ test('Fictional provider links stay scoped to the opportunity', async ({ page })
         discovery: ['inkvoice', 'docuseal'],
         candidates: actions.length
           ? []
-          : [{ id: 'candidate', kind: 'invoice', title: 'Invoice INV-1 · Studio · USD 200' }],
+          : [
+              {
+                id: 'candidate',
+                why: 'Check the exact opportunity title.',
+                kind: 'invoice',
+                title: 'Invoice INV-1 · Studio · USD 200',
+              },
+            ],
         items:
           actions.length && actions.at(-1) !== 'unlink'
             ? [
@@ -249,6 +256,9 @@ test('Fictional provider links stay scoped to the opportunity', async ({ page })
   await panel.locator('summary').click()
   await panel.getByText(/Review unmatched documents/).click()
   await panel.getByLabel('Unmatched document').selectOption('candidate')
+  await expect(panel.getByText('Check the exact opportunity title.')).toBeVisible()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect.poll(() => panel.evaluate((el) => el.clientWidth)).toBeGreaterThan(600)
   await panel.getByLabel('Record purpose').selectOption('deposit')
   for (const name of ['Confirm match', 'Queue check', 'Confirm unlink']) {
     if (name === 'Queue check') {
@@ -276,6 +286,7 @@ test('Administrator opts into each provider independently', async ({ page }) => 
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.getByText('Recent activity').waitFor()
   const enabled = new Set<string>()
+  let utc = false
   const discovering = new Set<string>()
   function profile(provider: string) {
     return {
@@ -287,6 +298,7 @@ test('Administrator opts into each provider independently', async ({ page }) => 
       origin: 'https://fixture.test',
       monitor: enabled.has(provider)
         ? {
+            utc,
             discovery: discovering.has(provider) ? { reviews: 1, scans: [] } : null,
             count: 1,
             since: new Date().toISOString(),
@@ -299,8 +311,9 @@ test('Administrator opts into each provider independently', async ({ page }) => 
     if (route.request().method() === 'GET')
       return route.fulfill({ json: ['inkvoice', 'docuseal'].map(profile) })
     const { provider, action, settings } = route.request().postDataJSON()
-    expect(settings).toEqual({})
-    if (action === 'discover') discovering.add(provider)
+    expect(settings).toEqual(action === 'confirmUTC' ? { utc: 'on' } : {})
+    if (action === 'confirmUTC') utc = true
+    else if (action === 'discover') discovering.add(provider)
     else if (action === 'enable') enabled.add(provider)
     else enabled.delete(provider)
     await route.fulfill({ json: profile(provider) })
@@ -312,9 +325,15 @@ test('Administrator opts into each provider independently', async ({ page }) => 
   ] as const) {
     await page.setViewportSize({ width, height: 870 })
     const card = page.locator('.setupCards article').filter({ hasText: provider })
-    for (const name of ['Enable automatic sync', 'Start discovery', 'Pause automatic sync']) {
+    for (const name of [
+      'Enable automatic sync',
+      'Start discovery',
+      ...(provider === 'Inkvoice' ? ['Confirm UTC'] : []),
+      'Pause automatic sync',
+    ]) {
       await card.getByRole('button', { name }).click()
       const dialog = page.getByRole('dialog')
+      if (name === 'Confirm UTC') await dialog.getByRole('checkbox').check()
       if (provider === 'Inkvoice' && name.startsWith('Enable'))
         await expect(dialog.getByRole('checkbox')).not.toBeChecked()
       await dialog.getByLabel('Reason for change').fill('Synthetic records')
@@ -329,7 +348,9 @@ test('Administrator opts into each provider independently', async ({ page }) => 
           ? '1 linked'
           : name === 'Start discovery'
             ? 'awaiting review'
-            : 'sync · Off',
+            : name === 'Confirm UTC'
+              ? 'confirmed as UTC'
+              : 'sync · Off',
       )
     }
   }

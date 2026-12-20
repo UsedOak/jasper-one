@@ -1,4 +1,10 @@
-# Stage 7 · Automatic discovery · 0.7.0-dev.6
+# Stage 7 · Automatic discovery · 0.7.0-dev.7
+
+## Recovering discovery checks
+
+- An Inkvoice 404 on a linked quote is distinct from list discovery. The [upstream detail route](https://github.com/pigontech/inkvoice/blob/8c184aa3c83bde436901de10492bc9181217cba2/packages/backend/src/routes/quotes.ts#L144-L150) can return 404 for an unknown ID. The actual cause requires evidence from the installed edition. Never silently replace a failed link with a different quote.
+- For the timezone warning, first verify that the installed Inkvoice build uses UTC for all timezone-free SQLite timestamps. The [upstream schema](https://github.com/pigontech/inkvoice/blob/8c184aa3c83bde436901de10492bc9181217cba2/packages/backend/src/database/migrations.ts#L83-L226) is evidence for that revision only. Once verified, use Admin → Integrations → Inkvoice → **Confirm UTC** with the evidence in the reason. This reauthenticates the Administrator, rechecks provider identity and queues stopped timezone checks. It preserves the cutoff, discovery and unrelated errors. Leave UTC unchecked if uncertain.
+- Open Billing & agreements for the full-width review panel. Selecting an unmatched document shows the complete label and the reason after discovery revisits it. Review reasons are protected alongside the document evidence. Correct verified local information in Jasper One. One pending document per scan is reconsidered within the existing read budget. An unchanged external document can then match. No need to edit the provider document or enter IDs.
 
 ## Enabling discovery
 
@@ -9,9 +15,9 @@
 
 ## Development limits and recovery
 
-- Discovery checks the configured account and uses fixed origins. The complete list window is bounded to five pages of 20 per kind including older entries. Unsupported pagination or oversized responses can stop a scan. Older rows are skipped before detail reads or persistence. Untrusted times or shapes produce an Administrator warning. Four new or revised detail reads per pass. Pending choices age out after ten minutes without refreshed list evidence. Per-kind leases expire after three minutes. Transient failures back off at least two minutes. After two failed attempts or a hard failure, correct the cause and use **Retry discovery**.
+- Discovery checks the configured account and uses fixed origins. The complete list window is bounded to five pages of 20 per kind including older entries. Unsupported pagination or oversized responses can stop a scan. Older rows are skipped before detail reads or persistence. Untrusted times or shapes produce an Administrator warning. Up to four detail reads per pass including reconsideration. Pending choices age out after ten minutes without refreshed list evidence. Per-kind leases expire after three minutes. Transient failures back off at least two minutes. After two failed attempts or a hard failure, correct the cause and use **Retry discovery**.
 - Automatic association is limited to one eligible opportunity with an exact title, unique customer email ownership and exact party identity. Inkvoice needs the customer name and primary email plus one line description matching the job. DocuSeal needs a named submission and a single Buyer matching an individual or active contact. Shared details, nonmatching names or multiple jobs need review. Automatic links recheck these conditions on subsequent reads. Generic invoices never imply a deposit. Scope and signer authority, payment qualification, customer export and automatic work release remain separate. Existing drafts can require review because they lack exact job or contact information.
-- core.0010 adds scan state and pointers to encrypted evidence. Protected details stay out of global search and activity. The list of available candidates is rebuilt from scans. Unchanged documents are not automatically reconsidered solely because local contacts change. The former link API remains compatible with dev.5. The UI uses evidence tokens instead of provider keys.
+- core.0010 adds scan state and pointers to encrypted evidence. Protected details stay out of global search and activity. The list of available candidates is rebuilt from scans. The former link API remains compatible with dev.5. The UI uses evidence tokens instead of provider keys.
 - For recovery pause the affected provider in Administration. Preserve the database, protected evidence, keys and original cutoff. Reinstall the exact tested revision with the development wrapper. Never reset streams or reverse a populated migration to retry discovery. Provider edition, clock conventions, host deployment and owner acceptance require independent verification.
 
 ## Installed dev.5 behavior (historical)

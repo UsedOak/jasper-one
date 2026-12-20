@@ -91,7 +91,9 @@ def exchange(host, path, headers=None, form=None):
             )
         if response.status == 404:
             raise Missing(
-                "Endpoint unavailable. Check the provider version or mailbox history window."
+                "Provider returned 404. Check the account and API route."
+                if host in HOSTS.values()
+                else "Endpoint unavailable. Check the provider version or mailbox history window."
             )
         if (
             response.status != 200
