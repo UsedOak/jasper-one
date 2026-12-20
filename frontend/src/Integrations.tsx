@@ -41,6 +41,7 @@ type Profile = {
   verified: string | null
   pending: boolean
   authorized: boolean
+  monitor?: { since: string; count: number; issues: number; checked: string | null } | null
   schedule?: {
     enabled: boolean
     busy: boolean
@@ -280,6 +281,22 @@ export function Integrations({ csrf }: { csrf: string }) {
                       )}
                     </section>
                   )}
+                  {row.provider !== 'gmail' && row.verified && (
+                    <section className="syncState">
+                      <strong>Linked record sync · {row.monitor ? 'On' : 'Off'}</strong>
+                      {row.monitor && (
+                        <>
+                          <small>Eligible from {new Date(row.monitor.since).toLocaleString()}</small>
+                          <span>
+                            {row.monitor.count} linked · {row.monitor.issues} need review
+                          </span>
+                          {row.monitor.checked && (
+                            <small>Last success {new Date(row.monitor.checked).toLocaleString()}</small>
+                          )}
+                        </>
+                      )}
+                    </section>
+                  )}
                   {row.failure && <p role="alert">{row.failure}</p>}
                 </div>
                 {row.updated && (
@@ -319,6 +336,11 @@ export function Integrations({ csrf }: { csrf: string }) {
                         )}
                       </>
                     )}
+                    {row.provider !== 'gmail' && row.verified && (
+                      <Button onClick={() => open(row, row.monitor ? 'pause' : 'enable')}>
+                        {row.monitor ? 'Pause automatic sync' : 'Enable automatic sync'}
+                      </Button>
+                    )}
                     {row.verified && row.provider === 'gmail' && (
                       <Button onClick={() => open(row, 'sync')}>Import new test mail</Button>
                     )}
@@ -351,7 +373,29 @@ export function Integrations({ csrf }: { csrf: string }) {
               {edit.action === 'save' ? (edit.row.saved ? 'Replace' : 'Set up') : actions[edit.action]}{' '}
               {selected.title}
             </h2>
-            {edit.action === 'enable' ? (
+            {edit.row.provider !== 'gmail' && edit.action === 'enable' ? (
+              <>
+                <p>
+                  Check explicitly linked fictional records on this development account. First enablement
+                  starts a permanent creation window for this account. No historical scans, sends or
+                  approvals.
+                </p>
+                {edit.row.provider === 'inkvoice' && (
+                  <label>
+                    <input type="checkbox" name="utc" />{' '}
+                    <span>
+                      I verified that this installation stores timezone-free SQLite timestamps in UTC.
+                      Leave unchecked if uncertain.
+                    </span>
+                  </label>
+                )}
+              </>
+            ) : edit.row.provider !== 'gmail' && edit.action === 'pause' ? (
+              <p>
+                Stop checks for this provider. Existing links, the eligibility window and prior results
+                are retained.
+              </p>
+            ) : edit.action === 'enable' ? (
               <p>
                 Check this development mailbox about once a minute from the saved checkpoint. Only use a
                 mailbox containing synthetic data. Incoming and sent messages can appear in
@@ -397,9 +441,9 @@ export function Integrations({ csrf }: { csrf: string }) {
               </>
             ) : edit.action === 'sync' ? (
               <p>
-                Import up to ten new messages (1 MiB each, larger mail goes to review) from your dedicated synthetic mailbox since
-                the last checkpoint. Operators can see linked mail. Only the Administrator sees unassigned mail. No tickets or
-                opportunities will be created.
+                Import up to ten new messages (1 MiB each, larger mail goes to review) from your
+                dedicated synthetic mailbox since the last checkpoint. Operators can see linked mail.
+                Only the Administrator sees unassigned mail. No tickets or opportunities will be created.
               </p>
             ) : edit.action === 'connect' || edit.action === 'check' ? (
               <p>

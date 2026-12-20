@@ -81,6 +81,7 @@ ticket = post("service", **convert)
 assert ticket["customerId"] == c["id"]
 assert post("service", **convert)["id"] == ticket["id"]
 stale = dict(convert, key=str(uuid4()))
+print("Testing stale Service edits in isolation. The next Conflict: /api/service (409) is expected.", flush=True)
 assert admin.post("/api/service", stale, secure=True, content_type="application/json").status_code == 409
 assert read_service(admin, request.pk)["parent"]["id"] == ticket["id"]
 assert Record.objects.filter(kind="ticket").count() == 1
@@ -118,6 +119,44 @@ task, = new["commitments"]
 checked = post("service",action="finish",id=new["id"],version=new["version"],
                target=task["id"],targetVersion=task["version"],reason="Checked")
 assert not checked["commitments"]
+# Exercise the same encrypted link, runtime grants and parallel scheduler used on the VM.
+from unittest.mock import patch
+from tempfile import TemporaryDirectory
+from pathlib import Path
+from django.core.management import call_command
+from django.utils.timezone import now
+from core.integrations import persist
+from core.provider_sync import enable
+from core.models import IntegrationSetting
+import os
+
+with TemporaryDirectory() as directory, patch.dict(os.environ,CREDENTIALS_DIRECTORY=directory), patch("core.connections.HTTPSConnection") as network:
+    (Path(directory)/"vault.key").write_bytes(os.urandom(32))
+    actor=User.objects.get(is_superuser=True)
+    site="https://sign.jasperitfl.com"
+    profile={"settings":{"base":site,"secret":secrets.token_hex()},"verified":now().isoformat()}
+    identity={"email":"synthetic@fixture.test","id":1}
+    with patch("core.connections.exchange",return_value=identity):
+        enable("docuseal",profile,actor,False)
+    from django.db import transaction
+    with transaction.atomic():
+        persist(IntegrationSetting(provider="docuseal"),profile,actor,"setup.enable","Synthetic")
+    path="provider-links/order/"+order["id"]
+    link=post(path,action="link",key="123",purpose="agreement",version=scoped["version"],reason="Synthetic")
+    assert link["items"][0]["state"] is None
+    created=now().isoformat()
+    submission={"id":123,"status":"completed","created_at":created,"updated_at":created,
+        "submitters":[{"id":7,"status":"completed","created_at":created}]}
+    with patch("core.connections.exchange",side_effect=[identity,submission]) as requests:
+        call_command("process_workflows")
+        assert requests.call_count==2
+    observed=employee.get("/api/"+path,secure=True).json()["items"][0]
+    assert observed["state"]=="completed" and not observed["stale"]
+    assert not read_service(employee,order["id"])["verified"]
+    assert not post(path,action="unlink",id=observed["id"],revision=observed["version"],
+        version=scoped["version"],reason="Synthetic")["items"]
+    network.assert_not_called()
+    print("Synthetic DocuSeal link, automatic read and unlink verified. Work authorization stayed blocked.")
 a=Account.objects.get(user__username="SyntheticWorker")
 assert admin.post("/api/admin/manage",dict(action="retire",id=a.id,version=a.version,confirm="yes"),secure=True).status_code == 200
 assert employee.get("/api/overview",secure=True).status_code == 403

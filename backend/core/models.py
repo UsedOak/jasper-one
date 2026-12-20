@@ -151,3 +151,31 @@ class WebsiteGate(models.Model):
     paid = models.DateTimeField(null=True)
     snapshot = models.ForeignKey(InboxItem, null=True, on_delete=models.PROTECT)
     signal = models.OneToOneField("workflows.Signal", null=True, on_delete=models.PROTECT)
+
+
+class ProviderLink(models.Model):
+    """One explicit purpose and local subject per active external resource."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    stream = models.ForeignKey(InboxStream, on_delete=models.PROTECT)
+    binding = models.OneToOneField(InboxItem, on_delete=models.PROTECT, related_name="+")
+    snapshot = models.ForeignKey(InboxItem, on_delete=models.PROTECT, null=True, related_name="+")
+    subject = models.CharField(max_length=16)
+    target = models.UUIDField()
+    identity = models.CharField(max_length=64)
+    active = models.BooleanField(default=True)
+    version = models.PositiveIntegerField(default=1)
+    due = models.DateTimeField(null=True)
+    lease = models.UUIDField(null=True)
+    checked = models.DateTimeField(null=True)
+    failures = models.PositiveSmallIntegerField(default=0)
+    problem = models.CharField(max_length=160, blank=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["subject", "target"], name="provider_subject"),
+            models.Index(fields=["stream", "due"], name="provider_due"),
+        ]
+        constraints = [
+            models.UniqueConstraint(fields=["stream", "identity"], condition=models.Q(active=True),
+                                    name="one_active_provider_link")
+        ]

@@ -1,3 +1,4 @@
+import {ProviderLinks} from './ProviderLinks'
 import { Inbox } from './Inbox'
 import { useEffect, useMemo, useState, useRef, type FormEvent, type RefObject } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -914,6 +915,7 @@ function Workspace({
           )}
         </div>
         <section className="panel">
+          {(ticket||order)&&r.customerId&&<ProviderLinks subject={r.kind} csrf={csrf} id={r.id} version={r.version} restricted={r.archived||!!r.restriction}/>}
           <h2>Record history</h2>
           {r.history.map((h) => (
             <div key={h.version} className="svcEvent">

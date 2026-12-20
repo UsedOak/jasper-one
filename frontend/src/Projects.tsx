@@ -1,3 +1,4 @@
+import {ProviderLinks} from './ProviderLinks'
 import {WorkPanel} from './Workflows'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -1154,6 +1155,7 @@ function Workspace({ csrf, p, save }: { p: Detail; save: (p: Detail) => void } &
       />
       {task.error && <p role="alert">{task.error}</p>}
       {task.busy && <p role="status">Working…</p>}
+      {tab==='summary'&&<ProviderLinks subject="project" csrf={csrf} id={p.id} version={p.version} restricted={!write}/>}
       {tab==='summary'&&<WorkPanel key={p.id} project={p.id} csrf={csrf}/>}
       {tab === 'summary' && (
         <div className="projectGrid rich">

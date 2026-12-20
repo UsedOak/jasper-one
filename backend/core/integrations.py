@@ -22,7 +22,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 
-from . import connections, mail_sync
+from . import connections, mail_sync, provider_sync
 from .accounts import locked
 from .inbox import mail_batch
 from .models import Attempt, Event, InboxStream, IntegrationChange, IntegrationSetting
@@ -65,6 +65,7 @@ def profile(row):
         "updated": row.updated,
         "verified": payload.get("verified"),
         "authorized": bool(payload.get("refresh")),
+        "monitor": provider_sync.health(payload) if row.provider != "gmail" else None,
         "pending": payload.get("pending", {}).get("until", 0) > time.time(),
         "failure": payload.get("failure", ""),
         "synced": payload.get("synced"),
@@ -229,6 +230,8 @@ def prepare(request):
             and isinstance(data["settings"], dict)
             and set(data["settings"]) == {"client", "secret"}
         )
+    elif action == "enable" and provider == "inkvoice":
+        check(data["settings"] in ({"utc": "on"}, {}))
     elif action != "callback":
         check(data["settings"] == {})
     if action != "callback":
@@ -261,7 +264,19 @@ def prepare(request):
         audit = "setup." + action
         content.pop("failure", None)
         try:
-            if action in ("enable", "pause"):
+            if not gmail and action in ("enable", "pause"):
+                if action == "enable":
+                    check(
+                        state["verified"] and not content.get("monitor"),
+                        "Check access first.",
+                    )
+                    provider_sync.enable(
+                        provider, content, actor, data["settings"].get("utc") == "on"
+                    )
+                else:
+                    check(content.get("monitor"), "Monitoring is already paused.")
+                    content.pop("monitor")
+            elif action in ("enable", "pause"):
                 check(
                     gmail
                     and (
@@ -329,11 +344,21 @@ def prepare(request):
                 content["verified"] = timezone.now().isoformat()
             else:
                 check(not gmail and action in ("connect", "check"))
-                connections.probe(provider, content["settings"])
+                account = connections.probe(provider, content["settings"])
+                if (
+                    content.get("monitor")
+                    and provider_sync.account_key(provider, account)
+                    != content["monitor"]["account"]
+                ):
+                    raise connections.Unavailable(
+                        "Account changed. Review the connection before resuming."
+                    )
                 content["verified"] = timezone.now().isoformat()
         except (connections.Unavailable, ReviewRequired) as exc:
             if action != "sync" and not (action == "callback" and state["authorized"]):
                 content.pop("verified", None)
+            if not gmail:
+                content.pop("monitor", None)
             content["failure"] = str(exc)
             audit = "setup.failed"
         if action not in ("connect", "switch") or not gmail:

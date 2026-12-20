@@ -48,8 +48,8 @@ executor=MigrationExecutor(connection)
 executor.migrate(executor.loader.graph.leaf_nodes())
 from core.models import IntegrationSetting, IntegrationChange
 from core.models import InboxStream, InboxItem, InboxChange
-from core.models import MailSchedule, WebsiteGate
-assert not any(model.objects.exists() for model in (MailSchedule, WebsiteGate, InboxChange, IntegrationChange))
+from core.models import MailSchedule, WebsiteGate, ProviderLink
+assert not any(model.objects.exists() for model in (MailSchedule, WebsiteGate, ProviderLink, InboxChange, IntegrationChange))
 assert InboxStream.objects.get(pk=stream.pk).checkpoint=="79"
 linked=InboxItem.objects.get(pk=source.pk)
 assert linked.customer_id==customer.pk and bytes(linked.original)==bytes(source.original)

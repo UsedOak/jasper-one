@@ -44,3 +44,5 @@ GRANT SELECT, INSERT, UPDATE (actor_id, enabled, due, lease, checked, failures, 
     ON core_mailschedule TO jasperone;
 GRANT SELECT, INSERT, UPDATE (version, state, observed, eligible, paid, snapshot_id, signal_id)
     ON core_websitegate TO jasperone;
+GRANT SELECT, INSERT, UPDATE (version, active, due, lease, checked, failures, problem, snapshot_id)
+    ON core_providerlink TO jasperone;

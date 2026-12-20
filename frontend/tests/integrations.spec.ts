@@ -110,10 +110,10 @@ test('Review a message without exposing its body or sending mail', async ({ page
   await expect(page.getByText(/Fixture correspondence/)).toHaveCount(0)
   await page.getByRole('link', { name: 'View correspondence' }).click()
   await expect(page).toHaveURL(new RegExp('message=' + row.id))
-  await page.getByRole("link", {name: "Customer correspondence"}).click()
-  await expect(page.getByRole("heading", {name: "Customer correspondence"})).toBeVisible()
-  await page.getByRole("link", {name: "View conversation"}).click()
-  await expect(page.getByRole("heading", {name: "Conversation",exact:true})).toBeVisible()
+  await page.getByRole('link', { name: 'Customer correspondence' }).click()
+  await expect(page.getByRole('heading', { name: 'Customer correspondence' })).toBeVisible()
+  await page.getByRole('link', { name: 'View conversation' }).click()
+  await expect(page.getByRole('heading', { name: 'Conversation', exact: true })).toBeVisible()
   await expect(page.getByText(/Fixture correspondence/)).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThan(2)
 })
@@ -177,4 +177,131 @@ test('Gmail renewal and client switching preserve the existing setup until confi
   await expect(dialog.getByLabel('Test mailbox')).toHaveCount(0)
   await dialog.getByText('Cancel').click()
   expect(changes).toBe(0)
+})
+
+test('Fictional provider links stay scoped to the opportunity', async ({ page }) => {
+  await page.goto('/service')
+  await page.getByLabel('Username', { exact: true }).fill('operator')
+  await page.getByLabel('Password', { exact: true }).fill(process.env.TEST_PASSWORD!)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByLabel('Find service records').fill('Synthetic site project')
+  await page.getByLabel('Find service records').press('Enter')
+  await page.locator('.svcCard').filter({ hasText: 'Synthetic site project' }).click()
+  await page.getByRole('link', { name: 'Open opportunity' }).click()
+  const panel = page.locator('.providerLinks').first()
+  await panel.locator('summary').click()
+  await expect(panel).toContainText('No linked records yet')
+  await panel.locator('summary').click()
+  const actions: string[] = []
+  await page.route('**/api/provider-links/opportunity/*', async (route) => {
+    const request = route.request()
+    if (request.method() === 'POST') {
+      const data = request.postDataJSON()
+      actions.push(data.action)
+      expect(data.reason).toBe('Synthetic check')
+      if (data.action === 'link') expect(data.key).toBe('a'.repeat(32))
+    }
+    await route.fulfill({
+      json: {
+        providers: ['inkvoice', 'docuseal'],
+        items:
+          actions.length && actions.at(-1) !== 'unlink'
+            ? [
+                {
+                  id: 'fixture',
+                  version: 1,
+                  purpose: 'deposit',
+                  valid: true,
+                  history: [
+                    {
+                      at: new Date().toISOString(),
+                      action: 'sync.observed',
+                      state: 'partially_paid',
+                      detail: 'USD 100.00 applied of 200.00',
+                    },
+                  ],
+                  key: 'a'.repeat(32),
+                  enabled: true,
+                  checked: new Date().toISOString(),
+                  state: 'partially_paid',
+                  detail: 'USD 100.00 applied of 200.00',
+                },
+              ]
+            : [],
+      },
+    })
+  })
+  await page.reload()
+  await panel.locator('summary').click()
+  await panel.getByText('Link provider record').click()
+  await panel.getByLabel('Record purpose').selectOption('agreement')
+  await expect(panel.getByLabel('DocuSeal submission ID')).toBeVisible()
+  await panel.getByLabel('Record purpose').selectOption('deposit')
+  await panel.getByLabel('Inkvoice record ID').fill('a'.repeat(32))
+  for (const name of ['Save link', 'Queue check', 'Confirm unlink']) {
+    if (name === 'Queue check') {
+      await panel.getByText('Recent checks and changes').click()
+      await expect(panel.getByText(/100.00 applied/)).toHaveCount(2)
+    }
+    if (name === 'Queue check') await panel.getByText('Refresh', { exact: true }).click()
+    if (name === 'Confirm unlink') await panel.getByText('Unlink', { exact: true }).click()
+    await panel.getByLabel('Reason for this change').fill('Synthetic check')
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(3)
+    }
+    await panel.getByRole('button', { name }).click()
+    await expect(panel.locator('form')).toHaveCount(0)
+  }
+  expect(actions).toEqual(['link', 'refresh', 'unlink'])
+  await expect(panel).toContainText('History retained')
+})
+
+test('Administrator opts into each provider independently', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Username', { exact: true }).fill('operator')
+  await page.getByLabel('Password', { exact: true }).fill(process.env.TEST_PASSWORD!)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByText('Recent activity').waitFor()
+  const enabled = new Set<string>()
+  function profile(provider: string) {
+    return {
+      provider,
+      version: 3,
+      saved: true,
+      verified: new Date().toISOString(),
+      readable: true,
+      origin: 'https://fixture.test',
+      monitor: enabled.has(provider) ? { count: 1, since: new Date().toISOString(), issues: 0 } : null,
+    }
+  }
+  await page.route('**/api/admin/integrations', async (route) => {
+    if (route.request().method() === 'GET')
+      return route.fulfill({ json: ['inkvoice', 'docuseal'].map(profile) })
+    const { provider, action, settings } = route.request().postDataJSON()
+    expect(settings).toEqual({})
+    if (action === 'enable') enabled.add(provider)
+    else enabled.delete(provider)
+    await route.fulfill({ json: profile(provider) })
+  })
+  await page.goto('/admin/integrations')
+  for (const [provider, width] of [
+    ['Inkvoice', 320],
+    ['DocuSeal', 820],
+  ] as const) {
+    await page.setViewportSize({ width, height: 870 })
+    const card = page.locator('.setupCards article').filter({ hasText: provider })
+    for (const name of ['Enable automatic sync', 'Pause automatic sync']) {
+      await card.getByRole('button', { name }).click()
+      const dialog = page.getByRole('dialog')
+      if (provider === 'Inkvoice' && name.startsWith('Enable'))
+        await expect(dialog.getByRole('checkbox')).not.toBeChecked()
+      await dialog.getByLabel('Reason for change').fill('Synthetic records')
+      await dialog.getByLabel('Current Administrator password').fill(randomBytes(16).toString('hex'))
+      expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(3)
+      await dialog.getByRole('button', { name }).click()
+      await expect(dialog).toBeHidden()
+      await expect(card).toContainText(name.startsWith('Enable') ? '1 linked' : 'sync · Off')
+    }
+  }
 })

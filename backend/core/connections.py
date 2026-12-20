@@ -132,6 +132,7 @@ def probe(provider, values):
         user = exchange(host, "/api/user", {"X-Auth-Token": values["secret"]})
     if (
         not isinstance(user, dict)
+        or type(user.get("id")) not in (str, int)
         or not user.get("id")
         or not isinstance(user.get("email"), str)
         or "@" not in user["email"]
@@ -139,6 +140,8 @@ def probe(provider, values):
         raise Unavailable(
             "The provider returned an unfamiliar account response. Check the API version."
         )
+
+    return str(user["id"])
 
 
 def begin(payload, session):

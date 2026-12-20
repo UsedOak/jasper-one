@@ -1,9 +1,33 @@
+from concurrent.futures import ThreadPoolExecutor
+
+from core import mail_sync, provider_sync
+from core.connections import HOSTS
 from django.core.management.base import BaseCommand
+from django.db import connection, connections
+
 from workflows.engine import drain
 
+
+def check(provider):
+    try:
+        provider_sync.run(provider)
+    finally:
+        connections.close_all()
+
+
 class Command(BaseCommand):
-    help = "Process a bounded batch of durable internal workflow work."
+    help = "Process bounded workflow and provider jobs."
+
     def handle(self, **options):
         drain()
-        from core.mail_sync import tick
-        tick()
+        # Transactional callers must see their own uncommitted changes.
+        if connection.in_atomic_block:
+            for provider in HOSTS:
+                provider_sync.run(provider)
+            mail_sync.tick()
+            return
+        with ThreadPoolExecutor(max_workers=len(HOSTS)) as pool:
+            jobs = [pool.submit(check, provider) for provider in HOSTS]
+            mail_sync.tick()
+            for job in jobs:
+                job.result()

@@ -1,0 +1,312 @@
+from datetime import timedelta
+from unittest.mock import patch
+
+from customers.models import Customer, Opportunity
+from django.core.management import call_command
+from django.utils.timezone import now
+from foundation.ledger import verify
+from projects.models import Project
+from service.models import Record
+from workflows.models import Signal, Task
+
+from . import connections
+from . import provider_sync as sync
+from . import test_connections as fixtures
+from .models import InboxItem, InboxStream, ProviderLink
+from .test_accounts import operator
+
+
+class Monitoring(fixtures.Protected):
+    send = fixtures.Connections.send
+
+    def setUp(self):
+        super().setUp()
+        self.customer = Customer.objects.create(
+            name="Synthetic Studio", kind="Business", status="Prospect"
+        )
+        self.opp = Opportunity.objects.create(
+            customer=self.customer, name="Site", stage="Accepted"
+        )
+        self.url = f"/api/provider-links/opportunity/{self.opp.pk}"
+        self.user = {"id": 1, "email": "test@fixture.test"}
+        self.me = {"success": True, "data": self.user}
+        self.key = "a" * 32
+        self.record = {
+            "id": self.key,
+            "customer_id": "fixture",
+            "total": 200,
+            "currency": "USD",
+            "amount_paid": 100,
+            "status": "partially_paid",
+        }
+
+    def enable(self, provider="inkvoice"):
+        self.send(
+            provider,
+            "save",
+            0,
+            {"base": "https://" + connections.HOSTS[provider], "secret": self.secret},
+        )
+        with patch(
+            "core.connections.exchange",
+            return_value=self.me if provider == "inkvoice" else self.user,
+        ):
+            self.send(provider, "connect", 1)
+            self.assertTrue(self.send(provider, "enable", 2)["monitor"])
+        self.record.update(created_at=now().isoformat(), updated_at=now().isoformat())
+
+    def post(self, status=200, **body):
+        r = self.client.post(
+            self.url,
+            {"version": 1, "reason": "Verified synthetic assignment", **body},
+            secure=True,
+            content_type="application/json",
+        )
+        self.assertEqual(r.status_code, status, r.content[:200])
+        return r.json()
+
+    def link(self, status=200, **values):
+        return self.post(
+            status,
+            **{"action": "link", "purpose": "deposit", "key": self.key, **values},
+        )
+
+    def rows(self):
+        return self.client.get(self.url, secure=True).json()["items"]
+
+    def poll(self, amount):
+        self.record.update(
+            amount_paid=amount,
+            status="paid" if amount == 200 else "partially_paid",
+            updated_at=now().isoformat(),
+        )
+        invoice = {"success": True, "data": self.record}
+        payment = {
+            "invoice_id": self.key,
+            "amount": amount,
+            "id": "p",
+            "created_at": now().isoformat(),
+        }
+        ProviderLink.objects.update(due=now())
+        with patch(
+            "core.connections.exchange",
+            side_effect=[
+                self.me,
+                invoice,
+                {"success": True, "data": [payment]},
+                invoice,
+            ],
+        ) as get:
+            call_command("process_workflows")
+            self.assertEqual(
+                [x.args[1] for x in get.call_args_list],
+                [
+                    "/api/v1/auth/me",
+                    f"/api/v1/invoices/{self.key}",
+                    f"/api/v1/invoices/{self.key}/payments",
+                    f"/api/v1/invoices/{self.key}",
+                ],
+            )
+
+    def test_lifecycle(self):
+        self.link(400)
+        self.enable()
+        self.client.force_login(operator())
+        self.link(400, key="https://fixture.test")
+        self.link(409, version=9)
+        self.link()
+        self.link()
+        self.link(409, purpose="balance")
+        self.assertEqual(ProviderLink.objects.count(), 1)
+        self.poll(100)
+        self.assertIn("100.00", self.rows()[0]["detail"])
+        self.poll(200)
+        row = self.rows()[0]
+        self.assertEqual(row["state"], "paid")
+        self.post(409, action="refresh", id=row["id"], revision=1)
+        self.post(action="refresh", id=row["id"], revision=row["version"])
+        self.poll(100)
+        self.assertEqual(self.rows()[0]["state"], "partially_paid")
+        self.assertFalse(Task.objects.exists() or Signal.objects.exists())
+        self.assertFalse(InboxStream.objects.filter(provider="gmail").exists())
+        self.assertNotIn(
+            self.key.encode(), bytes(ProviderLink.objects.get().binding.original)
+        )
+        self.assertFalse(InboxItem.objects.exclude(status="Archived").exists())
+        self.assertEqual(self.client.get(fixtures.URL, secure=True).status_code, 403)
+        self.client.logout()
+        self.assertEqual(self.client.get(self.url, secure=True).status_code, 403)
+        verify()
+
+    def test_cutoff_account_and_pause(self):
+        self.enable()
+        row = self.link(purpose="quote")["items"][0]
+        self.record.update(
+            created_at=(now() - timedelta(days=1)).isoformat(), status="accepted"
+        )
+        with patch(
+            "core.connections.exchange",
+            side_effect=[self.me, {"success": True, "data": self.record}],
+        ):
+            sync.tick("inkvoice")
+        self.assertIn("window", self.rows()[0]["problem"])
+        self.assertIsNone(ProviderLink.objects.get().snapshot)
+        self.post(action="refresh", id=row["id"], revision=2)
+        with patch(
+            "core.connections.exchange",
+            return_value={"success": True, "data": {**self.user, "id": 2}},
+        ) as calls:
+            sync.tick("inkvoice")
+            self.assertEqual(calls.call_count, 1)
+        self.assertIn("account changed", self.rows()[0]["problem"])
+        self.send("inkvoice", "pause", 3)
+        self.assertFalse(self.rows()[0]["enabled"])
+        sync.tick("inkvoice")
+        self.transport.assert_not_called()
+        self.post(action="unlink", id=row["id"], revision=4)
+        self.assertEqual(self.rows(), [])
+        verify()
+
+    def test_concurrent_removal(self):
+        self.enable()
+        row = self.link()["items"][0]
+        cfg = sync.configuration("inkvoice")
+        job = sync.claim(cfg[1])
+        self.assertIsNone(sync.claim(cfg[1]))
+        self.post(action="unlink", id=row["id"], revision=row["version"])
+        sync.commit(cfg, job, {"state": "paid"}, "", None)
+        self.assertIsNone(ProviderLink.objects.get().snapshot)
+        self.assertFalse(ProviderLink.objects.get().active)
+
+    def test_independent_retries_and_signature(self):
+        self.enable()
+        self.enable("docuseal")
+        self.link()
+        self.link(key="123", purpose="agreement")
+        doc = {
+            "id": 123,
+            "status": "completed",
+            "submitters": [
+                {"id": 2, "status": "completed", "created_at": now().isoformat()}
+            ],
+            "created_at": self.record["created_at"],
+            "updated_at": now().isoformat(),
+        }
+        with patch(
+            "core.connections.exchange",
+            side_effect=[connections.RetryLater("Busy", 300), self.user, doc],
+        ):
+            call_command("process_workflows")
+        self.assertIn("1 of 1", self.rows()[1]["detail"])
+        self.assertTrue(self.rows()[0]["problem"])
+        job = ProviderLink.objects.get(stream__provider="inkvoice")
+        self.assertGreater(job.due, now() + timedelta(minutes=4))
+        ProviderLink.objects.update(due=now())
+        with patch(
+            "core.connections.exchange",
+            side_effect=[connections.RetryLater("Busy"), self.user, doc],
+        ):
+            call_command("process_workflows")
+        job.refresh_from_db()
+        self.assertIsNone(job.due)
+        self.assertEqual(
+            ProviderLink.objects.get(stream__provider="docuseal").version, 2
+        )
+        self.assertFalse(Task.objects.exists())
+        verify()
+
+    def test_scoped_records(self):
+        self.enable()
+        project = Project.objects.create(
+            customer=self.customer, name="Studio", kind="Infrastructure"
+        )
+        ticket = Record.objects.create(
+            customer=self.customer,
+            kind="ticket",
+            number=1,
+            status="New",
+            priority="High",
+            intent="t",
+        )
+        order = Record.objects.create(
+            customer=self.customer,
+            kind="order",
+            ticket=ticket,
+            number=2,
+            status="Draft",
+            priority="High",
+            intent="o",
+        )
+        for index, (kind, row) in enumerate(
+            [("ticket", ticket), ("order", order), ("project", project)]
+        ):
+            self.url = f"/api/provider-links/{kind}/{row.pk}"
+            self.link(key=str(index) * 32)
+        order.revision += 1
+        order.version += 1
+        order.save()
+        self.customer.status = "Do Not Engage"
+        self.customer.save()
+        for _ in range(3):
+            sync.tick("inkvoice")
+        self.transport.assert_not_called()
+        self.assertEqual(ProviderLink.objects.filter(problem=sync.STALE).count(), 3)
+
+    def test_quote_replay_and_outage(self):
+        self.enable()
+        self.link(purpose="quote")
+        self.record.update(
+            status="accepted", items=[{"description": "Synthetic scope"}]
+        )
+
+        def poll(result):
+            ProviderLink.objects.update(due=now())
+            with patch("core.connections.exchange", side_effect=[self.me, result]):
+                sync.tick("inkvoice")
+            return self.rows()[0]
+
+        source = {"success": True, "data": self.record}
+        row = poll(source)
+        self.assertEqual(row["state"], "accepted")
+        self.assertEqual(len(poll(source)["history"]), 1)
+        self.assertNotIn("Synthetic scope", str(row))
+        self.record["items"][0]["description"] = "Revised"
+        self.assertEqual(len(poll(source)["history"]), 2)
+        failed = poll(connections.RetryLater("Unavailable"))
+        self.assertEqual(failed["state"], "accepted")
+        self.assertTrue(failed["stale"])
+        self.record["customer_id"] = "Different"
+        self.assertIn("identity", poll(source)["problem"])
+        self.assertFalse(Signal.objects.exists())
+        verify()
+
+    def test_expired_worker_and_resume(self):
+        self.enable()
+        self.link()
+        stream = InboxStream.objects.get()
+        previous = sync.claim(stream)
+        ProviderLink.objects.update(due=now())
+        self.poll(200)
+        sync.commit(
+            sync.configuration("inkvoice"), previous, None, "Late failure", None
+        )
+        self.assertEqual(self.rows()[0]["problem"], "")
+        self.send("inkvoice", "pause", 3)
+        with patch("core.connections.exchange", return_value=self.me):
+            self.send("inkvoice", "enable", 4)
+        self.assertEqual(InboxStream.objects.get().activation, stream.activation)
+        self.assertTrue(self.rows()[0]["enabled"])
+        self.customer.status = "Archived"
+        self.customer.save()
+        self.assertEqual(self.rows()[0]["history"], [])
+        self.assertNotIn(self.key, str(self.rows()))
+
+    def test_timestamp_policy(self):
+        from .provider_contracts import ReviewRequired
+
+        with self.assertRaises(ReviewRequired):
+            sync.timestamp("2026-01-01 00:00:00", False)
+        value = sync.timestamp("2026-01-01 00:00:00", True)
+        self.assertEqual(value.isoformat(), "2026-01-01T00:00:00+00:00")
+        with self.assertRaises(ReviewRequired):
+            sync.timestamp("2026-01-01", True)
