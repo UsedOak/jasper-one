@@ -12,6 +12,8 @@ type Item = {
   version: number
   status: string
   title: string
+  direction: string
+  customerId: string | null
   kind: string
   created: string
   editable: boolean
@@ -66,6 +68,19 @@ function Review({ item, csrf, reload }: { item: Item; csrf: string; reload: () =
         <small>{new Date(item.created).toLocaleString()}</small>
       </div>
       <h2>{item.title}</h2>
+      {item.kind === 'Mail' && item.status !== 'Dismissed' && (
+        <div className="idLine">
+          <span>{item.direction}</span>
+          <Link to={'/service?inbox=' + (item.customerId ? 'linked' : 'open') + '&thread=' + item.id}>
+            View conversation
+          </Link>
+          {item.customerId && (
+            <Link to={'/customers/' + item.customerId + '?tab=correspondence'}>
+              Customer correspondence
+            </Link>
+          )}
+        </div>
+      )}
       {item.customer && <p>Linked to {item.customer}</p>}
       {item.record && <Link to={'/service/' + item.record}>Open service record</Link>}
       {!item.editable && item.status === 'Review' && (
@@ -140,20 +155,22 @@ function Review({ item, csrf, reload }: { item: Item; csrf: string; reload: () =
   )
 }
 
-export function Inbox({ csrf }: { csrf: string }) {
+export function Inbox({ csrf, customer = '' }: { csrf: string; customer?: string }) {
   const [params, update] = useSearchParams()
   const cache = useQueryClient()
-  const message = params.get('message') || ''
-  const group = params.get('inbox') || 'open',
+  const message = customer ? '' : params.get('message') || ''
+  const thread = customer ? '' : params.get('thread') || ''
+  const group = customer ? 'linked' : params.get('inbox') || 'open',
     page = Number(params.get('page') || 0)
   const [notice, say] = useState('')
   const result = useQuery<{ items: Item[]; more: boolean }>({
-    queryKey: ['inbox', group, page, message],
+    queryKey: ['inbox', group, page, message, customer, thread],
     retry: false,
     gcTime: 0,
+    refetchInterval: 60000,
     queryFn: async ({ signal }) => {
       const r = await fetch(
-        '/api/inbox?' + new URLSearchParams({ group, message, page: String(page) }),
+        '/api/inbox?' + new URLSearchParams({ group, message, customer, thread, page: String(page) }),
         {
           signal,
           cache: 'no-store',
@@ -165,29 +182,36 @@ export function Inbox({ csrf }: { csrf: string }) {
   })
   return (
     <section className="identities reviewList">
-      <Link to="/service">
-        <ArrowLeft size={16} />
-        Service queues
-      </Link>
-      <h1>Correspondence</h1>
+      {!customer && (
+        <Link to="/service">
+          <ArrowLeft size={16} />
+          Service queues
+        </Link>
+      )}
+      {customer ? (
+        <h2>Customer correspondence</h2>
+      ) : (
+        <h1>{thread ? 'Conversation' : 'Correspondence'}</h1>
+      )}
       <p>
-        Review the sender and subject before linking a message. A link applies to this message only. No
-        reply is sent.
+        Review the sender and subject before linking. Matching replies may follow the link. No reply is
+        sent.
       </p>
       <div className="idLine">
-        {Object.entries(groups).map(([key, title]) => (
-          <Button
-            key={key}
-            aria-pressed={group === key}
-            variant={group === key ? 'primary' : 'ghost'}
-            onClick={() => {
-              say('')
-              update({ inbox: key })
-            }}
-          >
-            {title}
-          </Button>
-        ))}
+        {!customer &&
+          Object.entries(groups).map(([key, title]) => (
+            <Button
+              key={key}
+              aria-pressed={group === key}
+              variant={group === key ? 'primary' : 'ghost'}
+              onClick={() => {
+                say('')
+                update({ inbox: key })
+              }}
+            >
+              {title}
+            </Button>
+          ))}
         <Button
           onClick={() => {
             say('')
@@ -197,14 +221,14 @@ export function Inbox({ csrf }: { csrf: string }) {
           Reload
         </Button>
       </div>
-      {message && <Button onClick={() => update({ inbox: group })}>Show all linked messages</Button>}
+      {(message || thread) && <Button onClick={() => update({ inbox: group })}>Show full queue</Button>}
       {notice && <p role="status">{notice}</p>}
       {result.isError ? (
         <p role="alert">{result.error.message}</p>
       ) : !result.data ? (
         <p role="status">Loading correspondence…</p>
       ) : !result.data.items.length ? (
-        <p className="panel">No correspondence in this queue. Imports are manual during development.</p>
+        <p className="panel">No correspondence in this queue.</p>
       ) : (
         result.data.items.map((item) => (
           <Review
@@ -213,6 +237,7 @@ export function Inbox({ csrf }: { csrf: string }) {
             csrf={csrf}
             reload={() => {
               void cache.invalidateQueries({ queryKey: ['customer'] })
+              void cache.invalidateQueries({ queryKey: ['inbox'] })
               say('Review saved.')
               void result.refetch()
             }}
@@ -221,10 +246,28 @@ export function Inbox({ csrf }: { csrf: string }) {
       )}
       <div className="idLine">
         {page > 0 && (
-          <Button onClick={() => update({ inbox: group, page: String(page - 1) })}>Previous</Button>
+          <Button
+            onClick={() =>
+              update({
+                ...(customer ? { tab: 'correspondence' } : { inbox: group, thread }),
+                page: String(page - 1),
+              })
+            }
+          >
+            Previous
+          </Button>
         )}
         {result.data?.more && (
-          <Button onClick={() => update({ inbox: group, page: String(page + 1) })}>Next</Button>
+          <Button
+            onClick={() =>
+              update({
+                ...(customer ? { tab: 'correspondence' } : { inbox: group, thread }),
+                page: String(page + 1),
+              })
+            }
+          >
+            Next
+          </Button>
         )}
       </div>
     </section>

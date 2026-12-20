@@ -119,3 +119,35 @@ class InboxChange(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["item", "version"], name="review_revision")
         ]
+
+
+class MailSchedule(models.Model):
+    """One durable job per configured mailbox. No credentials here."""
+    setting = models.OneToOneField(IntegrationSetting,primary_key=True,on_delete=models.PROTECT)
+    actor = models.ForeignKey("auth.User",on_delete=models.PROTECT)
+    enabled = models.BooleanField(default=False)
+    due = models.DateTimeField(null=True)
+    lease = models.UUIDField(null=True)
+    checked = models.DateTimeField(null=True)
+    failures = models.PositiveSmallIntegerField(default=0)
+    problem = models.CharField(max_length=160,blank=True)
+    imported = models.PositiveIntegerField(default=0)
+
+
+class WebsiteGate(models.Model):
+    """One explicitly scoped website kickoff. External selectors are account-bound digests."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    opportunity = models.OneToOneField("customers.Opportunity", on_delete=models.PROTECT)
+    billing = models.ForeignKey(InboxStream, related_name="+", on_delete=models.PROTECT)
+    signing = models.ForeignKey(InboxStream, related_name="+", on_delete=models.PROTECT)
+    quote = models.CharField(max_length=64, unique=True)
+    deposit = models.CharField(max_length=64, unique=True)
+    submission = models.CharField(max_length=64, unique=True)
+    binding = models.BinaryField()
+    version = models.PositiveIntegerField(default=1)
+    state = models.CharField(max_length=100, default="Awaiting verification")
+    observed = models.DateTimeField(null=True)
+    eligible = models.DateTimeField(null=True)
+    paid = models.DateTimeField(null=True)
+    snapshot = models.ForeignKey(InboxItem, null=True, on_delete=models.PROTECT)
+    signal = models.OneToOneField("workflows.Signal", null=True, on_delete=models.PROTECT)

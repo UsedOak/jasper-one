@@ -14,6 +14,7 @@ import shutil
 
 def dashboard():
     from service.operations import attention
+    from core.kickoff import attention as website_attention
     from workflows.engine import overview
     with connection.cursor() as cur:
         cur.execute("SHOW server_version")
@@ -99,6 +100,7 @@ def dashboard():
     overdue = dates.filter(expected__lt=today)
     return dict(
         actions=overview(),
+        verification=website_attention(),
         service=attention(),
         projects=dict(
             count=work.count(),

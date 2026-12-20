@@ -594,6 +594,9 @@ def change(d, actor, action, result=None):
             before=before,
             after=snapshot(p),
         )
+        if p.origin_id:
+            from core.kickoff import project_changed
+            project_changed(p, actor)
     elif action in ("website", "test"):
         s = p.site
         check(s)

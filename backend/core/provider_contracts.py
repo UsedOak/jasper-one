@@ -84,12 +84,15 @@ def gmail_additions(pages, start):
     return HistoryBatch(tuple(pending), end)
 
 
-def gmail_fixture_bytes(message, expected_id):
+MAIL_LIMIT = 1024 * 1024
+
+
+def gmail_fixture_bytes(message, expected_id, limit=65536):
     """Bounded RAW decoding for the provisional synthetic intake envelope only."""
     if not isinstance(message, dict) or identifier(message.get("id")) != expected_id:
         raise ReviewRequired("Message identity mismatch.")
     raw = message.get("raw")
-    if not isinstance(raw, str) or not 0 < len(raw) <= 87384:
+    if not isinstance(raw, str) or not 0 < len(raw) <= 4 * ((limit + 2) // 3):
         raise ReviewRequired("Invalid fixture message size.")
     try:
         data = base64.b64decode(
@@ -97,7 +100,7 @@ def gmail_fixture_bytes(message, expected_id):
         )
     except (ValueError, binascii.Error):
         raise ReviewRequired("Invalid message encoding.") from None
-    if len(data) > 65536 or base64.urlsafe_b64encode(data).decode().rstrip(
+    if len(data) > limit or base64.urlsafe_b64encode(data).decode().rstrip(
         "="
     ) != raw.rstrip("="):
         raise ReviewRequired("Invalid fixture envelope.")

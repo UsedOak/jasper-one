@@ -22,6 +22,22 @@ class Unavailable(Exception):
     """Only fixed, operator-safe messages may be exposed."""
 
 
+class RetryLater(Unavailable):
+    """Transient transport failure."""
+
+    def __init__(self, message, retry_after=0):
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
+class Missing(Unavailable):
+    """An expired cursor or unavailable message."""
+
+
+class Oversize(Unavailable):
+    """Response exceeds the protected development limit."""
+
+
 @sensitive_variables()
 def exchange(host, path, headers=None, form=None):
     if host not in (*HOSTS.values(), GMAIL, TOKEN):
@@ -48,10 +64,33 @@ def exchange(host, path, headers=None, form=None):
             raise Unavailable(
                 "Access denied. Check credentials, permissions and provider access rules."
             )
-        if response.status == 429:
-            raise Unavailable("Provider rate limit reached. Try again later.")
+        if response.status == 429 or response.status >= 500:
+            wait = response.getheader("Retry-After", "")
+            seconds = 0
+            if wait:
+                try:
+                    from email.utils import parsedate_to_datetime
+
+                    seconds = (
+                        int(wait)
+                        if wait.isdigit()
+                        else int(parsedate_to_datetime(wait).timestamp() - time.time())
+                        + 1
+                    )
+                    if seconds > 86400:
+                        raise ValueError
+                except (ValueError, TypeError, OverflowError):
+                    raise Unavailable(
+                        "Check the provider retry window before resuming."
+                    ) from None
+            raise RetryLater(
+                "Provider rate limit reached."
+                if response.status == 429
+                else "Provider temporarily unavailable.",
+                seconds,
+            )
         if response.status == 404:
-            raise Unavailable(
+            raise Missing(
                 "Endpoint unavailable. Check the provider version or mailbox history window."
             )
         if (
@@ -61,14 +100,17 @@ def exchange(host, path, headers=None, form=None):
             raise Unavailable(
                 "Expected a direct JSON response. Check the site and access gateway."
             )
-        data = response.read(262145)
-        if len(data) > 262144:
-            raise Unavailable("Provider response exceeds the development limit.")
+        limit = 1500000 if host == GMAIL and path.endswith("?format=raw") else 262144
+        data = response.read(limit + 1)
+        if len(data) > limit:
+            raise Oversize("Provider response exceeds the development limit.")
         payload = json.loads(data)
         if not isinstance(payload, dict):
             raise TypeError
         return payload
-    except (HTTPException, OSError, ValueError, TypeError, RecursionError):
+    except (HTTPException, OSError):
+        raise RetryLater("Provider connection failed.") from None
+    except (ValueError, TypeError, RecursionError):
         raise Unavailable(
             "Could not verify the response. Check HTTPS, provider availability and API version."
         ) from None
@@ -169,6 +211,25 @@ def google(payload, code=None):
         raise Unavailable(
             "Use a dedicated Google client with only the Gmail read-only scope."
         )
+    headers, cursor = confirm_mailbox(values, token)
+    payload["refresh"] = refresh
+    ttl = tokens.get("expires_in")
+    payload.pop("access", None)
+    if type(ttl) is int and ttl > 120:
+        payload["access"] = {"token": token, "until": time.time() + min(ttl, 3600) - 90}
+    return headers, cursor
+
+
+@sensitive_variables()
+def scheduled_google(payload):
+    access = payload.get("access")
+    if access and access["until"] > time.time():
+        return confirm_mailbox(payload["settings"], access["token"])
+    return google(payload)
+
+
+@sensitive_variables()
+def confirm_mailbox(values, token):
     headers = {"Authorization": "Bearer " + token}
     info = exchange(GMAIL, "/gmail/v1/users/me/profile", headers)
     if str(info.get("emailAddress", "")).casefold() != values["mailbox"].casefold():
@@ -183,36 +244,90 @@ def google(payload, code=None):
         or len(cursor) > 256
     ):
         raise Unavailable("Google did not return a mailbox checkpoint.")
-    payload["refresh"] = refresh
     return headers, cursor
 
 
 def additions(headers, start):
-    from .provider_contracts import gmail_additions
+    """Bound one run at whole Gmail history records, never at a page high-water mark."""
+    from .provider_contracts import (
+        MAIL_LIMIT,
+        ReviewRequired,
+        gmail_additions,
+        gmail_fixture_bytes,
+    )
 
-    pages = []
-    params = {"startHistoryId": start, "maxResults": 25}
-    for _ in range(4):
-        page = exchange(
-            GMAIL, "/gmail/v1/users/me/history?" + urlencode(params), headers
-        )
-        pages.append(page)
-        if "nextPageToken" not in page:
-            break
-        params["pageToken"] = page["nextPageToken"]
-    batch = gmail_additions(pages, start)
-    if len(batch.message_ids) > 10:
-        raise Unavailable(
-            "Too many additions for a development check. Checkpoint retained."
-        )
+    page = exchange(
+        GMAIL,
+        "/gmail/v1/users/me/history?"
+        + urlencode({"startHistoryId": start, "maxResults": 10}),
+        headers,
+    )
+    events = page.get("history", [])
+    more = page.get("nextPageToken")
+    if "nextPageToken" in page and (not isinstance(more, str) or not more):
+        raise ReviewRequired("Invalid Gmail page token.")
+    complete = {k: v for k, v in page.items() if k != "nextPageToken"}
+    batch = gmail_additions([complete], start)
+    # A partial page can be resumed from a genuine history ID. Keep equal IDs together.
+    if more or len(batch.message_ids) > 10:
+        for cut in range(len(events), 0, -1):
+            last = events[cut - 1]["id"]
+            if cut < len(events) and events[cut]["id"] == last:
+                continue
+            candidate = {"historyId": last, "history": events[:cut]}
+            batch = gmail_additions([candidate], start)
+            if len(batch.message_ids) <= 10 and int(last) > int(start):
+                complete = candidate
+                break
+        else:
+            raise ReviewRequired(
+                "History record exceeds the batch limit. Checkpoint retained."
+            )
     messages = {}
+    deadline = time.monotonic() + 22
     for mid in batch.message_ids:
-        messages[mid] = exchange(
-            GMAIL,
-            "/gmail/v1/users/me/messages/" + identifier(mid) + "?format=raw",
-            headers,
-        )
-    return pages, messages
+        if time.monotonic() > deadline:
+            raise RetryLater("Mailbox request timed out. Checkpoint retained.")
+        try:
+            path = "/gmail/v1/users/me/messages/" + identifier(mid)
+            meta = exchange(
+                GMAIL,
+                path + "?format=full&fields=id,threadId,labelIds,sizeEstimate",
+                headers,
+            )
+            if (
+                meta.get("id") != mid
+                or type(meta.get("sizeEstimate")) is not int
+                or meta["sizeEstimate"] < 0
+            ):
+                raise ReviewRequired("Invalid message metadata.")
+            if meta["sizeEstimate"] > MAIL_LIMIT:
+                raise Oversize
+            message = exchange(GMAIL, path + "?format=raw", headers)
+            raw = gmail_fixture_bytes(message, mid, MAIL_LIMIT)
+            if (
+                identifier(message.get("threadId")) != identifier(meta.get("threadId"))
+                or not isinstance(message.get("labelIds", []), list)
+                or any(
+                    not isinstance(label, str) for label in message.get("labelIds", [])
+                )
+                or not raw
+                or b"\n" not in raw[:65536]
+            ):
+                raise ReviewRequired("Invalid mail envelope.")
+            messages[mid] = message
+        except Missing:
+            messages[mid] = MailException("Message unavailable")
+        except Oversize:
+            messages[mid] = MailException("Message exceeds protected storage limit")
+        except ReviewRequired:
+            messages[mid] = MailException("Malformed message")
+    return [complete], messages
+
+
+class MailException:
+    def __init__(self, reason):
+        self.reason = reason
 
 
 def callback(request):
@@ -223,3 +338,42 @@ def callback(request):
     )
     response["Referrer-Policy"] = "no-referrer"
     return response
+
+
+@sensitive_variables()
+def targeted_read(provider, values, kind, key):
+    """Single fixed-origin GET. Response is untrusted until an edition-specific decoder exists."""
+    import re
+
+    from .provider_contracts import ReviewRequired
+
+    if (
+        provider not in HOSTS
+        or values["base"].rstrip("/") != "https://" + HOSTS[provider]
+    ):
+        raise Unavailable("Unexpected provider origin.")
+    if (
+        provider == "inkvoice"
+        and kind in ("quote", "invoice", "payments")
+        and isinstance(key, str)
+        and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", key)
+    ):
+        return exchange(
+            HOSTS[provider],
+            f"/api/v1/invoices/{key}/payments"
+            if kind == "payments"
+            else f"/api/v1/{kind}s/{key}",
+            {"Authorization": "Bearer " + values["secret"]},
+        )
+    if (
+        provider == "docuseal"
+        and kind == "submission"
+        and isinstance(key, str)
+        and re.fullmatch(r"[1-9][0-9]{0,18}", key)
+    ):
+        return exchange(
+            HOSTS[provider],
+            "/api/submissions/" + key,
+            {"X-Auth-Token": values["secret"]},
+        )
+    raise ReviewRequired("Unsupported resource or invalid provider reference.")

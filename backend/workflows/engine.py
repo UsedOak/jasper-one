@@ -172,6 +172,9 @@ def drain_batch():
         if allowed(t.project):finish(t,t.signal.actor,"Scheduled internal event",max(t.deadline,t.activated))
 
 def edit(t,actor,d,reason):
+    if t.signal.name=="Website release verified":
+        from core.kickoff import require_current
+        require_current(t.signal)
     expect_version(t.version,d.get("version"))
     R.require(t.state not in R.FINAL,"Closed action.")
     before=state(t)

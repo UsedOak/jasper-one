@@ -29,6 +29,9 @@ def details(p):
 
 def revision(p,d,actor):
     signal=get(Signal,project=p,pk=uid(d.get("signal")),processed__isnull=False)
+    if signal.name=="Website release verified":
+        from core.kickoff import require_current
+        require_current(signal)
     recipe=get(E.latest().filter(series=uid(d.get("series"))))
     spec=recipe.spec
     R.require(spec["enabled"] and E.applies(spec,signal.name,signal.context),"Latest workflow no longer applies.")

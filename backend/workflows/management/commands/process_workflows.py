@@ -5,3 +5,5 @@ class Command(BaseCommand):
     help = "Process a bounded batch of durable internal workflow work."
     def handle(self, **options):
         drain()
+        from core.mail_sync import tick
+        tick()

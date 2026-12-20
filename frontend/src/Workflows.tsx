@@ -20,7 +20,7 @@ function row(title='',unit='Immediately',priority='Standard'):Row{
  return {key:crypto.randomUUID(),title,type:'Action',condition:'Always',unit,amount:1,priority,party:'Operator',criteria:'Manual',anchor:'Activation',deps:[],base:'',fixed:'',notify:false}
 }
 function example():Spec{
- return {name:'Website kickoff',description:'Plan purchases and the initial design after a 50% deposit.',trigger:'Deposit verified',module:'Projects',category:'Website',classification:'',completedName:'',condition:'Always',enabled:false,holidays:[],
+ return {name:'Website kickoff',description:'Plan purchases and the initial design after verified acceptance, signing and deposit.',trigger:'Website release verified',module:'Projects',category:'Website',classification:'',completedName:'',condition:'Always',enabled:false,holidays:[],
  rows:[{...row('Purchase domain','Immediately','High'),condition:'Needs domain'},{...row('Purchase hosting','Immediately','High'),condition:'Needs hosting'},
  {...row('Produce first customer design preview','Hours'),amount:72,anchor:'Event'}]}
 }

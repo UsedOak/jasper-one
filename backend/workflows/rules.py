@@ -10,7 +10,7 @@ PARTIES=["Operator","Customer","External provider"]
 STATES=["Pending prerequisites","Ready","In progress","Waiting","On hold","Completed","Skipped","Cancelled"]
 FINAL=STATES[-3:]
 MANUAL=["Deposit attested","Customer approval","Customer feedback","Work requested"]
-VERIFIED={"Deposit verified":"Inkvoice","Agreement executed":"DocuSeal"}
+VERIFIED={"Website release verified":"Jasper One","Deposit verified":"Inkvoice","Agreement executed":"DocuSeal"}
 EMIT=["Review requested","Preview ready","Revision requested","Handoff requested","Work recorded"]
 TRIGGERS=["project.created","project.updated","project.equipment_linked","project.material_linked","Action completed",*MANUAL,*VERIFIED,*EMIT]
 CONDITIONS=["Always","Needs domain","Has domain","Needs hosting","Has hosting","WordPress","Static","Other"]
@@ -18,7 +18,7 @@ UNITS=["Immediately","Hours","Calendar days","Business days","Weeks","Fixed","No
 SERVICE_TRIGGERS=["Intake review","Ticket created","Ticket waiting","Follow-up scheduled","Order drafted",
                   "Authorization requested","Authorization verified","Order scheduled","Work completed","Billing review"]
 MODULES={"Projects":["Website","Infrastructure","Any"],"Service":["Any"]}
-SOURCES={"Inkvoice","DocuSeal","Gmail","Customers","Equipment","Service tickets","Work orders","Websites","Infrastructure","Projects"}
+SOURCES={"Jasper One","Inkvoice","DocuSeal","Gmail","Customers","Equipment","Service tickets","Work orders","Websites","Infrastructure","Projects"}
 CRITERIA=["Manual","Deposit verified","Agreement executed"]
 TYPES=["Action","Event"]
 
@@ -98,6 +98,8 @@ def validate(spec):
         if service:
             require(r["type"]=="Action" and r["criteria"]=="Manual" and r["condition"]=="Always" and r["party"]=="Operator",
                     "Service workflows support internal operator actions only.")
+        if spec["trigger"]=="Website release verified":
+            require(r["type"]=="Action" and r["criteria"]=="Manual","Website release creates operator tasks only.")
         if r["unit"]=="Fixed":local(r.get("fixed"))
         if r["type"]=="Event":
             require(r.get("title") in EMIT and r["criteria"]=="Manual" and r["unit"]!="None","Select a supported event and timing.")

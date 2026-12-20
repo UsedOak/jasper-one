@@ -36,11 +36,26 @@ evidence=apps.get_model("service","Event").objects.create(record=order,actor_id=
 executor=MigrationExecutor(connection)
 executor.migrate([("service","0003_routing"),("workflows","0002_service_subjects"),("core","0003_accounts")])
 executor=MigrationExecutor(connection)
+dev3=[("core","0006_inbox")]
+executor.migrate(dev3)
+previous=executor.loader.project_state(dev3).apps
+from uuid import uuid4
+stream=previous.get_model("core","InboxStream").objects.create(provider="gmail",account=uuid4(),checkpoint="79")
+source=previous.get_model("core","InboxItem").objects.create(stream_id=stream.pk,identity="fixture",thread="conversation",
+    fingerprint="synthetic",kind="Mail",status="Linked",customer_id=customer.pk,original=b"opaque fixture")
+profile=previous.get_model("core","IntegrationSetting").objects.create(provider="gmail",sealed=b"opaque setup",version=2)
+executor=MigrationExecutor(connection)
 executor.migrate(executor.loader.graph.leaf_nodes())
 from core.models import IntegrationSetting, IntegrationChange
 from core.models import InboxStream, InboxItem, InboxChange
-assert not any(model.objects.exists() for model in (InboxStream, InboxItem, InboxChange))
-assert not IntegrationSetting.objects.exists() and not IntegrationChange.objects.exists()
+from core.models import MailSchedule, WebsiteGate
+assert not any(model.objects.exists() for model in (MailSchedule, WebsiteGate, InboxChange, IntegrationChange))
+assert InboxStream.objects.get(pk=stream.pk).checkpoint=="79"
+linked=InboxItem.objects.get(pk=source.pk)
+assert linked.customer_id==customer.pk and bytes(linked.original)==bytes(source.original)
+saved=IntegrationSetting.objects.get(pk=profile.pk)
+assert saved.version==2 and bytes(saved.sealed)==bytes(profile.sealed)
+print("Stage 7 dev.3 opaque profile, linked item and cursor preserved, no jobs enabled.")
 assert actor.pk==apps.get_model("auth","User").objects.get(username="SyntheticUpgrade").pk
 from service.models import Record, Event
 assert Record.objects.get(pk=order.pk).ticket_id==ticket.pk

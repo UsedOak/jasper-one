@@ -4,8 +4,6 @@ import base64
 import json
 import os
 from datetime import datetime
-from email import policy
-from email.parser import BytesParser
 from uuid import UUID, uuid5
 
 from cryptography.exceptions import InvalidTag
@@ -21,6 +19,7 @@ from foundation.policy import (
     Conflict,
     can_operate,
     expect_version,
+    is_owner,
     require_new_business,
 )
 from rest_framework.decorators import api_view, permission_classes
@@ -30,8 +29,11 @@ from service.intake import receive
 from service.models import Record
 
 from .accounts import locked
+from .connections import MailException
+from .correspondence import envelope, thread_customer
 from .models import InboxChange, InboxItem, InboxStream
 from .provider_contracts import (
+    MAIL_LIMIT,
     ReviewRequired,
     docuseal_candidate,
     gmail_additions,
@@ -80,7 +82,16 @@ def change(item, actor, action, reason):
 
 
 def store(
-    stream, actor, source, thread, kind, data, status, record=None, customer=None
+    stream,
+    actor,
+    source,
+    thread,
+    kind,
+    data,
+    status,
+    record=None,
+    customer=None,
+    source_action="received",
 ):
     identity = digest(source)
     fingerprint = digest(json.dumps([thread, kind, data], sort_keys=True))
@@ -109,21 +120,51 @@ def store(
     )
     item.original = protect(item, data)
     item.save(force_insert=True)
-    change(item, actor, "received", status)
+    change(
+        item,
+        actor,
+        source_action,
+        "Matched existing conversation" if customer and kind == "Mail" else status,
+    )
     return item
 
 
 @transaction.atomic
-def mail_batch(stream, actor, start, pages, messages, fixtures=None):
+def mail_batch(
+    stream,
+    actor,
+    start,
+    pages,
+    messages,
+    fixtures=None,
+    *,
+    scheduled=False,
+):
     if not can_operate(actor):
         raise PermissionDenied()
     stream = InboxStream.objects.select_for_update().get(pk=stream.pk, provider="gmail")
     if stream.checkpoint != start:
         raise Conflict("Checkpoint changed. Refresh the mailbox.")
     batch = gmail_additions(pages, start)
+    imported = 0
+    lock()
     for mid in batch.message_ids:
         message = messages[mid]
-        raw = gmail_fixture_bytes(message, mid)
+        if isinstance(message, MailException):
+            if not InboxItem.objects.filter(
+                stream=stream, identity=digest(mid)
+            ).exists():
+                store(
+                    stream,
+                    actor,
+                    mid,
+                    mid,
+                    "Exception",
+                    {"summary": message.reason + ". Review in Gmail.", "message": mid},
+                    "Review",
+                )
+            continue
+        raw = gmail_fixture_bytes(message, mid, MAIL_LIMIT)
         thread = message.get("threadId") or mid
         if not isinstance(thread, str) or not thread.isalnum() or len(thread) > 256:
             raise ReviewRequired("Invalid thread.")
@@ -133,17 +174,43 @@ def mail_batch(stream, actor, start, pages, messages, fixtures=None):
         ):
             raise ReviewRequired("Invalid message labels.")
         flags = set(labels)
+        sent = "SENT" in flags
+        _, address, automatic = envelope(raw, sent)
+        data = {"raw": base64.b64encode(raw).decode()}
+        if sent:
+            data["sent"] = True
+        previous = InboxItem.objects.filter(stream=stream, identity=digest(mid)).first()
+        if previous:
+            original = reveal(previous, previous.original)
+            if original.get("raw") == data["raw"] and previous.thread == digest(thread):
+                continue
+        suppressed = bool(flags.intersection({"SPAM", "TRASH", "DRAFT"}))
+        status = "Suppressed" if suppressed else "Unmatched"
+        customer = None
+        if (
+            not fixtures
+            and not automatic
+            and not suppressed
+            and message.get("threadId")
+            and flags.intersection({"SENT", "INBOX"})
+        ):
+            customer = thread_customer(stream, thread, address)
+            if customer:
+                status = "Linked"
         item = store(
             stream,
             actor,
             mid,
             thread,
             "Mail",
-            {"raw": base64.b64encode(raw).decode()},
-            "Suppressed"
-            if flags.intersection({"SPAM", "TRASH", "DRAFT"})
-            else "Unmatched",
+            data,
+            status,
+            customer=customer,
+            source_action="scheduled" if scheduled else "received",
         )
+        imported += int(not previous and not suppressed)
+        if suppressed:
+            continue
         if (
             fixtures
             and mid in fixtures
@@ -166,6 +233,7 @@ def mail_batch(stream, actor, start, pages, messages, fixtures=None):
             change(item, actor, "intake", item.status)
     stream.checkpoint = batch.checkpoint
     stream.save(update_fields=["checkpoint"])
+    return imported
 
 
 @transaction.atomic
@@ -257,26 +325,16 @@ def reconcile(
     )
 
 
-def summary(item):
-    data = reveal(item, item.original)
-    if item.kind != "Mail":
-        return data["summary"]
-    try:
-        msg = BytesParser(policy=policy.default).parsebytes(
-            base64.b64decode(data["raw"]), headersonly=True
-        )
-        return " · ".join(
-            str(msg.get(k) or fallback)[:160]
-            for k, fallback in (("From", "Unknown sender"), ("Subject", "No subject"))
-        )
-    except (ValueError, TypeError, IndexError, RecursionError):
-        return "Unreadable headers"
-
-
 def project(item):
     history = []
     try:
-        title = summary(item)
+        data = reveal(item, item.original)
+        sent = data.get("sent", False)
+        title = (
+            envelope(base64.b64decode(data["raw"]), sent)[0]
+            if item.kind == "Mail"
+            else data["summary"]
+        )
         for event in item.inboxchange_set.order_by("-version")[:10]:
             data = reveal(item, event.evidence, event.version)
             history.append(
@@ -294,6 +352,8 @@ def project(item):
         "id": item.pk,
         "version": item.version,
         "title": title,
+        "direction": "Sent" if sent else "Received",
+        "customerId": item.customer_id,
         "kind": item.kind,
         "status": item.status,
         "created": item.created,
@@ -325,6 +385,30 @@ def inbox(request):
             raise ValidationError("Invalid queue.")
         offset = int(page) * 12
         items = InboxItem.objects.select_related("customer")
+        if not is_owner(request.user):
+            items = items.exclude(customer=None, stream__provider="gmail")
+        try:
+            if request.GET.get("customer"):
+                items = items.filter(
+                    customer_id=UUID(request.GET["customer"]),
+                    kind="Mail",
+                    status__in=["Linked", "Routed"],
+                )
+            if request.GET.get("thread"):
+                anchor = get_object_or_404(
+                    items,
+                    pk=UUID(request.GET["thread"]),
+                    kind="Mail",
+                    status__in=["Linked", "Routed", "Unmatched"],
+                )
+                items = items.filter(
+                    stream=anchor.stream,
+                    thread=anchor.thread,
+                    kind="Mail",
+                    customer_id=anchor.customer_id,
+                )
+        except ValueError:
+            raise ValidationError("Invalid correspondence selection.") from None
         if request.GET.get("message"):
             try:
                 items = items.filter(pk=UUID(request.GET["message"]))
@@ -367,6 +451,8 @@ def inbox(request):
         raise ValidationError("Invalid selection.") from None
     lock()
     item = get_object_or_404(InboxItem.objects.select_for_update(), pk=key)
+    if not item.customer_id and item.stream.provider == "gmail" and not is_owner(actor):
+        raise PermissionDenied()
     expect_version(item.version, data["version"])
     if (
         item.kind != "Mail"

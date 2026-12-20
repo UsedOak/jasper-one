@@ -37,6 +37,10 @@ def page(end, *ids):
     }
 
 
+def metadata(mid):
+    return {"id": mid, "threadId": "thread", "sizeEstimate": 128}
+
+
 def message(
     mid, raw=b"From: studio@fixture.test\nSubject: Test studio\n\nPrivate body"
 ):
@@ -227,7 +231,7 @@ class Connections(Protected):
             self.assertEqual(calls.call_count, 2)
         with patch(
             "core.connections.exchange",
-            side_effect=[tokens, info, page(10, "a"), message("a")],
+            side_effect=[tokens, info, page(10, "a"), metadata("a"), message("a")],
         ):
             self.assertTrue(self.send("gmail", "sync", 3)["synced"])
         self.assertEqual(InboxStream.objects.get().checkpoint, "10")
@@ -287,6 +291,7 @@ class Inbox(Protected):
         self.assertEqual(InboxItem.objects.filter(status="Routed").count(), 2)
 
     def test_corrections(self):
+        self.client.force_login(self.owner)
         self.batch(0, 1, {"a": message("a")})
         item = InboxItem.objects.get()
         self.assertNotIn(b"studio", bytes(item.original))
@@ -320,6 +325,7 @@ class Inbox(Protected):
         change("link", 1, active, 400, reason="")
         change("link", 1, active, 400, actor="owner")
         change("link", 1, active)
+        self.client.force_login(self.worker)
         url = f"/api/customers/{active.pk}"
         activity = self.client.get(url, secure=True).json()["activity"]
         self.assertEqual(len(activity), 1)
@@ -339,6 +345,9 @@ class Inbox(Protected):
         self.assertEqual(single.json()["items"][0]["id"], str(item.pk))
         change("unlink", 1, status=409)
         change("unlink", 2)
+        self.assertEqual(self.client.get("/api/inbox", secure=True).json()["items"], [])
+        change("link", 3, active, 403)
+        self.client.force_login(self.owner)
         self.assertFalse(self.client.get(url, secure=True).json()["activity"])
         change("dismiss", 3)
         change("reopen", 4)
@@ -350,6 +359,7 @@ class Inbox(Protected):
         self.assertGreater(verify()[0], 0)
 
     def test_merge_binding(self):
+        self.client.force_login(self.owner)
         self.batch(0, 1, {"a": message("a")})
         item = InboxItem.objects.get()
         source = Customer.objects.create(

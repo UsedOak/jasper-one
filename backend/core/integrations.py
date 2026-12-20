@@ -6,7 +6,6 @@ import secrets
 import time
 from datetime import timedelta
 from urllib.parse import urlsplit
-from uuid import UUID
 
 from cryptography.exceptions import InvalidTag
 from django.core.exceptions import ValidationError as Invalid
@@ -23,7 +22,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 
-from . import connections
+from . import connections, mail_sync
 from .accounts import locked
 from .inbox import mail_batch
 from .models import Attempt, Event, InboxStream, IntegrationChange, IntegrationSetting
@@ -69,6 +68,9 @@ def profile(row):
         "pending": payload.get("pending", {}).get("until", 0) > time.time(),
         "failure": payload.get("failure", ""),
         "synced": payload.get("synced"),
+        "schedule": mail_sync.status(row)
+        if row.provider == "gmail" and row.version
+        else None,
         "origin": "https://" + connections.HOSTS[row.provider]
         if row.provider != "gmail"
         else connections.REDIRECT,
@@ -145,9 +147,38 @@ def reauthenticate(actor, password):
 @api_view(["GET", "POST"])
 @permission_classes([Administration])
 @parser_classes([JSONParser])
-@transaction.atomic
 @sensitive_variables()
 def setup(request):
+    prepared = prepare(request)
+    if isinstance(prepared, Response):
+        return prepared
+    row, content, reason = prepared
+    stream = InboxStream.objects.get(
+        provider="gmail", account=mail_sync.mailbox(content)
+    )
+    start = stream.checkpoint
+    audit = "setup.sync"
+    try:
+        headers, _ = connections.scheduled_google(content)
+        pages, messages = connections.additions(headers, start)
+    except (connections.Unavailable, ReviewRequired) as exc:
+        content["failure"] = str(exc)
+        audit = "setup.failed"
+    with transaction.atomic():
+        actor = locked(request).user
+        if not is_owner(actor):
+            raise PermissionDenied()
+        current = IntegrationSetting.objects.select_for_update().get(pk=row.pk)
+        expect_version(current.version, row.version)
+        if audit == "setup.sync":
+            mail_batch(stream, actor, start, pages, messages)
+            content["synced"] = content["verified"] = timezone.now().isoformat()
+        return finish(current, content, actor, audit, reason, None)
+
+
+@transaction.atomic
+@sensitive_variables()
+def prepare(request):
     if request.method == "GET":
         rows = {r.provider: r for r in IntegrationSetting.objects.all()}
         return Response(
@@ -179,6 +210,8 @@ def setup(request):
             "sync",
             "callback",
             "switch",
+            "enable",
+            "pause",
         )
     )
     reason = data["reason"]
@@ -228,7 +261,17 @@ def setup(request):
         audit = "setup." + action
         content.pop("failure", None)
         try:
-            if action == "disconnect":
+            if action in ("enable", "pause"):
+                check(
+                    gmail
+                    and (
+                        action == "pause" or (state["verified"] and state["authorized"])
+                    ),
+                    "Verify Gmail access first.",
+                )
+                content["automation"] = actor.pk if action == "enable" else None
+                mail_sync.configure(row, actor, action == "enable")
+            elif action == "disconnect":
                 content = {"settings": content["settings"]}
             elif gmail and action in ("connect", "switch"):
                 redirect = connections.begin(content, session)
@@ -241,7 +284,10 @@ def setup(request):
                     redirect = connections.authorization_url(
                         content["pending"], candidate["client"]
                     )
-            elif gmail and action in ("callback", "check", "sync"):
+            elif gmail and action == "sync":
+                check("refresh" in content, "Connect Gmail first.")
+                return row, content, reason
+            elif gmail and action in ("callback", "check"):
                 code = None
                 if action == "callback":
                     pending = content.get("pending", {})
@@ -266,15 +312,9 @@ def setup(request):
                 attempt = content.copy()
                 if code and pending.get("candidate"):
                     attempt["settings"] = pending["candidate"]
-                headers, cursor = connections.google(attempt, code)
+                _, cursor = connections.google(attempt, code)
                 content = attempt
-                account = UUID(
-                    salted_hmac(
-                        "gmail.account",
-                        content["settings"]["mailbox"].casefold(),
-                        algorithm="sha256",
-                    ).hexdigest()[:32]
-                )
+                account = mail_sync.mailbox(content)
                 stream, _ = InboxStream.objects.get_or_create(
                     provider="gmail", account=account, defaults={"checkpoint": cursor}
                 )
@@ -286,10 +326,6 @@ def setup(request):
                     # Fresh consent after a local disconnect skips the disconnected interval.
                     stream.checkpoint = cursor
                     stream.save(update_fields=["checkpoint"])
-                if action == "sync":
-                    pages, messages = connections.additions(headers, stream.checkpoint)
-                    mail_batch(stream, actor, stream.checkpoint, pages, messages)
-                    content["synced"] = timezone.now().isoformat()
                 content["verified"] = timezone.now().isoformat()
             else:
                 check(not gmail and action in ("connect", "check"))
@@ -302,6 +338,32 @@ def setup(request):
             audit = "setup.failed"
         if action not in ("connect", "switch") or not gmail:
             content.pop("pending", None)
+    if (
+        provider == "gmail"
+        and row.version
+        and action in ("disconnect", "save", "clear")
+    ):
+        mail_sync.configure(row, actor, False, reset=True)
+    return finish(row, content, actor, audit, reason, redirect)
+
+
+@sensitive_variables()
+def finish(row, content, actor, audit, reason, redirect):
+    try:
+        persist(row, content, actor, audit, reason)
+    except InvalidTag:
+        transaction.set_rollback(True)
+        return Response(
+            {"detail": "Protected storage unavailable. Nothing was saved."}, status=503
+        )
+    result = profile(row)
+    if redirect:
+        result["redirect"] = redirect
+    return Response(result)
+
+
+@sensitive_variables()
+def persist(row, content, actor, audit, reason):
     row.version += 1
     nonce = os.urandom(12)
     try:
@@ -314,10 +376,7 @@ def setup(request):
         if unseal(row) != content:
             raise InvalidTag
     except (InvalidTag, KeyError, OSError, ValueError):
-        transaction.set_rollback(True)
-        return Response(
-            {"detail": "Protected storage unavailable. Nothing was saved."}, status=503
-        )
+        raise InvalidTag from None
     if row._state.adding:
         row.save(force_insert=True)
     else:
@@ -330,7 +389,3 @@ def setup(request):
         protected_reason=protected,
         action=audit,
     )
-    result = profile(row)
-    if redirect:
-        result["redirect"] = redirect
-    return Response(result)

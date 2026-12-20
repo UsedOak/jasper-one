@@ -41,6 +41,14 @@ type Profile = {
   verified: string | null
   pending: boolean
   authorized: boolean
+  schedule?: {
+    enabled: boolean
+    busy: boolean
+    checked: string | null
+    due: string | null
+    problem: string
+    imported: number
+  } | null
   origin: string
   synced: string | null
   failure: string
@@ -53,6 +61,8 @@ const actions = {
   check: 'Check access',
   disconnect: 'Disconnect',
   sync: 'Import new test mail',
+  enable: 'Enable automatic sync',
+  pause: 'Pause automatic sync',
 }
 type Action = keyof typeof actions
 type Edit = { row: Profile; action: Action }
@@ -62,6 +72,7 @@ export function Integrations({ csrf }: { csrf: string }) {
   const query = useQuery<Profile[]>({
     queryKey: ['integration-setup'],
     retry: false,
+    refetchInterval: 60000,
     queryFn: async ({ signal }) => {
       const r = await fetch(endpoint, { signal, cache: 'no-store' })
       if (!r.ok)
@@ -139,6 +150,8 @@ export function Integrations({ csrf }: { csrf: string }) {
                 switch: ' consent requested.',
                 check: ' access verified.',
                 disconnect: ' disconnected locally.',
+                enable: ' automatic sync enabled.',
+                pause: ' automatic sync paused.',
                 sync: ' mailbox checked. Review new messages in Service.',
               }[action],
       )
@@ -165,7 +178,8 @@ export function Integrations({ csrf }: { csrf: string }) {
         <p className="eyebrow">Development · Manual connections</p>
         <p>
           Save each profile, then connect it separately. Use development accounts and synthetic mail
-          only. Automatic sync, sending, financial actions and work authorization stay off.
+          only. Automatic Gmail checks require opt-in. Sending, financial actions and work authorization
+          stay off.
         </p>
         <Link to="/service?inbox=open">
           Review correspondence <ArrowLeft size={16} style={{ transform: 'rotate(180deg)' }} />
@@ -240,7 +254,32 @@ export function Integrations({ csrf }: { csrf: string }) {
                     </details>
                   )}
                   {row.verified && <p>Access checked {new Date(row.verified).toLocaleString()}</p>}
-                  {row.synced && <p>Mail checked {new Date(row.synced).toLocaleString()}</p>}
+                  {row.synced && <p>Manual check {new Date(row.synced).toLocaleString()}</p>}
+                  {row.provider === 'gmail' && row.authorized && (
+                    <section className="syncState">
+                      <strong>
+                        Automatic sync ·{' '}
+                        {row.schedule?.enabled ? (row.schedule.busy ? 'Checking' : 'On') : 'Off'}
+                      </strong>
+                      {row.schedule?.checked && (
+                        <p>
+                          Last success {new Date(row.schedule.checked).toLocaleString()} ·{' '}
+                          {row.schedule.imported} new
+                        </p>
+                      )}
+                      {row.schedule?.problem && (
+                        <p role="alert">
+                          {row.schedule.problem}{' '}
+                          {row.schedule.enabled
+                            ? 'A retry is scheduled.'
+                            : 'Paused. Check access before enabling again.'}
+                        </p>
+                      )}
+                      {row.schedule?.due && !row.schedule.busy && (
+                        <small>Next check due {new Date(row.schedule.due).toLocaleString()}</small>
+                      )}
+                    </section>
+                  )}
                   {row.failure && <p role="alert">{row.failure}</p>}
                 </div>
                 {row.updated && (
@@ -270,6 +309,15 @@ export function Integrations({ csrf }: { csrf: string }) {
                           {row.verified ? 'Check access' : 'Connect ' + p.title}
                         </Button>
                       )
+                    )}
+                    {row.provider === 'gmail' && row.authorized && (
+                      <>
+                        {(row.schedule?.enabled || row.verified) && (
+                          <Button onClick={() => open(row, row.schedule?.enabled ? 'pause' : 'enable')}>
+                            {row.schedule?.enabled ? 'Pause automatic sync' : 'Enable automatic sync'}
+                          </Button>
+                        )}
+                      </>
                     )}
                     {row.verified && row.provider === 'gmail' && (
                       <Button onClick={() => open(row, 'sync')}>Import new test mail</Button>
@@ -303,7 +351,18 @@ export function Integrations({ csrf }: { csrf: string }) {
               {edit.action === 'save' ? (edit.row.saved ? 'Replace' : 'Set up') : actions[edit.action]}{' '}
               {selected.title}
             </h2>
-            {edit.action === 'disconnect' ? (
+            {edit.action === 'enable' ? (
+              <p>
+                Check this development mailbox about once a minute from the saved checkpoint. Only use a
+                mailbox containing synthetic data. Incoming and sent messages can appear in
+                correspondence. Matching replies can follow existing links. No mail is sent.
+              </p>
+            ) : edit.action === 'pause' ? (
+              <p>
+                Stop scheduled imports and keep the checkpoint and existing history. Manual checks remain
+                available.
+              </p>
+            ) : edit.action === 'disconnect' ? (
               <p>
                 Remove the local connection and keep encrypted credentials. Gmail reconnects from a new
                 checkpoint. Revoke the grant at the provider separately. Existing review history stays
@@ -338,8 +397,8 @@ export function Integrations({ csrf }: { csrf: string }) {
               </>
             ) : edit.action === 'sync' ? (
               <p>
-                Import up to ten new messages (64 KiB each) from your dedicated synthetic mailbox since
-                the last checkpoint. Authorized operators can see sender and subject. No tickets or
+                Import up to ten new messages (1 MiB each, larger mail goes to review) from your dedicated synthetic mailbox since
+                the last checkpoint. Operators can see linked mail. Only the Administrator sees unassigned mail. No tickets or
                 opportunities will be created.
               </p>
             ) : edit.action === 'connect' || edit.action === 'check' ? (
