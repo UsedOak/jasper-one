@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0-dev.4 · Protected correspondence and website release qualification · 2026-12-20
+
+- Add opt-in scheduled Gmail additions, per-mailbox checkpoints, protected exception review, conservative thread matching and customer correspondence. Restrict unassigned mail to the Administrator.
+- Add isolated direct-read tests for an accepted quote, designated deposit, completed agreement and audit evidence. Verify a single website workflow release, independent deadlines, holds and concurrency. External verification and delivery remain off.
+- Add core migrations 0007 and 0008 and runtime grants. See [release evidence and open gates](docs/STAGE-7-DIRECT.md).
+
 ## 0.7.0-dev.3 · Customer correspondence and Gmail renewal · 2026-12-20
 
 - Show existing and new email links in customer activity without copying headers, message bodies or review notes into customer history. Corrected links follow the current association and transferred links follow merges.

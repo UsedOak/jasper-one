@@ -2,6 +2,10 @@
 
 On December 19, 2026 the owner authorized preparation and confirmed Gmail, Inkvoice and DocuSeal. The first increment includes [Administrator setup](modules/INTEGRATION-SETUP.md), encrypted write-only storage and offline contract tests. External access, activation and writes have separate gates. The owner later authorized [manual development connections](modules/INTEGRATION-SETUP.md). Leave all connections off until the owner initiates setup. Preserve the [integration contract](INTEGRATIONS.md) and [Service decisions](DECISIONS.md).
 
+## Current direction
+
+The [direct evidence increment](STAGE-7-DIRECT.md) supersedes the initial delivery order below. Prioritize independent provider evidence and a Gmail-disabled website kickoff, then reliable reconciliation, correspondence and verified intake. Keep native document delivery. Earlier plans below describe the original qualification baseline.
+
 ## Current qualification boundary
 
 A synthetic 100-page Gmail history test exercises 10,000 changes and replay, including repeated additions, labels and deletions. A separate fixture test passes a decoded message to Service review without inferring a verified website source. Provider tests cover the exact creation cutoff and missing or ambiguous evidence. The [December 20 comparison](STAGE-7-RESULTS.md) separately exercised 10,000 synthetic deliveries per policy through an experimental mailbox and real Service routing. That experiment used disposable tables. Dev.2 adds the protected application inbox, manual association, optional Gmail test intake and normalized evidence review. Provider record synchronization, complete mailbox operations and production activation remain open. The full workflow usability review deferred from Stage 6 belongs with the connected scenarios.

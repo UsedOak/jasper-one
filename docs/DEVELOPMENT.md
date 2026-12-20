@@ -2,6 +2,8 @@
 
 ## Current development handoff
 
+**Development candidate · 2026-12-20 UTC** · [0.7.0-dev.4 direct evidence qualification](STAGE-7-DIRECT.md) is local on codex/stage-7-integrations. Source 300f141 includes the recovered dev.4 work. Installation and owner acceptance remain pending. Confirm the release export SHA after installation. Keep Gmail scheduling off unless using an isolated mailbox. Do not activate real billing, signatures or production intake.
+
 **Verified 2026-12-20 UTC.** Jasper One Direct runs Stage 7 development connections `0.7.0-dev.3` on the existing development VM. See the [offline qualification results](STAGE-7-RESULTS.md). The owner authorized [Stage 6 implementation](modules/SERVICE.md) using synthetic service requests and a provisional intake schema. The owner authorized manual development connections for this build. Production activation, external business writes and preview hosting remain outside the approved scope. This workspace move required no installation, migration or account changes.
 
 ### Resume on the VM
