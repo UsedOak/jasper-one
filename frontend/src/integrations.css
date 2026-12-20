@@ -1,0 +1,55 @@
+.setupIntro {
+  max-width: 68ch;
+  display: grid;
+  gap: 0.65rem;
+  margin-block: 1rem;
+}
+.setupCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+  align-items: stretch;
+}
+.identities .setupCards article {
+  margin: 0;
+  padding: 1.25rem;
+  grid-template-rows: auto auto 1fr auto auto;
+  align-content: start;
+}
+.setupCards .idLine {
+  align-self: start;
+}
+.setupCards h2 {
+  margin-bottom: 0.4rem;
+}
+.setupGuide {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+.setupGuide code {
+  display: block;
+  background: var(--soft);
+  border-radius: 0.65rem;
+  padding: 0.75rem;
+  font-size: 0.85rem;
+  user-select: all;
+}
+.setupCards [role='alert'] {
+  border-left: 3px solid var(--accent);
+  padding-left: 0.6rem;
+}
+.setupCards small,
+.reviewList small {
+  color: var(--muted);
+}
+.reviewList .idLine {
+  justify-content: flex-start;
+}
+.reviewList article h2 {
+  font-size: 1.18rem;
+  line-height: 1.4;
+}
+.reviewList summary {
+  min-height: 44px;
+}

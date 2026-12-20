@@ -105,7 +105,7 @@ function System({data}:{data:Data}){
         Integrations:'Disabled','Backup monitoring':'Not configured'}).map(([key,value])=>
         <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
     </section>
-    <section className="panel sectionTitle"><h2>0.7.0-dev.1 · Integration setup</h2><p>Administrator-only encrypted local setup for Gmail, Inkvoice and DocuSeal. No connections or external actions are enabled.</p><h2>0.6.0-dev.2 · Service</h2>
+    <section className="panel sectionTitle"><h2>0.7.0-dev.2 · Development connections</h2><p>Administrator-controlled account checks and manual Gmail intake. Review correspondence in Service. Automatic authorization and financial actions stay off.</p><h2>0.6.0-dev.2 · Service</h2>
       <p>Customer-scoped links, itemized coverage review and synthetic Prospect and opportunity routing. Email intake is provisional and limited to isolated tests. External approvals, execution and billing remain unavailable.</p>
       <h2>0.5.5-dev.2</h2>
       <p>Only current frontend assets are served. Rejected hostnames are omitted from logs. The unused Gunicorn control socket is disabled.</p>

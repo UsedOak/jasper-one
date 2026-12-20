@@ -2,12 +2,12 @@
 # Run against an authenticated, reviewed export on the dedicated VM, with writes paused.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ $(hostname -s) == jasper-one && $EUID != 0 && $(cat VERSION) == 0.7.0-dev.1 ]]
+[[ $(hostname -s) == jasper-one && $EUID != 0 && $(cat VERSION) == 0.7.0-dev.2 ]]
 [[ $1 == --development && $2 =~ ^[0-9.]+$ && $3 =~ ^[0-9a-f]{40}$ ]]
 ip=$2
 sha=$3
 hostname -I | tr ' ' '\n' | grep -Fxq "$ip"
-grep -Ex '0\.(6\.0-dev\.2|7\.0-dev\.1)' /opt/jasper-one/VERSION
+grep -Ex '0\.7\.0-dev\.[12]' /opt/jasper-one/VERSION
 python3 backend/core/hosts.py "$ip,jasper-one,localhost" /etc/jasper-one/extra-hosts
 grep -Fxq one.jasperitfl.com /etc/jasper-one/extra-hosts
 for script in install.sh scripts/install-frontend.sh scripts/manage scripts/deploy-refinement.sh; do bash -n "$script"; done

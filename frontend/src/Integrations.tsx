@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Mail, FileSignature, Receipt, LockKeyhole } from 'lucide-react'
 import { Button } from './Button'
 import './accounts.css'
+import './integrations.css'
 
 const providers = {
   gmail: {
@@ -11,7 +12,7 @@ const providers = {
     icon: Mail,
     purpose: 'Website inquiries and mailbox history',
     method: 'OAuth 2.0 · Web application',
-    help: 'Use a dedicated test mailbox and web client. An API key cannot grant mailbox access. Read-only consent and the initial history window are separate steps.',
+    help: 'Enable Gmail API for a web OAuth client. Add your development mailbox as a test user and register the exact redirect below. Connect in this browser using the public Jasper One hostname.',
     secret: 'OAuth client secret',
   },
   inkvoice: {
@@ -19,7 +20,7 @@ const providers = {
     icon: Receipt,
     purpose: 'Quotes, invoices and payment status',
     method: 'Scoped API token',
-    help: 'Use the HTTPS site origin. Plan for read access to quotes, invoices and customers only. Updates to older records cannot make them eligible.',
+    help: 'Generate a scoped token in Settings → API and webhooks. Use read access for quotes, invoices and customers. The connection check requests your account profile only.',
     secret: 'Inkvoice API token',
   },
   docuseal: {
@@ -27,7 +28,7 @@ const providers = {
     icon: FileSignature,
     purpose: 'Agreement execution and signature status',
     method: 'API key',
-    help: 'Use the HTTPS origin for the intended test instance. The instance API, webhook authentication and agreement mapping still need verification.',
+    help: 'Use a development API key from Settings → API. The connection check reads your account profile. It never requests signatures or lists submissions.',
     secret: 'DocuSeal API key',
   },
 }
@@ -37,8 +38,23 @@ type Profile = {
   saved: boolean
   readable: boolean
   updated: string | null
+  verified: string | null
+  pending: boolean
+  authorized: boolean
+  origin: string
+  synced: string | null
+  failure: string
 }
-type Edit = { row: Profile; clear: boolean }
+const actions = {
+  save: 'Save locally',
+  clear: 'Clear local settings',
+  connect: 'Connect',
+  check: 'Check access',
+  disconnect: 'Disconnect',
+  sync: 'Import new test mail',
+}
+type Action = keyof typeof actions
+type Edit = { row: Profile; action: Action }
 const endpoint = '/api/admin/integrations'
 
 export function Integrations({ csrf }: { csrf: string }) {
@@ -63,11 +79,11 @@ export function Integrations({ csrf }: { csrf: string }) {
     if (edit) dialog.current?.showModal()
     else dialog.current?.close()
   }, [edit])
-  function open(row: Profile, clear = false) {
+  function open(row: Profile, action: Action = 'save') {
     fail('')
     say('')
     conflict(false)
-    setEdit({ row, clear })
+    setEdit({ row, action })
   }
   function close() {
     if (!busy) {
@@ -80,7 +96,7 @@ export function Integrations({ csrf }: { csrf: string }) {
     if (!edit || busy || stale) return
     const form = event.currentTarget
     const { current, reason, ...settings } = Object.fromEntries(new FormData(form))
-    const { row, clear } = edit
+    const { row, action } = edit
     setBusy(true)
     fail('')
     try {
@@ -88,14 +104,14 @@ export function Integrations({ csrf }: { csrf: string }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
         body: JSON.stringify({
-          action: clear ? 'clear' : 'save',
+          action,
           provider: row.provider,
           version: row.version,
           current,
           reason,
           settings,
         }),
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(100000),
       })
       const result = await response.json()
       if (!response.ok) {
@@ -103,23 +119,38 @@ export function Integrations({ csrf }: { csrf: string }) {
         fail(result.detail || 'Unable to save. Check the fields and try again.')
         return
       }
+      if (result.redirect) {
+        window.location.assign(result.redirect)
+        return
+      }
+      await cache.cancelQueries({ queryKey: ['integration-setup'] })
       cache.setQueryData<Profile[]>(['integration-setup'], (previous) =>
         previous?.map((x) => (x.provider === row.provider ? result : x)),
       )
       say(
-        providers[row.provider].title +
-          (clear ? ' settings cleared.' : ' settings saved locally.') +
-          ' Connection remains off.',
+        result.failure
+          ? ''
+          : providers[row.provider].title +
+              {
+                save: ' settings saved locally. Connect when ready.',
+                clear: ' settings cleared.',
+                connect: ' account verified.',
+                check: ' access verified.',
+                disconnect: ' disconnected locally.',
+                sync: ' mailbox checked. Review new messages in Service.',
+              }[action],
       )
       setEdit(undefined)
     } catch {
       conflict(true)
       fail('Could not confirm the change. Close and reload setup before retrying.')
     } finally {
-      form.reset()
+      const password = form.elements.namedItem('current')
+      if (password instanceof HTMLInputElement) password.value = ''
       setBusy(false)
     }
   }
+  const consent = new URLSearchParams(window.location.search).get('consent')
   const selected = edit && providers[edit.row.provider]
   return (
     <section className="identities">
@@ -128,11 +159,21 @@ export function Integrations({ csrf }: { csrf: string }) {
         Admin
       </Link>
       <h1>Integrations</h1>
-      <p className="eyebrow">Development · Connections off</p>
-      <p>
-        Use synthetic values only. Saving encrypts setup on this VM. No provider is contacted, no mail is
-        imported and no business action is authorized.
-      </p>
+      <div className="setupIntro">
+        <p className="eyebrow">Development · Manual connections</p>
+        <p>
+          Save each profile, then connect it separately. Use development accounts and synthetic mail
+          only. Automatic sync, sending, financial actions and work authorization stay off.
+        </p>
+        <Link to="/service?inbox=open">
+          Review correspondence <ArrowLeft size={16} style={{ transform: 'rotate(180deg)' }} />
+        </Link>
+      </div>
+      {consent && consent !== 'complete' && (
+        <p role="alert">
+          Google consent was cancelled or could not be confirmed. Check your session and start again.
+        </p>
+      )}
       {notice && <p role="status">{notice}</p>}
       {query.isError ? (
         <p role="alert">
@@ -141,48 +182,86 @@ export function Integrations({ csrf }: { csrf: string }) {
       ) : !query.data ? (
         <p role="status">Loading setup…</p>
       ) : (
-        query.data.map((row) => {
-          const p = providers[row.provider]
-          return (
-            <article className="panel" key={row.provider}>
-              <div className="idLine">
-                <p className="eyebrow">
-                  <p.icon size={20} aria-hidden /> {p.method}
-                </p>
-                <strong className="idStatus">
-                  {!row.readable
-                    ? 'Storage unavailable'
-                    : row.saved
-                      ? 'Saved · Unverified'
-                      : 'Not configured'}
-                </strong>
-              </div>
-              <div>
-                <h2>{p.title}</h2>
-                <p>{p.purpose}</p>
-              </div>
-              <p>{p.help}</p>
-              {row.updated && (
-                <small>
-                  Revision {row.version} · {new Date(row.updated).toLocaleString()}
-                </small>
-              )}
-              {!row.readable ? (
-                <p role="alert">
-                  Saved settings could not be verified. Check protected storage before making changes.
-                </p>
-              ) : (
+        <div className="setupCards">
+          {query.data.map((row) => {
+            const p = providers[row.provider]
+            return (
+              <article className="panel" key={row.provider}>
                 <div className="idLine">
-                  <Button onClick={() => open(row)}>
-                    <LockKeyhole size={16} />
-                    {row.saved ? 'Replace' : 'Set up'} {p.title}
-                  </Button>
-                  {row.saved && <Button onClick={() => open(row, true)}>Clear {p.title}</Button>}
+                  <p className="eyebrow">
+                    <p.icon size={20} aria-hidden /> {p.method}
+                  </p>
+                  <strong className="idStatus">
+                    {!row.readable
+                      ? 'Storage unavailable'
+                      : row.failure
+                        ? 'Check failed'
+                        : row.pending
+                          ? 'Consent pending'
+                          : row.verified
+                            ? 'Access verified'
+                            : row.saved
+                              ? 'Saved · Unverified'
+                              : 'Not configured'}
+                  </strong>
                 </div>
-              )}
-            </article>
-          )
-        })
+                <div>
+                  <h2>{p.title}</h2>
+                  <p>{p.purpose}</p>
+                </div>
+                <div className="setupGuide">
+                  <p>{p.help}</p>
+                  <small>{row.provider === 'gmail' ? 'Google redirect URI' : 'Approved site'}</small>
+                  <code>{row.origin}</code>
+                  {row.verified && <p>Access checked {new Date(row.verified).toLocaleString()}</p>}
+                  {row.synced && <p>Mail checked {new Date(row.synced).toLocaleString()}</p>}
+                  {row.failure && <p role="alert">{row.failure}</p>}
+                </div>
+                {row.updated && (
+                  <small>
+                    Revision {row.version} · {new Date(row.updated).toLocaleString()}
+                  </small>
+                )}
+                {!row.readable ? (
+                  <p role="alert">
+                    Saved settings could not be verified. Check protected storage before making changes.
+                  </p>
+                ) : (
+                  <div className="idLine">
+                    {row.saved &&
+                    row.provider === 'gmail' &&
+                    !row.verified &&
+                    window.location.origin !== new URL(row.origin).origin ? (
+                      <a href="https://one.jasperitfl.com/admin/integrations">
+                        Open Jasper One to connect Gmail
+                      </a>
+                    ) : (
+                      row.saved && (
+                        <Button
+                          variant="primary"
+                          onClick={() => open(row, row.verified ? 'check' : 'connect')}
+                        >
+                          {row.verified ? 'Check access' : 'Connect ' + p.title}
+                        </Button>
+                      )
+                    )}
+                    {row.verified && row.provider === 'gmail' && (
+                      <Button onClick={() => open(row, 'sync')}>Import new test mail</Button>
+                    )}
+                    {(row.verified || row.pending || row.failure || row.authorized) && (
+                      <Button onClick={() => open(row, 'disconnect')}>Disconnect</Button>
+                    )}
+                    <Button variant={row.saved ? undefined : 'primary'} onClick={() => open(row)}>
+                      <LockKeyhole size={16} />
+                      {row.saved ? 'Replace' : 'Set up'} {p.title}
+                    </Button>
+                    {row.saved && <Button onClick={() => open(row, 'clear')}>Clear {p.title}</Button>}
+                  </div>
+                )}
+              </article>
+            )
+          })}
+        </div>
       )}
       <dialog
         aria-labelledby="setupTitle"
@@ -195,9 +274,32 @@ export function Integrations({ csrf }: { csrf: string }) {
         {edit && selected && (
           <form autoComplete="off" onSubmit={save}>
             <h2 id="setupTitle">
-              {edit.clear ? 'Clear' : edit.row.saved ? 'Replace' : 'Set up'} {selected.title}
+              {edit.action === 'save' ? (edit.row.saved ? 'Replace' : 'Set up') : actions[edit.action]}{' '}
+              {selected.title}
             </h2>
-            {edit.clear ? (
+            {edit.action === 'disconnect' ? (
+              <p>
+                Remove the local connection and keep encrypted credentials. Gmail reconnects from a new
+                checkpoint. Revoke the grant at the provider separately. Existing review history stays
+                intact.
+              </p>
+            ) : edit.action === 'sync' ? (
+              <p>
+                Import up to ten new messages (64 KiB each) from your dedicated synthetic mailbox since
+                the last checkpoint. Authorized operators can see sender and subject. No tickets or
+                opportunities will be created.
+              </p>
+            ) : edit.action === 'connect' || edit.action === 'check' ? (
+              <p>
+                {edit.row.provider === 'gmail'
+                  ? edit.action === 'connect'
+                    ? 'Continue to Google to grant read-only access. Start from https://one.jasperitfl.com. The first connection sets a checkpoint without reading earlier messages.'
+                    : 'Refresh access and confirm the configured Google mailbox.'
+                  : 'Verify your account at ' +
+                    edit.row.origin +
+                    '. No business records will be retrieved.'}
+              </p>
+            ) : edit.action === 'clear' ? (
               <p>
                 Remove the saved local settings. This does not revoke access at the provider. Audit
                 history is retained.
@@ -205,7 +307,7 @@ export function Integrations({ csrf }: { csrf: string }) {
             ) : (
               <>
                 <p>
-                  Synthetic values only. All fields are write-only.{' '}
+                  Development credentials only. Saved values cannot be displayed.{' '}
                   {edit.row.saved && 'Saving replaces the entire local profile.'}
                 </p>
                 {edit.row.provider === 'gmail' ? (
@@ -239,7 +341,8 @@ export function Integrations({ csrf }: { csrf: string }) {
                       name="base"
                       required
                       maxLength={512}
-                      placeholder="https://example.test"
+                      defaultValue={edit.row.origin}
+                      readOnly
                       autoCapitalize="none"
                     />
                   </label>
@@ -260,6 +363,11 @@ export function Integrations({ csrf }: { csrf: string }) {
               Reason for change
               <input
                 name="reason"
+                defaultValue={
+                  edit.action === 'save' || edit.action === 'clear'
+                    ? ''
+                    : actions[edit.action] + ' for development'
+                }
                 required
                 maxLength={300}
                 placeholder="Keep credentials out of the reason"
@@ -281,7 +389,7 @@ export function Integrations({ csrf }: { csrf: string }) {
                 {stale ? 'Close and reload' : 'Cancel'}
               </Button>
               <Button variant="primary" type="submit" disabled={busy || stale}>
-                {busy ? 'Saving…' : edit.clear ? 'Clear local settings' : 'Save locally'}
+                {busy ? 'Saving…' : actions[edit.action]}
               </Button>
             </div>
           </form>

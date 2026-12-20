@@ -38,6 +38,8 @@ executor.migrate([("service","0003_routing"),("workflows","0002_service_subjects
 executor=MigrationExecutor(connection)
 executor.migrate(executor.loader.graph.leaf_nodes())
 from core.models import IntegrationSetting, IntegrationChange
+from core.models import InboxStream, InboxItem, InboxChange
+assert not any(model.objects.exists() for model in (InboxStream, InboxItem, InboxChange))
 assert not IntegrationSetting.objects.exists() and not IntegrationChange.objects.exists()
 assert actor.pk==apps.get_model("auth","User").objects.get(username="SyntheticUpgrade").pk
 from service.models import Record, Event

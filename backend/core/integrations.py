@@ -1,9 +1,12 @@
-"""Local provider setup only. No network clients, callbacks or activation routes."""
+"""Explicit Administrator setup and bounded development checks."""
 
 import json
 import os
+import secrets
+import time
 from datetime import timedelta
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from cryptography.exceptions import InvalidTag
 from django.core.exceptions import ValidationError as Invalid
@@ -20,8 +23,11 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 
+from . import connections
 from .accounts import locked
-from .models import Attempt, Event, IntegrationChange, IntegrationSetting
+from .inbox import mail_batch
+from .models import Attempt, Event, InboxStream, IntegrationChange, IntegrationSetting
+from .provider_contracts import ReviewRequired
 
 PROVIDERS = ("gmail", "inkvoice", "docuseal")
 
@@ -44,10 +50,12 @@ def unseal(row):
 @sensitive_variables()
 def profile(row):
     configured = False
+    payload = {}
     readable = True
     if row.version:
         try:
-            configured = bool(unseal(row)["settings"])
+            payload = unseal(row)
+            configured = bool(payload["settings"])
         except (KeyError, InvalidTag, OSError, ValueError):
             readable = False
     return {
@@ -56,6 +64,14 @@ def profile(row):
         "saved": configured,
         "readable": readable,
         "updated": row.updated,
+        "verified": payload.get("verified"),
+        "authorized": bool(payload.get("refresh")),
+        "pending": payload.get("pending", {}).get("until", 0) > time.time(),
+        "failure": payload.get("failure", ""),
+        "synced": payload.get("synced"),
+        "origin": "https://" + connections.HOSTS[row.provider]
+        if row.provider != "gmail"
+        else connections.REDIRECT,
     }
 
 
@@ -149,8 +165,13 @@ def setup(request):
         and set(data)
         == {"provider", "action", "version", "settings", "current", "reason"}
     )
+    action = data["action"]
     provider = data["provider"]
-    check(provider in PROVIDERS and data["action"] in ("save", "clear"))
+    check(
+        provider in PROVIDERS
+        and action
+        in ("save", "clear", "connect", "check", "disconnect", "sync", "callback")
+    )
     reason = data["reason"]
     check(
         isinstance(reason, str)
@@ -158,37 +179,112 @@ def setup(request):
         and reason.isprintable(),
         "Enter a setup reason.",
     )
-    clear = data["action"] == "clear"
-    if clear:
-        check(data["settings"] == {})
-    else:
+    if action == "save":
         validate_settings(provider, data["settings"])
-    failure = reauthenticate(actor, data["current"])
-    if failure is not None:
-        return failure
+    elif action != "callback":
+        check(data["settings"] == {})
+    if action != "callback":
+        failure = reauthenticate(actor, data["current"])
+        if failure is not None:
+            return failure
     # The protected Administrator row lock also serializes first-time saves.
     row = IntegrationSetting.objects.select_for_update().filter(
         provider=provider
     ).first() or IntegrationSetting(provider=provider)
-    expect_version(row.version, data["version"])
+    if action != "callback":
+        expect_version(row.version, data["version"])
     state = profile(row)
     check(
         state["readable"],
         "Cannot verify existing settings. Restore the original key before changing setup.",
     )
-    check(not clear or state["saved"], "No saved settings to clear.")
+    redirect = None
+    if action in ("save", "clear"):
+        check(action == "save" or state["saved"], "No saved settings to clear.")
+        content = {"settings": data["settings"]}
+        audit = "setup.saved" if action == "save" else "setup.cleared"
+    else:
+        check(state["saved"], "Save the profile first.")
+        content = unseal(row)
+        session = salted_hmac(
+            "gmail.session", request.session.session_key, algorithm="sha256"
+        ).hexdigest()
+        gmail = provider == "gmail"
+        audit = "setup." + action
+        content.pop("failure", None)
+        try:
+            if action == "disconnect":
+                content = {"settings": content["settings"]}
+            elif gmail and action == "connect":
+                redirect = connections.begin(content, session)
+            elif gmail and action in ("callback", "check", "sync"):
+                code = None
+                if action == "callback":
+                    pending = content.get("pending", {})
+                    response = data["settings"]
+                    check(
+                        isinstance(response, dict)
+                        and set(response) == {"state", "code"}
+                        and all(
+                            isinstance(v, str) and v.isascii() and 0 < len(v) <= 4096
+                            for v in response.values()
+                        )
+                        and pending.get("until", 0) > time.time()
+                        and pending.get("session") == session
+                        and secrets.compare_digest(pending["state"], response["state"]),
+                        "Consent expired or invalid. Start again from Integrations.",
+                    )
+                    code = response["code"]
+                else:
+                    check("refresh" in content, "Connect Gmail first.")
+                headers, cursor = connections.google(content, code)
+                account = UUID(
+                    salted_hmac(
+                        "gmail.account",
+                        content["settings"]["mailbox"].casefold(),
+                        algorithm="sha256",
+                    ).hexdigest()[:32]
+                )
+                stream, _ = InboxStream.objects.get_or_create(
+                    provider="gmail", account=account, defaults={"checkpoint": cursor}
+                )
+                if (
+                    action == "callback"
+                    and "verified" not in content
+                    and not state["authorized"]
+                ):
+                    # Fresh consent after a local disconnect skips the disconnected interval.
+                    stream.checkpoint = cursor
+                    stream.save(update_fields=["checkpoint"])
+                if action == "sync":
+                    pages, messages = connections.additions(headers, stream.checkpoint)
+                    mail_batch(stream, actor, stream.checkpoint, pages, messages)
+                    content["synced"] = timezone.now().isoformat()
+                content["verified"] = timezone.now().isoformat()
+            else:
+                check(not gmail and action in ("connect", "check"))
+                connections.probe(provider, content["settings"])
+                content["verified"] = timezone.now().isoformat()
+        except (connections.Unavailable, ReviewRequired) as exc:
+            if action != "sync":
+                content.pop("verified", None)
+            content["failure"] = str(exc)
+            audit = "setup.failed"
+        if action != "connect" or not gmail:
+            content.pop("pending", None)
     row.version += 1
     nonce = os.urandom(12)
     try:
-        payload = json.dumps({"settings": data["settings"]}).encode()
+        payload = json.dumps(content).encode()
         row.sealed = nonce + cipher().encrypt(nonce, payload, binding(row))
         iv = os.urandom(12)
         protected = iv + cipher().encrypt(
             iv, reason.strip().encode(), binding(row) + b":reason"
         )
-        if unseal(row)["settings"] != data["settings"]:
+        if unseal(row) != content:
             raise InvalidTag
     except (InvalidTag, KeyError, OSError, ValueError):
+        transaction.set_rollback(True)
         return Response(
             {"detail": "Protected storage unavailable. Nothing was saved."}, status=503
         )
@@ -202,6 +298,9 @@ def setup(request):
         setting=row,
         version=row.version,
         protected_reason=protected,
-        action="setup.cleared" if clear else "setup.saved",
+        action=audit,
     )
-    return Response(profile(row))
+    result = profile(row)
+    if redirect:
+        result["redirect"] = redirect
+    return Response(result)

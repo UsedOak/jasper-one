@@ -64,3 +64,58 @@ class IntegrationChange(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["setting", "version"], name="setup_revision")
         ]
+
+
+class InboxStream(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    provider = models.CharField(max_length=16)
+    account = models.UUIDField()
+    activation = models.DateTimeField(null=True)
+    checkpoint = models.CharField(max_length=256, default="0")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["provider", "account"], name="source_account"
+            )
+        ]
+
+
+class InboxItem(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    stream = models.ForeignKey(InboxStream, on_delete=models.PROTECT)
+    identity = models.CharField(max_length=64)
+    thread = models.CharField(max_length=64)
+    fingerprint = models.CharField(max_length=64)
+    original = models.BinaryField()
+    created = models.DateTimeField(auto_now_add=True)
+    kind = models.CharField(max_length=24)
+    status = models.CharField(max_length=32)
+    version = models.PositiveBigIntegerField(default=1)
+    customer = models.ForeignKey(
+        "customers.Customer", null=True, on_delete=models.PROTECT
+    )
+    record = models.ForeignKey("service.Record", null=True, on_delete=models.PROTECT)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["stream", "identity"], name="source_message"
+            )
+        ]
+        indexes = [models.Index(fields=["status", "created"], name="review_queue")]
+
+
+class InboxChange(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    item = models.ForeignKey(InboxItem, on_delete=models.PROTECT)
+    actor = models.ForeignKey("auth.User", on_delete=models.PROTECT)
+    action = models.CharField(max_length=32)
+    version = models.PositiveBigIntegerField()
+    created = models.DateTimeField(auto_now_add=True)
+    evidence = models.BinaryField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["item", "version"], name="review_revision")
+        ]

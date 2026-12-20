@@ -32,6 +32,17 @@ export JASPER_STORAGE="$temp/objects"
 mkdir -m 700 "$JASPER_STORAGE"
 export CREDENTIALS_DIRECTORY="$temp"
 openssl rand 32 > "$temp/vault.key"
+python backend/manage.py shell <<'PY'
+from core.inbox import mail_batch
+from core.models import InboxStream
+from uuid import uuid4
+from base64 import urlsafe_b64encode
+from django.contrib.auth.models import User
+mail_batch(InboxStream.objects.create(provider="gmail",account=uuid4()),
+    User.objects.get(username="operator"),"0",[{"historyId":"1","history":[{"id":"1",
+    "messagesAdded":[{"message":{"id":"a"}}]}]}],{"a":{"id":"a","threadId":"thread1",
+    "raw":urlsafe_b64encode(b"From: studio@fixture.test\nSubject: Fixture correspondence\n\nPrivate").decode()}})
+PY
 export SAMPLES="$temp/samples"
 python scripts/samples.py
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj /CN=localhost -keyout "$temp/key" -out "$temp/crt"

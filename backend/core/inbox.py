@@ -1,0 +1,400 @@
+"""Protected intake. Only internal adapters can submit source facts."""
+
+import base64
+import json
+import os
+from datetime import datetime
+from email import policy
+from email.parser import BytesParser
+from uuid import UUID, uuid5
+
+from cryptography.exceptions import InvalidTag
+from customers.models import Customer
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+from django.utils.crypto import salted_hmac
+from equipment.vault import cipher
+from files.storage import lock
+from foundation.ledger import record_history
+from foundation.policy import (
+    BusinessAccess,
+    Conflict,
+    can_operate,
+    expect_version,
+    require_new_business,
+)
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.response import Response
+from service.intake import receive
+from service.models import Record
+
+from .accounts import locked
+from .models import InboxChange, InboxItem, InboxStream
+from .provider_contracts import (
+    ReviewRequired,
+    docuseal_candidate,
+    gmail_additions,
+    gmail_fixture_bytes,
+    inkvoice_candidate,
+)
+
+
+def digest(value):
+    return salted_hmac("jo.inbox.id", value, algorithm="sha256").hexdigest()
+
+
+def protect(item, data, revision="original"):
+    nonce = os.urandom(12)
+    return nonce + cipher().encrypt(
+        nonce, json.dumps(data).encode(), f"inbox:{item.pk}:{revision}".encode()
+    )
+
+
+def reveal(item, value, revision="original"):
+    data = bytes(value)
+    return json.loads(
+        cipher().decrypt(data[:12], data[12:], f"inbox:{item.pk}:{revision}".encode())
+    )
+
+
+def change(item, actor, action, reason):
+    evidence = protect(
+        item,
+        {
+            "reason": reason,
+            "customer": str(item.customer_id or ""),
+            "status": item.status,
+            "fingerprint": item.fingerprint,
+        },
+        item.version,
+    )
+    record_history(
+        InboxChange,
+        item=item,
+        actor=actor,
+        action=action,
+        version=item.version,
+        evidence=evidence,
+    )
+
+
+def store(
+    stream, actor, source, thread, kind, data, status, record=None, customer=None
+):
+    identity = digest(source)
+    fingerprint = digest(json.dumps([thread, kind, data], sort_keys=True))
+    previous = InboxItem.objects.filter(stream=stream, identity=identity).first()
+    if previous:
+        if previous.fingerprint != fingerprint:
+            return store(
+                stream,
+                actor,
+                "conflict:" + identity + fingerprint,
+                thread,
+                "Conflict",
+                {"summary": "Source identity reused with different content."},
+                "Review",
+            )
+        return previous
+    item = InboxItem(
+        stream=stream,
+        identity=identity,
+        thread=digest(thread),
+        kind=kind,
+        fingerprint=fingerprint,
+        status=status,
+        record=record,
+        customer=customer,
+    )
+    item.original = protect(item, data)
+    item.save(force_insert=True)
+    change(item, actor, "received", status)
+    return item
+
+
+@transaction.atomic
+def mail_batch(stream, actor, start, pages, messages, fixtures=None):
+    if not can_operate(actor):
+        raise PermissionDenied()
+    stream = InboxStream.objects.select_for_update().get(pk=stream.pk, provider="gmail")
+    if stream.checkpoint != start:
+        raise Conflict("Checkpoint changed. Refresh the mailbox.")
+    batch = gmail_additions(pages, start)
+    for mid in batch.message_ids:
+        message = messages[mid]
+        raw = gmail_fixture_bytes(message, mid)
+        thread = message.get("threadId") or mid
+        if not isinstance(thread, str) or not thread.isalnum() or len(thread) > 256:
+            raise ReviewRequired("Invalid thread.")
+        labels = message.get("labelIds", [])
+        if not isinstance(labels, list) or not all(
+            isinstance(label, str) for label in labels
+        ):
+            raise ReviewRequired("Invalid message labels.")
+        flags = set(labels)
+        item = store(
+            stream,
+            actor,
+            mid,
+            thread,
+            "Mail",
+            {"raw": base64.b64encode(raw).decode()},
+            "Suppressed"
+            if flags.intersection({"SPAM", "TRASH", "DRAFT"})
+            else "Unmatched",
+        )
+        if (
+            fixtures
+            and mid in fixtures
+            and item.status == "Unmatched"
+            and item.version == 1
+        ):
+            # receive enforces the disposable database boundary independently.
+            try:
+                intake = receive(
+                    raw, actor, delivery=uuid5(stream.pk, mid), **fixtures[mid]
+                )
+            except (ValidationError, Conflict):
+                item.status = "Review"
+            else:
+                item.record = intake
+                item.customer = intake.customer
+                item.status = "Routed" if intake.customer_id else "Review"
+            item.version += 1
+            item.save(update_fields=["record", "customer", "status", "version"])
+            change(item, actor, "intake", item.status)
+    stream.checkpoint = batch.checkpoint
+    stream.save(update_fields=["checkpoint"])
+
+
+@transaction.atomic
+def reconcile(
+    stream,
+    actor,
+    *,
+    event_id,
+    kind,
+    reference,
+    created,
+    authenticated,
+    trusted_creation,
+    order_id,
+    customer_id,
+    revision,
+):
+    """Normalized evidence only. Never mark an invoice paid or an agreement signed."""
+    if not can_operate(actor):
+        raise PermissionDenied()
+    stream = InboxStream.objects.select_for_update().get(pk=stream.pk)
+    if stream.provider not in ("inkvoice", "docuseal") or not stream.activation:
+        return None
+    lock()
+    order = Record.objects.select_for_update().filter(pk=order_id, kind="order").first()
+    matched = bool(
+        order
+        and order.customer_id
+        and order.customer_id == customer_id
+        and type(revision) is int
+        and order.revision == revision
+    )
+    if matched:
+        try:
+            require_new_business(order.customer)
+        except PermissionDenied:
+            matched = False
+    facts = {
+        "activation": stream.activation,
+        "authenticated": authenticated,
+        "trusted_creation": trusted_creation,
+        "matched": matched,
+    }
+    try:
+        if stream.provider == "docuseal":
+            candidate = docuseal_candidate(
+                {
+                    "event_type": kind,
+                    "data": {
+                        "id": reference,
+                        "created_at": created.isoformat()
+                        if isinstance(created, datetime)
+                        else None,
+                    },
+                },
+                **facts,
+            )
+        else:
+            candidate = inkvoice_candidate(kind, reference, created=created, **facts)
+    except ReviewRequired:
+        return store(
+            stream,
+            actor,
+            event_id,
+            event_id,
+            "Evidence",
+            {"summary": "Check source, creation time and exact order revision."},
+            "Review",
+        )
+    if candidate is None:
+        return None
+    return store(
+        stream,
+        actor,
+        event_id,
+        candidate.source_id,
+        candidate.kind,
+        {
+            "summary": "Verify provider evidence for " + order.code,
+            "source": candidate.source_id,
+            "event": kind,
+            "created": created.isoformat(),
+            "order": str(order.pk),
+            "revision": revision,
+        },
+        "Review",
+        order,
+        order.customer,
+    )
+
+
+def summary(item):
+    data = reveal(item, item.original)
+    if item.kind != "Mail":
+        return data["summary"]
+    try:
+        msg = BytesParser(policy=policy.default).parsebytes(
+            base64.b64decode(data["raw"]), headersonly=True
+        )
+        return " · ".join(
+            str(msg.get(k) or fallback)[:160]
+            for k, fallback in (("From", "Unknown sender"), ("Subject", "No subject"))
+        )
+    except (ValueError, TypeError, IndexError, RecursionError):
+        return "Unreadable headers"
+
+
+def project(item):
+    history = []
+    try:
+        title = summary(item)
+        for event in item.inboxchange_set.order_by("-version")[:10]:
+            data = reveal(item, event.evidence, event.version)
+            history.append(
+                {
+                    "when": event.created,
+                    "action": event.action,
+                    "reason": data["reason"],
+                }
+            )
+    except (InvalidTag, KeyError, OSError, ValueError):
+        raise ValidationError(
+            {"detail": "Protected inbox unavailable. Check storage before reviewing."}
+        ) from None
+    return {
+        "id": item.pk,
+        "version": item.version,
+        "title": title,
+        "kind": item.kind,
+        "status": item.status,
+        "created": item.created,
+        "history": history,
+        "customer": item.customer.name if item.customer else None,
+        "record": item.record_id,
+        "editable": item.kind == "Mail" and not item.record_id,
+    }
+
+
+@api_view(["GET", "POST"])
+@permission_classes([BusinessAccess])
+@transaction.atomic
+def inbox(request):
+    if request.method == "GET":
+        group = request.GET.get("group", "open")
+        statuses = {
+            "open": ["Unmatched", "Review"],
+            "linked": ["Linked", "Routed"],
+            "dismissed": ["Dismissed"],
+        }
+        page = request.GET.get("page", "0")
+        if (
+            group not in statuses
+            or not page.isascii()
+            or not page.isdigit()
+            or len(page) > 5
+        ):
+            raise ValidationError("Invalid queue.")
+        offset = int(page) * 12
+        rows = list(
+            InboxItem.objects.select_related("customer")
+            .filter(status__in=statuses[group])
+            .order_by("-created", "id")[offset : offset + 13]
+        )
+        return Response(
+            {"items": [project(row) for row in rows[:12]], "more": len(rows) > 12}
+        )
+    actor = locked(request).user
+    if not can_operate(actor):
+        raise PermissionDenied()
+    data = request.data
+    if not isinstance(data, dict) or set(data) != {
+        "id",
+        "version",
+        "action",
+        "customer",
+        "reason",
+    }:
+        raise ValidationError("Check review fields.")
+    reason = data["reason"]
+    action = data["action"]
+    if (
+        not isinstance(reason, str)
+        or not reason.strip()
+        or len(reason) > 300
+        or not reason.isprintable()
+        or action not in ("link", "unlink", "dismiss", "reopen")
+    ):
+        raise ValidationError("Supply an action and a reason.")
+    try:
+        key = UUID(str(data["id"]))
+        target = UUID(str(data["customer"])) if action == "link" else None
+    except ValueError:
+        raise ValidationError("Invalid selection.") from None
+    lock()
+    item = get_object_or_404(InboxItem.objects.select_for_update(), pk=key)
+    expect_version(item.version, data["version"])
+    if (
+        item.kind != "Mail"
+        or item.record_id
+        or item.status
+        not in {
+            "link": ("Unmatched", "Linked"),
+            "unlink": ("Linked",),
+            "dismiss": ("Unmatched",),
+            "reopen": ("Dismissed",),
+        }[action]
+    ):
+        raise PermissionDenied()
+    project(item)
+    customer = None
+    if target:
+        customer = get_object_or_404(Customer.objects.select_for_update(), pk=target)
+        require_new_business(customer)
+        if customer.status == "Former Client" or customer.pk == item.customer_id:
+            raise ValidationError({"detail": "Choose a different active customer."})
+    item.customer = customer
+    item.status = {"link": "Linked", "dismiss": "Dismissed"}.get(action, "Unmatched")
+    item.version += 1
+    item.save(update_fields=["customer", "status", "version"])
+    change(item, actor, action, reason.strip())
+    return Response(project(item))
+
+
+def transfer(source, target, actor, reason):
+    # Merge holds the shared customer lock and has checked the preview versions.
+    if not can_operate(actor):
+        raise PermissionDenied()
+    for item in source.inboxitem_set.select_for_update().order_by("id"):
+        item.customer = target
+        item.version += 1
+        item.save(update_fields=["customer", "version"])
+        change(item, actor, "customer_merged", reason)

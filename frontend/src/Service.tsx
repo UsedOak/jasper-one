@@ -1,3 +1,4 @@
+import { Inbox } from './Inbox'
 import { useEffect, useMemo, useState, useRef, type FormEvent, type RefObject } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -187,6 +188,7 @@ function Directory({ query, position }: { query: string; position: RefObject<Pos
     <>
       <div className="svcLine">
         <h1>Service</h1>
+        <Button asChild><Link to="/service?inbox=open">Correspondence</Link></Button>
         <Button variant="primary" asChild>
           <Link to={'/service/new' + query}>
             <Plus />
@@ -959,7 +961,7 @@ export function Service({ csrf, user }: { csrf: string; user: string }) {
           )}
         </>
       ) : (
-        <Directory query={query} position={position} />
+        params.has("inbox") ? <Inbox csrf={csrf} /> : <Directory query={query} position={position} />
       )}
     </div>
   )

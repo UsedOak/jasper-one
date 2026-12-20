@@ -52,6 +52,7 @@ assert employee.post("/api/admin/integrations",{},secure=True).status_code==403
 profiles=admin.get("/api/admin/integrations",secure=True).json()
 assert {x["provider"] for x in profiles}=={"gmail","inkvoice","docuseal"}
 assert not any(x["saved"] for x in profiles)
+assert employee.get("/api/inbox",secure=True).json()=={"items":[],"more":False}
 assert "database" not in employee.get("/api/overview",secure=True).json()
 def post(path,**data):
     response = employee.post("/api/"+path,data,secure=True,content_type="application/json")

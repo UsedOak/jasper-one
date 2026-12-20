@@ -32,7 +32,10 @@ test('Administrator can stage and clear encrypted profiles without connecting', 
     if (i === 0) {
       await label('Test mailbox').fill('synthetic@fixture.test')
       await label('OAuth client ID').fill(randomBytes(12).toString('hex'))
-    } else await label('HTTPS site origin').fill('https://example.test')
+    } else
+      await expect(label('HTTPS site origin')).toHaveValue(
+        i === 1 ? 'https://billing.jasperitfl.com' : 'https://sign.jasperitfl.com',
+      )
     await label(['OAuth client secret', 'Inkvoice API token', 'DocuSeal API key'][i]).fill(secret)
     await label('Reason for change').fill('Synthetic test')
     await label('Current Administrator password').fill(process.env.TEST_PASSWORD!)
@@ -40,6 +43,11 @@ test('Administrator can stage and clear encrypted profiles without connecting', 
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThan(2)
     await button('Save locally').click()
     await expect(button('Replace ' + name)).toBeVisible()
+    if (i > 0) {
+      await button('Connect ' + name).click()
+      await expect(dialog).toContainText('No business records')
+      await button('Cancel').click()
+    }
     await page.reload()
     await button('Replace ' + name).click()
     await expect(
@@ -57,4 +65,57 @@ test('Administrator can stage and clear encrypted profiles without connecting', 
     await expect(button('Set up ' + name)).toBeVisible()
   }
   expect(outside).toEqual([])
+})
+
+test('Review a message without exposing its body or sending mail', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.goto('/')
+  await page.getByLabel('Username', { exact: true }).fill('operator')
+  await page.getByLabel('Password', { exact: true }).fill(process.env.TEST_PASSWORD!)
+  await button('Sign in').click()
+  await page.getByText('Recent activity').waitFor()
+  await page.setViewportSize({ width: 375, height: 820 })
+  await page.goto('/service?inbox=open')
+  await expect(page.getByText(/Fixture correspondence/)).toBeVisible()
+  await expect(page.getByText('Private', { exact: true })).toHaveCount(0)
+  await button('Dismiss').click()
+  await page.getByLabel('Reason to dismiss this message').fill('No association')
+  await button('Save review').click()
+  await expect(page.getByText(/No correspondence in this queue/)).toBeVisible()
+  await button('Dismissed').click()
+  await button('Reopen').click()
+  await page.getByLabel('Reason to reopen this message').fill('Check relationship')
+  await button('Save review').click()
+  await expect(page.getByText('Review saved.')).toBeVisible()
+  await button('Needs review').click()
+  await button('Link customer').click()
+  await page.getByPlaceholder('Find a customer by name').fill('Service Fixture')
+  await page
+    .getByRole('button', { name: /Service Fixture/ })
+    .first()
+    .click()
+  await page.getByLabel('Reason to link this message').fill('Confirmed test sender')
+  await button('Save review').click()
+  await expect(page.getByText('Review saved.')).toBeVisible()
+  await button('Linked').click()
+  await expect(page.getByText('Linked to Service Fixture')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThan(2)
+})
+
+test('Google return strips the query and uses the signed-in session', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Username', { exact: true }).fill('operator')
+  await page.getByLabel('Password', { exact: true }).fill(process.env.TEST_PASSWORD!)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.getByText('Recent activity').waitFor()
+  let posted = false
+  await page.route('**/api/admin/integrations', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    posted =
+      route.request().postDataJSON().action === 'callback' && !!route.request().headers()['x-csrftoken']
+    await route.fulfill({ json: { verified: 'fixture' } })
+  })
+  await page.goto('/oauth/google?state=fixture&code=fixture')
+  await expect(page).toHaveURL(/integrations\?consent=complete$/)
+  expect(posted).toBe(true)
 })
