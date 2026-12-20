@@ -2,7 +2,9 @@
 
 ## Current development handoff
 
-**0.7.0-dev.6 · 2026-12-20 · Deployment pending** · [Discovery setup, limits and recovery](STAGE-7-LINKS.md). Owner authorized development installation. VM is on dev.5 and sudo reports interactive authentication required. Use the exact GitHub release export from codex/stage-7-integrations and run `bash scripts/deploy-refinement.sh --development 192.168.0.140 <verified-sha>` on the VM. Confirm installed files, HTTPS and migration status. No live provider data used. Keep both drafts. No manual ID entry. Start discovery separately in Admin for each isolated account only after reviewing the quote expiry effect. Production, provider writes, customer export and automatic work release remain disabled. Live response formats and JO7-01 results are unverified. Stage 7 remains open.
+**0.7.0-dev.6 · 2026-12-20 · Installed** · Owner confirmed installation of [5aef888](https://github.com/UsedOak/jasper-one/commit/5aef8884a95a8a3b837c4869c05675b95bb1927d) from codex/stage-7-integrations. All 131 tracked backend files and VERSION matched the checkout. Installed frontend matched the release export. Certificate-verified LAN index matched. LAN and public /healthz returned ready. Anonymous integration access returned 403. PostgreSQL, application and workflow timer active. Latest scheduler run succeeded. The installer runs migrations before restarting. Interactive sudo and Administrator access were unavailable for independent migration and scan checks. No provider access by Codex.
+
+Next use [Discovery setup, limits and recovery](STAGE-7-LINKS.md). Preserve both drafts. On synthetic accounts check Admin → Integrations for each provider. Start discovery if off after reviewing quote expiry. Resume from scan status, review count and redacted warnings. No ID entry or new documents required. Production, provider writes, customer export and automatic work release remain disabled. Live response formats and JO7-01 results are unverified. Stage 7 remains open.
 
 Verification from the checkout with `source .venv/bin/activate` passed:
 
