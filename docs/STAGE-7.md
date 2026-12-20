@@ -4,6 +4,8 @@ On December 19, 2026 the owner authorized preparation and confirmed Gmail, Inkvo
 
 ## Current direction
 
+[Dev.5](STAGE-7-LINKS.md) adds explicit record linking and read-only monitoring. Confirm the installed provider contracts with fictional records before connecting the observed facts to authority decisions.
+
 The [direct evidence increment](STAGE-7-DIRECT.md) supersedes the initial delivery order below. Prioritize independent provider evidence and a Gmail-disabled website kickoff, then reliable reconciliation, correspondence and verified intake. Keep native document delivery. Earlier plans below describe the original qualification baseline.
 
 ## Current qualification boundary

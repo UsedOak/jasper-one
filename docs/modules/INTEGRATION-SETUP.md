@@ -1,4 +1,6 @@
-# Development connections · 0.7.0-dev.4
+# Development connections · 0.7.0-dev.5
+
+For read-only Inkvoice and DocuSeal monitoring, see [linking and automatic checks](../STAGE-7-LINKS.md). Enable each provider before creating the fictional records to monitor.
 
 ## First connection
 
@@ -68,7 +70,7 @@ Use the development instance at `https://sign.jasperitfl.com`. Get a separate de
 
 ## Recovery and remaining work
 
-- On a login redirect, access denial or unfamiliar response, verify the approved hostname, API version, access gateway and permissions. No redirects are followed and provider responses are never displayed. Do not broaden permissions or disable access protection to force a successful check.
+- On a login redirect, access denial or unfamiliar response, verify the approved hostname, API version, access gateway and permissions. No redirects are followed and raw provider responses are never displayed. Do not broaden permissions or disable access protection to force a successful check.
 - On unknown save status, refresh and check the revision. For unreadable storage, recover the original VM key before changing settings. Settings and change reasons are encrypted separately. Application backups must retain the key and database together.
 - Billing and signature account checks never list records. The internal reconciliation service accepts normalized fixture evidence for a specific customer, order and scope revision. Trusted preactivation creations remain excluded. Unknown associations and uncertain evidence stay in review. No public webhook, historical enumeration, automatic authority or invoice settlement is enabled. O04 and O07 must establish trustworthy creation-time filtering or scoped authenticated events and the exact coverage contract first.
 - A successful development check grants no production activation. The production cutoff, mailbox window, write permissions, integrated owner review and physical-device checks remain separate.

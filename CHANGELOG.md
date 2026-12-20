@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0-dev.5 · Direct provider record monitoring · 2026-12-20
+
+- Add [Billing & agreements](docs/STAGE-7-LINKS.md) to opportunities, projects, tickets and work orders. Link fictional quotes, invoices and signing submissions with an explicit purpose and reason.
+- Enable each provider independently through Administration. Check eligible linked records with the existing timer, retain encrypted history and surface stale or conflicting observations. Monitoring grants no authority.
+- Add core.0009 and runtime grants. Label the expected synthetic Service conflict and verify an isolated scheduled DocuSeal read in the installer.
+
 ## 0.7.0-dev.4 · Protected correspondence and website release qualification · 2026-12-20
 
 - Add opt-in scheduled Gmail additions, per-mailbox checkpoints, protected exception review, conservative thread matching and customer correspondence. Restrict unassigned mail to the Administrator.
