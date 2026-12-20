@@ -34,9 +34,18 @@ Every business module must follow docs/ARCHITECTURE.md. Reuse foundation.policy,
 
 ## 2026-12-18 · Routine development deployment and human intervention
 
-This owner policy supersedes conflicting prior instructions in this file, the decision register, deployment procedures and other project documents for routine releases inside the disposable Jasper One development VM. The owner accepts routine development deployment risk. Do not gate these deployments on a backup confirmation, repeat backup creation, perform redundant restoration rehearsals or monitor background activity. Preserve existing development data, identifiers, history, keys and host configuration where practical. Use additive migrations and necessary regression tests. Deploy the verified revision and perform bounded, direct post-install checks. Backup and recovery capabilities remain available for explicitly requested use. This policy does not authorize intentional data destruction, production activation or changes outside the dedicated VM.
+This owner policy supersedes conflicting prior instructions in this file, the decision register, deployment procedures and other project documents for routine releases inside the disposable Jasper One development VM. The owner accepts routine development deployment risk. Do not gate these deployments on a backup confirmation, repeat backup creation, perform redundant restoration rehearsals or monitor background activity. Preserve existing development data, identifiers, history, keys and host configuration where practical. Use additive migrations and necessary regression tests. When deployment is authorized and performed, verify the installed revision with bounded direct checks. Backup and recovery capabilities remain available for explicitly requested use. This policy does not authorize intentional data destruction, production activation or changes outside the dedicated VM.
 
-When a human step is required, provide the exact command, end the turn immediately and resume only upon owner confirmation. Never request passwords in chat. Stop after two consecutive connection failures using the same method, preserve completed work and report the specific blocker and required owner action. No extended reconnect attempts or polling for owner action.
+## Publication and handoff · standing owner direction 2026-12-20
+
+This supersedes older branch-only publication and separate main-merge approval requirements.
+
+1. At each completed development increment, build, test and document the reproducible revision and recovery steps. Inspect the diff and outgoing history for unintended files and secrets. Commit and push to the active private development branch immediately, even if installation is deferred. Fetch and verify the remote SHA. When handing over a manual install, supply the branch, exact commit link and matching install command.
+2. Publish **every finalized stage to main** without requesting another merge approval or waiting for VM deployment. Finalized means the authorized stage scope is complete, applicable source checks pass and scope gaps have been resolved or explicitly deferred by the owner. A compiled increment, paused stage or pending blocker alone does not qualify. Keep installation, physical verification, owner acceptance and production activation distinct. Report any outstanding checks accurately.
+3. Fetch current main and the stage branch. Inspect the entire proposed change and preserve unrelated work. Integrate the tested stage through a normal fast-forward or merge, using a pull request when required. Test the combined result, respect branch protections and required checks, and publish to origin/main. Never force-push, bypass protections or include unrelated unfinished work. If blocked, preserve the pushed stage, record the exact blocker and report publication pending. An open pull request is not publication.
+4. Fetch again and verify that remote main contains the tested stage commit (or verify the equivalent merged diff if squash is required). Record the source and main SHAs, links and checks in the closeout. Start subsequent work from the verified integrated history. Publication never grants deployment, external write or production authority.
+
+**Standing owner instruction · 2026-12-20** When progress requires owner input beyond a quick option selection or short reply, preserve completed work and record the current state, evidence and next step. Give one concise checklist with exact values or commands where applicable, explain what to report back, then end the turn immediately. Do not idle, poll, repeat questions or spend time waiting for the owner. Resume only on the owner's reply. Never request passwords in chat. Stop after two consecutive connection failures using the same method, preserve completed work and report the specific blocker and required owner action. No extended reconnect attempts or polling for owner action.
 
 ## Permanent interaction standards · JO-23 through JO-28
 
@@ -50,7 +59,7 @@ When a human step is required, provide the exact command, end the turn immediate
 
 Actions create actions. Events create actions and events. The calendar supports the workflow. It does not drive the workflow.
 
-All modules extend the common registries and transactional scheduler described in docs/modules/WORKFLOWS.md. Keep versioned definitions, independent commitments, verified authority, traceable reasons, idempotency and review before applying revisions. No module-specific schedulers. The owner accepted dev.1 and authorized this refinement only. Stop for review before Stage 6.
+All modules extend the common registries and transactional scheduler described in docs/modules/WORKFLOWS.md. Keep versioned definitions, independent commitments, verified authority, traceable reasons, idempotency and review before applying revisions. No module-specific schedulers. The owner accepted dev.1 and authorized this refinement only. See the current handoff for subsequent stage decisions.
 
 ## Stage 5.5 permanent authorization contract
 
@@ -58,4 +67,8 @@ The Administrator manages Jasper One. Power Users operate the business.
 
 Preserve exactly one protected Administrator and any number of explicitly provisioned Power Users. Apply the four shared policies in foundation.policy to every new endpoint and service. BusinessAccess covers operations and contextual history. BusinessConfiguration includes global workflow revisions. PersonalAccess applies to the current account. Administration covers platform control, global audit and secrets. Keep these capabilities separate across navigation, APIs, projections, background work and tests. Never accept a client-supplied role or actor. Never interpret bare Django staff membership as a provisioned account.
 
-Read docs/modules/ACCOUNTS.md for the account lifecycle and test requirements. Keep immutable evidence, record restrictions, scoped access, stale-write protection and verification rules for both roles. Use synthetic accounts only in isolated test databases. Stage 5.5 is the release boundary. Stage 6 awaits separate authorization.
+Read docs/modules/ACCOUNTS.md for the account lifecycle and test requirements. Keep immutable evidence, record restrictions, scoped access, stale-write protection and verification rules for both roles. Use synthetic accounts only in isolated test databases. The Stage 5.5 stop was historical. Use the latest explicit owner direction and current handoff for active work.
+
+## Stage 8 through production
+
+Read [Stage 8 onward](docs/ROADMAP.md#stage-8-onward) when planning, implementing or reviewing these stages. Expand the authorized increment into a technical plan from the repository, carry forward unresolved gates and report concise evidence. Roadmap entries alone do not start development or release a paused stage.
