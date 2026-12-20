@@ -120,6 +120,9 @@ class Monitoring(fixtures.Protected):
         self.assertEqual(ProviderLink.objects.count(), 1)
         self.poll(100)
         self.assertIn("100.00", self.rows()[0]["detail"])
+        self.assertEqual(self.rows()[0]["payments"], ["USD 100.00"])
+        self.assertEqual(self.rows()[0]["provider"], "inkvoice")
+        self.assertEqual(self.rows()[0]["kind"], "invoice")
         self.poll(200)
         row = self.rows()[0]
         self.assertEqual(row["state"], "paid")

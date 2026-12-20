@@ -184,3 +184,7 @@ Owner rejects manual linking. Retire the JO7-01 ID checklist. Users should never
 The offline discovery trial uses generated references on billing tags and a signer external_id. These are candidate hints only, never proof of authority. The two manually created drafts have no known Jasper reference. Preserve them for testing discovery and exception handling. No provider edits required. A DocuSeal template alone has no submission to monitor.
 
 Before live use verify the installed editions, safe listing behavior, pagination and supported request correlation. [Inkvoice quote listing](https://docs.inkvoice.app/api/quotes) can expire overdue records on GET. Do not silently enable it. [Invoices](https://docs.inkvoice.app/api/invoices) and [DocuSeal submissions](https://www.docuseal.com/docs/api) also need scoped account checks. Preserve creation cutoffs, unlink tombstones and stale-write protections. Separate integration review from business authorization.
+
+## Stage 7 · Document ownership · 2026-12-20
+
+Inkvoice supplies quotes, invoices and their payments. Agreements come only from DocuSeal. Keep service coverage as a DocuSeal submission purpose. Separate the two providers during discovery review, enforce allowed purposes on the server and retain the source when showing linked records. See [provider ownership](STAGE-7-LINKS.md#provider-ownership).

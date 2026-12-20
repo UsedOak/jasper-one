@@ -12,10 +12,14 @@ const purposes = {
   coverage: 'Service coverage',
 }
 type Purpose = keyof typeof purposes
+const sources = { inkvoice: 'Inkvoice', docuseal: 'DocuSeal' }
+type Source = keyof typeof sources
 type Item = {
+  provider: Source
+  payments: string[] | null
   id: string
   version: number
-  purpose: Purpose
+  purpose: Purpose | null
   title?: string
   checked: string | null
   enabled: boolean
@@ -29,6 +33,8 @@ type Item = {
   busy: boolean
 }
 type Candidate = {
+  provider: Source
+  purposes: Purpose[]
   why?: string
   id: string
   title: string
@@ -36,8 +42,6 @@ type Candidate = {
 }
 type Data = { candidates: Candidate[]; discovery: string[]; items: Item[]; providers: string[] }
 type Props = { csrf: string; subject: string; id: string; version: number; restricted: boolean }
-const provider = (purpose: Purpose) =>
-  ['agreement', 'coverage'].includes(purpose) ? 'docuseal' : 'inkvoice'
 export function ProviderLinks(props: Props) {
   const [open, setOpen] = useState(false)
   return (
@@ -61,7 +65,11 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
       return r.json()
     },
   })
-  const [edit, set] = useState<{ action: 'review' | 'refresh' | 'unlink'; item?: Item }>()
+  const [edit, set] = useState<{
+    action: 'review' | 'refresh' | 'unlink'
+    item?: Item
+    source: Source
+  }>()
   const [selected, choose] = useState('')
   const [busy, wait] = useState(false)
   const [error, fail] = useState('')
@@ -74,13 +82,9 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
       </p>
     )
   if (!data) return <p role="status">Loading linked records…</p>
-  const candidate = data.candidates.find((c) => c.id === selected)
-  const options: Purpose[] =
-    candidate?.kind === 'submission'
-      ? ['agreement', 'coverage']
-      : candidate?.kind === 'invoice'
-        ? ['invoice', 'deposit', 'balance']
-        : ['quote']
+  const candidates = data.candidates.filter((c) => c.provider === edit?.source)
+  const candidate = candidates.find((c) => c.id === selected)
+  const options = candidate?.purposes ?? []
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (!edit || busy) return
@@ -128,165 +132,194 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
         <p>Automatic checks are off. An Administrator can enable them in Integrations.</p>
       )}
       {!data.items.length && <small>No linked records yet.</small>}
-      {data.items.map((item) => (
-        <div className="providerItem" key={item.id}>
-          <strong>
-            {purposes[item.purpose]} ·{' '}
-            {provider(item.purpose) === 'inkvoice' ? 'Inkvoice' : 'DocuSeal'}
-          </strong>
-          {item.title && <span>{item.title}</span>}
-          <b>
-            {!item.enabled
-              ? 'Paused'
-              : item.problem
-                ? 'Review required'
-                : item.busy
-                  ? 'Checking'
-                  : !item.checked
-                    ? 'Queued'
-                    : item.stale
-                      ? 'Stale'
-                      : 'Checked'}
-            {item.state ? ' · ' + item.state.replaceAll('_', ' ') : ''}
-          </b>
-          {item.detail && <span>{item.detail}</span>}
-          {item.checked && <small>Last success {new Date(item.checked).toLocaleString()}</small>}
-          {item.problem && <p role="alert">{item.problem}</p>}
-          {item.due && !item.busy && (
-            <small>Next check due {new Date(item.due).toLocaleString()}</small>
-          )}
-          {item.history?.length > 0 && (
-            <details>
-              <summary>Recent checks and changes</summary>
-              {item.history.map((event) => (
-                <p key={event.at}>
-                  <small>{new Date(event.at).toLocaleString()}</small>
-                  <br />
-                  {event.state?.replaceAll('_', ' ') ||
-                    (event.action === 'refresh' ? 'Refresh requested' : 'Review required')}
-                  {event.detail ? ' · ' + event.detail : ''}
-                </p>
-              ))}
-            </details>
-          )}
-          {!edit && (
-            <div className="providerButtons">
-              {item.enabled && item.valid && !restricted && (
-                <Button
-                  disabled={item.busy}
-                  onClick={() => {
-                    say('')
-                    set({ action: 'refresh', item })
-                  }}
-                >
-                  Refresh
-                </Button>
-              )}
+      {(['inkvoice', 'docuseal'] as const).map((source) => {
+        const items = data.items.filter((item) => item.provider === source)
+        const unmatched = data.candidates.filter((c) => c.provider === source)
+        const title = sources[source]
+        return (
+          <section key={source} aria-label={title} className="providerGroup">
+            <h3>
+              {title} ·{' '}
+              {source === 'inkvoice'
+                ? 'Quotes, invoices & payments'
+                : 'Agreements & service coverage'}
+            </h3>
+            <small>
+              {data.discovery.includes(source)
+                ? 'Automatic discovery on'
+                : data.providers.includes(source)
+                  ? 'Discovery off'
+                  : 'Sync paused'}
+            </small>
+            {items.map((item) => (
+              <div className="providerItem" key={item.id}>
+                <strong>{item.purpose ? purposes[item.purpose] : 'Check document source'}</strong>
+                {item.title && <span>{item.title}</span>}
+                <b>
+                  {!item.enabled
+                    ? 'Paused'
+                    : item.problem
+                      ? 'Review required'
+                      : item.busy
+                        ? 'Checking'
+                        : !item.checked
+                          ? 'Queued'
+                          : item.stale
+                            ? 'Stale'
+                            : 'Checked'}
+                  {item.state ? ' · ' + item.state.replaceAll('_', ' ') : ''}
+                </b>
+                {item.detail && <span>{item.detail}</span>}
+                {source === 'inkvoice' &&
+                  item.payments &&
+                  (item.payments.length ? (
+                    <details>
+                      <summary>Payments ({item.payments.length})</summary>
+                      <ul>
+                        {item.payments.map((amount, index) => (
+                          <li key={index}>{amount}</li>
+                        ))}
+                      </ul>
+                    </details>
+                  ) : (
+                    <small>No payments recorded at last check.</small>
+                  ))}
+                {item.checked && (
+                  <small>Last success {new Date(item.checked).toLocaleString()}</small>
+                )}
+                {item.problem && <p role="alert">{item.problem}</p>}
+                {item.due && !item.busy && (
+                  <small>Next check due {new Date(item.due).toLocaleString()}</small>
+                )}
+                {item.history?.length > 0 && (
+                  <details>
+                    <summary>Recent checks and changes</summary>
+                    {item.history.map((event) => (
+                      <p key={event.at}>
+                        <small>{new Date(event.at).toLocaleString()}</small>
+                        <br />
+                        {event.state?.replaceAll('_', ' ') ||
+                          (event.action === 'refresh' ? 'Refresh requested' : 'Review required')}
+                        {event.detail ? ' · ' + event.detail : ''}
+                      </p>
+                    ))}
+                  </details>
+                )}
+                {!edit && (
+                  <div className="providerButtons">
+                    {item.enabled && item.valid && !restricted && (
+                      <Button
+                        disabled={item.busy}
+                        onClick={() => {
+                          say('')
+                          set({ action: 'refresh', item, source })
+                        }}
+                      >
+                        Refresh
+                      </Button>
+                    )}
+                    <Button
+                      onClick={() => {
+                        say('')
+                        set({ action: 'unlink', item, source })
+                      }}
+                    >
+                      Unlink
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ))}
+            {!restricted && !edit && unmatched.length > 0 && (
               <Button
                 onClick={() => {
+                  choose('')
                   say('')
-                  set({ action: 'unlink', item })
+                  set({ action: 'review', source })
                 }}
               >
-                Unlink
+                Review unmatched {title} {source === 'inkvoice' ? 'billing records' : 'agreements'}{' '}
+                ({unmatched.length})
               </Button>
-            </div>
-          )}
-        </div>
-      ))}
-      {notice && <p role="status">{notice}</p>}
-      {data.providers.length > 0 && (
-        <small>
-          {data.discovery.length
-            ? 'Automatic discovery · ' + data.discovery.join(', ')
-            : 'Ask an Administrator to start discovery in Integrations.'}
-        </small>
-      )}
-      {!restricted && !edit && data.candidates.length > 0 && (
-        <Button
-          onClick={() => {
-            choose('')
-            say('')
-            set({ action: 'review' })
-          }}
-        >
-          Review unmatched documents ({data.candidates.length})
-        </Button>
-      )}
-      {edit && (
-        <form onSubmit={submit} autoComplete="off">
-          {edit.action === 'review' ? (
-            <>
-              <small>Confirm only documents that belong to this customer and job.</small>
-              <label>
-                Unmatched document
-                <select
-                  name="candidate"
-                  required
-                  value={candidate?.id || ''}
-                  onChange={(e) => choose(e.target.value)}
-                >
-                  <option value="">Select a document</option>
-                  {data.candidates.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.title}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {candidate && (
-                <div role="status">
-                  <strong>{candidate.title}</strong>
-                  {candidate.why && <p>{candidate.why}</p>}
-                </div>
-              )}
-              {candidate && (
+            )}
+            {edit?.source === source && (
+              <form onSubmit={submit} autoComplete="off">
+                {edit.action === 'review' ? (
+                  <>
+                    <small>Confirm only documents that belong to this customer and job.</small>
+                    <label>
+                      Unmatched {title} document
+                      <select
+                        name="candidate"
+                        required
+                        value={candidate?.id || ''}
+                        onChange={(e) => choose(e.target.value)}
+                      >
+                        <option value="">Select a document</option>
+                        {candidates.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.title}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {candidate && (
+                      <div role="status">
+                        <strong>{candidate.title}</strong>
+                        {candidate.why && <p>{candidate.why}</p>}
+                      </div>
+                    )}
+                    {candidate && (
+                      <label>
+                        {title} purpose
+                        <select key={candidate.id} name="purpose" required>
+                          {options.map((k) => (
+                            <option key={k} value={k}>
+                              {purposes[k]}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                  </>
+                ) : (
+                  <strong>
+                    {edit.action === 'refresh' ? 'Queue a check for' : 'Stop monitoring'}{' '}
+                    {edit.item?.purpose ? purposes[edit.item.purpose] : title}
+                  </strong>
+                )}
                 <label>
-                  Record purpose
-                  <select key={candidate.id} name="purpose" required>
-                    {options.map((k) => (
-                      <option key={k} value={k}>
-                        {purposes[k]}
-                      </option>
-                    ))}
-                  </select>
+                  Reason for this change
+                  <input name="reason" required maxLength={240} />
                 </label>
-              )}
-            </>
-          ) : (
-            <strong>
-              {edit.action === 'refresh' ? 'Queue a check for' : 'Stop monitoring'}{' '}
-              {edit.item && purposes[edit.item.purpose]}
-            </strong>
-          )}
-          <label>
-            Reason for this change
-            <input name="reason" required maxLength={240} />
-          </label>
-          {error && <p role="alert">{error}</p>}
-          <div className="providerButtons">
-            <Button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                set(undefined)
-                fail('')
-              }}
-            >
-              Cancel
-            </Button>
-            <Button variant="primary" disabled={busy}>
-              {busy
-                ? 'Saving…'
-                : edit.action === 'review'
-                  ? 'Confirm match'
-                  : edit.action === 'refresh'
-                    ? 'Queue check'
-                    : 'Confirm unlink'}
-            </Button>
-          </div>
-        </form>
-      )}
+                {error && <p role="alert">{error}</p>}
+                <div className="providerButtons">
+                  <Button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      set(undefined)
+                      fail('')
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                  <Button variant="primary" disabled={busy}>
+                    {busy
+                      ? 'Saving…'
+                      : edit.action === 'review'
+                        ? 'Confirm match'
+                        : edit.action === 'refresh'
+                          ? 'Queue check'
+                          : 'Confirm unlink'}
+                  </Button>
+                </div>
+              </form>
+            )}
+          </section>
+        )
+      })}
+      {notice && <p role="status">{notice}</p>}
     </div>
   )
 }

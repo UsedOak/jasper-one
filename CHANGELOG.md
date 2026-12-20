@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0-dev.8 · Separate billing and agreement review · 2026-12-20
+
+- Separate [Inkvoice billing and DocuSeal agreements](docs/STAGE-7-LINKS.md#provider-ownership) in every workspace. Verify provider, document and purpose before review and monitoring. Show applied payment amounts under the Inkvoice invoice. No schema change.
+
 ## 0.7.0-dev.7 · Integration review · 2026-12-20
 
 - [Confirm verified Inkvoice UTC](docs/STAGE-7-LINKS.md) without resetting the original window. Distinguish missing provider records from Gmail failures.

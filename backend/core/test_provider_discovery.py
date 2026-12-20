@@ -222,7 +222,10 @@ class Discovery(test_connections.Protected):
         self.assertIn("INV-1", candidate["title"])
         self.assertNotIn(invoice["id"], str(candidate))
         post = test_provider_sync.Monitoring.post
-        post(self, 400, action="review", purpose="quote", candidate=candidate["id"])
+        self.assertEqual(candidate["provider"], "inkvoice")
+        self.assertEqual(candidate["purposes"], ["invoice", "deposit", "balance"])
+        for purpose in ("quote", "agreement", "coverage", "payment"):
+            post(self, 400, action="review", purpose=purpose, candidate=candidate["id"])
         result = post(
             self, action="review", purpose="deposit", candidate=candidate["id"]
         )
@@ -416,6 +419,18 @@ class Discovery(test_connections.Protected):
         scan()
         stream = DiscoveryScan.objects.get().stream_id
         self.assertIn("email", jobs.choices([stream])[0]["why"])
+        agreement = jobs.choices([stream])[0]
+        self.assertEqual(agreement["provider"], "docuseal")
+        self.assertEqual(tuple(agreement["purposes"]), ("agreement", "coverage"))
+        self.url = f"/api/provider-links/opportunity/{self.opp.pk}"
+        for purpose in ("invoice", "deposit", "quote", "balance", "payment"):
+            test_provider_sync.Monitoring.post(
+                self,
+                400,
+                action="review",
+                purpose=purpose,
+                candidate=str(agreement["id"]),
+            )
         self.assertFalse(ProviderLink.objects.exists())
         Contact.objects.create(
             customer=self.customer,

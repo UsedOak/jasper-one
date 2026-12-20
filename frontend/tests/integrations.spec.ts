@@ -219,7 +219,16 @@ test('Fictional provider links stay scoped to the opportunity', async ({ page })
           ? []
           : [
               {
+                id: 'agreement',
+                provider: 'docuseal',
+                kind: 'submission',
+                title: 'Agreement · Example',
+                purposes: ['agreement', 'coverage'],
+              },
+              {
                 id: 'candidate',
+                provider: 'inkvoice',
+                purposes: ['invoice', 'deposit', 'balance'],
                 why: 'Check the exact opportunity title.',
                 kind: 'invoice',
                 title: 'Invoice INV-1 · Studio · USD 200',
@@ -231,6 +240,8 @@ test('Fictional provider links stay scoped to the opportunity', async ({ page })
                 {
                   id: 'fixture',
                   version: 1,
+                  provider: 'inkvoice',
+                  payments: ['USD 100.00'],
                   purpose: 'deposit',
                   valid: true,
                   history: [
@@ -254,14 +265,30 @@ test('Fictional provider links stay scoped to the opportunity', async ({ page })
   })
   await page.reload()
   await panel.locator('summary').click()
-  await panel.getByText(/Review unmatched documents/).click()
-  await panel.getByLabel('Unmatched document').selectOption('candidate')
+  await panel.getByText(/Review unmatched DocuSeal agreements/).click()
+  await panel.getByLabel('Unmatched DocuSeal document').selectOption('agreement')
+  await expect(panel.getByLabel('DocuSeal purpose').locator('option')).toHaveText([
+    'Agreement',
+    'Service coverage',
+  ])
+  await expect(panel.getByLabel('Unmatched DocuSeal document').locator('option')).toHaveCount(2)
+  await panel.getByRole('button', { name: 'Cancel' }).click()
+  await panel.getByText(/Review unmatched Inkvoice billing records/).click()
+  await expect(panel.getByLabel('Unmatched Inkvoice document').locator('option')).toHaveCount(2)
+  await panel.getByLabel('Unmatched Inkvoice document').selectOption('candidate')
+  await expect(panel.getByLabel('Inkvoice purpose').locator('option')).toHaveText([
+    'Invoice',
+    'Deposit invoice',
+    'Balance invoice',
+  ])
   await expect(panel.getByText('Check the exact opportunity title.')).toBeVisible()
   await page.setViewportSize({ width: 1440, height: 900 })
   await expect.poll(() => panel.evaluate((el) => el.clientWidth)).toBeGreaterThan(600)
-  await panel.getByLabel('Record purpose').selectOption('deposit')
+  await panel.getByLabel('Inkvoice purpose').selectOption('deposit')
   for (const name of ['Confirm match', 'Queue check', 'Confirm unlink']) {
     if (name === 'Queue check') {
+      await panel.getByText('Payments (1)').click()
+      await expect(panel.getByRole('listitem')).toHaveText(['USD 100.00'])
       await panel.getByText('Recent checks and changes').click()
       await expect(panel.getByText(/100.00 applied/)).toHaveCount(2)
     }

@@ -1,4 +1,13 @@
-# Stage 7 · Automatic discovery · 0.7.0-dev.7
+# Stage 7 · Automatic discovery · 0.7.0-dev.8
+
+## Provider ownership
+
+Open **Billing & agreements** on the relevant workspace. Each section has its own discovery status and review control. The provider comes from the authenticated stream. The API verifies the evidence identity, resource kind and permitted purpose when reviewing a candidate and checks the stored binding before subsequent reads.
+
+- **Inkvoice** owns quotes, invoices and payments. Quotes retain the quote purpose. Invoices support ordinary, deposit and balance purposes. Expand Payments under the invoice for individual applied amounts from its last verified snapshot. Missing payment evidence is never treated as zero. Payments cannot be assigned independently or used as agreements.
+- **DocuSeal** owns agreement and service coverage submissions. Review unmatched agreements here. A customer or opportunity that also has Inkvoice records does not change a submission's source.
+
+This release requires no migration or relinking. Preserve the existing streams, cutoffs and encrypted history. Existing quote 404 and timestamp warnings require separate evidence as described below.
 
 ## Recovering discovery checks
 
@@ -10,7 +19,7 @@
 
 1. In Admin → Integrations check that the account contains only synthetic data. If automatic sync is already on, leave it on. Otherwise enable it. The original creation cutoff remains permanent for that account. Confirm UTC only if the server's timezone-free SQLite timestamps are known to use UTC.
 2. Choose **Start discovery** once per provider. This broadens targeted reads to document lists. [Inkvoice](https://docs.inkvoice.app/api/quotes) can expire overdue drafts and sent quotes during listing. Review that effect before enabling it. No Jasper One request sends, edits, signs or pays a document. Pausing automatic sync also stops discovery. After resuming, start discovery again.
-3. The shared timer checks one due document type per provider per run. Inspect the scan times and problems in Integrations. In the relevant opportunity open **Billing & agreements**. Matched records appear automatically and are checked by the existing monitoring jobs. When necessary, **Review unmatched documents** shows a shared list of eligible exceptions by title for operators. Confirm the customer, job and purpose with a reason. No ID entry. Review is also available on tickets, orders and projects. Unlink preserves history and suppresses automatic reattachment.
+3. The shared timer checks one due document type per provider per run. Inspect the scan times and problems in Integrations. In the relevant opportunity open **Billing & agreements**. Matched records appear automatically and are checked by the existing monitoring jobs. When necessary, each provider’s review button shows eligible exceptions by title for operators. Confirm the customer, job and purpose with a reason. No ID entry. Review is also available on tickets, orders and projects. Unlink preserves history and suppresses automatic reattachment.
 4. For JO7-01 keep both drafts unchanged. A template alone is not a [DocuSeal submission](https://www.docuseal.com/docs/api). No sending or signing is needed to test the billing scans. Eligible unmatched documents may appear in review. No operator should need to find identifiers or recreate a draft.
 
 ## Development limits and recovery

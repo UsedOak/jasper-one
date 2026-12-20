@@ -36,14 +36,22 @@ from .models import InboxItem, InboxStream, IntegrationSetting, ProviderLink
 from .provider_contracts import ReviewRequired
 from .provider_reads import cents, validate
 
-PURPOSES = {
-    "quote": "quote",
-    "deposit": "invoice",
-    "balance": "invoice",
-    "invoice": "invoice",
-    "agreement": "submission",
-    "coverage": "submission",
+# Payments are verified children of Inkvoice invoices, never independent links.
+RESOURCES = {
+    "quote": ("inkvoice", ("quote",)),
+    "invoice": ("inkvoice", ("invoice", "deposit", "balance")),
+    "submission": ("docuseal", ("agreement", "coverage")),
 }
+PURPOSES = {
+    purpose: kind for kind, (_, options) in RESOURCES.items() for purpose in options
+}
+
+
+def allowed(provider, kind):
+    source, options = RESOURCES.get(kind, (None, ()))
+    return options if provider == source else ()
+
+
 CLOSED = {
     "paid",
     "voided",
@@ -197,6 +205,7 @@ def valid_target(job, data):
             and data["subject"] == job.subject
             and data["target"] == str(job.target)
             and job.binding.stream_id == job.stream_id
+            and data["purpose"] in allowed(job.stream.provider, data["kind"])
         )
     except (PermissionDenied, Http404):
         return False
@@ -224,7 +233,7 @@ def add(record, name, data, actor, reason):
     purpose = data["purpose"]
     check(isinstance(purpose, str) and purpose in PURPOSES)
     kind = PURPOSES[purpose]
-    provider = "docuseal" if kind == "submission" else "inkvoice"
+    provider = RESOURCES[kind][0]
     key = data["key"]
     pattern = (
         r"[1-9][0-9]{0,18}"
@@ -328,7 +337,16 @@ def present(job, enabled):
     return {
         "id": job.pk,
         "version": job.version,
-        "purpose": data["purpose"],
+        "provider": job.stream.provider,
+        "kind": data["kind"],
+        "payments": [
+            f"USD {amount / 100:,.2f}" for amount in current["applied"].values()
+        ]
+        if current and data["kind"] == "invoice" and "applied" in current
+        else None,
+        "purpose": data["purpose"]
+        if data["purpose"] in allowed(job.stream.provider, data["kind"])
+        else None,
         "key": data["key"] if valid else "Restricted link",
         "title": data.get("title", "") if valid else "",
         "valid": valid,
@@ -457,7 +475,11 @@ def links(request, name, key):
         if (cfg := configuration(provider))
     }
     try:
-        available = list(rows.filter(active=True).order_by("binding__created"))
+        available = list(
+            rows.filter(active=True)
+            .select_related("stream")
+            .order_by("binding__created")
+        )
         return Response(
             {
                 "items": [present(j, enabled) for j in available],
@@ -496,6 +518,7 @@ def observe(stream, payload, data):
     provider = stream.provider
     settings = payload["settings"]
     kind, key = data["kind"], data["key"]
+    validate(data.get("purpose") in allowed(provider, kind))
     utc = provider == "inkvoice" and payload["monitor"]["utc"]
 
     def fetch(resource):

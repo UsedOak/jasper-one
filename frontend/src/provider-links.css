@@ -62,3 +62,19 @@
 .providerBody p {
   max-width: 72ch;
 }
+.providerGroup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.65rem;
+  padding-block: 0.85rem;
+  border-top: 1px solid var(--edge);
+}
+.providerGroup h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.providerGroup > button {
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+}

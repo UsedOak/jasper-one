@@ -55,16 +55,32 @@ def pending(streams):
     return (
         DiscoveryRecord.objects.filter(visible)
         .filter(~Exists(linked))
-        .select_related("evidence")
+        .select_related("evidence", "stream")
     )
+
+
+def purposes(entry, data):
+    if (
+        entry.stream_id != entry.evidence.stream_id
+        or entry.evidence.kind != "Discovery"
+    ):
+        return ()
+    if entry.identity != digest(data["kind"] + ":" + data["key"]):
+        return ()
+    return sync.allowed(entry.stream.provider, data["kind"])
 
 
 def choices(streams):
     result = []
     for entry in pending(streams).order_by("-evidence__created")[:300]:
         data = reveal(entry.evidence, entry.evidence.original)
+        options = purposes(entry, data)
+        if not options:
+            continue
         result.append(
             {
+                "provider": entry.stream.provider,
+                "purposes": options,
                 "id": entry.evidence_id,
                 "title": data["summary"],
                 "kind": data["kind"],
@@ -79,7 +95,10 @@ def resolve(streams, token, purpose):
     if not row:
         raise Conflict("Discovery changed. Reload the review list.")
     data = reveal(row.evidence, row.evidence.original)
-    sync.check(sync.PURPOSES.get(purpose) == data["kind"])
+    sync.check(
+        purpose in purposes(row, data),
+        "Choose a purpose supported by this provider and document type.",
+    )
     return {**data, "stream": str(row.stream_id)}
 
 
@@ -211,6 +230,7 @@ def fetch_batch(cfg, scan):
     settings = payload["settings"]
     provider = stream.provider
     kind = scan.kind
+    validate(sync.allowed(provider, kind))
     utc = provider == "inkvoice" and payload["monitor"]["utc"]
     validate(
         sync.account_key(provider, connections.probe(provider, settings))
@@ -334,6 +354,7 @@ def finish(cfg, scan, found, problem, retry=None, visible=None):
     if not task or setting.version != current.version or not is_owner(actor):
         return
     kind = task.kind
+    validate(sync.allowed(stream.provider, kind))
     for identity, key, detail, summary in found:
         if ProviderLink.objects.filter(stream=stream, identity=identity).exists():
             continue
