@@ -1,6 +1,8 @@
 # Stage 7 · Linked provider records · 0.7.0-dev.5
 
-## Walkthrough for the development VM
+## Installed dev.5 behavior (historical)
+
+The owner retired manual linking. See [automatic association](DECISIONS.md#stage-7--automatic-provider-association--2026-12-20). Do not request IDs or further setup for JO7-01.
 
 1. In **Admin → Integrations**, check the intended development account. Use **Enable automatic sync** separately on Inkvoice and DocuSeal. Existing connections remain off for monitoring until enabled. First enablement establishes the account's development creation cutoff. Pause and resume preserve it. A different provider identity has its own cutoff and cannot inherit links.
 2. Only use fictional records created **after enabling** on the appropriate account. A record created in the same second as enablement can be too early when the provider truncates fractional seconds. A later update cannot make an older creation eligible. Leave Inkvoice's UTC option unchecked unless the installation's timestamp convention has been verified. If the provider omits timezone information, the strict default holds the record for review.
@@ -60,7 +62,7 @@ Use the installed dev.5 build. No additional application installation is needed 
 2. In Jasper One create a Business Prospect named **JO7-01 Studio** and a **New Inquiry** opportunity named **JO7-01 Static website** valued at USD 400.
 3. In Inkvoice create **JO7-01 Studio** with buyer **Alex Example**. Use buyer@jo7-01.test if required. Save two independent drafts for this customer, one USD 400 quote with one line **JO7-01 Static website** and one USD 200 invoice with one line **JO7-01 Website deposit**. Use quantity 1, zero tax, no discounts, no payments and no delivery. Do not convert the quote.
 4. Upload [JO7-01.pdf](fixtures/JO7-01.pdf) ([pinned copy](https://github.com/UsedOak/jasper-one/blob/6bbe8450f2e144835eb316e10c15b6f2b2bd9988/docs/fixtures/JO7-01.pdf), sign in and choose Download raw file if the preview fails) to DocuSeal as a new template. Assign one required signature field to **Buyer** in the upper box and another to **Supplier** in the lower box. Create one pending submission for Alex Example (buyer@jo7-01.test) and Sam Sample (supplier@jo7-01.test). Disable all email, SMS and reminders before creation. If the development instance requires delivery, charges or real addresses, leave the template and report the limitation. Never send or sign for this baseline.
-5. On the Jasper One opportunity use Billing & agreements → Link provider record. Set the purposes to Quote, Deposit invoice and Agreement respectively. Enter the quote ID, invoice ID and numeric submission ID in Jasper One. Use **JO7-01 initial read** as the reason. Do not use share links, document numbers or template IDs. If an ID is unavailable, report which one.
-6. Report only the displayed states, amounts, signer count or a redacted error. Expected baseline is draft USD 400, draft USD 0 applied of 200 and pending 0 of 2. Leave all three unchanged until the first reads are reviewed. If anything blocks setup, preserve the completed records. Do not recreate them or share account data.
+
+Preserve existing fixtures. No further manual steps. The baseline will resume with discovery.
 
 The two isolated JO7-01 scenarios in core.test_provider_sync use the scheduled reads, encrypted snapshots and website release workflow. They supply synthetic trusted assertions for identity, consent, signer roles, time and archived files only within the tests. A successful installed read still requires separate verification of those facts. The next step after baseline review is to qualify individual status changes, starting with a partial payment in an isolated fixture and a single signer. Do not trigger real delivery, payment, fulfillment or production activity.
