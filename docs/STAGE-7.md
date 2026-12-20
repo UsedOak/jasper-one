@@ -4,7 +4,7 @@ On December 19, 2026 the owner authorized preparation and confirmed Gmail, Inkvo
 
 ## Current qualification boundary
 
-A synthetic 100-page Gmail history test exercises 10,000 changes and replay, including repeated additions, labels and deletions. A separate fixture test passes a decoded message to Service review without inferring a verified website source. Provider tests cover the exact creation cutoff and missing or ambiguous evidence. These checks do not run the 10,000-delivery end-to-end comparison planned below. The full workflow usability review deferred from Stage 6 belongs with the connected scenarios.
+A synthetic 100-page Gmail history test exercises 10,000 changes and replay, including repeated additions, labels and deletions. A separate fixture test passes a decoded message to Service review without inferring a verified website source. Provider tests cover the exact creation cutoff and missing or ambiguous evidence. The [December 20 comparison](STAGE-7-RESULTS.md) separately exercised 10,000 synthetic deliveries per policy through an experimental mailbox and real Service routing. The mailbox exists only in disposable tests. The full workflow usability review deferred from Stage 6 belongs with the connected scenarios.
 
 ## First end-to-end deliverable
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## Offline qualification · 2026-12-20
+
+- Compare three routing policies, two follow-up rules and extra Friday coverage in isolated synthetic workloads. Add operator replay and simulated provider decision tests. See [results and limits](docs/STAGE-7-RESULTS.md). Installed behavior is unchanged.
+
 ## 0.7.0-dev.1 — Administrator integration setup · 2026-12-19
 
 - Record the Stage 6 review waiver, publication and fast-forward merge. Defer integrated usability testing to Stage 7.
