@@ -1,6 +1,6 @@
-# Development connections · 0.7.0-dev.5
+# Development connections · 0.7.0-dev.6
 
-For read-only Inkvoice and DocuSeal monitoring, see [linking and automatic checks](../STAGE-7-LINKS.md). Enable each provider before creating the fictional records to monitor.
+For Inkvoice and DocuSeal see [automatic discovery and review](../STAGE-7-LINKS.md). Start discovery separately on each synthetic account after reviewing the Inkvoice quote expiry warning. Enable each provider before creating the fictional records to monitor.
 
 ## First connection
 

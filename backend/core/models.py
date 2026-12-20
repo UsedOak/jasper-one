@@ -179,3 +179,26 @@ class ProviderLink(models.Model):
             models.UniqueConstraint(fields=["stream", "identity"], condition=models.Q(active=True),
                                     name="one_active_provider_link")
         ]
+
+
+class DiscoveryScan(models.Model):
+    available = models.JSONField(default=list)
+    stream = models.ForeignKey(InboxStream, on_delete=models.PROTECT)
+    kind = models.CharField(max_length=12)
+    due = models.DateTimeField(null=True)
+    lease = models.UUIDField(null=True)
+    checked = models.DateTimeField(null=True)
+    failures = models.PositiveSmallIntegerField(default=0)
+    problem = models.CharField(max_length=160, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["stream", "kind"], name="discovery_scan")]
+
+
+class DiscoveryRecord(models.Model):
+    stream = models.ForeignKey(InboxStream, on_delete=models.PROTECT)
+    identity = models.CharField(max_length=64)
+    evidence = models.OneToOneField(InboxItem, on_delete=models.PROTECT)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["stream", "identity"], name="discovery_identity")]

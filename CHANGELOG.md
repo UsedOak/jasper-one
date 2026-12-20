@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0-dev.6 · Discover billing and signature records · 2026-12-20
+
+- Add account-scoped scheduled discovery, exact opportunity matching and protected review by document title. Remove provider ID entry from Billing & agreements. Retain existing monitoring and unlink history.
+- Add core.0010, restricted database grants, scan health and retry controls. [Activation, limits and recovery](docs/STAGE-7-LINKS.md). Discovery needs separate opt-in because listing Inkvoice quotes can expire overdue records.
+
 ## 0.7.0-dev.5 · Direct provider record monitoring · 2026-12-20
 
 - Add [Billing & agreements](docs/STAGE-7-LINKS.md) to opportunities, projects, tickets and work orders. Link fictional quotes, invoices and signing submissions with an explicit purpose and reason.

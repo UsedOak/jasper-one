@@ -155,7 +155,23 @@ with TemporaryDirectory() as directory, patch.dict(os.environ,CREDENTIALS_DIRECT
     assert not read_service(employee,order["id"])["verified"]
     assert not post(path,action="unlink",id=observed["id"],revision=observed["version"],
         version=scoped["version"],reason="Synthetic")["items"]
+    from core.discovery_jobs import configure
+    from core.models import DiscoveryScan
+    with transaction.atomic():
+        configure("docuseal",profile)
+        persist(IntegrationSetting.objects.get(provider="docuseal"),profile,actor,"setup.discover","Synthetic")
+    candidate=dict(submission,id=456,name="Synthetic scope",
+        submitters=[dict(submission["submitters"][0],submission_id=456)])
+    with patch("core.connections.exchange",side_effect=[identity,{"data":[candidate],"pagination":{"next":None}},candidate]):
+        call_command("process_workflows")
+    assert DiscoveryScan.objects.get().checked
+    choices=employee.get("/api/"+path,secure=True).json()["candidates"]
+    assert len(choices)==1 and "Synthetic scope" in choices[0]["title"]
+    reviewed=post(path,action="review",candidate=choices[0]["id"],purpose="agreement",
+        version=scoped["version"],reason="Synthetic")
+    assert len(reviewed["items"])==1 and not reviewed["candidates"]
     network.assert_not_called()
+    print("Synthetic discovery and review verified under the runtime role.")
     print("Synthetic DocuSeal link, automatic read and unlink verified. Work authorization stayed blocked.")
 a=Account.objects.get(user__username="SyntheticWorker")
 assert admin.post("/api/admin/manage",dict(action="retire",id=a.id,version=a.version,confirm="yes"),secure=True).status_code == 200

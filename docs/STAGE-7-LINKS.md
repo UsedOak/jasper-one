@@ -1,4 +1,18 @@
-# Stage 7 · Linked provider records · 0.7.0-dev.5
+# Stage 7 · Automatic discovery · 0.7.0-dev.6
+
+## Enabling discovery
+
+1. In Admin → Integrations check that the account contains only synthetic data. If automatic sync is already on, leave it on. Otherwise enable it. The original creation cutoff remains permanent for that account. Confirm UTC only if the server's timezone-free SQLite timestamps are known to use UTC.
+2. Choose **Start discovery** once per provider. This broadens targeted reads to document lists. [Inkvoice](https://docs.inkvoice.app/api/quotes) can expire overdue drafts and sent quotes during listing. Review that effect before enabling it. No Jasper One request sends, edits, signs or pays a document. Pausing automatic sync also stops discovery. After resuming, start discovery again.
+3. The shared timer checks one due document type per provider per run. Inspect the scan times and problems in Integrations. In the relevant opportunity open **Billing & agreements**. Matched records appear automatically and are checked by the existing monitoring jobs. When necessary, **Review unmatched documents** shows a shared list of eligible exceptions by title for operators. Confirm the customer, job and purpose with a reason. No ID entry. Review is also available on tickets, orders and projects. Unlink preserves history and suppresses automatic reattachment.
+4. For JO7-01 keep both drafts unchanged. A template alone is not a [DocuSeal submission](https://www.docuseal.com/docs/api). No sending or signing is needed to test the billing scans. Eligible unmatched documents may appear in review. No operator should need to find identifiers or recreate a draft.
+
+## Development limits and recovery
+
+- Discovery checks the configured account and uses fixed origins. The complete list window is bounded to five pages of 20 per kind including older entries. Unsupported pagination or oversized responses can stop a scan. Older rows are skipped before detail reads or persistence. Untrusted times or shapes produce an Administrator warning. Four new or revised detail reads per pass. Pending choices age out after ten minutes without refreshed list evidence. Per-kind leases expire after three minutes. Transient failures back off at least two minutes. After two failed attempts or a hard failure, correct the cause and use **Retry discovery**.
+- Automatic association is limited to one eligible opportunity with an exact title, unique customer email ownership and exact party identity. Inkvoice needs the customer name and primary email plus one line description matching the job. DocuSeal needs a named submission and a single Buyer matching an individual or active contact. Shared details, nonmatching names or multiple jobs need review. Automatic links recheck these conditions on subsequent reads. Generic invoices never imply a deposit. Scope and signer authority, payment qualification, customer export and automatic work release remain separate. Existing drafts can require review because they lack exact job or contact information.
+- core.0010 adds scan state and pointers to encrypted evidence. Protected details stay out of global search and activity. The list of available candidates is rebuilt from scans. Unchanged documents are not automatically reconsidered solely because local contacts change. The former link API remains compatible with dev.5. The UI uses evidence tokens instead of provider keys.
+- For recovery pause the affected provider in Administration. Preserve the database, protected evidence, keys and original cutoff. Reinstall the exact tested revision with the development wrapper. Never reset streams or reverse a populated migration to retry discovery. Provider edition, clock conventions, host deployment and owner acceptance require independent verification.
 
 ## Installed dev.5 behavior (historical)
 

@@ -16,7 +16,7 @@ type Item = {
   id: string
   version: number
   purpose: Purpose
-  key: string
+  title?: string
   checked: string | null
   enabled: boolean
   stale: boolean
@@ -28,7 +28,8 @@ type Item = {
   history: { at: string; action: string; state: string | null; detail: string | null }[]
   busy: boolean
 }
-type Data = { items: Item[]; providers: string[] }
+type Candidate = { id: string; title: string; kind: 'submission' | 'quote' | 'invoice' }
+type Data = { candidates: Candidate[]; discovery: string[]; items: Item[]; providers: string[] }
 type Props = { csrf: string; subject: string; id: string; version: number; restricted: boolean }
 const provider = (purpose: Purpose) =>
   ['agreement', 'coverage'].includes(purpose) ? 'docuseal' : 'inkvoice'
@@ -55,8 +56,8 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
       return r.json()
     },
   })
-  const [edit, set] = useState<{ action: 'link' | 'refresh' | 'unlink'; item?: Item }>()
-  const [purpose, choose] = useState<Purpose>('quote')
+  const [edit, set] = useState<{ action: 'review' | 'refresh' | 'unlink'; item?: Item }>()
+  const [selected, choose] = useState('')
   const [busy, wait] = useState(false)
   const [error, fail] = useState('')
   const [notice, say] = useState('')
@@ -68,9 +69,13 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
       </p>
     )
   if (!data) return <p role="status">Loading linked records…</p>
-  const options = (Object.keys(purposes) as Purpose[]).filter((k) =>
-    data.providers.includes(provider(k)),
-  )
+  const candidate = data.candidates.find((c) => c.id === selected)
+  const options: Purpose[] =
+    candidate?.kind === 'submission'
+      ? ['agreement', 'coverage']
+      : candidate?.kind === 'invoice'
+        ? ['invoice', 'deposit', 'balance']
+        : ['quote']
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (!edit || busy) return
@@ -110,20 +115,21 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
       wait(false)
     }
   }
-  const signing = provider(purpose) === 'docuseal'
+
   return (
     <div className="providerBody">
       <p>Read-only development tracking. These records cannot authorize work or send documents.</p>
-      {!options.length && (
+      {!data.providers.length && (
         <p>Automatic checks are off. An Administrator can enable them in Integrations.</p>
       )}
       {!data.items.length && <small>No linked records yet.</small>}
       {data.items.map((item) => (
         <div className="providerItem" key={item.id}>
           <strong>
-            {purposes[item.purpose]} · {provider(item.purpose) === 'inkvoice' ? 'Inkvoice' : 'DocuSeal'}
+            {purposes[item.purpose]} ·{' '}
+            {provider(item.purpose) === 'inkvoice' ? 'Inkvoice' : 'DocuSeal'}
           </strong>
-          <code>{item.key}</code>
+          {item.title && <span>{item.title}</span>}
           <b>
             {!item.enabled
               ? 'Paused'
@@ -141,7 +147,9 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
           {item.detail && <span>{item.detail}</span>}
           {item.checked && <small>Last success {new Date(item.checked).toLocaleString()}</small>}
           {item.problem && <p role="alert">{item.problem}</p>}
-          {item.due && !item.busy && <small>Next check due {new Date(item.due).toLocaleString()}</small>}
+          {item.due && !item.busy && (
+            <small>Next check due {new Date(item.due).toLocaleString()}</small>
+          )}
           {item.history?.length > 0 && (
             <details>
               <summary>Recent checks and changes</summary>
@@ -182,58 +190,62 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
         </div>
       ))}
       {notice && <p role="status">{notice}</p>}
-      {!restricted && !edit && options.length > 0 && (
+      {data.providers.length > 0 && (
+        <small>
+          {data.discovery.length
+            ? 'Automatic discovery · ' + data.discovery.join(', ')
+            : 'Ask an Administrator to start discovery in Integrations.'}
+        </small>
+      )}
+      {!restricted && !edit && data.candidates.length > 0 && (
         <Button
           onClick={() => {
-            choose(options[0])
+            choose('')
             say('')
-            set({ action: 'link' })
+            set({ action: 'review' })
           }}
         >
-          Link provider record
+          Review unmatched documents ({data.candidates.length})
         </Button>
       )}
       {edit && (
         <form onSubmit={submit} autoComplete="off">
-          {edit.action === 'link' ? (
+          {edit.action === 'review' ? (
             <>
+              <small>Confirm only documents that belong to this customer and job.</small>
               <label>
-                Record purpose
+                Unmatched document
                 <select
-                  name="purpose"
-                  value={purpose}
-                  onChange={(e) => choose(e.target.value as Purpose)}
+                  name="candidate"
+                  required
+                  value={candidate?.id || ''}
+                  onChange={(e) => choose(e.target.value)}
                 >
-                  {options.map((k) => (
-                    <option key={k} value={k}>
-                      {purposes[k]}
+                  <option value="">Select a document</option>
+                  {data.candidates.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.title}
                     </option>
                   ))}
                 </select>
               </label>
-              <label>
-                {signing ? 'DocuSeal submission ID' : 'Inkvoice record ID'}
-                <input
-                  key={purpose}
-                  name="key"
-                  spellCheck={false}
-                  required
-                  maxLength={signing ? 19 : 36}
-                  inputMode={signing ? 'numeric' : 'text'}
-                  autoCapitalize="none"
-                />
-              </label>
-              <small>
-                {signing
-                  ? 'Use the numeric submission ID.'
-                  : 'Use the 32-character hexadecimal ID or UUID.'}{' '}
-                Only link fictional records created after sync was enabled. Check the customer and scope
-                first. Never enter a URL or access token.
-              </small>
+              {candidate && (
+                <label>
+                  Record purpose
+                  <select key={candidate.id} name="purpose" required>
+                    {options.map((k) => (
+                      <option key={k} value={k}>
+                        {purposes[k]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </>
           ) : (
             <strong>
-              {edit.action === 'refresh' ? 'Queue a check for' : 'Stop monitoring'} {edit.item?.key}
+              {edit.action === 'refresh' ? 'Queue a check for' : 'Stop monitoring'}{' '}
+              {edit.item && purposes[edit.item.purpose]}
             </strong>
           )}
           <label>
@@ -255,8 +267,8 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
             <Button variant="primary" disabled={busy}>
               {busy
                 ? 'Saving…'
-                : edit.action === 'link'
-                  ? 'Save link'
+                : edit.action === 'review'
+                  ? 'Confirm match'
                   : edit.action === 'refresh'
                     ? 'Queue check'
                     : 'Confirm unlink'}

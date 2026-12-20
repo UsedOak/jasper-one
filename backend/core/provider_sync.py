@@ -79,12 +79,15 @@ def enable(provider, payload, actor, utc):
 
 
 def health(payload):
+    from .discovery_jobs import health as discovery_health
+
     monitor = payload.get("monitor")
     if not monitor:
         return None
     jobs = ProviderLink.objects.filter(stream_id=monitor["stream"], active=True)
     return {
         "since": monitor["since"],
+        "discovery": discovery_health(monitor),
         "count": jobs.count(),
         "issues": jobs.exclude(problem="").count(),
         "checked": jobs.aggregate(last=Max("checked"))["last"],
@@ -199,6 +202,10 @@ def add(record, name, data, actor, reason):
     cfg = configuration(provider)
     check(cfg, "Administrator must enable development sync first.")
     stream = cfg[1]
+    check(
+        data.get("stream", str(stream.pk)) == str(stream.pk),
+        "Provider changed. Reload discovery.",
+    )
     identity = digest(kind + ":" + key)
     existing = ProviderLink.objects.filter(
         stream=stream, identity=identity, active=True
@@ -223,7 +230,12 @@ def add(record, name, data, actor, reason):
         str(job.pk),
         "Provider binding",
         {
-            "summary": "Explicit development link",
+            "summary": "Discovered development link"
+            if data.get("evidence")
+            else "Explicit development link",
+            "evidence": data.get("evidence"),
+            "automatic": data.get("automatic", False),
+            "title": data.get("title", ""),
             "key": key,
             "purpose": purpose,
             "kind": kind,
@@ -280,6 +292,7 @@ def present(job, enabled):
         "version": job.version,
         "purpose": data["purpose"],
         "key": data["key"] if valid else "Restricted link",
+        "title": data.get("title", "") if valid else "",
         "valid": valid,
         "history": history(job) if valid else [],
         "checked": job.checked,
@@ -299,27 +312,45 @@ def present(job, enabled):
 @transaction.atomic
 @sensitive_variables()
 def links(request, name, key):
+    from .discovery_jobs import choices, resolve
+
     with_write = request.method == "POST"
     if with_write:
         actor = locked(request).user
         if not can_operate(actor):
             raise PermissionDenied()
         lock()
+    discovery = [
+        cfg[1].pk
+        for provider in connections.HOSTS
+        if (cfg := configuration(provider)) and cfg[3]["monitor"].get("discovery")
+    ]
     record = subject(name, key)
+    try:
+        scope(record)
+    except PermissionDenied:
+        discovery = []
     rows = ProviderLink.objects.filter(subject=name, target=key).select_related(
         "binding", "snapshot"
     )
     if with_write:
         data = request.data
         check(isinstance(data, dict))
-        adding = data.get("action") == "link"
+        reviewing = data.get("action") == "review"
+        adding = reviewing or data.get("action") == "link"
         check(
             set(data)
             == {
                 "action",
                 "reason",
                 "version",
-                *(["purpose", "key"] if adding else ["id", "revision"]),
+                *(
+                    ["purpose", "candidate"]
+                    if reviewing
+                    else ["purpose", "key"]
+                    if adding
+                    else ["id", "revision"]
+                ),
             }
         )
         expect_version(
@@ -336,6 +367,20 @@ def links(request, name, key):
         )
         if adding:
             scope(record)
+            if reviewing:
+                try:
+                    token = UUID(str(data["candidate"]))
+                except ValueError:
+                    raise ValidationError("Invalid discovery.") from None
+                check(isinstance(data["purpose"], str))
+                evidence = resolve(discovery, token, data["purpose"])
+                data = {
+                    "purpose": data["purpose"],
+                    "key": evidence["key"],
+                    "evidence": str(token),
+                    "stream": evidence["stream"],
+                    "title": evidence["summary"],
+                }
             add(record, name, data, actor, reason.strip())
         else:
             check(data["action"] in ("refresh", "unlink"))
@@ -379,6 +424,8 @@ def links(request, name, key):
             {
                 "items": [present(j, enabled) for j in available],
                 "providers": list(enabled.values()),
+                "discovery": [enabled[k] for k in discovery if k in enabled],
+                "candidates": choices(discovery) if discovery else [],
             }
         )
     except (InvalidTag, OSError, ValueError):
@@ -524,6 +571,18 @@ def observe(stream, payload, data):
 
         validate(isinstance(row["items"], list))
         facts["revision"] = digest(json.dumps(row["items"], sort_keys=True))
+    if data.get("automatic"):
+        from .discovery_jobs import match
+
+        opportunity = match(kind, row)
+        if (
+            not opportunity
+            or str(opportunity.pk) != data["target"]
+            or str(opportunity.customer_id) != data["customer"]
+        ):
+            raise ReviewRequired(
+                "Automatic match changed. Review the customer and job."
+            )
     return facts
 
 
@@ -641,9 +700,14 @@ def run(provider):
     # Bound the queue per provider. A failed check yields to the next timer cycle.
     deadline = time.monotonic() + 15
     try:
+        from .discovery_jobs import run as discover
+
         for _ in range(5):
-            if time.monotonic() >= deadline or not tick(provider):
+            if time.monotonic() >= deadline:
+                return
+            if not tick(provider):
                 break
+        discover(provider)
     except Exception:  # noqa: BLE001
         # An interrupted transaction leaves an expiring lease. Keep provider data out of logs.
         logging.getLogger(__name__).error("Provider check failed for %s", provider)

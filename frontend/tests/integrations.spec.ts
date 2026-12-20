@@ -2,7 +2,9 @@ import { test, expect } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
 test.use({ baseURL: 'https://localhost:18443', ignoreHTTPSErrors: true, hasTouch: true })
 
-test('Administrator can stage and clear encrypted profiles without connecting', async ({ page }) => {
+test('Administrator can stage and clear encrypted profiles without connecting', async ({
+  page,
+}) => {
   test.setTimeout(60000)
   const outside: string[] = []
   await page.route('**/*', (route) => {
@@ -40,7 +42,9 @@ test('Administrator can stage and clear encrypted profiles without connecting', 
     await label('Reason for change').fill('Synthetic test')
     await label('Current Administrator password').fill(process.env.TEST_PASSWORD!)
     expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThan(2)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThan(2)
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+    ).toBeLessThan(2)
     await button('Save locally').click()
     await expect(button('Replace ' + name)).toBeVisible()
     if (i > 0) {
@@ -56,7 +60,10 @@ test('Administrator can stage and clear encrypted profiles without connecting', 
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
     expect(
-      await page.evaluate((s) => JSON.stringify([localStorage, sessionStorage]).includes(s), secret),
+      await page.evaluate(
+        (s) => JSON.stringify([localStorage, sessionStorage]).includes(s),
+        secret,
+      ),
     ).toBe(false)
     await button('Clear ' + name).click()
     await label('Reason for change').fill('Fixture complete')
@@ -115,7 +122,9 @@ test('Review a message without exposing its body or sending mail', async ({ page
   await page.getByRole('link', { name: 'View conversation' }).click()
   await expect(page.getByRole('heading', { name: 'Conversation', exact: true })).toBeVisible()
   await expect(page.getByText(/Fixture correspondence/)).toBeVisible()
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThan(2)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThan(
+    2,
+  )
 })
 
 test('Google return strips the query and uses the signed-in session', async ({ page }) => {
@@ -128,7 +137,8 @@ test('Google return strips the query and uses the signed-in session', async ({ p
   await page.route('**/api/admin/integrations', async (route) => {
     if (route.request().method() !== 'POST') return route.continue()
     posted =
-      route.request().postDataJSON().action === 'callback' && !!route.request().headers()['x-csrftoken']
+      route.request().postDataJSON().action === 'callback' &&
+      !!route.request().headers()['x-csrftoken']
     await route.fulfill({ json: { verified: 'fixture' } })
   })
   await page.goto('/oauth/google?state=fixture&code=fixture')
@@ -199,11 +209,15 @@ test('Fictional provider links stay scoped to the opportunity', async ({ page })
       const data = request.postDataJSON()
       actions.push(data.action)
       expect(data.reason).toBe('Synthetic check')
-      if (data.action === 'link') expect(data.key).toBe('a'.repeat(32))
+      if (data.action === 'review') expect(data.candidate).toBe('candidate')
     }
     await route.fulfill({
       json: {
         providers: ['inkvoice', 'docuseal'],
+        discovery: ['inkvoice', 'docuseal'],
+        candidates: actions.length
+          ? []
+          : [{ id: 'candidate', kind: 'invoice', title: 'Invoice INV-1 · Studio · USD 200' }],
         items:
           actions.length && actions.at(-1) !== 'unlink'
             ? [
@@ -233,12 +247,10 @@ test('Fictional provider links stay scoped to the opportunity', async ({ page })
   })
   await page.reload()
   await panel.locator('summary').click()
-  await panel.getByText('Link provider record').click()
-  await panel.getByLabel('Record purpose').selectOption('agreement')
-  await expect(panel.getByLabel('DocuSeal submission ID')).toBeVisible()
+  await panel.getByText(/Review unmatched documents/).click()
+  await panel.getByLabel('Unmatched document').selectOption('candidate')
   await panel.getByLabel('Record purpose').selectOption('deposit')
-  await panel.getByLabel('Inkvoice record ID').fill('a'.repeat(32))
-  for (const name of ['Save link', 'Queue check', 'Confirm unlink']) {
+  for (const name of ['Confirm match', 'Queue check', 'Confirm unlink']) {
     if (name === 'Queue check') {
       await panel.getByText('Recent checks and changes').click()
       await expect(panel.getByText(/100.00 applied/)).toHaveCount(2)
@@ -253,7 +265,7 @@ test('Fictional provider links stay scoped to the opportunity', async ({ page })
     await panel.getByRole('button', { name }).click()
     await expect(panel.locator('form')).toHaveCount(0)
   }
-  expect(actions).toEqual(['link', 'refresh', 'unlink'])
+  expect(actions).toEqual(['review', 'refresh', 'unlink'])
   await expect(panel).toContainText('History retained')
 })
 
@@ -264,6 +276,7 @@ test('Administrator opts into each provider independently', async ({ page }) => 
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.getByText('Recent activity').waitFor()
   const enabled = new Set<string>()
+  const discovering = new Set<string>()
   function profile(provider: string) {
     return {
       provider,
@@ -272,7 +285,14 @@ test('Administrator opts into each provider independently', async ({ page }) => 
       verified: new Date().toISOString(),
       readable: true,
       origin: 'https://fixture.test',
-      monitor: enabled.has(provider) ? { count: 1, since: new Date().toISOString(), issues: 0 } : null,
+      monitor: enabled.has(provider)
+        ? {
+            discovery: discovering.has(provider) ? { reviews: 1, scans: [] } : null,
+            count: 1,
+            since: new Date().toISOString(),
+            issues: 0,
+          }
+        : null,
     }
   }
   await page.route('**/api/admin/integrations', async (route) => {
@@ -280,7 +300,8 @@ test('Administrator opts into each provider independently', async ({ page }) => 
       return route.fulfill({ json: ['inkvoice', 'docuseal'].map(profile) })
     const { provider, action, settings } = route.request().postDataJSON()
     expect(settings).toEqual({})
-    if (action === 'enable') enabled.add(provider)
+    if (action === 'discover') discovering.add(provider)
+    else if (action === 'enable') enabled.add(provider)
     else enabled.delete(provider)
     await route.fulfill({ json: profile(provider) })
   })
@@ -291,17 +312,25 @@ test('Administrator opts into each provider independently', async ({ page }) => 
   ] as const) {
     await page.setViewportSize({ width, height: 870 })
     const card = page.locator('.setupCards article').filter({ hasText: provider })
-    for (const name of ['Enable automatic sync', 'Pause automatic sync']) {
+    for (const name of ['Enable automatic sync', 'Start discovery', 'Pause automatic sync']) {
       await card.getByRole('button', { name }).click()
       const dialog = page.getByRole('dialog')
       if (provider === 'Inkvoice' && name.startsWith('Enable'))
         await expect(dialog.getByRole('checkbox')).not.toBeChecked()
       await dialog.getByLabel('Reason for change').fill('Synthetic records')
-      await dialog.getByLabel('Current Administrator password').fill(randomBytes(16).toString('hex'))
+      await dialog
+        .getByLabel('Current Administrator password')
+        .fill(randomBytes(16).toString('hex'))
       expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(3)
       await dialog.getByRole('button', { name }).click()
       await expect(dialog).toBeHidden()
-      await expect(card).toContainText(name.startsWith('Enable') ? '1 linked' : 'sync · Off')
+      await expect(card).toContainText(
+        name.startsWith('Enable')
+          ? '1 linked'
+          : name === 'Start discovery'
+            ? 'awaiting review'
+            : 'sync · Off',
+      )
     }
   }
 })

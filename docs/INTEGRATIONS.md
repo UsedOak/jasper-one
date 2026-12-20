@@ -1,6 +1,6 @@
 # Integration boundaries and contracts
 
-See [local setup and verified public references](modules/INTEGRATION-SETUP.md). Development build 0.7.0-dev.4 adds opt-in read-only Gmail checks for an isolated mailbox. See [direct evidence qualification](STAGE-7-DIRECT.md). Development build 0.7.0-dev.5 adds [opt-in read-only checks for explicitly linked fictional records](STAGE-7-LINKS.md). No provider business writes.
+See [local setup and verified public references](modules/INTEGRATION-SETUP.md). Development build 0.7.0-dev.4 adds opt-in read-only Gmail checks for an isolated mailbox. See [direct evidence qualification](STAGE-7-DIRECT.md). Development build 0.7.0-dev.5 adds [opt-in read-only checks for explicitly linked fictional records](STAGE-7-LINKS.md). Development build 0.7.0-dev.6 adds opt-in discovery and automatic opportunity matching. Inkvoice can expire overdue quotes when the list is requested.
 
 Use independent adapters, validated payloads, explicit credentials/scopes, documented source-of-truth, versioned mapping and durable inbox/outbox. Verify actual deployed API versions, webhook signatures/authentication, pagination, rate limits and contract behavior against authorized sandbox/test targets. No guessing API fields, production browsing, cross-service writes or historical imports as a discovery shortcut. Always enforce environment isolation, idempotency and safe reconciliation; keep redacted error details and review queues. No Twenty interaction even to reuse its worker.
 

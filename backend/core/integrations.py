@@ -211,6 +211,7 @@ def prepare(request):
             "sync",
             "callback",
             "switch",
+            "discover",
             "enable",
             "pause",
         )
@@ -264,7 +265,15 @@ def prepare(request):
         audit = "setup." + action
         content.pop("failure", None)
         try:
-            if not gmail and action in ("enable", "pause"):
+            if action == "discover":
+                from .discovery_jobs import configure
+
+                check(
+                    not gmail and state["verified"] and content.get("monitor"),
+                    "Enable sync first.",
+                )
+                configure(provider, content)
+            elif not gmail and action in ("enable", "pause"):
                 if action == "enable":
                     check(
                         state["verified"] and not content.get("monitor"),

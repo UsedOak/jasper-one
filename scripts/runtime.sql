@@ -46,3 +46,7 @@ GRANT SELECT, INSERT, UPDATE (version, state, observed, eligible, paid, snapshot
     ON core_websitegate TO jasperone;
 GRANT SELECT, INSERT, UPDATE (version, active, due, lease, checked, failures, problem, snapshot_id)
     ON core_providerlink TO jasperone;
+GRANT SELECT, INSERT, UPDATE (available, due, lease, checked, failures, problem)
+    ON core_discoveryscan TO jasperone;
+GRANT SELECT, INSERT, UPDATE (evidence_id) ON core_discoveryrecord TO jasperone;
+GRANT USAGE ON SEQUENCE core_discoveryscan_id_seq, core_discoveryrecord_id_seq TO jasperone;

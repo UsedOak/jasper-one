@@ -41,7 +41,16 @@ type Profile = {
   verified: string | null
   pending: boolean
   authorized: boolean
-  monitor?: { since: string; count: number; issues: number; checked: string | null } | null
+  monitor?: {
+    discovery?: {
+      reviews: number
+      scans: { kind: string; checked: string | null; problem: string; due: string | null }[]
+    } | null
+    since: string
+    count: number
+    issues: number
+    checked: string | null
+  } | null
   schedule?: {
     enabled: boolean
     busy: boolean
@@ -62,6 +71,7 @@ const actions = {
   check: 'Check access',
   disconnect: 'Disconnect',
   sync: 'Import new test mail',
+  discover: 'Start discovery',
   enable: 'Enable automatic sync',
   pause: 'Pause automatic sync',
 }
@@ -151,6 +161,7 @@ export function Integrations({ csrf }: { csrf: string }) {
                 switch: ' consent requested.',
                 check: ' access verified.',
                 disconnect: ' disconnected locally.',
+                discover: ' discovery scheduled.',
                 enable: ' automatic sync enabled.',
                 pause: ' automatic sync paused.',
                 sync: ' mailbox checked. Review new messages in Service.',
@@ -179,8 +190,8 @@ export function Integrations({ csrf }: { csrf: string }) {
         <p className="eyebrow">Development · Manual connections</p>
         <p>
           Save each profile, then connect it separately. Use development accounts and synthetic mail
-          only. Automatic Gmail checks require opt-in. Sending, financial actions and work authorization
-          stay off.
+          only. Automatic Gmail checks require opt-in. Sending, financial actions and work
+          authorization stay off.
         </p>
         <Link to="/service?inbox=open">
           Review correspondence <ArrowLeft size={16} style={{ transform: 'rotate(180deg)' }} />
@@ -188,7 +199,8 @@ export function Integrations({ csrf }: { csrf: string }) {
       </div>
       {consent && consent !== 'complete' && (
         <p role="alert">
-          Google consent was cancelled or could not be confirmed. Check your session and start again.
+          Google consent was cancelled or could not be confirmed. Check your session and start
+          again.
         </p>
       )}
       {notice && <p role="status">{notice}</p>}
@@ -228,7 +240,9 @@ export function Integrations({ csrf }: { csrf: string }) {
                 </div>
                 <div className="setupGuide">
                   <p>{p.help}</p>
-                  <small>{row.provider === 'gmail' ? 'Google redirect URI' : 'Approved site'}</small>
+                  <small>
+                    {row.provider === 'gmail' ? 'Google redirect URI' : 'Approved site'}
+                  </small>
                   <code>{row.origin}</code>
                   {row.provider === 'gmail' && row.authorized && (
                     <details>
@@ -239,8 +253,8 @@ export function Integrations({ csrf }: { csrf: string }) {
                         mailbox, use Switch Google client. Both preserve your import position.
                       </p>
                       <p>
-                        Use the public Jasper One address. Google may require verification for a business
-                        app.
+                        Use the public Jasper One address. Google may require verification for a
+                        business app.
                       </p>
                       {window.location.origin === new URL(row.origin).origin ? (
                         <div className="idLine">
@@ -286,12 +300,35 @@ export function Integrations({ csrf }: { csrf: string }) {
                       <strong>Linked record sync · {row.monitor ? 'On' : 'Off'}</strong>
                       {row.monitor && (
                         <>
-                          <small>Eligible from {new Date(row.monitor.since).toLocaleString()}</small>
+                          <small>
+                            Eligible from {new Date(row.monitor.since).toLocaleString()}
+                          </small>
                           <span>
                             {row.monitor.count} linked · {row.monitor.issues} need review
                           </span>
+                          {row.monitor.discovery ? (
+                            <>
+                              <strong>
+                                Discovery · {row.monitor.discovery.reviews} awaiting review
+                              </strong>
+                              {row.monitor.discovery.scans.map((scan) => (
+                                <small key={scan.kind}>
+                                  {scan.kind} ·{' '}
+                                  {scan.problem ||
+                                    (scan.checked
+                                      ? new Date(scan.checked).toLocaleString()
+                                      : 'Scheduled')}
+                                  {!scan.due && ' · Stopped'}
+                                </small>
+                              ))}
+                            </>
+                          ) : (
+                            <small>Discovery off · Existing links only</small>
+                          )}
                           {row.monitor.checked && (
-                            <small>Last success {new Date(row.monitor.checked).toLocaleString()}</small>
+                            <small>
+                              Last success {new Date(row.monitor.checked).toLocaleString()}
+                            </small>
                           )}
                         </>
                       )}
@@ -306,7 +343,8 @@ export function Integrations({ csrf }: { csrf: string }) {
                 )}
                 {!row.readable ? (
                   <p role="alert">
-                    Saved settings could not be verified. Check protected storage before making changes.
+                    Saved settings could not be verified. Check protected storage before making
+                    changes.
                   </p>
                 ) : (
                   <div className="idLine">
@@ -330,8 +368,12 @@ export function Integrations({ csrf }: { csrf: string }) {
                     {row.provider === 'gmail' && row.authorized && (
                       <>
                         {(row.schedule?.enabled || row.verified) && (
-                          <Button onClick={() => open(row, row.schedule?.enabled ? 'pause' : 'enable')}>
-                            {row.schedule?.enabled ? 'Pause automatic sync' : 'Enable automatic sync'}
+                          <Button
+                            onClick={() => open(row, row.schedule?.enabled ? 'pause' : 'enable')}
+                          >
+                            {row.schedule?.enabled
+                              ? 'Pause automatic sync'
+                              : 'Enable automatic sync'}
                           </Button>
                         )}
                       </>
@@ -341,6 +383,13 @@ export function Integrations({ csrf }: { csrf: string }) {
                         {row.monitor ? 'Pause automatic sync' : 'Enable automatic sync'}
                       </Button>
                     )}
+                    {row.monitor &&
+                      (!row.monitor.discovery ||
+                        row.monitor.discovery.scans.some((s) => !s.due)) && (
+                        <Button onClick={() => open(row, 'discover')}>
+                          {row.monitor.discovery ? 'Retry discovery' : 'Start discovery'}
+                        </Button>
+                      )}
                     {row.verified && row.provider === 'gmail' && (
                       <Button onClick={() => open(row, 'sync')}>Import new test mail</Button>
                     )}
@@ -351,7 +400,9 @@ export function Integrations({ csrf }: { csrf: string }) {
                       <LockKeyhole size={16} />
                       {row.saved ? 'Replace' : 'Set up'} {p.title}
                     </Button>
-                    {row.saved && <Button onClick={() => open(row, 'clear')}>Clear {p.title}</Button>}
+                    {row.saved && (
+                      <Button onClick={() => open(row, 'clear')}>Clear {p.title}</Button>
+                    )}
                   </div>
                 )}
               </article>
@@ -370,53 +421,67 @@ export function Integrations({ csrf }: { csrf: string }) {
         {edit && selected && (
           <form autoComplete="off" onSubmit={save}>
             <h2 id="setupTitle">
-              {edit.action === 'save' ? (edit.row.saved ? 'Replace' : 'Set up') : actions[edit.action]}{' '}
+              {edit.action === 'save'
+                ? edit.row.saved
+                  ? 'Replace'
+                  : 'Set up'
+                : actions[edit.action]}{' '}
               {selected.title}
             </h2>
-            {edit.row.provider !== 'gmail' && edit.action === 'enable' ? (
+            {edit.action === 'discover' ? (
+              <p>
+                Use a synthetic development account only. Jasper One will read document lists,
+                ignore older records and match eligible records by exact job and party details.
+                Operators can review uncertain matches in Billing &amp; agreements.
+                {edit.row.provider === 'inkvoice' &&
+                  ' Inkvoice may expire overdue drafts and sent quotes when listing them.'}{' '}
+                Pause automatic sync to stop discovery and monitoring.
+              </p>
+            ) : edit.row.provider !== 'gmail' && edit.action === 'enable' ? (
               <>
                 <p>
-                  Check explicitly linked fictional records on this development account. First enablement
-                  starts a permanent creation window for this account. No historical scans, sends or
-                  approvals.
+                  Check explicitly linked fictional records on this development account. First
+                  enablement starts a permanent creation window for this account. No historical
+                  scans, sends or approvals.
                 </p>
                 {edit.row.provider === 'inkvoice' && (
                   <label>
                     <input type="checkbox" name="utc" />{' '}
                     <span>
-                      I verified that this installation stores timezone-free SQLite timestamps in UTC.
-                      Leave unchecked if uncertain.
+                      I verified that this installation stores timezone-free SQLite timestamps in
+                      UTC. Leave unchecked if uncertain.
                     </span>
                   </label>
                 )}
               </>
             ) : edit.row.provider !== 'gmail' && edit.action === 'pause' ? (
               <p>
-                Stop checks for this provider. Existing links, the eligibility window and prior results
-                are retained.
+                Stop checks for this provider. Existing links, the eligibility window and prior
+                results are retained.
               </p>
             ) : edit.action === 'enable' ? (
               <p>
-                Check this development mailbox about once a minute from the saved checkpoint. Only use a
-                mailbox containing synthetic data. Incoming and sent messages can appear in
+                Check this development mailbox about once a minute from the saved checkpoint. Only
+                use a mailbox containing synthetic data. Incoming and sent messages can appear in
                 correspondence. Matching replies can follow existing links. No mail is sent.
               </p>
             ) : edit.action === 'pause' ? (
               <p>
-                Stop scheduled imports and keep the checkpoint and existing history. Manual checks remain
-                available.
+                Stop scheduled imports and keep the checkpoint and existing history. Manual checks
+                remain available.
               </p>
             ) : edit.action === 'disconnect' ? (
               <p>
-                Remove the local connection and keep encrypted credentials. Gmail reconnects from a new
-                checkpoint. Revoke the grant at the provider separately. Existing review history stays
-                intact.
+                Remove the local connection and keep encrypted credentials. Gmail reconnects from a
+                new checkpoint. Revoke the grant at the provider separately. Existing review history
+                stays intact.
               </p>
             ) : edit.action === 'switch' ? (
               <>
                 <p>
-                  Use a web client registered with {edit.row.origin}. Select your existing mailbox in
-                  Google. Your current credentials stay active until Google verifies the replacement.
+                  Use a web client registered with {edit.row.origin}. Select your existing mailbox
+                  in Google. Your current credentials stay active until Google verifies the
+                  replacement.
                 </p>
                 <label>
                   New OAuth client ID
@@ -442,8 +507,9 @@ export function Integrations({ csrf }: { csrf: string }) {
             ) : edit.action === 'sync' ? (
               <p>
                 Import up to ten new messages (1 MiB each, larger mail goes to review) from your
-                dedicated synthetic mailbox since the last checkpoint. Operators can see linked mail.
-                Only the Administrator sees unassigned mail. No tickets or opportunities will be created.
+                dedicated synthetic mailbox since the last checkpoint. Operators can see linked
+                mail. Only the Administrator sees unassigned mail. No tickets or opportunities will
+                be created.
               </p>
             ) : edit.action === 'connect' || edit.action === 'check' ? (
               <p>

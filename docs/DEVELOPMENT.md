@@ -2,6 +2,15 @@
 
 ## Current development handoff
 
+**0.7.0-dev.6 · 2026-12-20 · Deployment pending** · [Discovery setup, limits and recovery](STAGE-7-LINKS.md). Owner authorized development installation. VM is on dev.5 and sudo reports interactive authentication required. Use the exact GitHub release export from codex/stage-7-integrations and run `bash scripts/deploy-refinement.sh --development 192.168.0.140 <verified-sha>` on the VM. Confirm installed files, HTTPS and migration status. No live provider data used. Keep both drafts. No manual ID entry. Start discovery separately in Admin for each isolated account only after reviewing the quote expiry effect. Production, provider writes, customer export and automatic work release remain disabled. Live response formats and JO7-01 results are unverified. Stage 7 remains open.
+
+Verification from the checkout with `source .venv/bin/activate` passed:
+
+- `pg_virtualenv -v 18 bash logs/discovery/test.sh` (local copy of scripts/test.sh with `python backend/manage.py test core.test_provider_discovery core.test_provider_sync core.test_kickoff --noinput`). 24 passed and no migration drift.
+- `pg_virtualenv -v 18 bash scripts/test-service-upgrade.sh` and `PGPORT=55438 pg_virtualenv -v 18 bash scripts/verify-access.sh "$PWD" "$PWD/.venv/bin/python"`. Populated upgrade and runtime permissions passed including synthetic discovery and review. The alternate temporary port avoids a concurrent test cluster collision.
+- `bash logs/stage7f/chrome.sh` and `bash logs/stage7f/webkit.sh` (local staged archives with `npm --prefix frontend run build` and `CAPTURE=1 pg_virtualenv -v 18 bash scripts/browser.sh integrations.spec.ts` using separate loopback ports and WebKit configuration). Six passed per browser including 320–1440px checks. Provider responses mocked. Bundle size warning persists.
+- `ruff check backend/core/{discovery_jobs,integrations,provider_sync,test_provider_discovery}.py`, `shellcheck scripts/{deploy-refinement,verify-access}.sh`, `git diff --cached --check` and `python3 logs/stage7/scan.py` (local secret and link check).
+
 **Automatic discovery · 2026-12-20** · Supersedes manual JO7-01 steps below. No owner action pending. Keep both drafts. [Owner direction and safeguards](DECISIONS.md#stage-7--automatic-provider-association--2026-12-20). Offline page decoder and candidate matching only. Synthetic tests pass matches into existing link storage. No live transport, request issuer, scheduler wiring or exception UI for discovery yet. Next implement durable association evidence and review for provider-originated records without references, qualify safe listing and revalidate scope before saving. No deployment or schema change. Installed dev.5 remains unchanged.
 
 Verification ran `source .venv/bin/activate`, `ruff check backend/core/*provider_discovery.py` and `pg_virtualenv -v 18 bash logs/discovery/test.sh` (local isolated wrapper equivalent to scripts/test.sh with `python backend/manage.py test core.test_provider_discovery core.test_provider_sync core.test_kickoff --noinput`). All 21 passed, no migration drift. Recovery needs no VM action.
