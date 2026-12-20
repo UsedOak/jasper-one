@@ -1,6 +1,6 @@
 # Integration boundaries and contracts
 
-See [local setup and verified public references](modules/INTEGRATION-SETUP.md). Current development has no live transports.
+See [local setup and verified public references](modules/INTEGRATION-SETUP.md). Development build 0.7.0-dev.2 permits explicit Administrator account checks and manual new test mail intake. No automatic connections or provider business writes.
 
 Use independent adapters, validated payloads, explicit credentials/scopes, documented source-of-truth, versioned mapping and durable inbox/outbox. Verify actual deployed API versions, webhook signatures/authentication, pagination, rate limits and contract behavior against authorized sandbox/test targets. No guessing API fields, production browsing, cross-service writes or historical imports as a discovery shortcut. Always enforce environment isolation, idempotency and safe reconciliation; keep redacted error details and review queues. No Twenty interaction even to reuse its worker.
 

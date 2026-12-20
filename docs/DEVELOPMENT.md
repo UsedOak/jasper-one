@@ -2,7 +2,7 @@
 
 ## Current development handoff
 
-**Verified 2026-12-20 UTC.** Jasper One Direct runs Stage 7 setup `0.7.0-dev.1` on the existing development VM. See the [offline qualification results](STAGE-7-RESULTS.md). The owner authorized [Stage 6 implementation](modules/SERVICE.md) using synthetic service requests and a provisional intake schema. Production activation, live integrations and preview hosting remain outside the approved scope. This workspace move required no installation, migration or account changes.
+**Verified 2026-12-20 UTC.** Jasper One Direct runs Stage 7 setup `0.7.0-dev.1` on the existing development VM. See the [offline qualification results](STAGE-7-RESULTS.md). The owner authorized [Stage 6 implementation](modules/SERVICE.md) using synthetic service requests and a provisional intake schema. The owner authorized manual development connections for the next build. Production activation, external business writes and preview hosting remain outside the approved scope. This workspace move required no installation, migration or account changes.
 
 ### Resume on the VM
 
@@ -58,6 +58,12 @@ Isolated verification passed 92 backend tests, 39 Chromium tests, 6 supplemental
 | Stage 5 | Owner accepted the initial project release. Confirm review of [workflow refinements](modules/WORKFLOWS.md), including independent deadlines, conditions, prerequisites, overrides and revision previews. Preview provisioning remains disconnected. |
 | Stage 5.5 | [Account administration](modules/ACCOUNTS.md) is deployed. Owner acceptance remains open. Use separate browser profiles to check Power User business and workflow access, Admin isolation, session revocation, retirement and historical attribution. |
 | Operations | Closeout checks passed on the VM. No Jasper One backup timer was listed. Independent backup scheduling remains unverified. |
+
+### Stage 7 development · 0.7.0-dev.2
+
+Local implementation `80242c7` adds the [connection and review workflow](modules/INTEGRATION-SETUP.md). The installer accepts dev.1 and dev.2. Core migration 0006 adds the protected inbox and does not initiate connections. Verify the installed build after owner confirmation. The last confirmed installation remains dev.1 until then. Never use actual customer data, request credentials or run provider checks on behalf of the owner.
+
+The owner will initiate Google consent and the two development account checks in Admin. No provider access occurred during implementation. Keep live website parsing and approval disabled. Next verify installed API versions, scoped evidence provenance and coverage with owner-authorized synthetic examples. Complete durable recovery, thread and attachment workflows and end-to-end owner review before considering activation.
 
 ### Stage 7 development · 0.7.0-dev.1
 
@@ -241,3 +247,29 @@ Use the verified Git tree and full commit ID with scripts/deploy-refinement.sh. 
 For `0.7.0-dev.1` use the Stage 6 dev.2 commands above for backend, upgrade, runtime access, build and browser tests. The routing exercise belongs to Stage 6. Run `pg_virtualenv -v 18 bash scripts/clean-application.sh` in a separate disposable export. Supplemental WebKit uses the VM launcher with `integrations.spec.ts`. See the local command record in `logs/stage7/README.md`. The browser and clean install checks cover the setup application. Offline provider helpers are tested by the backend suite.
 
 December 19 isolated results for dev.1 include 124 passing backend tests, Django migration consistency, populated upgrades from Stage 6, role checks, two clean application passes, TypeScript and Vite build, all 47 Chromium tests with 591 verified audit entries and one supplemental WebKit setup test with 12 verified entries. The build retains the dependency directive and bundle size warnings. Both browsers exercised synthetic setup at 320, 820 and 1440 pixels. The offline history exercise uses 10,000 synthetic changes. The initial offline delivery comparison followed on December 20. Physical devices, OAuth consent, verified external access and actual synchronization remain open.
+
+
+### December 20 dev.2 verification
+
+Run from the checkout in the pinned environment. Browser and install wrappers use disposable exports. The focused browser run used a separate export on localhost port 18445 for the final merge preview changes.
+
+```bash
+source .venv/bin/activate
+pg_virtualenv -v 18 bash scripts/test.sh
+pg_virtualenv -v 18 bash scripts/test-service-upgrade.sh
+pg_virtualenv -v 18 bash scripts/verify-access.sh "$PWD" "$PWD/.venv/bin/python"
+pg_virtualenv -v 18 bash scripts/test-inbox.sh
+npm --prefix frontend run build
+CAPTURE=1 QR_SAMPLE="$PWD/.venv/qa/qr.png" pg_virtualenv -v 18 bash scripts/browser.sh
+pg_virtualenv -v 18 bash scripts/browser.sh integrations.spec.ts policies.spec.ts
+bash logs/stage7/webkit.sh
+bash logs/stage7/clean.sh
+ruff check backend/core/{connections,inbox,integrations,test_connections,migrations/0006_inbox}.py
+ruff format --check backend/core/{connections,inbox,integrations,test_connections,migrations/0006_inbox}.py
+shellcheck scripts/{browser,deploy-refinement,verify-access,test-service-upgrade,test-inbox}.sh
+git diff --cached --check
+```
+
+Passed 136 backend tests, migration consistency, populated upgrade, restricted runtime checks, two clean installation passes, TypeScript and Vite, Ruff and ShellCheck. Vite retains dependency directive and chunk size warnings. The application inbox received 10,000 deliveries across 1,000 unique messages with seed 71219, reconnecting between ten shuffled passes. Verified 200 Prospects, 400 opportunities, 200 tickets, 400 reviews and 4,400 audit entries. Only the disposable fixture loader authorizes automatic routing. No live provider endpoints or physical devices were tested.
+
+All 49 Chromium checks passed with 597 verified entries. The five focused Chromium checks passed with 36 entries and the three supplemental WebKit checks passed with 18 entries. The consent return test intercepts the code exchange and all transport tests use synthetic responses.

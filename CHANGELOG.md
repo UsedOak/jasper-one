@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0-dev.2 · Development connections and correspondence · 2026-12-20
+
+- Add explicit Administrator connection checks for Inkvoice and DocuSeal and read-only Google OAuth with encrypted offline access. Save, connect, check, import and disconnect are separate operations.
+- Add a durable encrypted inbox, manual incremental Gmail test import, operator review, correction and customer merge history. Keep real website routing off and use synthetic forms in isolation.
+- Add normalized invoice, quote and signature evidence review with an immutable creation cutoff, exact customer and revision checks. External record ingestion, signatures, billing actions and work authorization stay blocked. See [setup instructions](docs/modules/INTEGRATION-SETUP.md).
+
 ## Offline qualification · 2026-12-20
 
 - Compare three routing policies, two follow-up rules and extra Friday coverage in isolated synthetic workloads. Add operator replay and simulated provider decision tests. See [results and limits](docs/STAGE-7-RESULTS.md). Installed behavior is unchanged.

@@ -155,3 +155,7 @@ The owner waived the standalone Stage 6 review and authorized publication and me
 ## Stage 7 preparation · 2026-12-19
 
 The owner confirmed Gmail, Inkvoice and DocuSeal. Stage 7 development begins with the Administrator setup interface and offline provider preparation. Credential entry is a separate owner step through the frontend. Keep synthetic values only on this development build. Do not request credentials in conversation. No live account access, production activation, external writes or paid dependencies are authorized. The production history window and OAuth permissions remain open under O09. The actual website format and agreement evidence remain open under O05 and O07.
+
+## Stage 7 owner-operated development connections · 2026-12-20
+
+The owner requested working development integrations and will connect accounts personally after installation. Only explicit Administrator actions may contact the approved development providers. The owner supplied billing.jasperitfl.com and sign.jasperitfl.com. Use the existing one.jasperitfl.com origin for the Google callback. Development tests run offline with synthetic data. No owner credentials in chat. No production activation, provider business writes, or connection attempts by Codex. The read-only Gmail test starts at connection time. O04, O05, O07 and O09 remain open for verified instance behavior, form provenance, agreement terms and production mail policy.
