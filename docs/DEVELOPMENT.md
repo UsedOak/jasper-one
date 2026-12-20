@@ -2,9 +2,9 @@
 
 ## Current development handoff
 
-**Development candidate · 2026-12-20 UTC** · [0.7.0-dev.4 direct evidence qualification](STAGE-7-DIRECT.md) is local on codex/stage-7-integrations. Source 300f141 includes the recovered dev.4 work. Installation and owner acceptance remain pending. Confirm the release export SHA after installation. Keep Gmail scheduling off unless using an isolated mailbox. Do not activate real billing, signatures or production intake.
+**Installed and verified · 2026-12-20 UTC** · [0.7.0-dev.4](STAGE-7-DIRECT.md) from [ac47f4e](https://github.com/UsedOak/jasper-one/commit/ac47f4e98494e5f2239de21eb394b0bba8765a56) on `codex/stage-7-integrations`. The owner confirmed manual installation. All 124 tracked backend files, the compiled frontend and the scheduler unit matched the release. Certificate-verified LAN HTTPS served matching HTML and returned ready. Anonymous inbox and integration setup requests returned 403. Application and workflow timer were active and the last job reported success. No live provider tests were performed. Owner acceptance and installed-provider qualification remain open. Use only an isolated mailbox for scheduling. Production ingestion and external business writes remain disabled.
 
-**Verified 2026-12-20 UTC.** Jasper One Direct runs Stage 7 development connections `0.7.0-dev.3` on the existing development VM. See the [offline qualification results](STAGE-7-RESULTS.md). The owner authorized [Stage 6 implementation](modules/SERVICE.md) using synthetic service requests and a provisional intake schema. The owner authorized manual development connections for this build. Production activation, external business writes and preview hosting remain outside the approved scope. This workspace move required no installation, migration or account changes.
+**Development release handoff** · Push each tested development release to the private branch and verify the remote SHA before providing its manual installation command, as directed in [AGENTS.md](../AGENTS.md). Keep the installed SHA separate from subsequent documentation commits. To recreate a release export after an interrupted session, fetch the development branch, verify the recorded release SHA belongs to its history, then use `git archive` on that exact SHA in a fresh directory. Follow the routine VM procedure below.
 
 ### Resume on the VM
 
