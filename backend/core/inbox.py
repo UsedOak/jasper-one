@@ -324,10 +324,16 @@ def inbox(request):
         ):
             raise ValidationError("Invalid queue.")
         offset = int(page) * 12
+        items = InboxItem.objects.select_related("customer")
+        if request.GET.get("message"):
+            try:
+                items = items.filter(pk=UUID(request.GET["message"]))
+            except ValueError:
+                raise ValidationError("Invalid message.") from None
         rows = list(
-            InboxItem.objects.select_related("customer")
-            .filter(status__in=statuses[group])
-            .order_by("-created", "id")[offset : offset + 13]
+            items.filter(status__in=statuses[group]).order_by("-created", "id")[
+                offset : offset + 13
+            ]
         )
         return Response(
             {"items": [project(row) for row in rows[:12]], "more": len(rows) > 12}

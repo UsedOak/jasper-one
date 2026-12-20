@@ -246,6 +246,24 @@ def detail(customer):
         data[key] = serializer(rows, many=True).data
     data["activity"] = History(Activity.objects.filter(customer_id__in=family).select_related("actor", "customer")
                                .order_by("-created", "-version"), many=True).data
+    # Project only current links, including links made before dev.3. The protected
+    # inbox keeps superseded decisions and all correspondence content.
+    from core.models import InboxChange
+    from django.db.models import F
+    from django.utils.dateparse import parse_datetime
+    links = InboxChange.objects.filter(
+        item__customer=customer, item__kind="Mail", item__status__in=["Linked", "Routed"],
+        version=F("item__version"),
+    ).values("id", "created", "item_id", "actor__username", "version", "action")
+    for link in links:
+        data["activity"].append({
+            "id": str(link["id"]), "created": link["created"].isoformat(),
+            "actor": link["actor__username"], "origin": customer.number,
+            "subject": str(link["item_id"]), "version": link["version"],
+            "action": "Email link transferred" if link["action"] == "customer_merged" else "Email linked",
+            "changes": {}, "reason": "", "correspondence": True,
+        })
+    data["activity"].sort(key=lambda event: parse_datetime(event["created"]), reverse=True)
     return Response(data)
 
 

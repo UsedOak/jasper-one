@@ -162,6 +162,56 @@ class Connections(Protected):
             self.assertTrue(self.send("gmail", "callback", 0, callback)["failure"])
         self.assertFalse(InboxStream.objects.exists())
 
+    def test_switch_preserves_grant_and_checkpoint(self):
+        from .integrations import unseal
+
+        callback = self.start()
+        tokens = {
+            "access_token": self.secret,
+            "refresh_token": secrets.token_urlsafe(),
+            "scope": GMAIL_READ_SCOPE,
+        }
+        profile = {"emailAddress": "studio@fixture.test", "historyId": "12"}
+        with patch("core.connections.exchange", side_effect=[tokens, profile]):
+            self.send("gmail", "callback", 0, callback)
+        replacement = {"client": "next", "secret": secrets.token_urlsafe()}
+        for version, mailbox in [
+            (3, "wrong@fixture.test"),
+            (5, profile["emailAddress"]),
+        ]:
+            result = self.send("gmail", "switch", version, replacement)
+            params = parse_qs(urlsplit(result["redirect"]).query)
+            self.assertEqual(params["client_id"], ["next"])
+            self.assertNotIn(replacement["secret"], str(result))
+            response = {"state": params["state"][0], "code": secrets.token_urlsafe()}
+            fresh = {**tokens, "refresh_token": secrets.token_urlsafe()}
+            with patch(
+                "core.connections.exchange",
+                side_effect=[fresh, {"emailAddress": mailbox, "historyId": "42"}],
+            ) as exchange:
+                saved = self.send("gmail", "callback", 0, response)
+                self.assertEqual(
+                    exchange.call_args_list[0].kwargs["form"]["client_id"], "next"
+                )
+            content = unseal(IntegrationSetting.objects.get())
+            self.assertNotIn("pending", content)
+            self.assertTrue(saved["verified"])
+            self.assertEqual(
+                content["settings"]["client"], "test" if version == 3 else "next"
+            )
+            self.assertEqual(
+                content["refresh"], (tokens if version == 3 else fresh)["refresh_token"]
+            )
+            self.assertEqual(InboxStream.objects.get().checkpoint, "12")
+        renewal = self.send("gmail", "connect", 7)
+        state = parse_qs(urlsplit(renewal["redirect"]).query)["state"][0]
+        with patch(
+            "core.connections.exchange",
+            side_effect=[tokens, {**profile, "historyId": "66"}],
+        ):
+            self.send("gmail", "callback", 0, {"state": state, "code": "synthetic"})
+        self.assertEqual(InboxStream.objects.get().checkpoint, "12")
+
     def test_google_checkpoint(self):
         callback = self.start()
         self.send("gmail", "callback", 0, {**callback, "state": "wrong"}, 400)
@@ -270,8 +320,26 @@ class Inbox(Protected):
         change("link", 1, active, 400, reason="")
         change("link", 1, active, 400, actor="owner")
         change("link", 1, active)
+        url = f"/api/customers/{active.pk}"
+        activity = self.client.get(url, secure=True).json()["activity"]
+        self.assertEqual(len(activity), 1)
+        self.assertEqual(activity[0]["action"], "Email linked")
+        for private in (
+            "Test studio",
+            "Private body",
+            "studio@fixture.test",
+            "Manual confirmation",
+        ):
+            self.assertNotIn(private, str(activity))
+        single = self.client.get(
+            "/api/inbox",
+            {"group": "linked", "message": activity[0]["subject"]},
+            secure=True,
+        )
+        self.assertEqual(single.json()["items"][0]["id"], str(item.pk))
         change("unlink", 1, status=409)
         change("unlink", 2)
+        self.assertFalse(self.client.get(url, secure=True).json()["activity"])
         change("dismiss", 3)
         change("reopen", 4)
         self.assertEqual(InboxChange.objects.count(), 5)
@@ -324,6 +392,13 @@ class Inbox(Protected):
         item.refresh_from_db()
         self.assertEqual(item.customer_id, target.pk)
         self.assertEqual(item.version, 3)
+        events = self.client.get(f"/api/customers/{target.pk}", secure=True).json()[
+            "activity"
+        ]
+        self.assertEqual(
+            [e["action"] for e in events if e.get("correspondence")],
+            ["Email link transferred"],
+        )
         self.assertTrue(item.inboxchange_set.filter(action="customer_merged").exists())
         self.assertGreater(verify()[0], 0)
 

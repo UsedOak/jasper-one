@@ -72,6 +72,21 @@ for (const [width,height] of [[1440,900],[390,844],[768,1024],[1024,768],[320,64
     await select('Relationship','Client')
     await save('customer')
     await button('Contacts').click()
+    for(const colorScheme of ['light','dark'] as const){
+      await page.emulateMedia({colorScheme})
+      const contrast=await button('Add contact').evaluate(el=>{
+        const ctx=document.createElement('canvas').getContext('2d')!
+        function luminance(color:string){
+          ctx.fillStyle=color
+          ctx.fillRect(0,0,1,1)
+          const [r,g,b]=Array.from(ctx.getImageData(0,0,1,1).data).map(v=>v/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
+          return .2126*r+.7152*g+.0722*b
+        }
+        const style=getComputedStyle(el)
+        return (luminance(style.color)+.05)/(luminance(style.backgroundColor)+.05)
+      })
+      expect(contrast).toBeGreaterThanOrEqual(4.5)
+    }
     await button('Add contact').click()
     await fill('Full name','Avery Demo')
     await fill('Role','Manager')

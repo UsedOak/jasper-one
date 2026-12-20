@@ -22,7 +22,7 @@ type Child={id:string,name:string,archived:boolean,person?:Person,shared?:boolea
 type Group='contacts'|'locations'|'opportunities'
 import {ProjectList} from './Projects'
 type Tab='projects'|'summary'|Group|'activity'|'files'|'equipment'
-type Event={id:string,origin:string,version:number,actor:string,created:string,action:string,reason:string,subject:string,
+type Event={correspondence?:boolean,id:string,origin:string,version:number,actor:string,created:string,action:string,reason:string,subject:string,
   changes:Record<string,true|[string|null,string]>}
 type Comparison={name?:string,keep:unknown,retire:unknown}
 type Plan={keep:Card,retire:Card,restricted:boolean,automatic:Record<string,string>,
@@ -317,12 +317,13 @@ function Timeline({c,limit}:{c:Workspace,limit?:number}){
   return <ol className="timeline">{c.activity.slice(0,limit).map(event=>{
     const subject=groups.flatMap(g=>c[g]).find(r=>r.id===event.subject)
     return <li key={event.id}><History/><div><strong>{event.action}</strong>
+      {event.correspondence&&<p><Link className="mailActivity" to={'/service?inbox=linked&message='+event.subject}>View correspondence</Link></p>}
       {subject&&<p>{subject.person?.name||subject.name}</p>}
       {Object.entries(event.changes).map(([k,v])=>Array.isArray(v)&&v[0]!==null&&k!=='archived'?
         <p key={k}>{k==='status'?'Relationship':k==='stage'?'Stage':k==='kind'?'Type':'Billing'} · {String(v[0])} → {String(v[1])}</p>:null)}
       {!limit&&<p>{Object.keys(event.changes).filter(k=>event.changes[k]===true) .map(k=>k.replaceAll('_',' ')).join(', ')}</p>}
       {event.reason&&<p>{event.reason}</p>}
-      <small>{new Date(event.created).toLocaleString(businessLocale)} · {event.actor} · {event.origin} #{event.version}</small></div></li>
+      <small>{new Date(event.created).toLocaleString(businessLocale)} · {event.actor} · {event.origin}{!event.correspondence&&' #'+event.version}</small></div></li>
   })}</ol>
 }
 

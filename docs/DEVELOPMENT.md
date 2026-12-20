@@ -59,6 +59,26 @@ Isolated verification passed 92 backend tests, 39 Chromium tests, 6 supplemental
 | Stage 5.5 | [Account administration](modules/ACCOUNTS.md) is deployed. Owner acceptance remains open. Use separate browser profiles to check Power User business and workflow access, Admin isolation, session revocation, retirement and historical attribution. |
 | Operations | Closeout checks passed on the VM. No Jasper One backup timer was listed. Independent backup scheduling remains unverified. |
 
+### Stage 7 development · 0.7.0-dev.3
+
+The owner confirmed all three connections and a successful manual Gmail import and customer link on dev.2. Dev.3 is prepared for installation. Preserve the existing grant and cursor. No migrations or historical writes. Read [consent renewal](modules/INTEGRATION-SETUP.md) before any Google client change. The owner controls publishing status and consent. No provider requests were made during implementation. Verify installation and have the owner confirm the already-linked message in Activity.
+
+The customer timeline projects current correspondence links from the protected inbox without returning sender, subject, body or reason. Current links follow corrections and merges. Detailed historical decisions remain in the inbox. The timestamp is the link time. Header styling preserves primary button text in both themes.
+
+December 20 validation passed 137 backend tests, the frontend build, two overlapping Chromium runs (13 and 6 checks), three supplemental WebKit checks, ledger verification, Ruff and ShellCheck. Logs are in logs/stage7d. Use the existing WebKit wrapper with the focused test filters below. The production build still reports dependency directive and bundle size warnings.
+
+```bash
+source .venv/bin/activate
+pg_virtualenv -v 18 bash scripts/test.sh
+npm --prefix frontend run build
+pg_virtualenv -v 18 bash scripts/browser.sh integrations.spec.ts workspace.spec.ts
+CAPTURE=1 QR_SAMPLE="$VIRTUAL_ENV/qa/qr.png" pg_virtualenv -v 18 bash scripts/browser.sh integrations.spec.ts policies.spec.ts
+# WebKit launcher selection in a disposable export
+pg_virtualenv -v 18 bash scripts/browser.sh integrations.spec.ts workspace.spec.ts -g 'Gmail|message without|customer lifecycle at 390'
+ruff check backend/core/{connections,inbox,integrations,test_connections}.py
+shellcheck scripts/deploy-refinement.sh
+```
+
 ### Stage 7 development · 0.7.0-dev.2
 
 Local implementation `80242c7` adds the [connection and review workflow](modules/INTEGRATION-SETUP.md). The installer accepts dev.1 and dev.2. Core migration 0006 adds the protected inbox and does not initiate connections. The owner installed `6223c13c37020c89861007231e9fddfa6663be0a` on December 20. All 219 tracked files matched the deployment export. The installed backend and frontend matched the export. Certificate-verified LAN HTTPS returned ready, served matching HTML, JS, CSS and callback script, returned 200 for the Google return page and rejected anonymous access to the integration page, setup API and inbox with 403. Application, PostgreSQL 18 and workflow timer were active. The workflow job succeeded at 02:07:41 UTC after the application restart. These checks did not repeat privileged installer checks, inspect saved credentials, test the external tunnel or contact providers. Never use actual customer data, request credentials or run provider checks on behalf of the owner.

@@ -53,7 +53,7 @@ nav a:hover{background:var(--bg)}
 .panel{background:var(--surface);border:1px solid var(--edge);border-radius:20px;padding:22px;box-shadow:0 3px 10px #13294905;min-width:0}
 h2{font-size:21px}
 header{justify-content:space-between;min-height:44px;margin-bottom:8px}
-header button,header small{font-size:13px;color:var(--accent)}
+header button:not(.text-white),header small{font-size:13px;color:var(--accent)}
 summary{padding:16px 0;border-top:1px solid var(--edge);font-size:14px;list-style:none}
 summary::-webkit-details-marker{display:none}
 summary small{margin-left:auto;font-size:12px}

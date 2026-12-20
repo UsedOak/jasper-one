@@ -49,6 +49,7 @@ const actions = {
   save: 'Save locally',
   clear: 'Clear local settings',
   connect: 'Connect',
+  switch: 'Switch Google client',
   check: 'Check access',
   disconnect: 'Disconnect',
   sync: 'Import new test mail',
@@ -135,6 +136,7 @@ export function Integrations({ csrf }: { csrf: string }) {
                 save: ' settings saved locally. Connect when ready.',
                 clear: ' settings cleared.',
                 connect: ' account verified.',
+                switch: ' consent requested.',
                 check: ' access verified.',
                 disconnect: ' disconnected locally.',
                 sync: ' mailbox checked. Review new messages in Service.',
@@ -213,6 +215,30 @@ export function Integrations({ csrf }: { csrf: string }) {
                   <p>{p.help}</p>
                   <small>{row.provider === 'gmail' ? 'Google redirect URI' : 'Approved site'}</small>
                   <code>{row.origin}</code>
+                  {row.provider === 'gmail' && row.authorized && (
+                    <details>
+                      <summary>Keep Gmail connected</summary>
+                      <p>
+                        External testing grants expire after seven days. After changing your Google
+                        project to In production, renew consent here. For a new client on the same
+                        mailbox, use Switch Google client. Both preserve your import position.
+                      </p>
+                      <p>
+                        Use the public Jasper One address. Google may require verification for a business
+                        app.
+                      </p>
+                      {window.location.origin === new URL(row.origin).origin ? (
+                        <div className="idLine">
+                          <Button onClick={() => open(row, 'connect')}>Renew Gmail consent</Button>
+                          <Button onClick={() => open(row, 'switch')}>Switch Google client</Button>
+                        </div>
+                      ) : (
+                        <a href="https://one.jasperitfl.com/admin/integrations">
+                          Open Jasper One to renew consent
+                        </a>
+                      )}
+                    </details>
+                  )}
                   {row.verified && <p>Access checked {new Date(row.verified).toLocaleString()}</p>}
                   {row.synced && <p>Mail checked {new Date(row.synced).toLocaleString()}</p>}
                   {row.failure && <p role="alert">{row.failure}</p>}
@@ -283,6 +309,33 @@ export function Integrations({ csrf }: { csrf: string }) {
                 checkpoint. Revoke the grant at the provider separately. Existing review history stays
                 intact.
               </p>
+            ) : edit.action === 'switch' ? (
+              <>
+                <p>
+                  Use a web client registered with {edit.row.origin}. Select your existing mailbox in
+                  Google. Your current credentials stay active until Google verifies the replacement.
+                </p>
+                <label>
+                  New OAuth client ID
+                  <input
+                    name="client"
+                    required
+                    maxLength={256}
+                    spellCheck={false}
+                    autoCapitalize="none"
+                  />
+                </label>
+                <label>
+                  New OAuth client secret
+                  <input
+                    type="password"
+                    name="secret"
+                    required
+                    maxLength={4096}
+                    autoComplete="new-password"
+                  />
+                </label>
+              </>
             ) : edit.action === 'sync' ? (
               <p>
                 Import up to ten new messages (64 KiB each) from your dedicated synthetic mailbox since
@@ -308,7 +361,10 @@ export function Integrations({ csrf }: { csrf: string }) {
               <>
                 <p>
                   Development credentials only. Saved values cannot be displayed.{' '}
-                  {edit.row.saved && 'Saving replaces the entire local profile.'}
+                  {edit.row.saved &&
+                    (edit.row.provider === 'gmail'
+                      ? 'Replacing resets the import position on connection. To keep the same mailbox, use Keep Gmail connected instead.'
+                      : 'Saving replaces the entire local profile.')}
                 </p>
                 {edit.row.provider === 'gmail' ? (
                   <>

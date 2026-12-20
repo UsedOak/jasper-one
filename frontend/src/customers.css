@@ -151,3 +151,4 @@ body:has(dialog[open]){overflow:hidden}
 .crm .mergeRestriction{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px;font-weight:600}
 .crm .mergeDialog label.check small{justify-content:flex-start;margin:0 0 4px}
 .crm .mergeDialog label.check span{min-width:0}
+.crm .timeline .mailActivity{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);text-decoration:underline}

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0-dev.3 · Customer correspondence and Gmail renewal · 2026-12-20
+
+- Show existing and new email links in customer activity without copying headers, message bodies or review notes into customer history. Corrected links follow the current association and transferred links follow merges.
+- Add Gmail consent renewal and same-mailbox OAuth client switching with checkpoint preservation. Google controls the authorization lifetime.
+- Restore white text on primary header buttons, including Add contact, and check light and dark contrast at five widths.
+
 ## 0.7.0-dev.2 · Development connections and correspondence · 2026-12-20
 
 - Add explicit Administrator connection checks for Inkvoice and DocuSeal and read-only Google OAuth with encrypted offline access. Save, connect, check, import and disconnect are separate operations.

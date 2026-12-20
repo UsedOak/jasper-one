@@ -102,20 +102,26 @@ def probe(provider, values):
 def begin(payload, session):
     verifier = secrets.token_urlsafe(48)
     state = secrets.token_urlsafe(32)
-    challenge = (
-        base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
-        .decode()
-        .rstrip("=")
-    )
     payload["pending"] = {
         "state": state,
         "verifier": verifier,
         "session": session,
         "until": time.time() + 600,
     }
+    return authorization_url(payload["pending"], payload["settings"]["client"])
+
+
+def authorization_url(pending, client):
+    verifier = pending["verifier"]
+    state = pending["state"]
+    challenge = (
+        base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
+        .decode()
+        .rstrip("=")
+    )
     return "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(
         {
-            "client_id": payload["settings"]["client"],
+            "client_id": client,
             "redirect_uri": REDIRECT,
             "response_type": "code",
             "scope": GMAIL_READ_SCOPE,

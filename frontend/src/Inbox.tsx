@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { RelationshipPicker, customerLabel, customerSearch, type CustomerOption } from './Selection'
@@ -142,18 +142,23 @@ function Review({ item, csrf, reload }: { item: Item; csrf: string; reload: () =
 
 export function Inbox({ csrf }: { csrf: string }) {
   const [params, update] = useSearchParams()
+  const cache = useQueryClient()
+  const message = params.get('message') || ''
   const group = params.get('inbox') || 'open',
     page = Number(params.get('page') || 0)
   const [notice, say] = useState('')
   const result = useQuery<{ items: Item[]; more: boolean }>({
-    queryKey: ['inbox', group, page],
+    queryKey: ['inbox', group, page, message],
     retry: false,
     gcTime: 0,
     queryFn: async ({ signal }) => {
-      const r = await fetch('/api/inbox?' + new URLSearchParams({ group, page: String(page) }), {
-        signal,
-        cache: 'no-store',
-      })
+      const r = await fetch(
+        '/api/inbox?' + new URLSearchParams({ group, message, page: String(page) }),
+        {
+          signal,
+          cache: 'no-store',
+        },
+      )
       if (!r.ok) throw Error('Could not load protected correspondence.')
       return r.json()
     },
@@ -192,6 +197,7 @@ export function Inbox({ csrf }: { csrf: string }) {
           Reload
         </Button>
       </div>
+      {message && <Button onClick={() => update({ inbox: group })}>Show all linked messages</Button>}
       {notice && <p role="status">{notice}</p>}
       {result.isError ? (
         <p role="alert">{result.error.message}</p>
@@ -206,6 +212,7 @@ export function Inbox({ csrf }: { csrf: string }) {
             item={item}
             csrf={csrf}
             reload={() => {
+              void cache.invalidateQueries({ queryKey: ['customer'] })
               say('Review saved.')
               void result.refetch()
             }}

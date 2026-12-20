@@ -99,6 +99,18 @@ test('Review a message without exposing its body or sending mail', async ({ page
   await expect(page.getByText('Review saved.')).toBeVisible()
   await button('Linked').click()
   await expect(page.getByText('Linked to Service Fixture')).toBeVisible()
+  const row = (await (await page.request.get('/api/inbox?group=linked')).json()).items.find(
+    (item: { title: string }) => item.title.includes('Fixture correspondence'),
+  )
+  const customers = await (await page.request.get('/api/customers?q=Service%20Fixture')).json()
+  const customer = customers.items.find((item: { name: string }) => item.name === 'Service Fixture')
+  await page.goto('/customers/' + customer.id)
+  await expect(page.getByText('Email linked', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Activity', exact: true }).click()
+  await expect(page.getByText(/Fixture correspondence/)).toHaveCount(0)
+  await page.getByRole('link', { name: 'View correspondence' }).click()
+  await expect(page).toHaveURL(new RegExp('message=' + row.id))
+  await expect(page.getByText(/Fixture correspondence/)).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThan(2)
 })
 
@@ -118,4 +130,44 @@ test('Google return strips the query and uses the signed-in session', async ({ p
   await page.goto('/oauth/google?state=fixture&code=fixture')
   await expect(page).toHaveURL(/integrations\?consent=complete$/)
   expect(posted).toBe(true)
+})
+
+test('Gmail renewal and client switching preserve the existing setup until confirmed', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.getByLabel('Username', { exact: true }).fill('operator')
+  await page.getByLabel('Password', { exact: true }).fill(process.env.TEST_PASSWORD!)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.getByText('Recent activity').waitFor()
+  let changes = 0
+  await page.route('**/api/admin/integrations', async (route) => {
+    if (route.request().method() !== 'GET') changes++
+    await route.fulfill({
+      json: [
+        {
+          provider: 'gmail',
+          saved: true,
+          verified: new Date().toISOString(),
+          authorized: true,
+          readable: true,
+          version: 4,
+          origin: new URL('/oauth/google', page.url()).href,
+        },
+      ],
+    })
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/admin/integrations')
+  await page.getByText('Keep Gmail connected').click()
+  await page.getByRole('button', { name: 'Renew Gmail consent' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('read-only access')
+  await dialog.getByText('Cancel').click()
+  await page.getByRole('button', { name: 'Switch Google client' }).click()
+  await expect(dialog.getByLabel('New OAuth client ID')).toHaveValue('')
+  await expect(dialog.getByLabel('New OAuth client secret')).toHaveAttribute('type', 'password')
+  await expect(dialog.getByLabel('Test mailbox')).toHaveCount(0)
+  await dialog.getByText('Cancel').click()
+  expect(changes).toBe(0)
 })

@@ -170,7 +170,16 @@ def setup(request):
     check(
         provider in PROVIDERS
         and action
-        in ("save", "clear", "connect", "check", "disconnect", "sync", "callback")
+        in (
+            "save",
+            "clear",
+            "connect",
+            "check",
+            "disconnect",
+            "sync",
+            "callback",
+            "switch",
+        )
     )
     reason = data["reason"]
     check(
@@ -181,6 +190,12 @@ def setup(request):
     )
     if action == "save":
         validate_settings(provider, data["settings"])
+    elif action == "switch":
+        check(
+            provider == "gmail"
+            and isinstance(data["settings"], dict)
+            and set(data["settings"]) == {"client", "secret"}
+        )
     elif action != "callback":
         check(data["settings"] == {})
     if action != "callback":
@@ -215,8 +230,17 @@ def setup(request):
         try:
             if action == "disconnect":
                 content = {"settings": content["settings"]}
-            elif gmail and action == "connect":
+            elif gmail and action in ("connect", "switch"):
                 redirect = connections.begin(content, session)
+                if action == "switch":
+                    check(state["authorized"], "Connect the original mailbox first.")
+                    candidate = validate_settings(
+                        "gmail", {**content["settings"], **data["settings"]}
+                    )
+                    content["pending"]["candidate"] = candidate
+                    redirect = connections.authorization_url(
+                        content["pending"], candidate["client"]
+                    )
             elif gmail and action in ("callback", "check", "sync"):
                 code = None
                 if action == "callback":
@@ -237,7 +261,13 @@ def setup(request):
                     code = response["code"]
                 else:
                     check("refresh" in content, "Connect Gmail first.")
-                headers, cursor = connections.google(content, code)
+                # A replacement is promoted only after successful consent for the
+                # same mailbox. Keep the previous grant available on any failure.
+                attempt = content.copy()
+                if code and pending.get("candidate"):
+                    attempt["settings"] = pending["candidate"]
+                headers, cursor = connections.google(attempt, code)
+                content = attempt
                 account = UUID(
                     salted_hmac(
                         "gmail.account",
@@ -266,11 +296,11 @@ def setup(request):
                 connections.probe(provider, content["settings"])
                 content["verified"] = timezone.now().isoformat()
         except (connections.Unavailable, ReviewRequired) as exc:
-            if action != "sync":
+            if action != "sync" and not (action == "callback" and state["authorized"]):
                 content.pop("verified", None)
             content["failure"] = str(exc)
             audit = "setup.failed"
-        if action != "connect" or not gmail:
+        if action not in ("connect", "switch") or not gmail:
             content.pop("pending", None)
     row.version += 1
     nonce = os.urandom(12)
