@@ -421,7 +421,21 @@ def check(results):
     return tasks
 
 
-def timing(tasks, priority):
+def available(clock, relief):
+    if relief:
+        # A second operator works only Fridays from 09:00 to 11:00.
+        if clock.weekday() != 4 or clock.hour >= 11:
+            clock = clock.replace(hour=9, minute=0) + timedelta(
+                days=(4 - clock.weekday()) % 7 or 7
+            )
+    elif clock.hour >= 17:
+        clock = clock.replace(hour=9) + timedelta(days=1)
+        while clock.weekday() > 4:
+            clock += timedelta(days=1)
+    return clock
+
+
+def timing(tasks, priority, relief=False):
     # A hypothetical staffed queue. Each step consumes two staffed minutes.
     rng = Random(SEED)
     rng.shuffle(tasks)
@@ -437,16 +451,14 @@ def timing(tasks, priority):
             "anchor": "Event",
         }
         queue.append((due(rule, at), i, at, channel, 1 + held))
-    clock = START
+    workers = [START] * (2 if relief else 1)
     ages = defaultdict(list)
     missed = late = steps = 0
     while queue:
-        clock = max(clock, min(item[2] for item in queue))
-        if clock.hour >= 17:
-            clock = clock.replace(hour=9) + timedelta(days=1)
-            while clock.weekday() > 4:
-                clock += timedelta(days=1)
-            continue
+        arrival = min(item[2] for item in queue)
+        clock, index = min(
+            (available(max(arrival, free), i == 1), i) for i, free in enumerate(workers)
+        )
         item = min(item for item in queue if item[2] <= clock)
         queue.remove(item)
         deadline, _, at, channel, cost = item
@@ -454,10 +466,12 @@ def timing(tasks, priority):
         missed += clock > deadline
         late += max(0, int((clock.timestamp() - deadline.timestamp()) / 60))
         steps += cost
-        clock += timedelta(minutes=2 * cost)
+        workers[index] = clock + timedelta(minutes=2 * cost)
     print(
         "priority",
         priority,
+        "relief",
+        relief,
         "steps",
         steps,
         "late starts",
@@ -482,3 +496,4 @@ if __name__ == "__main__":
     tasks = check(exercise(uid, mail))
     for priority in (False, True):
         timing(tasks.copy(), priority)
+        timing(tasks.copy(), priority, relief=True)
