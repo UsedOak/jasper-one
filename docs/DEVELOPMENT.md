@@ -2,7 +2,7 @@
 
 ## Current development handoff
 
-**Verified 2026-12-20 UTC.** Jasper One Direct runs Stage 7 development connections `0.7.0-dev.2` on the existing development VM. See the [offline qualification results](STAGE-7-RESULTS.md). The owner authorized [Stage 6 implementation](modules/SERVICE.md) using synthetic service requests and a provisional intake schema. The owner authorized manual development connections for this build. Production activation, external business writes and preview hosting remain outside the approved scope. This workspace move required no installation, migration or account changes.
+**Verified 2026-12-20 UTC.** Jasper One Direct runs Stage 7 development connections `0.7.0-dev.3` on the existing development VM. See the [offline qualification results](STAGE-7-RESULTS.md). The owner authorized [Stage 6 implementation](modules/SERVICE.md) using synthetic service requests and a provisional intake schema. The owner authorized manual development connections for this build. Production activation, external business writes and preview hosting remain outside the approved scope. This workspace move required no installation, migration or account changes.
 
 ### Resume on the VM
 
@@ -61,7 +61,7 @@ Isolated verification passed 92 backend tests, 39 Chromium tests, 6 supplemental
 
 ### Stage 7 development · 0.7.0-dev.3
 
-The owner confirmed all three connections and a successful manual Gmail import and customer link on dev.2. Dev.3 is prepared for installation. Preserve the existing grant and cursor. No migrations or historical writes. Read [consent renewal](modules/INTEGRATION-SETUP.md) before any Google client change. The owner controls publishing status and consent. No provider requests were made during implementation. Verify installation and have the owner confirm the already-linked message in Activity.
+The owner confirmed all three connections and a successful manual Gmail import and customer link on dev.2. The owner reported installing dev.3 (`1e43595`) and completing the Gmail renewal steps with the Google project marked In production. On December 20 the installed backend and frontend matched the verified export. Certificate-verified LAN HTTPS returned ready and served matching HTML, CSS, JS and callback script. The OAuth return page returned 200. Anonymous Admin, setup API and inbox access returned 403. Application, PostgreSQL and timer were active. The workflow job succeeded at 03:11:14 UTC after restart. Privileged renewal audit metadata was unavailable without interactive authentication. Provider access and grant lifetime were not independently verified. Preserve the existing grant and cursor. No migrations or historical writes. Read [consent renewal](modules/INTEGRATION-SETUP.md) before any Google client change. The owner controls publishing status and consent. No provider requests were made during implementation. Owner review of the already-linked message and button contrast remains open.
 
 The customer timeline projects current correspondence links from the protected inbox without returning sender, subject, body or reason. Current links follow corrections and merges. Detailed historical decisions remain in the inbox. The timestamp is the link time. Header styling preserves primary button text in both themes.
 
