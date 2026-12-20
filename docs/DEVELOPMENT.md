@@ -2,7 +2,7 @@
 
 ## Current development handoff
 
-**Verified 2026-12-20 UTC.** Jasper One Direct runs Stage 7 setup `0.7.0-dev.1` on the existing development VM. See the [offline qualification results](STAGE-7-RESULTS.md). The owner authorized [Stage 6 implementation](modules/SERVICE.md) using synthetic service requests and a provisional intake schema. The owner authorized manual development connections for the next build. Production activation, external business writes and preview hosting remain outside the approved scope. This workspace move required no installation, migration or account changes.
+**Verified 2026-12-20 UTC.** Jasper One Direct runs Stage 7 development connections `0.7.0-dev.2` on the existing development VM. See the [offline qualification results](STAGE-7-RESULTS.md). The owner authorized [Stage 6 implementation](modules/SERVICE.md) using synthetic service requests and a provisional intake schema. The owner authorized manual development connections for this build. Production activation, external business writes and preview hosting remain outside the approved scope. This workspace move required no installation, migration or account changes.
 
 ### Resume on the VM
 
@@ -61,7 +61,7 @@ Isolated verification passed 92 backend tests, 39 Chromium tests, 6 supplemental
 
 ### Stage 7 development · 0.7.0-dev.2
 
-Local implementation `80242c7` adds the [connection and review workflow](modules/INTEGRATION-SETUP.md). The installer accepts dev.1 and dev.2. Core migration 0006 adds the protected inbox and does not initiate connections. Verify the installed build after owner confirmation. The last confirmed installation remains dev.1 until then. Never use actual customer data, request credentials or run provider checks on behalf of the owner.
+Local implementation `80242c7` adds the [connection and review workflow](modules/INTEGRATION-SETUP.md). The installer accepts dev.1 and dev.2. Core migration 0006 adds the protected inbox and does not initiate connections. The owner installed `6223c13c37020c89861007231e9fddfa6663be0a` on December 20. All 219 tracked files matched the deployment export. The installed backend and frontend matched the export. Certificate-verified LAN HTTPS returned ready, served matching HTML, JS, CSS and callback script, returned 200 for the Google return page and rejected anonymous access to the integration page, setup API and inbox with 403. Application, PostgreSQL 18 and workflow timer were active. The workflow job succeeded at 02:07:41 UTC after the application restart. These checks did not repeat privileged installer checks, inspect saved credentials, test the external tunnel or contact providers. Never use actual customer data, request credentials or run provider checks on behalf of the owner.
 
 The owner will initiate Google consent and the two development account checks in Admin. No provider access occurred during implementation. Keep live website parsing and approval disabled. Next verify installed API versions, scoped evidence provenance and coverage with owner-authorized synthetic examples. Complete durable recovery, thread and attachment workflows and end-to-end owner review before considering activation.
 
