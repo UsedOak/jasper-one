@@ -304,6 +304,68 @@ test('Fictional provider links stay scoped to the opportunity', async ({ page })
   }
   expect(actions).toEqual(['review', 'refresh', 'unlink'])
   await expect(panel).toContainText('History retained')
+  let category = 'auto'
+  await page.route('**/api/provider-links/opportunity/*', async (route) => {
+    if (route.request().method() === 'POST') {
+      const change = route.request().postDataJSON()
+      expect(change.action).toBe('classify')
+      category = change.category
+    }
+    await route.fulfill({
+      json: {
+        providers: ['docuseal'],
+        discovery: ['docuseal'],
+        candidates: [],
+        items: [
+          {
+            id: 'doc',
+            version: 1,
+            provider: 'docuseal',
+            purpose: 'agreement',
+            title: 'Synthetic site',
+            documents: ['Site.pdf'],
+            group: category === 'auto' ? 'Unclassified' : 'Project acceptance',
+            category,
+            valid: true,
+            enabled: true,
+          },
+        ],
+      },
+    })
+  })
+  await page.reload()
+  await panel.locator('summary').click()
+  await panel.getByText('Set document type').click()
+  await panel.getByRole('combobox', { name: 'Document type' }).selectOption('acceptance')
+  await panel.getByLabel('Reason for this change').fill('Verified test scope')
+  await panel.getByText('Save type').click()
+  await expect(panel).toContainText('Project acceptance')
+  await page.route('**/api/customer-agreements/*', async (route) =>
+    route.fulfill({
+      json: {
+        more: false,
+        items: ['North site', 'South site'].map((context, i) => ({
+          context,
+          id: String(i),
+          subject: 'project',
+          target: String(i),
+          title: 'Website scope',
+          group: 'Scope of work',
+          documents: ['Site.pdf'],
+          state: 'pending',
+        })),
+      },
+    }),
+  )
+  await page.getByRole('button', { name: 'Agreements', exact: true }).click()
+  await expect(page.locator('.agreementGroups article')).toHaveCount(2)
+  await expect(page.getByRole('heading', { name: 'Scope of work' })).toHaveCount(1)
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(
+      await page.locator('.agreementGroups').evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThan(3)
+  }
 })
 
 test('Administrator opts into each provider independently', async ({ page }) => {

@@ -29,7 +29,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from service.models import Record
 
-from . import connections
+from . import agreement_titles, connections
 from .accounts import locked
 from .inbox import digest, reveal, store
 from .models import InboxItem, InboxStream, IntegrationSetting, ProviderLink
@@ -217,7 +217,7 @@ def note(job, actor, action, reason, **extra):
         actor,
         f"link:{job.pk}:{job.version}",
         str(job.pk),
-        "Provider change",
+        "Document type" if action == "classify" else "Provider change",
         {"summary": action, "reason": reason, "binding": str(job.binding_id), **extra},
         "Archived",
         source_action=action,
@@ -298,7 +298,9 @@ def add(record, name, data, actor, reason):
 
 def history(job):
     items = InboxItem.objects.filter(
-        stream=job.stream, thread=digest(str(job.pk)), kind="Provider change"
+        stream=job.stream,
+        thread=digest(str(job.pk)),
+        kind__in=["Provider change", "Document type"],
     ).order_by("-created")[:10]
     result = []
     for item in items:
@@ -311,7 +313,11 @@ def history(job):
                 "at": item.created,
                 "action": payload["summary"],
                 "state": facts.get("state"),
-                "detail": facts.get("detail"),
+                "detail": agreement_titles.TYPES.get(
+                    payload.get("category"), "Automatic classification"
+                )
+                if payload["summary"] == "classify"
+                else facts.get("detail"),
             }
         )
     return result
@@ -349,6 +355,7 @@ def present(job, enabled):
         else None,
         "key": data["key"] if valid else "Restricted link",
         "title": data.get("title", "") if valid else "",
+        **(agreement_titles.display(job, data, current) if valid else {}),
         "valid": valid,
         "history": history(job) if valid else [],
         "checked": job.checked,
@@ -400,6 +407,7 @@ def links(request, name, key):
                 "action",
                 "reason",
                 "version",
+                *(["category"] if data.get("action") == "classify" else []),
                 *(
                     ["purpose", "candidate"]
                     if reviewing
@@ -439,7 +447,7 @@ def links(request, name, key):
                 }
             add(record, name, data, actor, reason.strip())
         else:
-            check(data["action"] in ("refresh", "unlink"))
+            check(data["action"] in ("refresh", "unlink", "classify"))
             try:
                 pk = UUID(str(data["id"]))
             except ValueError:
@@ -448,7 +456,19 @@ def links(request, name, key):
                 rows.select_for_update(of=("self",)), pk=pk, active=True
             )
             expect_version(job.version, data["revision"])
-            if data["action"] == "refresh":
+            classifying = data["action"] == "classify"
+            if classifying:
+                check(
+                    job.stream.provider == "docuseal"
+                    and valid_target(job, binding(job))
+                )
+                check(
+                    isinstance(data["category"], str)
+                    and data["category"] in (*agreement_titles.TYPES, "auto")
+                )
+                if job.lease and job.due and job.due > now():
+                    raise Conflict("A check is already running.")
+            elif data["action"] == "refresh":
                 cfg = configuration(job.stream.provider)
                 check(
                     cfg
@@ -468,7 +488,13 @@ def links(request, name, key):
             job.lease = None
             job.version += 1
             job.save(update_fields=["active", "due", "lease", "version", "failures"])
-            note(job, actor, data["action"], reason.strip())
+            note(
+                job,
+                actor,
+                data["action"],
+                reason.strip(),
+                **({"category": data["category"]} if classifying else {}),
+            )
     enabled = {
         cfg[1].pk: provider
         for provider in connections.HOSTS
@@ -491,6 +517,30 @@ def links(request, name, key):
     except (InvalidTag, OSError, ValueError):
         transaction.set_rollback(True)
         return Response({"detail": "Protected evidence unavailable."}, status=503)
+
+
+class InkvoiceClock:
+    """Check the published server contract only when a naive SQLite timestamp occurs."""
+
+    def __init__(self, confirmed):
+        self.verified = True if confirmed else None
+
+    def __bool__(self):
+        if self.verified is None:
+            self.verified = False
+            reply = connections.exchange(
+                connections.HOSTS["inkvoice"], "/api/v1/public/config"
+            )
+            data = reply.get("data")
+            server = data.get("server") if isinstance(data, dict) else None
+            self.verified = (
+                reply.get("success") is True
+                and isinstance(server, dict)
+                and server.get("version") == "0.7.1"
+                and type(server.get("api_level")) is int
+                and server["api_level"] == 1
+            )
+        return self.verified
 
 
 def timestamp(value, utc):
@@ -519,7 +569,7 @@ def observe(stream, payload, data):
     settings = payload["settings"]
     kind, key = data["kind"], data["key"]
     validate(data.get("purpose") in allowed(provider, kind))
-    utc = provider == "inkvoice" and payload["monitor"]["utc"]
+    utc = provider == "inkvoice" and InkvoiceClock(payload["monitor"]["utc"])
 
     def fetch(resource):
         try:
@@ -595,6 +645,7 @@ def observe(stream, payload, data):
             facts["state"] = "archived"
         count = list(signers.values()).count("completed")
         validate(facts["state"] != "completed" or count == len(signers))
+        facts.update(agreement_titles.titles(row))
         facts.update(signers=signers, detail=f"{count} of {len(signers)} signed")
     else:
         validate(

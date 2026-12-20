@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0-dev.9 · Inkvoice recovery and customer agreements · 2026-12-20
+
+- [Recover exact linked IDs](docs/STAGE-7-LINKS.md#recovering-discovery-checks) through discovery and verify UTC for Inkvoice 0.7.1 API level 1. Preserve unknown timestamps and missing identities for review.
+- Sync DocuSeal submission and file names and group customer agreements by type. Allow an audited per-link override without changing source documents. No migration.
+
 ## 0.7.0-dev.8 · Separate billing and agreement review · 2026-12-20
 
 - Separate [Inkvoice billing and DocuSeal agreements](docs/STAGE-7-LINKS.md#provider-ownership) in every workspace. Verify provider, document and purpose before review and monitoring. Show applied payment amounts under the Inkvoice invoice. No schema change.

@@ -318,6 +318,10 @@ class Discovery(test_connections.Protected):
                     "success": True,
                     "data": dict(self.record, created_at="2026-01-01 00:00:00"),
                 },
+                {
+                    "success": True,
+                    "data": {"server": {"version": "unverified", "api_level": 1}},
+                },
             ],
         ):
             sync.tick("inkvoice")

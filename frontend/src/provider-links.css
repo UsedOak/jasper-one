@@ -78,3 +78,18 @@
   max-width: 100%;
   white-space: normal;
 }
+.agreementGroups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+.agreementGroups h3 {
+  margin-block: 0 0.75rem;
+}
+.agreementGroups .subcard a {
+  padding-block: 0.75rem;
+}
+.agreementGroups .subcard a::first-letter {
+  text-transform: uppercase;
+}

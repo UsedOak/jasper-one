@@ -313,7 +313,7 @@ export function Integrations({ csrf }: { csrf: string }) {
                             <small>
                               {row.monitor.utc
                                 ? 'SQLite timestamps confirmed as UTC'
-                                : 'Timezone-free timestamps blocked until UTC is confirmed'}
+                                : 'Automatic UTC verification for Inkvoice 0.7.1 · API level 1'}
                             </small>
                           )}
                           {row.monitor.discovery ? (

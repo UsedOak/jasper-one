@@ -1,4 +1,4 @@
-import {ProviderLinks} from './ProviderLinks'
+import {ProviderLinks,Agreements} from './ProviderLinks'
 import {useMemo} from 'react'
 import {RelationshipPicker,customerLabel,customerSearch,type CustomerOption} from './Selection'
 import {RecordHeader,RecordTabs} from './Overview'
@@ -23,7 +23,7 @@ type Child={id:string,name:string,archived:boolean,person?:Person,shared?:boolea
 type Group='contacts'|'locations'|'opportunities'
 import {ProjectList} from './Projects'
 import {Inbox} from './Inbox'
-type Tab='correspondence'|'projects'|'summary'|Group|'activity'|'files'|'equipment'
+type Tab='agreements'|'correspondence'|'projects'|'summary'|Group|'activity'|'files'|'equipment'
 type Event={correspondence?:boolean,id:string,origin:string,version:number,actor:string,created:string,action:string,reason:string,subject:string,
   changes:Record<string,true|[string|null,string]>}
 type Comparison={name?:string,keep:unknown,retire:unknown}
@@ -38,8 +38,8 @@ type Editor={group:'profile'|Group,row?:Child,archive?:boolean}
 type Issue={detail:string,id?:string,duplicate?:string}
 const DNE='Do Not Engage'
 const labels={profile:'customer',contacts:'contact',locations:'location',opportunities:'opportunity'}
-const tabs:Tab[]=['summary','contacts','locations','opportunities','projects','equipment','files','correspondence','activity']
-const titles={correspondence:'Correspondence',projects:'Projects',summary:'Overview',contacts:'Contacts',locations:'Locations',opportunities:'Opportunities',files:'Files',equipment:'Equipment',activity:'Activity'}
+const tabs:Tab[]=['summary','contacts','locations','opportunities','projects','equipment','files','agreements','correspondence','activity']
+const titles={agreements:'Agreements',correspondence:'Correspondence',projects:'Projects',summary:'Overview',contacts:'Contacts',locations:'Locations',opportunities:'Opportunities',files:'Files',equipment:'Equipment',activity:'Activity'}
 const groups:Group[]=['contacts','locations','opportunities']
 
 function describe(data:unknown):string {
@@ -280,7 +280,7 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
         </section>
         <section className="panel"><h2>Recent activity</h2><Timeline c={c} limit={3}/>
           <Button onClick={()=>changeTab('activity')}>All activity <ArrowRight/></Button></section>
-      </div></div></>:tab==='correspondence'?<Inbox csrf={csrf} customer={c.id}/>:tab==='projects'?<ProjectList csrf={csrf} customer={c.id}/>:tab==='equipment'?<Equipment key={c.id} csrf={csrf} customer={c}/>:tab==='files'?<Files key={c.id} csrf={csrf} customer={c}/>:tab==='activity'?<section className="panel"><h2>Activity timeline</h2><Timeline c={c}/></section>:
+      </div></div></>:tab==='agreements'?<Agreements key={c.id} customer={c.id}/>:tab==='correspondence'?<Inbox csrf={csrf} customer={c.id}/>:tab==='projects'?<ProjectList csrf={csrf} customer={c.id}/>:tab==='equipment'?<Equipment key={c.id} csrf={csrf} customer={c}/>:tab==='files'?<Files key={c.id} csrf={csrf} customer={c}/>:tab==='activity'?<section className="panel"><h2>Activity timeline</h2><Timeline c={c}/></section>:
       <Related csrf={csrf} version={c.version} customer={c.id} restricted={c.status===DNE||c.status==='Archived'} key={tab} group={tab} rows={c[tab]} edit={edit}/>}
     {editor&&<EditDialog options={c} csrf={csrf} customer={c} editor={editor} close={()=>edit(undefined)}/>}
   </>

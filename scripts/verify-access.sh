@@ -145,13 +145,18 @@ with TemporaryDirectory() as directory, patch.dict(os.environ,CREDENTIALS_DIRECT
     link=post(path,action="link",key="123",purpose="agreement",version=scoped["version"],reason="Synthetic")
     assert link["items"][0]["state"] is None
     created=now().isoformat()
-    submission={"id":123,"status":"completed","created_at":created,"updated_at":created,
+    submission={"name":"Master service agreement","id":123,"status":"completed","created_at":created,"updated_at":created,
         "submitters":[{"id":7,"status":"completed","created_at":created}]}
     with patch("core.connections.exchange",side_effect=[identity,submission]) as requests:
         call_command("process_workflows")
         assert requests.call_count==2
     observed=employee.get("/api/"+path,secure=True).json()["items"][0]
     assert observed["state"]=="completed" and not observed["stale"]
+    assert observed["group"]=="Master service agreement"
+    observed=post(path,action="classify",category="acceptance",id=observed["id"],revision=observed["version"],
+        version=scoped["version"],reason="Synthetic scope verified")["items"][0]
+    archive=employee.get("/api/customer-agreements/"+c["id"],secure=True).json()
+    assert archive["items"][0]["group"]=="Project acceptance"
     assert not read_service(employee,order["id"])["verified"]
     assert not post(path,action="unlink",id=observed["id"],revision=observed["version"],
         version=scoped["version"],reason="Synthetic")["items"]

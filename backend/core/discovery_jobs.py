@@ -183,10 +183,9 @@ def match(kind, row):
 
 def label(kind, row):
     if kind == "submission":
-        template = row.get("template")
-        title = text(row.get("name")) or (
-            text(template.get("name")) if isinstance(template, dict) else ""
-        )
+        from .agreement_titles import titles
+
+        title = titles(row)["documentTitle"]
         validate(title)
         buyer = [
             text(p.get("name")) for p in row["submitters"] if p.get("role") == "Buyer"
@@ -231,7 +230,7 @@ def fetch_batch(cfg, scan):
     provider = stream.provider
     kind = scan.kind
     validate(sync.allowed(provider, kind))
-    utc = provider == "inkvoice" and payload["monitor"]["utc"]
+    utc = provider == "inkvoice" and sync.InkvoiceClock(payload["monitor"]["utc"])
     validate(
         sync.account_key(provider, connections.probe(provider, settings))
         == str(stream.account)
@@ -336,12 +335,56 @@ def fetch_batch(cfg, scan):
     if revisit in visible:
         visible.remove(revisit)
         visible.append(revisit)
-    return found, problem, visible
+    return found, problem, visible, seen
+
+
+ABSENT = "Inkvoice 404. The linked ID is missing from the eligible quote list. Check newly discovered quotes for this job."
+MISSING = "Inkvoice returned 404 for the linked quote. Check access and whether the record still exists."
+
+
+def reconcile(stream, kind, actor, seen, complete):
+    # Never retarget a binding or adopt a replacement by name or amount.
+    if stream.provider != "inkvoice" or seen is None:
+        return
+    failed = (
+        ProviderLink.objects.select_for_update()
+        .filter(
+            stream=stream,
+            active=True,
+            due=None,
+            lease=None,
+            problem__in=[sync.TIMEZONE, sync.LEGACY_MISSING, MISSING, ABSENT],
+        )
+        .select_related("binding")
+    )
+    for job in failed:
+        data = sync.binding(job)
+        if data["kind"] != kind or not sync.valid_target(job, data):
+            continue
+        if job.identity in seen:
+            if job.failures >= 2:
+                continue
+            job.due = now()
+            action = "refresh"
+            reason = "Discovery verified the original provider ID and eligible creation time."
+        elif (
+            complete
+            and kind == "quote"
+            and job.problem in (sync.LEGACY_MISSING, MISSING)
+        ):
+            job.problem = ABSENT
+            action = "sync.review"
+            reason = ABSENT
+        else:
+            continue
+        job.version += 1
+        job.save(update_fields=["due", "problem", "version"])
+        sync.note(job, actor, action, reason)
 
 
 @transaction.atomic
 @sensitive_variables()
-def finish(cfg, scan, found, problem, retry=None, visible=None):
+def finish(cfg, scan, found, problem, retry=None, visible=None, seen=None):
     setting, stream, actor, _ = cfg
     actor = User.objects.select_for_update().get(pk=actor.pk)
     current = IntegrationSetting.objects.select_for_update().get(pk=setting.pk)
@@ -355,6 +398,7 @@ def finish(cfg, scan, found, problem, retry=None, visible=None):
         return
     kind = task.kind
     validate(sync.allowed(stream.provider, kind))
+    reconcile(stream, kind, actor, seen, not problem)
     for identity, key, detail, summary in found:
         if ProviderLink.objects.filter(stream=stream, identity=identity).exists():
             continue
@@ -421,8 +465,8 @@ def run(provider):
     if not scan:
         return
     try:
-        found, problem, visible = fetch_batch(cfg, scan)
-        finish(cfg, scan, found, problem, visible=visible)
+        found, problem, visible, seen = fetch_batch(cfg, scan)
+        finish(cfg, scan, found, problem, visible=visible, seen=seen)
     except connections.Unavailable as exc:
         finish(cfg, scan, [], str(exc)[:160], getattr(exc, "retry_after", -1))
     except (ReviewRequired, TypeError, KeyError, ValueError, OverflowError):

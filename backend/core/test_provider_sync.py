@@ -537,3 +537,152 @@ class Monitoring(fixtures.Protected):
         self.assertEqual(self.customer.status, "Prospect")
         self.transport.assert_not_called()
         verify()
+
+    def test_verified_inkvoice_reconciliation(self):
+        from . import discovery_jobs as jobs
+        from .models import DiscoveryScan
+
+        with patch("core.provider_sync.now", return_value=now() - timedelta(hours=1)):
+            self.enable()
+        self.send("inkvoice", "discover", 3)
+        self.link(purpose="quote")
+        self.link(purpose="invoice", key="b" * 32)
+        with patch(
+            "core.connections.exchange",
+            side_effect=[self.me, connections.Missing("Not found")],
+        ):
+            sync.tick("inkvoice")
+        with patch(
+            "core.connections.exchange",
+            side_effect=[
+                self.me,
+                {
+                    "success": True,
+                    "data": dict(
+                        self.record, id="b" * 32, created_at="2026-01-01 00:00:00"
+                    ),
+                },
+                {"success": True, "data": {}},
+            ],
+        ):
+            sync.tick("inkvoice")
+        self.assertEqual(ProviderLink.objects.filter(due=None).count(), 2)
+        stamp = now().strftime("%Y-%m-%d %H:%M:%S")
+        quote = dict(self.record, created_at=stamp, updated_at=stamp, status="draft")
+        invoice = dict(quote, id="b" * 32, amount_paid=0)
+
+        def transport(host, path, headers=None):
+            if path.endswith("/me"):
+                return self.me
+            if path.endswith("/config"):
+                self.assertIsNone(headers)
+                return {
+                    "success": True,
+                    "data": {"server": {"version": "0.7.1", "api_level": 1}},
+                }
+            row = quote if "/quotes" in path else invoice
+            if "?" in path:
+                return {
+                    "success": True,
+                    "data": {"items": [row], "total": 1, "page": 1, "limit": 20},
+                }
+            return {"success": True, "data": [] if path.endswith("/payments") else row}
+
+        with patch("core.connections.exchange", side_effect=transport):
+            jobs.run("inkvoice")
+            jobs.run("inkvoice")
+            self.assertFalse(DiscoveryScan.objects.exclude(problem="").exists())
+            self.assertEqual(ProviderLink.objects.filter(due__isnull=False).count(), 2)
+            sync.run("inkvoice")
+        self.assertEqual([row["state"] for row in self.rows()], ["draft", "draft"])
+        self.assertFalse(ProviderLink.objects.exclude(problem="").exists())
+
+    def test_missing_quote_never_reassigned(self):
+        from . import discovery_jobs as jobs
+
+        self.enable()
+        self.send("inkvoice", "discover", 3)
+        self.link(purpose="quote")
+        with patch(
+            "core.connections.exchange",
+            side_effect=[self.me, connections.Missing("404")],
+        ):
+            sync.tick("inkvoice")
+        with patch(
+            "core.connections.exchange",
+            side_effect=[
+                self.me,
+                {
+                    "success": True,
+                    "data": {"items": [], "total": 0, "page": 1, "limit": 20},
+                },
+            ],
+        ):
+            jobs.run("inkvoice")
+        job = ProviderLink.objects.get()
+        self.assertEqual(job.problem, jobs.ABSENT)
+        self.assertEqual(sync.binding(job)["key"], self.key)
+        self.assertIsNone(job.due)
+
+    def test_agreement_titles_and_classification(self):
+        self.enable("docuseal")
+        project = Project.objects.create(
+            customer=self.customer, name="Second site", kind="Infrastructure"
+        )
+        url = f"/api/customer-agreements/{self.customer.pk}"
+        for index in range(2):
+            if index:
+                self.url = f"/api/provider-links/project/{project.pk}"
+            self.link(key=str(index + 1), purpose="agreement")
+            stamp = now().isoformat()
+            data = {
+                "id": index + 1,
+                "name": None,
+                "template": {"name": "Scope of Work"},
+                "created_at": stamp,
+                "updated_at": stamp,
+                "status": "pending",
+                "submitters": [
+                    {
+                        "id": 42,
+                        "created_at": stamp,
+                        "status": "pending",
+                        "documents": [
+                            {"name": "Site.pdf", "url": "https://hidden.test/private"}
+                        ],
+                    }
+                ],
+            }
+            with patch("core.connections.exchange", side_effect=[self.user, data]):
+                sync.tick("docuseal")
+
+        def items():
+            return self.client.get(url, secure=True).json()["items"]
+
+        rows = items()
+        self.assertEqual({r["context"] for r in rows}, {"Site", "Second site"})
+        self.assertEqual([r["group"] for r in rows], ["Scope of work"] * 2)
+        self.assertEqual(rows[0]["documents"], ["Site.pdf"])
+        self.assertNotIn("hidden.test", str(rows))
+        item = self.rows()[0]
+        change = {
+            "action": "classify",
+            "id": item["id"],
+            "revision": item["version"],
+            "category": "acceptance",
+        }
+        self.post(**change)
+        self.post(409, **change)
+        self.assertEqual(items()[0]["group"], "Project acceptance")
+        data.update(name="Updated scope of work", updated_at=now().isoformat())
+        ProviderLink.objects.filter(pk=item["id"]).update(due=now())
+        with patch("core.connections.exchange", side_effect=[self.user, data]):
+            sync.tick("docuseal")
+        self.assertEqual(items()[0]["title"], "Updated scope of work")
+        self.assertEqual(items()[0]["group"], "Project acceptance")
+        self.customer.status = "Do Not Engage"
+        self.customer.save()
+        self.assertEqual(self.client.get(url, secure=True).status_code, 403)
+        self.client.logout()
+        self.assertEqual(self.client.get(url, secure=True).status_code, 403)
+        verify()

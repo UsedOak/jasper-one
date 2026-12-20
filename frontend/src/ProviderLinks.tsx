@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { Button } from './Button'
 import './provider-links.css'
 
@@ -14,7 +15,18 @@ const purposes = {
 type Purpose = keyof typeof purposes
 const sources = { inkvoice: 'Inkvoice', docuseal: 'DocuSeal' }
 type Source = keyof typeof sources
+const types = {
+  auto: 'Automatic',
+  scope: 'Scope of work',
+  acceptance: 'Project acceptance',
+  master: 'Master service agreement',
+  other: 'Other agreement',
+}
 type Item = {
+  category?: string
+  group?: string
+  documents?: string[]
+  created?: string
   provider: Source
   payments: string[] | null
   id: string
@@ -66,7 +78,7 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
     },
   })
   const [edit, set] = useState<{
-    action: 'review' | 'refresh' | 'unlink'
+    action: 'review' | 'refresh' | 'unlink' | 'classify'
     item?: Item
     source: Source
   }>()
@@ -110,13 +122,16 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
       }
       await cache.cancelQueries({ queryKey })
       cache.setQueryData(queryKey, await r.json())
+      void cache.invalidateQueries({ queryKey: ['agreements'] })
       set(undefined)
       say(
-        action === 'unlink'
-          ? 'Link removed. History retained.'
-          : action === 'refresh'
-            ? 'Check queued for the next available sync.'
-            : 'Link saved. Check the first sync result.',
+        action === 'classify'
+          ? 'Document type saved.'
+          : action === 'unlink'
+            ? 'Link removed. History retained.'
+            : action === 'refresh'
+              ? 'Check queued for the next available sync.'
+              : 'Link saved. Check the first sync result.',
       )
     } catch {
       fail('Unable to confirm the change. Reload before retrying.')
@@ -154,7 +169,14 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
             {items.map((item) => (
               <div className="providerItem" key={item.id}>
                 <strong>{item.purpose ? purposes[item.purpose] : 'Check document source'}</strong>
+                {item.group && <strong>{item.group}</strong>}
                 {item.title && <span>{item.title}</span>}
+                {item.created && <small>Created {new Date(item.created).toLocaleString()}</small>}
+                {item.documents
+                  ?.filter((name) => name !== item.title)
+                  .map((name) => (
+                    <small key={name}>{name}</small>
+                  ))}
                 <b>
                   {!item.enabled
                     ? 'Paused'
@@ -199,7 +221,11 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
                         <small>{new Date(event.at).toLocaleString()}</small>
                         <br />
                         {event.state?.replaceAll('_', ' ') ||
-                          (event.action === 'refresh' ? 'Refresh requested' : 'Review required')}
+                          (event.action === 'classify'
+                            ? 'Document type changed'
+                            : event.action === 'refresh'
+                              ? 'Refresh requested'
+                              : 'Review required')}
                         {event.detail ? ' · ' + event.detail : ''}
                       </p>
                     ))}
@@ -207,6 +233,17 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
                 )}
                 {!edit && (
                   <div className="providerButtons">
+                    {source === 'docuseal' && item.valid && !restricted && (
+                      <Button
+                        disabled={item.busy}
+                        onClick={() => {
+                          say('')
+                          set({ action: 'classify', item, source })
+                        }}
+                      >
+                        Set document type
+                      </Button>
+                    )}
                     {item.enabled && item.valid && !restricted && (
                       <Button
                         disabled={item.busy}
@@ -244,7 +281,25 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
             )}
             {edit?.source === source && (
               <form onSubmit={submit} autoComplete="off">
-                {edit.action === 'review' ? (
+                {edit.action === 'classify' ? (
+                  <>
+                    <strong>{edit.item?.title || 'DocuSeal submission'}</strong>
+                    <label>
+                      Document type
+                      <select required name="category" defaultValue={edit.item?.category ?? 'auto'}>
+                        {Object.entries(types).map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <small>
+                      Automatic uses the synced titles. A selected type stays in Jasper One when a
+                      title changes.
+                    </small>
+                  </>
+                ) : edit.action === 'review' ? (
                   <>
                     <small>Confirm only documents that belong to this customer and job.</small>
                     <label>
@@ -307,11 +362,13 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
                   <Button variant="primary" disabled={busy}>
                     {busy
                       ? 'Saving…'
-                      : edit.action === 'review'
-                        ? 'Confirm match'
-                        : edit.action === 'refresh'
-                          ? 'Queue check'
-                          : 'Confirm unlink'}
+                      : edit.action === 'classify'
+                        ? 'Save type'
+                        : edit.action === 'review'
+                          ? 'Confirm match'
+                          : edit.action === 'refresh'
+                            ? 'Queue check'
+                            : 'Confirm unlink'}
                   </Button>
                 </div>
               </form>
@@ -320,6 +377,108 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
         )
       })}
       {notice && <p role="status">{notice}</p>}
+    </div>
+  )
+}
+
+type Agreement = {
+  id: string
+  title: string
+  documents: string[]
+  group: string
+  subject: string
+  target: string
+  context: string
+  created: string | null
+  checked: string | null
+  state: string | null
+  problem: boolean
+}
+export function Agreements({ customer }: { customer: string }) {
+  const [page, move] = useState(0)
+  const result = useQuery<{ items: Agreement[]; more: boolean }>({
+    queryKey: ['agreements', customer, page],
+    retry: false,
+    refetchInterval: 60000,
+    queryFn: async ({ signal }) => {
+      const r = await fetch('/api/customer-agreements/' + customer + '?page=' + page, {
+        signal,
+        cache: 'no-store',
+      })
+      if (!r.ok)
+        throw new Error(
+          r.status === 403 ? 'This customer is restricted.' : 'Agreements unavailable.',
+        )
+      return r.json()
+    },
+  })
+  if (result.isError)
+    return (
+      <p role="alert">
+        {result.error.message} <Button onClick={() => result.refetch()}>Retry</Button>
+      </p>
+    )
+  if (!result.data) return <p role="status">Loading agreements…</p>
+  const { items, more } = result.data
+  const groups = Array.from(new Set(items.map((i) => i.group))).sort()
+  return (
+    <div className="agreementGroups">
+      <h2>DocuSeal agreements</h2>
+      {!items.length ? (
+        <p>No linked agreements on this page.</p>
+      ) : (
+        <p>Open the related record to change the document type in Billing &amp; agreements.</p>
+      )}
+      {groups.map((group) => (
+        <section key={group}>
+          <h3>{group}</h3>
+          <div className="gridCards">
+            {items
+              .filter((i) => i.group === group)
+              .map((item) => {
+                const target =
+                  item.subject === 'opportunity'
+                    ? '/customers/' + customer + '?tab=opportunities#' + item.target
+                    : (item.subject === 'project' ? '/projects/' : '/service/') + item.target
+                return (
+                  <article key={item.id} className="panel subcard">
+                    <strong>{item.title}</strong>
+                    {item.documents
+                      .filter((n) => n !== item.title)
+                      .map((n) => (
+                        <small key={n}>{n}</small>
+                      ))}
+                    <Link to={target}>
+                      {item.subject === 'order' ? 'Work order' : item.subject} · {item.context}
+                    </Link>
+                    {item.created && (
+                      <small>Created {new Date(item.created).toLocaleString()}</small>
+                    )}
+                    <span>
+                      {item.problem
+                        ? 'Review required'
+                        : item.state?.replaceAll('_', ' ') || 'Awaiting sync'}
+                    </span>
+                    {item.checked && (
+                      <small>Last checked {new Date(item.checked).toLocaleString()}</small>
+                    )}
+                  </article>
+                )
+              })}
+          </div>
+        </section>
+      ))}
+      {(page > 0 || more) && (
+        <div className="providerButtons">
+          <Button disabled={!page} onClick={() => move(page - 1)}>
+            Previous
+          </Button>
+          Page {page + 1}
+          <Button disabled={!more} onClick={() => move(page + 1)}>
+            Next
+          </Button>
+        </div>
+      )}
     </div>
   )
 }
