@@ -13,10 +13,33 @@ Open [Admin → Integrations](https://one.jasperitfl.com/admin/integrations) as 
 
 ## Gmail
 
-1. In your development Google Cloud project, enable the Gmail API. Configure the consent screen and allow the dedicated test user. Create an OAuth 2.0 **Web application** client. Register this exact authorized redirect URI with no trailing slash.
+### Google audience for a regular Gmail account
+
+Choose **External** on the Audience screen and click **Next**. Internal requires a Google Cloud organization. You can finish setup with an ordinary Google account. Keep the external app in **Testing** so only listed testers can grant Gmail access. You do not need to publish it for this test.
+
+1. Finish the [Google Auth Platform wizard](https://console.cloud.google.com/auth/overview). Use **Jasper One Development** as the app name, select a support email you control, provide a contact email, acknowledge the policy if you agree and click **Create**.
+2. Open [Audience](https://console.cloud.google.com/auth/audience) in the same project. Under **Test users**, click **Add users**, enter the exact Gmail address of the dedicated development mailbox and click **Save**. Add the mailbox even if you already supplied the same address as a support contact.
+3. With Gmail read access, [External testing consent expires after seven days](https://support.google.com/cloud/answer/15549945), including offline authorization. If the check fails after expiry, use **Connect Gmail** again and repeat consent. Avoid disconnecting just to renew access, since disconnecting resets the baseline on the next connection.
+
+For a new app used exclusively by its creator, Google also offers [Personal mode](https://support.google.com/cloud/answer/15544987). It avoids the seven-day expiry and permits only the creating account. The choice is permanent. Existing External apps cannot switch to Personal. Continue with External if the Cloud account and the test mailbox differ.
+
+### Configure the Google project
+
+1. Confirm the project name in the top bar. Open the [Gmail API library entry](https://console.cloud.google.com/apis/library/gmail.googleapis.com) and click **Enable**. If you see **Manage**, the API is already enabled.
+2. Open [Data Access](https://console.cloud.google.com/auth/scopes) → **Add or remove scopes**. Find and select only the [Gmail read-only scope](https://developers.google.com/workspace/gmail/api/auth/scopes), then click **Update** and **Save**.
+
+   `https://www.googleapis.com/auth/gmail.readonly`
+
+3. Open [Clients](https://console.cloud.google.com/auth/clients) → **Create client** → **Web application**. Name it **Jasper One Development Web**. Leave **Authorized JavaScript origins** empty. Under **Authorized redirect URIs**, click **Add URI** and enter this exact address with no trailing slash.
 
    `https://one.jasperitfl.com/oauth/google`
-2. Enter the test mailbox address, client ID and client secret in Jasper One. Choose **Connect Gmail** in the same signed-in browser, select the configured account and grant [Gmail read-only access](https://developers.google.com/workspace/gmail/api/auth/scopes). Use a dedicated client with no additional grants. The [web server flow](https://developers.google.com/identity/protocols/oauth2/web-server) requests offline access. State is one-use, bound to the administrator session, protected with PKCE and valid for ten minutes. The return page removes the query before calling Jasper One. Ensure any upstream access logs exclude OAuth query parameters.
+
+4. Click **Create**. Keep the client ID and client secret available securely for the next step. [Google shows the secret only at creation](https://developers.google.com/identity/protocols/oauth2/web-server). If you missed it, create a new dedicated web client and use its matching ID and secret.
+
+### Connect and verify
+
+1. Sign in to [Admin → Integrations](https://one.jasperitfl.com/admin/integrations) as the Administrator on the public hostname. Select **Set up Gmail** or **Replace Gmail**.
+2. Enter the test mailbox address, client ID and client secret in Jasper One. Enter a reason and your current Jasper One Administrator password, then select **Save locally**. Choose **Connect Gmail** in the same signed-in browser, select the configured account and grant [Gmail read-only access](https://developers.google.com/workspace/gmail/api/auth/scopes). Use a dedicated client with no additional grants. The [web server flow](https://developers.google.com/identity/protocols/oauth2/web-server) requests offline access. State is one-use, bound to the administrator session, protected with PKCE and valid for ten minutes. The return page removes the query before calling Jasper One. Ensure any upstream access logs exclude OAuth query parameters.
 3. Confirm the [mailbox profile](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users/getProfile) check succeeded. First connection records the current history ID. Send a short synthetic test message to the mailbox **after** that check. Select **Import new test mail**. New messages enter review without any automatic customer or workflow action.
 4. In Correspondence, check sender and subject. Link a customer by name or dismiss the message with a reason. Use **Linked** to correct or remove an association and **Dismissed** to reopen it. Each decision affects one message. Original bodies and attachments remain protected and have no browser download or rendering route.
 
