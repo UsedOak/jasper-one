@@ -28,6 +28,73 @@ Introduce security/audit/search/event/backup foundations at first relevant stage
 
 Read AGENTS and relevant docs; state scope and plan; implement; run tests and inspect UI; verify install reproducibility for meaningful changes; commit with descriptive message; update changelog and Development Center data; report what changed, commands/results, actual deployment/version, incomplete/broken items, risks and next stage. No undocumented VM-only tweaks. Owner approves major design deviations. Keep implementation docs concise during development; at v1.0 complete install/admin/operator/API/recovery manuals.
 
+## Stage 8 onward
+
+Use this section to plan and execute the specific stage the owner requests. The subdivision below is engineering guidance. It grants no new implementation, deployment, external access or production authority. Older stage stops below are historical once superseded. Read [the handoff](DEVELOPMENT.md#current-development-handoff), [decisions](DECISIONS.md), [scope](PRODUCT_SCOPE.md), [design](DESIGN_SYSTEM.md), [roles](modules/ACCOUNTS.md), [business modules](modules/BUSINESS_MODULES.md) and [recovery](SECURITY_RECOVERY.md) alongside the relevant module contract.
+
+For each increment, compare existing behavior with the requirements first. Identify gaps, affected records, permissions, migrations, jobs, screens, failure cases, tests and recovery steps. Write the technical plan in the repo and carry out authorized work without requiring a second planning brief. Keep a checklist mapping each requirement to code, evidence or an explicit unresolved decision. Record provisional choices as such. Never silently drop a carryover or treat a mock result as installed evidence.
+
+### Entry from Stage 7
+
+Preserve the integrated Stage 5 workflow and Stage 6 Service walkthroughs deferred to Stage 7. Check the active branch handoff for pending installed-provider tests. Separate authentication, retrieval, association, reconciliation, workflow effects and delivery evidence. Continue independent synthetic work when authorized. Keep dependent operations blocked wherever live evidence or owner policy is missing.
+
+- Gmail owns correspondence and verified structured website intake. Preserve Prospect routing, deduplication, restricted records and unmatched review. A sender, message body or attachment cannot establish financial or signing authority.
+- Inkvoice owns quotes, revisions, acceptance, invoices, payments and balances. DocuSeal owns agreements, signer roles, execution and signed documents. Verify independently through provider APIs using durable account-scoped IDs. Use authenticated events where supported and recover missed changes through reconciliation. Never require pasted share URLs or provider email parsing. Explicit ID linking remains available for reviewed associations.
+- Enforce the trusted creation cutoff independently of email history and update dates. Check account, environment, customer, scope, revision and freshness. Require all required signatures and applicable payment and acceptance evidence. Hold ambiguous or changed evidence for review. Preserve prior decisions and completed history. Keep provider writes separately gated.
+- Demonstrate both arrival orders, duplicates, downtime, missing signatures, partial payment, reversal, revised scope, wrong customer and pre-cutoff updates. A valid case releases once. No other case may authorize work prematurely. Keep percentages, freshness intervals, manual payment exceptions and deadline anchors provisional until confirmed.
+
+### Stage 8 · Operations
+
+#### 8.1 Business settings and workflow actions
+
+Separate Business Settings from platform Administration and personal preferences. Support business identity, branding, timezone, hours, USD, service and pricing defaults, deposits, terms, quote expiry, display numbering, categories, tags and basic typed fields. Preserve immutable IDs, existing references, accepted terms and external authority. Validate dependencies and uniqueness. Version, preview, audit and restore settings as new revisions. Allow a validated portable configuration without records, credentials, mappings, development identifiers or activation state. Test invalid imports, concurrent edits and unchanged historical records.
+
+Extend [the existing workflow engine](modules/WORKFLOWS.md) and scheduler. Use numbered editable cards with trigger, conditions, outcomes, dependencies, priority, waiting party, deadlines and escalation. Support simulation and reviewed application of revisions. Surface manual and automatic tasks together with source, next action, original and current deadline, history and dependent effects. Require reasons for overrides. Never let a reason substitute for provider authority.
+
+Prove parallel domain and hosting actions only when applicable, with an independent preview target under the selected policy. Test a service request with multiple orders, mixed coverage, billing review and an outstanding balance after ticket closure. Exercise business hours, daylight-saving changes, retries, competing workers, hold/resume and stale edits. Verify exactly one obligation per qualifying outcome.
+
+#### 8.2 Action center, notifications and field work
+
+Order the overview around urgent and overdue items, opportunities, active project work, upcoming commitments and secondary health. Separate actionable work from waiting and blocked items. Deep-link to the next permitted action. Keep urgent banners until verified resolution or a permitted reasoned override. Support widget position, visibility, density, landing page and favorites without hiding required alerts.
+
+Build a searchable notification center and per-user, multi-device Web Push management. Apply Critical, High, Standard and Informational priorities, configurable reminders, quiet hours, privacy and escalation. Minimize payloads. Distinguish queued, sent, failed, read and resolved. Test denied permission, revoked subscriptions, duplicates, offline retries, logout and role changes. Reading or dismissing a notification cannot complete work.
+
+Exercise installed iPhone PWA, iPad and desktop navigation, badges, links, quick service notes, camera uploads, externally supplied QR lookup and assignment, sharing and printing. Show draft and sync state. Require conflict resolution on stale drafts. Keep secrets and protected downloads out of offline caches. Record physical tests separately from browser emulation.
+
+#### 8.3 Discovery, reporting and portability
+
+Extend PostgreSQL search across eligible linked records. Support exact references, fuzzy names, filters, saved searches, recent items, bookmarks and keyboard and touch access. Check permissions before results, counts, suggestions and previews. Search file metadata only. Test merges, archival, revoked access and stale bookmarks.
+
+Deliver a reporting center with contextual printing and historical views for customers, pipeline, projects, service, warranties, obligations, financial records and integration health. Define each metric's source, unit, date basis, timezone, exclusions, denominator and freshness. Show unavailable data distinctly from zero. Reconcile exact USD totals against eligible Inkvoice fixtures including partial payments and reversals. Prevent double counting across linked projects and orders.
+
+Produce branded searchable PDFs, usable spreadsheets, machine-readable exports and organized ZIP packages with manifests. Keep customer handover, authorized internal export and recovery backup separate. Preview scope, enforce permissions again at download, audit exports and exclude secrets. Preserve the ban on customer-facing service and installation reports. Test page breaks, long names, mobile sharing, spreadsheet formula injection, missing files and round-trip relationships.
+
+#### 8.4 Credential vault
+
+Keep customer credentials separate from equipment configuration archives and provider setup. Link to customer, site, project and asset with ownership checks. Use established authenticated encryption, protected versioned keys, recent reauthentication, masking, auto-lock, controlled reveal/copy and expiry reminders. Permit masked billing references only. Apply existing secret access restrictions. Audit actions without values. Test denied access, session expiry, cross-customer links, key recovery and absence from logs, search, events, notifications, exports and browser caches using synthetic values.
+
+### Stage 9 · Administration and recovery
+
+1. **Navigation and diagnostics.** Track open feedback JO-F001 through JO-F003. Group forward links to Integrations and System details at upper right and return to Admin at upper left. Show observed build, worker and scheduler state, database and migration health, storage by category, integrity, integration queues, last successful checks and stale or unknown results. Provide redacted diagnostics and a global Administrator audit explorer with filters and record links. Retain contextual business history for both roles.
+2. **Guided recovery.** Separate read-only checks from approved corrective actions. Explain impact and recovery before confirmation. Restrict operations to predefined authorized services, record outcomes and prevent duplicate execution. Never expose a shell. Surface stable dependency and security updates separately from Jasper One versions. Keep automatic installation and unapproved repairs disabled. Test unavailable services, insufficient storage, failed checks and Power User denial.
+3. **Backup and restore.** Display independent encrypted Restic destination health, schedule, retention, size, verification and overdue failures. Coordinate database, file versions, settings, encrypted material, mappings, activation cutoffs, audit, jobs and build manifest. Keep recovery keys separately protected. Rehearse an isolated restore with outbound actions paused. Verify links, hashes, synthetic decryption, history and reconciliation before owner-controlled resume. Test missing keys, corrupt objects and interrupted backup without damaging the last good copy. This qualification exercise adds no routine development backup gate.
+4. **Development Center and releases.** Distinguish branch, finalized source, installed build, verification, owner acceptance and known issues. Show changelog, evidence, pending migrations and recovery steps. Verify compatible artifacts, preflight, repeatable install, upgrade and interruption recovery. Never infer running version from GitHub or offer an unattended production pull. Demonstrate a newer published version alongside an older healthy installation.
+
+### Stage 10 · Qualification
+
+Build a traceable release checklist across all earlier stages. Include deferred physical checks, provider qualification, website platform and preview boundaries, public-only website checks, agreements and coverage, configuration portability, audit integrity and recovery. Resolve remaining decision-register items with the owner where they affect release. Record explicit deferrals and impact.
+
+- Run a fictional business day from verified inquiry through opportunity, provider evidence, project kickoff, independent deadlines, service follow-up, billing reconciliation, reporting and archival. Replay after outage and restore. Compare expected IDs, links, state, amounts, actions and audit events. Verify zero duplicate obligations, cross-customer leakage or unauthorized releases.
+- Exercise both roles, revoked sessions, conflicting edits, access to protected files, missing dependencies and interrupted upgrades. Measure representative search, queue and dashboard latency and resource use on the VM profile. Record workload, percentiles, errors and baseline regressions. Account for every input in volume tests.
+- Rehearse clean installation, idempotent rerun, upgrade and isolated recovery. Verify desktop, tablet and physical phone workflows in both themes with keyboard and touch, including empty, loading, error and offline states. Document outstanding failures and owner visual review. No critical failures may remain.
+- Publish operator, installation, administration, API, recovery and troubleshooting guides with the candidate. Record reproducible commands, tested SHA, environment, results and remaining risks. A candidate awaiting owner review remains a candidate.
+
+### v1.0 · Owner-controlled production
+
+Prepare a clean installation from the verified release. No development database, accounts, fixtures, provider links, test subscriptions, secrets, jobs or history transfer. Import only reviewed portable business configuration. Verify the sole Administrator, recovery access, protected keys, independent backup and disabled outbound jobs in Setup Mode. Require explicit owner activation. Persist the immutable UTC production cutoff before ingestion. Reject historical backfill and preserve the cutoff on restore. Verify eligible new records and reconciliation only within approved access. Hand over the runbooks and confirm owner revocation of Codex access. No automated production deployment or activation.
+
+After v1.0, keep new ideas in a provisional backlog until separately approved. All [scope exclusions](PRODUCT_SCOPE.md) continue to apply.
+
 ## First Codex task
 
 Start with Stage 0 and Stage 1 only. Verify the assigned VM identity and authorization without inspecting unrelated services; confirm baseline backup before modifications. Document actual dependency compatibility, establish idempotent native installer and minimal application skeleton, then demonstrate working authentication, real persistence, polished responsive shell/themes, clearly labeled synthetic dashboard, version/health. Do not configure production integrations or contact Twenty. Stop at owner review for material decisions and report blockers rather than silently changing stack. No production deployment authorization is granted by this document.
