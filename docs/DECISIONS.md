@@ -165,3 +165,14 @@ The owner requested working development integrations and will connect accounts p
 The owner directed separate integrations. Gmail carries correspondence and verified website submissions. Inkvoice owns financial documents and settlement. DocuSeal owns signatures and their delivery. A provider email cannot release work. Use the existing workflow scheduler. The Administrator must explicitly enable scheduled test mail. Keep unmatched mail Administrator-only pending a broader policy. Test without real customers, credentials or provider writes. The source creation cutoff remains independent of the Gmail import window.
 
 **Proposals only** include a separate 50% website deposit, signed and archived agreement, verified customer acceptance, a 72-hour preview from contractual eligibility unless explicitly anchored to payment, a five-minute freshness limit in the synthetic proof and review after a reversal. Confirm exceptions, manual payments, credits, operator acceptance, send authority, access to older or unmatched mail, qualifying general contact and service coverage by class before enabling the corresponding operations. No approval for production, paid functionality or delivery follows from these tests.
+
+## Stage 7 · Enter customer details once · 2026-12-20
+
+Owner direction — Jasper One owns onboarding. Newly onboarded customers must be usable in Inkvoice and DocuSeal without retyping customer details. The manual JO7-01 exercise qualifies reads only. Customer writes remain disabled in dev.5.
+
+Proposed implementation for contract testing:
+
+- Queue a single durable workflow request on creation in or first entry into Onboarding or Client. Reuse the same mapping on promotion. An earlier operator-requested quote or agreement can use the same customer details without changing the relationship. Ordinary mail and prospect capture alone do not export contacts.
+- [Inkvoice customers](https://docs.inkvoice.app/api/customers) — create or reuse one verified eligible billing customer per provider account and Jasper customer UUID. Use designated billing details. Reconcile ambiguous matches, previous manual entries and uncertain write outcomes before retrying. Never silently overwrite a record, assume email uniqueness or adopt preactivation data.
+- [DocuSeal submissions](https://www.docuseal.com/docs/api) — prepare the designated signer from Jasper contacts for the appropriate template role. Confirm the signer when authority is unclear. No standalone customer endpoint verified. Never create a submission just to store a contact. Agreement creation and delivery are separate authorized actions. Verify delivery suppression explicitly because email defaults on.
+- Show independent provider results, review reasons and safe retry. Test repeat events, partial failures, multiple contacts, ambiguous identity and suppressed delivery with synthetic fixtures before authorizing any provider write. Verify installed contracts separately.
