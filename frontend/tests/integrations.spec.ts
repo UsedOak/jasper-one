@@ -317,6 +317,9 @@ test('Fictional provider links stay scoped to the opportunity', async ({ page })
   await panel.getByLabel('Inkvoice purpose').selectOption('deposit')
   for (const name of ['Confirm match', 'Queue check', 'Confirm unlink']) {
     if (name === 'Queue check') {
+      const progress = panel.getByRole('region', { name: 'Opportunity progress' })
+      await expect(progress).toContainText('Tracking only')
+      await expect(progress.locator('dd')).toHaveText(['Not linked', 'Not linked', 'partially paid'])
       await panel.getByText('Payments (1)').click()
       await expect(panel.getByRole('listitem')).toHaveText(['USD 100.00'])
       await panel.getByText('Recent checks and changes').click()

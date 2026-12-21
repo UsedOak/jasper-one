@@ -143,6 +143,61 @@ class Scheduled(fixtures.Protected):
         self.assertEqual(InboxStream.objects.get().checkpoint, "10")
         self.assertEqual(InboxItem.objects.get().kind, "Exception")
 
+    def test_scheduler_keeps_replies_in_confirmed_customer_history(self):
+        self.send("gmail", "enable", 3)
+        customer = Customer.objects.create(
+            name="Studio", email="studio@fixture.test", kind="Business", status="Client"
+        )
+        stream = InboxStream.objects.get(provider="gmail")
+        mail_batch(
+            stream,
+            self.owner,
+            "9",
+            [fixtures.page(10, "a")],
+            {"a": fixtures.message("a")},
+        )
+        first = InboxItem.objects.get(kind="Mail")
+        response = self.client.post(
+            "/api/inbox",
+            {
+                "action": "link",
+                "customer": str(customer.pk),
+                "id": str(first.pk),
+                "reason": "Confirmed synthetic conversation",
+                "version": 1,
+            },
+            content_type="application/json",
+            secure=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        incoming = dict(fixtures.message("b"), labelIds=["INBOX"])
+        sent = dict(
+            fixtures.message("c", b"To: studio@fixture.test\nSubject: Reply\n\nSent"),
+            labelIds=["SENT"],
+        )
+        for end in (11, 12):
+            MailSchedule.objects.update(due=now())
+            with (
+                patch(
+                    "core.connections.exchange", side_effect=[self.tokens, self.profile]
+                ),
+                patch(
+                    "core.connections.additions",
+                    return_value=(
+                        [fixtures.page(end, "b", "c")],
+                        {"b": incoming, "c": sent},
+                    ),
+                ),
+            ):
+                call_command("process_workflows")
+        stream.refresh_from_db()
+        self.assertEqual(stream.checkpoint, "12")
+        self.assertEqual(
+            InboxItem.objects.filter(customer=customer, kind="Mail").count(), 3
+        )
+        self.assertFalse(Record.objects.exists())
+        verify()
+
     def test_automatic_mail_has_no_authority(self):
         rules = {"DocuSeal": "sign@fixture.test", "Inkvoice": "bill@fixture.test"}
         self.send("gmail", "senders", 3, {"DocuSeal": "broken", "Inkvoice": ""}, 400)

@@ -1,4 +1,6 @@
-# Development connections · 0.7.0-dev.12
+# Development connections · 0.7.0-dev.13
+
+See [opportunity progress and verified website workflows](../STAGE-7-WORKFLOWS.md) for the dev.13 scheduler and synthetic qualification tests.
 
 For Inkvoice and DocuSeal see [automatic discovery and review](../STAGE-7-LINKS.md). Start discovery separately on each synthetic account after reviewing the Inkvoice quote expiry warning. Enable each provider before creating the fictional records to monitor.
 

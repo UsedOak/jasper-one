@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0-dev.13 · Website workflow verification · 2026-12-21
+
+- Show linked quote, agreement and designated deposit progress in the opportunity. Distinguish tracking from verified kickoff.
+- Reconcile scoped evidence after scheduled reads, audit opportunity stage changes, release the configured website tasks once and hold unfinished tasks after evidence changes. Only synthetic tests issue qualifications.
+- Add [repeatable workflow scenarios](docs/STAGE-7-WORKFLOWS.md) covering both event orders, reversals, paused connections and Gmail correspondence replay.
+
 ## 0.7.0-dev.12 · DocuSeal title matching · 2026-12-21
 
 - Ignore capitalization in DocuSeal opportunity names and complete job codes. Preserve the submitted title and keep competing matches in review. Inkvoice matching remains unchanged.

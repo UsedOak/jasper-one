@@ -132,6 +132,55 @@ def bind(actor, opportunity, billing, signing, scope):
     return gate
 
 
+def valid_time(fact):
+    return (
+        isinstance(fact.occurred, datetime)
+        and fact.occurred.utcoffset() is not None
+        and fact.created <= fact.occurred <= now()
+    )
+
+
+def source_matches(stream, key, fact):
+    return (
+        eligibility(
+            stream.provider,
+            activation=stream.activation,
+            created=fact.created,
+            authenticated=fact.authenticated,
+            trusted_creation=fact.precise,
+            matched=fact.account == str(stream.account) and fact.external_id == key,
+        )
+        == "eligible"
+    )
+
+
+def billing_matches(scope, fact):
+    return (
+        fact.customer_ref == scope["customer_ref"]
+        and fact.currency == "USD"
+        and type(fact.cents) is int
+    )
+
+
+def acceptance_matches(scope, quote):
+    return (
+        quote.revision == scope["revision"]
+        and quote.cents == scope["total"]
+        and quote.state == "accepted"
+        and quote.customer_accepted is True
+    )
+
+
+def verified_quote(gate, scope, quote):
+    return (
+        source_matches(gate.billing, scope["quote"], quote)
+        and valid_time(quote)
+        and quote.scope == scope["scope"]
+        and billing_matches(scope, quote)
+        and acceptance_matches(scope, quote)
+    )
+
+
 def assess(gate, scope, facts, document, audit):
     if len(facts) != 3:
         return "Verification incomplete", None
@@ -141,35 +190,14 @@ def assess(gate, scope, facts, document, audit):
         facts,
         strict=True,
     ):
-        if (
-            eligibility(
-                stream.provider,
-                activation=stream.activation,
-                created=fact.created,
-                authenticated=fact.authenticated,
-                trusted_creation=fact.precise,
-                matched=fact.account == str(stream.account)
-                and fact.external_id == scope[key],
-            )
-            != "eligible"
-        ):
+        if not source_matches(stream, scope[key], fact):
             return "Verify source, identity and activation", None
     if any(fact.created > now() or fact.scope != scope["scope"] for fact in facts):
         return "Review approved scope", None
     quote, invoice, agreement = facts
-    if any(
-        f.customer_ref != scope["customer_ref"]
-        or f.currency != "USD"
-        or type(f.cents) is not int
-        for f in (quote, invoice)
-    ):
+    if not all(billing_matches(scope, f) for f in (quote, invoice)):
         return "Review customer or currency", None
-    if (
-        quote.revision != scope["revision"]
-        or quote.cents != scope["total"]
-        or quote.state != "accepted"
-        or quote.customer_accepted is not True
-    ):
+    if not acceptance_matches(scope, quote):
         return "Verify current quote revision and customer acceptance", None
     payments = invoice.applied
     if (
@@ -187,12 +215,7 @@ def assess(gate, scope, facts, document, audit):
         map(tuple, scope["parties"])
     ):
         return "Verify submission and required signers", None
-    if not all(
-        isinstance(f.occurred, datetime)
-        and f.occurred.utcoffset() is not None
-        and f.created <= f.occurred <= now()
-        for f in facts
-    ):
+    if not all(valid_time(f) for f in facts):
         return "Verify effective times", None
     if not all(
         isinstance(file, bytes) and 0 < len(file) <= 8 * 1024 * 1024
@@ -306,7 +329,9 @@ def save(gate, actor, before):
 
 
 @transaction.atomic
-def reconcile(gate_id, actor, version, facts, document=None, audit=None):
+def reconcile(
+    gate_id, actor, version, facts, document=None, audit=None, *, observed=None
+):
     """Call after reads outside transaction. Stale poll results must be refetched."""
     lock()
     gate = WebsiteGate.objects.select_for_update().get(pk=gate_id)
@@ -333,6 +358,7 @@ def reconcile(gate_id, actor, version, facts, document=None, audit=None):
                 "sha256": sha256(file).hexdigest(),
             }
     fingerprint = digest(json.dumps(evidence, sort_keys=True))
+    prior = gate.snapshot_id
     gate.snapshot = store(
         gate.signing,
         actor,
@@ -342,7 +368,10 @@ def reconcile(gate_id, actor, version, facts, document=None, audit=None):
         evidence,
         "Archived",
     )
-    gate.observed = now()
+    previous_check = gate.observed
+    gate.observed = observed or now()
+    if before == RELEASED and gate.signal_id and eligible and prior != gate.snapshot_id:
+        state, eligible = "Review changed evidence before resuming", None
     if eligible:
         if not gate.signal_id:
             gate.eligible = eligible
@@ -351,7 +380,12 @@ def reconcile(gate_id, actor, version, facts, document=None, audit=None):
     else:
         gate.state = state
         hold(gate, actor)
-    save(gate, actor, before)
+    if before != gate.state or prior != gate.snapshot_id:
+        save(gate, actor, before)
+    elif previous_check != gate.observed:
+        # An unchanged poll renews freshness without duplicating history.
+        gate.version += 1
+        gate.save(update_fields=["observed", "version"])
     return gate
 
 

@@ -93,3 +93,23 @@
 .agreementGroups .subcard a::first-letter {
   text-transform: uppercase;
 }
+.providerProgress dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.7rem;
+  margin-block: 0.75rem;
+}
+.providerProgress dl > div {
+  border-inline-start: 2px solid currentColor;
+  padding-inline-start: 0.7rem;
+}
+.providerProgress dt {
+  font-size: 0.86rem;
+}
+.providerProgress dd {
+  margin: 0;
+  font-weight: 650;
+}
+.providerProgress dd::first-letter {
+  text-transform: uppercase;
+}

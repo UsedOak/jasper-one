@@ -321,14 +321,15 @@ class Monitoring(fixtures.Protected):
         self.website_trial(payment_first=False)
 
     def website_trial(self, *, payment_first):
-        """Bridge dev.5 snapshots to kickoff only inside this isolated test."""
-        from datetime import datetime
+        """Feed synthetic independent evidence to the real scheduled reconciler."""
+        from base64 import b64encode
         from uuid import uuid4
 
         from workflows.models import Recipe
         from workflows.test_rules import outcome, spec
 
         from . import kickoff as gate
+        from .inbox import store
 
         self.enable()
         self.enable("docuseal")
@@ -410,6 +411,8 @@ class Monitoring(fixtures.Protected):
             False,
             "eligible",
         )
+        self.opp.stage = "Quote Sent"
+        self.opp.save()
         self.gate = gate.bind(self.owner, self.opp, ink, doc, scope)
         Recipe.objects.create(
             actor=self.owner,
@@ -431,46 +434,32 @@ class Monitoring(fixtures.Protected):
 
         def evaluate(*, accepted=True, captured=True):
             rows = cycle()
-            facts = []
-            # Scope, roles, occurrence times, customer consent and file provenance
-            # are independent fixture assertions. Monitoring never issues these.
-            for purpose, stream, key in (
-                ("quote", ink, quote_id),
-                ("deposit", ink, self.key),
-                ("agreement", doc, "73"),
-            ):
+            for link in ProviderLink.objects.all():
+                purpose = sync.binding(link)["purpose"]
                 row = rows[purpose]
-                facts.append(
-                    gate.Fact(
-                        str(stream.account),
-                        key,
-                        datetime.fromisoformat(row["created"]),
-                        "Site",
-                        row["state"],
-                        datetime.fromisoformat(row["updated"]),
-                        customer_ref=row.get("customer", ""),
-                        revision=row.get("revision", ""),
-                        currency="USD",
-                        cents=row.get("total", 0),
-                        applied=tuple(row.get("applied", {}).items()),
-                        parties=tuple(
-                            (role, who)
-                            for role, who in roles
-                            if row.get("signers", {}).get(who) == "completed"
-                        ),
-                        authenticated=True,
-                        precise=True,
-                        customer_accepted=accepted,
-                    )
+                proof = {
+                    "summary": "Synthetic independent verification",
+                    "gate": str(self.gate.pk),
+                    "snapshot": str(link.snapshot_id),
+                    "at": row["updated"],
+                    "scope": "Site",
+                    "accepted": accepted,
+                    "allocated": True,
+                    "parties": roles,
+                    "signed": b64encode(b"fixture").decode() if captured else "",
+                    "audit": b64encode(b"audit").decode(),
+                }
+                store(
+                    link.stream,
+                    self.owner,
+                    str(uuid4()),
+                    f"authority:{self.gate.pk}:{purpose}",
+                    "Qualification",
+                    proof,
+                    "Archived",
                 )
-            self.gate = gate.reconcile(
-                self.gate.pk,
-                self.owner,
-                self.gate.version,
-                tuple(facts),
-                b"fixture" if captured else None,
-                b"audit",
-            )
+            call_command("process_workflows")
+            self.gate.refresh_from_db()
             return self.gate.state
 
         quote.update(status="accepted", updated_at=now().isoformat())
@@ -481,7 +470,14 @@ class Monitoring(fixtures.Protected):
             {"id": "first", "invoice_id": self.key, "amount": 100, "created_at": stamp}
         )
         parties[0]["status"] = "completed"
+        cycle()
+        self.opp.refresh_from_db()
+        self.assertEqual(self.opp.stage, "Quote Sent")
+        self.assertFalse(Task.objects.exists())
         self.assertIn("deposit", evaluate())
+        self.opp.refresh_from_db()
+        self.assertEqual(self.opp.stage, "Agreement Pending")
+        self.assertFalse(Task.objects.exists())
 
         def paid():
             payments.append({**payments[0], "id": "second"})
@@ -498,6 +494,8 @@ class Monitoring(fixtures.Protected):
         self.assertIn("acceptance", evaluate(accepted=False))
         self.assertIn("audit", evaluate(captured=False))
         self.assertEqual(evaluate(), gate.READY)
+        self.opp.refresh_from_db()
+        self.assertEqual(self.opp.stage, "Accepted")
         self.assertFalse(Task.objects.exists())
         response = self.client.post(
             "/api/projects",
@@ -527,12 +525,37 @@ class Monitoring(fixtures.Protected):
             Task.objects.get(config__key="preview").deadline,
             self.gate.eligible + timedelta(hours=72),
         )
+        self.assertEqual(
+            self.client.get(self.url, secure=True).json()["workflow"], gate.RELEASED
+        )
+        version = self.gate.version
+        call_command("process_workflows")
+        self.gate.refresh_from_db()
+        self.assertEqual(self.gate.version, version)
+        if payment_first:
+            agreement.update(status="declined", updated_at=now().isoformat())
+            self.assertIn("signers", evaluate())
+            self.assertEqual(Task.objects.filter(state="On hold").count(), 3)
+            signed()
+            self.assertIn("Review", evaluate())
         payments.pop()
         invoice.update(
             status="partially_paid", amount_paid=100, updated_at=now().isoformat()
         )
         self.assertIn("deposit", evaluate())
         self.assertEqual(Task.objects.filter(state="On hold").count(), 3)
+        ProviderLink.objects.filter(stream=doc).update(
+            checked=now() - timedelta(minutes=6)
+        )
+        call_command("process_workflows")
+        self.gate.refresh_from_db()
+        self.assertIn("Refresh", self.gate.state)
+        self.send("docuseal", "pause", 3)
+        call_command("process_workflows")
+        self.gate.refresh_from_db()
+        self.assertIn("access", self.gate.state)
+        self.assertEqual(Task.objects.filter(state="On hold").count(), 3)
+        self.assertEqual(Signal.objects.count(), 1)
         self.customer.refresh_from_db()
         self.assertEqual(self.customer.status, "Prospect")
         self.transport.assert_not_called()

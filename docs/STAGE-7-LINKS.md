@@ -1,4 +1,6 @@
-# Stage 7 · Automatic discovery · 0.7.0-dev.12
+# Stage 7 · Automatic discovery · 0.7.0-dev.13
+
+See [opportunity progress and verified website workflows](STAGE-7-WORKFLOWS.md) for the dev.13 scheduler and synthetic qualification tests.
 
 ## Provider ownership
 

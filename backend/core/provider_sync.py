@@ -32,7 +32,13 @@ from service.models import Record
 from . import agreement_titles, connections
 from .accounts import locked
 from .inbox import digest, reveal, store
-from .models import InboxItem, InboxStream, IntegrationSetting, ProviderLink
+from .models import (
+    InboxItem,
+    InboxStream,
+    IntegrationSetting,
+    ProviderLink,
+    WebsiteGate,
+)
 from .provider_contracts import ReviewRequired
 from .provider_reads import cents, validate
 
@@ -522,9 +528,28 @@ def links(request, name, key):
             .select_related("stream")
             .order_by("binding__created")
         )
+        workflow = None
+        items = [present(j, enabled) for j in available]
+        if name == "opportunity" and items and all(item["valid"] for item in items):
+            from .kickoff import FRESH, READY, RELEASED
+
+            gate = WebsiteGate.objects.filter(opportunity=record).first()
+            if gate and reveal(gate, gate.binding, "scope")["customer"] == str(
+                record.customer_id
+            ):
+                workflow = gate.state
+                if workflow in (READY, RELEASED) and (
+                    not gate.observed
+                    or gate.observed < now() - FRESH
+                    or gate.billing_id not in enabled
+                    or gate.signing_id not in enabled
+                    or any(item["stale"] for item in items)
+                ):
+                    workflow = "Refresh workflow evidence"
         return Response(
             {
-                "items": [present(j, enabled) for j in available],
+                "items": items,
+                "workflow": workflow,
                 "providers": list(enabled.values()),
                 "discovery": [enabled[k] for k in discovery if k in enabled],
                 "candidates": choices(discovery) if discovery else [],
@@ -792,7 +817,14 @@ def commit(cfg, claimed, facts, problem, retry):
         job.checked = now()
         job.failures = 0
         job.problem = ""
-        job.due = now() + timedelta(minutes=30 if facts["state"] in CLOSED else 1)
+
+        bound = (
+            job.subject == "opportunity"
+            and WebsiteGate.objects.filter(opportunity_id=job.target).exists()
+        )
+        job.due = now() + timedelta(
+            minutes=30 if facts["state"] in CLOSED and not bound else 1
+        )
     job.save(
         update_fields=[
             "version",

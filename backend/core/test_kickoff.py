@@ -190,6 +190,17 @@ class Kickoff(Protected):
         self.assertEqual(Task.objects.count(), 3)
         verify()
 
+    def test_replacement_payment_and_same_total_requires_review(self):
+        self.convert()
+        self.poll()
+        self.poll(i=replace(self.invoice, applied=(("replacement", 20000),)))
+        self.assertIn("changed evidence", self.gate.state)
+        self.assertEqual(Task.objects.filter(state="On hold").count(), 3)
+        self.poll()
+        self.assertEqual(Task.objects.filter(state="On hold").count(), 3)
+        self.assertEqual(Signal.objects.count(), 1)
+        verify()
+
     def test_project_scope_change(self):
         self.convert()
         self.poll()

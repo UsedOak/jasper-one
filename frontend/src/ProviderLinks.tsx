@@ -55,7 +55,7 @@ type Candidate = {
   title: string
   kind: 'submission' | 'quote' | 'invoice'
 }
-type Data = { candidates: Candidate[]; discovery: string[]; items: Item[]; providers: string[] }
+type Data = { workflow?: string | null; candidates: Candidate[]; discovery: string[]; items: Item[]; providers: string[] }
 type Props = { csrf: string; subject: string; id: string; version: number; restricted: boolean }
 export function ProviderLinks(props: Props) {
   const [open, setOpen] = useState(false)
@@ -66,6 +66,38 @@ export function ProviderLinks(props: Props) {
     </details>
   )
 }
+function Progress({ data }: { data: Data }) {
+  const checks = [
+    ['quote', 'Quote'],
+    ['agreement', 'Agreement'],
+    ['deposit', 'Deposit'],
+  ] as const
+  return (
+    <section aria-label="Opportunity progress" className="providerProgress">
+      <strong>{data.workflow || 'Tracking only'}</strong>
+      <dl>
+        {checks.map(([purpose, label]) => {
+          const rows = data.items.filter((item) => item.purpose === purpose)
+          const status = rows.map((item) =>
+            !item.valid || item.problem ? 'Review required'
+              : !item.enabled ? 'Paused'
+              : !item.checked ? 'Awaiting check'
+              : item.stale ? 'Check overdue'
+              : item.state?.replaceAll('_', ' ') || 'Unknown',
+          )
+          return (
+            <div key={purpose}>
+              <dt>{label}</dt>
+              <dd>{status.length ? status.join(' · ') : 'Not linked'}</dd>
+            </div>
+          )
+        })}
+      </dl>
+      <small>Only a designated deposit counts toward kickoff. Provider status alone cannot authorize work.</small>
+    </section>
+  )
+}
+
 function Panel({ id, csrf, subject, version, restricted }: Props) {
   const url = '/api/provider-links/' + subject + '/' + id
   const cache = useQueryClient()
@@ -151,7 +183,11 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
 
   return (
     <div className="providerBody">
-      <p>Read-only development tracking. These records cannot authorize work or send documents.</p>
+      {subject === 'opportunity' && !restricted && data.items.length > 0 ? (
+        <Progress data={data} />
+      ) : (
+        <p>Read-only development tracking. These records cannot authorize work or send documents.</p>
+      )}
       {!data.providers.length && (
         <p>Automatic checks are off. An Administrator can enable them in Integrations.</p>
       )}
