@@ -35,3 +35,11 @@ On the development VM, ran `REFINEMENT_CAPTURE="$PWD/logs/stage75/before" PGPORT
 Distances are vertical browser scroll deltas to reveal the target, excluding login and navigation. The current opportunity hides the blocker and requires mental subtraction. The builder labels timing as Interval and Event and exposes unrelated purchase forms. Repeat the same fixture after the redesign, updating only navigation, selectors and the stored status projection.
 
 **Next** · Pass B. Customers links identify an opportunity by fragment. Select that row or the sole visible one. Keep lists lazy. The provider panel currently requests candidates and histories together every 30 seconds while expanded. Reuse the existing server decision and restrict a lightweight read separately. Keep project navigation available even when the current observations fail validation. Review the integration browser tests and core.test_provider_sync alongside the new fixture.
+
+### B1 · Stored readiness projection
+
+GET the existing opportunity provider-links route with `?view=readiness`. This omits candidate discovery, history, provider IDs, documents and activation tokens. It preserves the existing gate result, returns current USD cents only for checked records and independently finds a unique active project for the same customer and origin. Restricted workspaces return 403. No schema or runtime changes required for this source checkpoint. The previous full panel still works.
+
+`source .venv/bin/activate` then `PGPORT=55453 pg_virtualenv -v 18 bash logs/stage75/api.sh` passed Django checks, migration drift checks and two isolated tests (Monitoring.test_stored_readiness and Monitoring.test_project_execution in core.test_provider_sync). Verified USD 0, 75 and 200 against 200, stale suppression, no external call, no candidate or history read, restricted access and project navigation. Ruff check and format passed on provider_sync.py and test_provider_sync.py.
+
+**Next** · B2 selected opportunity UI and one-tap detail views. Preserve independent cache keys, existing management operations and context. Extend the capture fixture for both response shapes. No installation or owner acceptance yet.

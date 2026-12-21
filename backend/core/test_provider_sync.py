@@ -108,6 +108,47 @@ class Monitoring(fixtures.Protected):
                 ],
             )
 
+    def test_stored_readiness(self):
+        url = self.url + "?view=readiness"
+
+        def read():
+            with (
+                patch("core.connections.exchange") as external,
+                patch("core.provider_sync.history") as history,
+                patch("core.discovery_jobs.choices") as choices,
+            ):
+                response = self.client.get(url, secure=True)
+                external.assert_not_called()
+                history.assert_not_called()
+                choices.assert_not_called()
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("no-store", response["Cache-Control"])
+            self.assertNotIn(self.key.encode(), response.content)
+            return response.json()["items"]
+
+        self.enable()
+        self.client.force_login(operator())
+        self.assertEqual(read(), [])
+        self.link()
+        self.assertNotIn("credited", read()[0])
+        for amount in (0, 75, 200):
+            self.poll(amount)
+            row = read()[0]
+            self.assertEqual(
+                (row["total"], row["credited"], row["remaining"]),
+                (20000, 100 * amount, 20000 - 100 * amount),
+            )
+        ProviderLink.objects.update(checked=now() - timedelta(hours=1))
+        row = read()[0]
+        self.assertTrue(row["stale"])
+        self.assertNotIn("remaining", row)
+        self.assertNotIn("state", row)
+        self.opp.archived = True
+        self.opp.save()
+        self.assertEqual(self.client.get(url, secure=True).status_code, 403)
+        self.assertFalse(Task.objects.exists() or Signal.objects.exists())
+        verify()
+
     def test_lifecycle(self):
         self.link(400)
         self.enable()
@@ -1087,6 +1128,12 @@ class Monitoring(fixtures.Protected):
                 self.assertEqual(
                     info["syntheticProject"], str(Project.objects.get().pk)
                 )
+                summary = self.client.get(
+                    self.url + "?view=readiness", secure=True
+                ).json()
+                self.assertEqual(summary["project"]["id"], info["syntheticProject"])
+                self.assertTrue(summary["testOnly"])
+                self.assertEqual(summary["workflow"], info["workflow"])
                 self.assertIsNone(info["activation"])
                 self.assertEqual(info["customerVersion"], self.opp.customer.version)
                 if delivery:

@@ -332,7 +332,7 @@ def history(job):
     return result
 
 
-def present(job, enabled):
+def present(job, enabled, *, compact=False):
     data = binding(job)
     current = (
         reveal(job.snapshot, job.snapshot.original)["facts"]
@@ -349,6 +349,41 @@ def present(job, enabled):
     stale = not job.checked or job.checked < now() - timedelta(
         minutes=35 if current and current["state"] in CLOSED else 5
     )
+    if compact:
+        if not valid:
+            return {"valid": False}
+        row = {
+            "id": job.pk,
+            "valid": True,
+            "purpose": data["purpose"],
+            "enabled": supported,
+            "checked": job.checked,
+            "stale": stale or bool(job.checked and job.checked > now()),
+            "problem": bool(problem),
+            "busy": bool(job.lease and job.due and job.due > now()),
+        }
+        if data["kind"] == "submission":
+            row["group"] = agreement_titles.display(job, data, current)["group"]
+        if (
+            current
+            and supported
+            and job.checked
+            and not row["stale"]
+            and not problem
+            and not row["busy"]
+        ):
+            row["state"] = current["state"]
+            if data["kind"] in ("invoice", "quote"):
+                total = current.get("total")
+                if total is not None:
+                    row["total"] = total
+                    if data["kind"] == "invoice" and "applied" in current:
+                        paid = sum(current["applied"].values())
+                        if 0 <= paid <= total:
+                            row.update(credited=paid, remaining=total - paid)
+                        else:
+                            row["problem"] = True
+        return row
     return {
         "id": job.pk,
         "version": job.version,
@@ -400,9 +435,16 @@ def links(request, name, key):
         if (cfg := configuration(provider)) and cfg[3]["monitor"].get("discovery")
     ]
     record = subject(name, key)
+    compact = (
+        not with_write
+        and name == "opportunity"
+        and request.query_params.get("view") == "readiness"
+    )
     try:
         scope(record)
     except PermissionDenied:
+        if compact:
+            raise
         discovery = []
     rows = ProviderLink.objects.filter(subject=name, target=key).select_related(
         "binding", "snapshot"
@@ -539,7 +581,7 @@ def links(request, name, key):
         )
         templates = None
         workflow = trial = activation = project = customer_version = None
-        items = [present(j, enabled) for j in available]
+        items = [present(j, enabled, compact=compact) for j in available]
         if name == "opportunity" and items and all(item["valid"] for item in items):
             from .kickoff import FRESH, READY, RELEASED, SYNTHETIC
 
@@ -589,6 +631,27 @@ def links(request, name, key):
                     )
                 ):
                     workflow = "Refresh workflow evidence"
+        if compact:
+            # Preserve navigation independently of the current evidence. Never
+            # select an arbitrary project or expose a reassigned link.
+            projects = list(
+                Project.objects.filter(
+                    origin=record, customer_id=record.customer_id, archived=False
+                ).values("id", "status")[:2]
+            )
+            invalid = any(not item["valid"] for item in items)
+            return Response(
+                {
+                    "items": [item for item in items if item["valid"]],
+                    "review": invalid or len(projects) > 1,
+                    "workflow": workflow,
+                    "trial": trial,
+                    "eligibleForTest": bool(activation),
+                    "project": projects[0] if len(projects) == 1 else None,
+                    "testOnly": evidence_trial.fixture(record) or bool(project),
+                },
+                headers={"Cache-Control": "private, no-store"},
+            )
         return Response(
             {
                 "items": items,
