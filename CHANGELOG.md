@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0-dev.16 · Reusable synthetic project workflows · 2026-12-21
+
+- Configure versioned static website, WordPress and infrastructure templates in Workflows. Choose a deposit percentage and independent or dependent operator deadlines.
+- Enroll a synthetic opportunity once. The shared scheduler advances stages and creates a planning project with its tasks when all evidence qualifies. Earlier enrollments keep their revision.
+- Show outstanding requirements and held projects in Workflows. Require restored evidence, a current review and a reason to resume automatically held tasks. Preserve manual holds, completed actions and deadlines.
+
 ## 0.7.0-dev.15 · Automated synthetic website kickoff · 2026-12-21
 
 - Add one-time operator confirmation on JO7-02. Reuse the passed provider evidence and advance opportunity stages on the shared scheduler.

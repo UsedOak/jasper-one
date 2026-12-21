@@ -1,4 +1,4 @@
-"""JO7-02 development rehearsal. Never issue qualifications or release work."""
+"""Synthetic development rehearsal. Never issue qualifications or release work."""
 
 import json
 import re
@@ -26,6 +26,14 @@ LIMIT = 8 << 20
 
 
 def fixture(record):
+    return legacy(record) or (
+        isinstance(record, Opportunity)
+        and not record.archived
+        and record.customer.email.casefold().endswith("@example.test")
+    )
+
+
+def legacy(record):
     return (
         isinstance(record, Opportunity)
         and not record.archived
@@ -96,7 +104,7 @@ def download(url):
         conn.close()
 
 
-def signer(row):
+def signer(row, record):
     people = row.get("submitters")
     if (
         not isinstance(people, list)
@@ -105,21 +113,34 @@ def signer(row):
     ):
         return None
     person = people[0]
-    if (
-        person.get("name") != "Taylor Example"
-        or str(person.get("email")).casefold() != EMAIL
+    email = str(person.get("email")).casefold()
+    if legacy(record):
+        if person.get("name") != "Taylor Example" or email != EMAIL:
+            return None
+    elif not (
+        fixture(record)
+        and email.endswith("@example.test")
+        and person.get("name")
+        and record.customer.contact_set.filter(
+            archived=False, person__name=person["name"], person__email__iexact=email
+        ).exists()
     ):
         return None
     return digest(
-        json.dumps([person["id"], person.get("role"), EMAIL, person.get("created_at")])
+        json.dumps([person["id"], person.get("role"), email, person.get("created_at")])
     )
 
 
 @sensitive_variables()
-def submission(job, row, facts, fetch):
+def submission(job, row, facts, fetch, record):
     from .provider_sync import timestamp
 
-    facts["party"] = signer(row)
+    facts["party"] = signer(row, record)
+    if facts["party"] and not legacy(record):
+        person = row["submitters"][0]
+        facts["contact"] = digest(
+            json.dumps([person["name"], person["email"].casefold()])
+        )
     if facts["state"] != "completed" or not facts["party"]:
         return
     base = checkpoint(job.target, "Trial drafts")
@@ -193,7 +214,7 @@ def submission(job, row, facts, fetch):
                     "template",
                 )
             )
-            or signer(again) != facts["party"]
+            or signer(again, record) != facts["party"]
             or again["submitters"][0].get("status") != "completed"
             or again["submitters"][0].get("completed_at") != party.get("completed_at")
         ):
@@ -243,15 +264,28 @@ def progress(record, links, enabled, actor=None, *, proof=None):
             or link.checked < now() - kickoff.FRESH
         ):
             return "Waiting for fresh automatic matches from both providers."
+        observation = reveal(link.snapshot, link.snapshot.original)
+        if observation.get("binding") != str(link.binding_id):
+            return "Waiting for evidence from the current assignment."
         purpose = "invoice" if data["purpose"] == "deposit" else data["purpose"]
         rows[purpose] = (
             link,
             data,
-            reveal(link.snapshot, link.snapshot.original)["facts"],
+            observation["facts"],
         )
     if set(rows) != {"quote", "invoice", "agreement"}:
         return "Review the three test document types."
     q, i, s = [rows[k][2] for k in ("quote", "invoice", "agreement")]
+    original = legacy(record)
+    if not original and rows["invoice"][1]["purpose"] != "deposit":
+        return "Use one invoice line with the exact job title followed by [Deposit]."
+    if not original and not any(
+        digest(json.dumps([name, email.casefold()])) == s.get("contact")
+        for name, email in record.customer.contact_set.filter(
+            archived=False, person__email__iendswith="@example.test"
+        ).values_list("person__name", "person__email")
+    ):
+        return "Verify the active test signer and refresh the scope."
     billing = rows["quote"][0].stream
     signing = rows["agreement"][0].stream
     if (
@@ -266,13 +300,16 @@ def progress(record, links, enabled, actor=None, *, proof=None):
             pending="",
             checked__isnull=False,
         ).exists()
-        or q.get("total") != 40000
-        or i.get("total") != 20000
+        or (original and (q.get("total") != 40000 or i.get("total") != 20000))
+        or not 0 < i.get("total", 0) <= q.get("total", 0)
         or not q.get("revision")
         or not i.get("revision")
         or not s.get("party")
-        or s.get("documentTitle", "").casefold() != TITLE.casefold()
+        or s.get("documentTitle", "").casefold()
+        != ("Scope of Work - " + record.name).casefold()
     ):
+        if not original:
+            return "Check customer sync, quote and deposit totals, exact scope title and one active test signer."
         return "Check the synchronized customer, $400 quote, $200 invoice and Taylor Example scope."
     target = record.pk
     current = {
@@ -287,6 +324,10 @@ def progress(record, links, enabled, actor=None, *, proof=None):
         "title": s["documentTitle"],
         "created": [f["created"] for f in (q, i, s)],
     }
+    if not original:
+        current.update(
+            job=record.name, total=q["total"], required=i["total"], contact=s["contact"]
+        )
     base = checkpoint(target, "Trial drafts")
     if not base:
         if (
@@ -298,7 +339,7 @@ def progress(record, links, enabled, actor=None, *, proof=None):
             save(signing, actor, target, "Trial drafts", current)
             return "Drafts recorded. Mark the quote accepted."
         return "Waiting for both unpaid drafts and the pending scope."
-    if any(base[k] != v for k, v in current.items()):
+    if any(base.get(k) != v for k, v in current.items()):
         return "Review changed test documents, line items or signer."
     snapshots = sorted(str(j.snapshot_id) for j in links)
     if proof is not None and not any(j.lease for j in links):
@@ -327,35 +368,66 @@ def progress(record, links, enabled, actor=None, *, proof=None):
         proof["accepted"] = True
     payments = i["applied"]
     times = i.get("paymentTimes", {})
-    partial = checkpoint(target, "Trial partial")
-    if not payments and not partial:
-        return "Quote accepted. Mark the invoice as sent and record $100."
-    if (
-        set(times) != set(payments)
-        or any(v != 10000 for v in payments.values())
-        or (partial and times.get(partial["key"]) != partial["time"])
-    ):
-        return "Review changed or missing payment evidence."
-    if not partial:
-        if len(payments) != 1 or i["state"] != "partially_paid":
-            return "Missing the separate $100 partial payment check."
-        if not actor:
-            return "Recording the first $100 payment."
-        key = next(iter(times))
-        save(billing, actor, target, "Trial partial", {"key": key, "time": times[key]})
-    if s["state"] != "completed":
-        return "$100 recorded. Waiting for Taylor Example to sign."
-    if s.get("captureIssue"):
-        return s["captureIssue"]
-    if not s.get("signedAt"):
-        return "Signed. Waiting for completion times and both readable PDFs."
-    if len(payments) == 1 and i["state"] == "partially_paid":
-        return "Signed PDF and audit PDF archived. Record the second $100."
-    if len(payments) != 2 or i["state"] != "paid":
-        return "Review the two payments and paid invoice status."
+    if not original:
+        if (
+            set(times) != set(payments)
+            or any(v <= 0 for v in payments.values())
+            or sum(payments.values()) > base["required"]
+        ):
+            return "Review changed or missing payment evidence."
+        if s.get("captureIssue"):
+            return s["captureIssue"]
+        missing = []
+        if i["state"] != "paid" or sum(payments.values()) != base["required"]:
+            missing.append(
+                f"deposit paid in full (${sum(payments.values()) / 100:.2f} of ${base['required'] / 100:.2f})"
+            )
+        if s["state"] != "completed" or not s.get("signedAt"):
+            missing.append("signed scope and audit PDF")
+        if missing:
+            return "Quote accepted. Waiting for " + " and ".join(missing) + "."
+    else:
+        partial = checkpoint(target, "Trial partial")
+        if not payments and not partial:
+            return "Quote accepted. Mark the invoice as sent and record $100."
+        if (
+            set(times) != set(payments)
+            or any(v != 10000 for v in payments.values())
+            or (partial and times.get(partial["key"]) != partial["time"])
+        ):
+            return "Review changed or missing payment evidence."
+        if not partial:
+            if len(payments) != 1 or i["state"] != "partially_paid":
+                return "Missing the separate $100 partial payment check."
+            if not actor:
+                return "Recording the first $100 payment."
+            key = next(iter(times))
+            save(
+                billing,
+                actor,
+                target,
+                "Trial partial",
+                {"key": key, "time": times[key]},
+            )
+        if s["state"] != "completed":
+            return "$100 recorded. Waiting for Taylor Example to sign."
+        if s.get("captureIssue"):
+            return s["captureIssue"]
+        if not s.get("signedAt"):
+            return "Signed. Waiting for completion times and both readable PDFs."
+        if len(payments) == 1 and i["state"] == "partially_paid":
+            return "Signed PDF and audit PDF archived. Record the second $100."
+        if len(payments) != 2 or i["state"] != "paid":
+            return "Review the two payments and paid invoice status."
     passed = checkpoint(target, "Trial passed")
     success = "Kickoff rehearsal passed. Both $100 payments and both PDFs verified."
+    if not original:
+        success = "Kickoff rehearsal passed. Deposit and both PDFs verified."
     if passed:
+        if proof and passed["snapshots"] != snapshots and accepted:
+            proof["restored"] = same_evidence(
+                passed["snapshots"], links, accepted["snapshot"]
+            )
         if proof and proof.get("accepted") and passed["snapshots"] == snapshots:
             proof["passed"] = True
         return (
@@ -387,14 +459,14 @@ def simulate(billing, signing, base, current, q, i, s, files):
     times = i["paymentTimes"]
     payments = i["applied"]
     scope = {
-        "scope": JOB,
+        "scope": base.get("job", JOB),
         "quote": base["keys"][0],
         "deposit": base["keys"][1],
         "submission": base["keys"][2],
         "revision": base["revision"],
         "customer_ref": base["customer"],
-        "total": 40000,
-        "required": 20000,
+        "total": base.get("total", 40000),
+        "required": base.get("required", 20000),
         "parties": ((s["party"], "signer"),),
     }
 
@@ -403,7 +475,7 @@ def simulate(billing, signing, base, current, q, i, s, files):
             str(stream.account),
             key,
             datetime.fromisoformat(f["created"]),
-            JOB,
+            scope["scope"],
             f["state"],
             datetime.fromisoformat(when),
             authenticated=True,
@@ -456,3 +528,19 @@ def record_check(job, actor):
     links = active_links(record)
     enabled = {cfg[1].pk for p in connections.HOSTS if (cfg := configuration(p))}
     progress(record, links, enabled, actor)
+
+
+def same_evidence(ids, links, accepted):
+    """A new read can restore the original facts. Never authorize a substitution."""
+    if accepted not in ids or len(ids) != 3:
+        return False
+    original = InboxItem.objects.filter(pk__in=ids)
+    facts = {}
+    for item in original:
+        data = reveal(item, item.original)
+        facts[data["binding"]] = data["facts"]
+    return len(facts) == 3 and all(
+        facts.get(str(link.binding_id))
+        == reveal(link.snapshot, link.snapshot.original)["facts"]
+        for link in links
+    )

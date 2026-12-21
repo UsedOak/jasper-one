@@ -29,6 +29,7 @@ def details(p):
 
 def revision(p,d,actor):
     signal=get(Signal,project=p,pk=uid(d.get("signal")),processed__isnull=False)
+    R.require(signal.origin!="Synthetic test","Synthetic projects keep their original template.")
     if signal.name=="Website release verified":
         from core.kickoff import require_current
         require_current(signal)
@@ -42,7 +43,9 @@ def revision(p,d,actor):
     if apply:
         binding=signing.loads(d.get("token",""),salt="workflow.review",max_age=900)
         anchor=R.local(binding["anchor"])
-    else:anchor=now()
+    else:
+        # Sign the same millisecond precision Django restores from the review.
+        anchor=R.local(now().isoformat(timespec="milliseconds"))
     changes=[]
     planned=R.plan(spec,signal.context,signal.occurred,anchor)
     keys={r["config"]["key"] for r in planned}
@@ -94,6 +97,9 @@ def revision(p,d,actor):
 def handle(d,actor):
     R.require(isinstance(d,dict))
     action=d.get("action")
+    if action in ("kickoffs","resume"):
+        from core.kickoff_board import handle as board
+        return Response(board(d,actor))
     if action=="catalog":
         return Response(dict(serviceTriggers=R.SERVICE_TRIGGERS,triggers=R.TRIGGERS,events=R.EMIT,manual=R.MANUAL,priorities=R.PRIORITIES,
             parties=R.PARTIES,criteria=R.CRITERIA,conditions=R.CONDITIONS,units=R.UNITS,states=R.STATES,

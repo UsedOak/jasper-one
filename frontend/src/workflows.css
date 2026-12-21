@@ -19,3 +19,14 @@
 .flow :is(input,select,button){max-width:100%;min-width:0}
 .flow button{white-space:normal}
 .flow label input[type=checkbox]{width:1.15rem;flex-shrink:0}
+
+.kickoffRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+  padding-block: 1rem;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.kickoffRow > div { min-width: 0; }
+.kickoffRow p { max-width: 55ch; margin-block: .35rem; }

@@ -1,19 +1,33 @@
-# Stage 7 · Website kickoff and correspondence · 0.7.0-dev.15
+# Stage 7 · Project kickoff and correspondence · 0.7.0-dev.16
 
 ## What the operator sees
 
 Expand **Billing & agreements** on an opportunity. The progress summary follows the linked quote, DocuSeal agreement and designated deposit invoice. A generic invoice, balance invoice or service coverage is excluded. Multiple documents keep their separate statuses. **Tracking only** means that the records are monitored and have no authority to start work. The open panel refreshes every 30 seconds. Check the individual records for payment details, signer counts and review reasons.
 
+## Reusable synthetic kickoff
+
+The installed JO7-02 rehearsal stays enrolled with its original plan. Leave those documents and tasks intact. Use separate synthetic records for the following optional rehearsal in the dedicated development environment.
+
+1. In **Workflows → New kickoff template**, select **Infrastructure**, name it `Test installation`, enter a 25% deposit and set the project plan deadline to 48 hours from Event. Run the simulation, enable the template, enter a reason and confirm. Static and WordPress templates also support the standard scheduler's business days, holiday exclusions and prerequisite timing. Event means the last qualifying time among acceptance, full payment and signing.
+2. Use a new test customer with a unique primary address such as `studio16@example.test` and one active contact named `Casey Example` with `casey16@example.test`. Create opportunity `JO7-16 Installation` in New Inquiry. Wait for healthy Inkvoice customer synchronization. Only reserved @example.test customer and signer addresses qualify for this new path.
+3. In the development providers, use that synchronized customer for a draft USD 800 quote with one line `JO7-16 Installation` and an unpaid draft USD 200 invoice with one line `JO7-16 Installation [Deposit]`. Use one pending DocuSeal submission titled `Scope of Work - JO7-16 Installation` with the exact contact above. Use isolated test signing only. Do not send mail or charge a card. Provider acceptance of reserved test addresses remains unverified.
+4. Wait for **Drafts recorded** under the opportunity's **Billing & agreements**. Choose **Enable synthetic kickoff**, select **Test installation**, give a reason and confirm. Only the latest enabled versions whose percentage matches the deposit rounded half up to cents appear. Changes or disabling later apply to future enrollments. No existing customer is enrolled by installation.
+5. Simulate acceptance, signing and one or more distinct payments totaling USD 200. **Workflows → Test project kickoffs** shows the current step. The scheduler needs fresh automatic links, unchanged draft identities and lines, paid status, completion times, a signed PDF and a separate audit PDF. Expect one infrastructure planning project, no website and the original two tasks. A website template instead creates a local reserved test domain. No actual commercial authority, provisioning or outbound notification is issued.
+
+### Recovery
+
+A failed check after kickoff holds unfinished tasks. Restore the original connection, project and evidence. Refresh the affected links as needed. Only equivalent protected facts on the original assignments qualify, including payment identities, signer, timestamps and document revisions. A changed provider timestamp may still require investigation. Review the project from **Workflows**, enter a reason and choose **Confirm and resume**. The server rechecks evidence and task versions under the writer lock. Only unchanged tasks with a recorded automatic hold return to their previous state. Prior manual holds and completed work remain intact. A genuine replacement or unresolved discrepancy stays blocked. There is no override or automatic restart.
+
 ## Synthetic kickoff on the installed VM
 
-The owner confirmed the JO7-02 provider rehearsal passed on dev.14. Preserve the existing provider documents and payments. After installing dev.15, open **JO7-02 Creative Studio → Opportunities → JO7-02 Static website → Billing & agreements**. Check for the passed result. Choose **Enable synthetic kickoff**, enter a reason such as `Run the JO7-02 synthetic workflow` and select **Confirm synthetic kickoff**. Both business roles can confirm this one opportunity. The action checks the customer version and exact protected provider snapshots under the shared writer lock. It pins the $200 invoice as the test deposit and saves a versioned, job-specific plan. It cannot change global recipes.
+Historical dev.15 procedure, already confirmed on the VM. Do not repeat. The owner confirmed the JO7-02 provider rehearsal passed on dev.14. Preserve the existing provider documents and payments. After installing dev.15, open **JO7-02 Creative Studio → Opportunities → JO7-02 Static website → Billing & agreements**. Check for the passed result. Choose **Enable synthetic kickoff**, enter a reason such as `Run the JO7-02 synthetic workflow` and select **Confirm synthetic kickoff**. Both business roles can confirm this one opportunity. The action checks the customer version and exact protected provider snapshots under the shared writer lock. It pins the $200 invoice as the test deposit and saves a versioned, job-specific plan. It cannot change global recipes.
 
 On the next scheduler run, verify the following outcomes.
 
 1. The opportunity advances to **Accepted**. The history includes **Agreement Pending**. When starting earlier in an isolated test, a sent quote first advances the opportunity to **Quote Sent**. The accepted quote alone advances it to **Agreement Pending**. Partial payment or missing signatures prevent kickoff.
 2. **Synthetic kickoff complete** appears with **Open synthetic website project**. Exactly one planning project exists for the original opportunity. The reserved test name `jo7-02.example.org` is local metadata. No domain registration, hosting purchase, network check or message is requested.
 3. Three operator tasks appear on the project. Domain and hosting planning are due at the last qualifying event. The first website preview is due 72 hours later. This uses the original provider timestamps even when activation happens later.
-4. Repeated checks preserve the project and tasks. A changed snapshot, lost provider access, stale evidence or mismatched scope holds unfinished tasks. Completed tasks remain closed. Review is required before any restart. No automatic restart or override is implemented for this single-use trial.
+4. Repeated checks preserve the project and tasks. A changed snapshot, lost provider access, stale evidence or mismatched scope holds unfinished tasks. Completed tasks remain closed. Review is required before any restart. Dev.16 adds the reviewed recovery above.
 
 The enabled pilot uses the shared timer, protected gate binding, project service, scheduler and audit history. Creation and initial tasks commit together. The synthetic signal and plan are isolated from global project automations. Provider status never issues an operational qualification. The test treats staff acceptance as simulated approval. A customer-approved production scope, acceptance provenance and commercial authorization remain open.
 

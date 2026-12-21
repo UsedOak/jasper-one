@@ -426,7 +426,7 @@ def links(request, name, key):
                     else []
                 ),
                 *(
-                    ["revision"]
+                    ["revision", *(["template"] if "template" in data else [])]
                     if starting
                     else ["purpose", "candidate"]
                     if reviewing
@@ -450,7 +450,9 @@ def links(request, name, key):
         )
         if starting:
             scope(record)
-            synthetic_kickoff.enable(record, actor, data["revision"], reason.strip())
+            synthetic_kickoff.enable(
+                record, actor, data["revision"], reason.strip(), data.get("template")
+            )
         elif adding:
             scope(record)
             if reviewing:
@@ -535,6 +537,7 @@ def links(request, name, key):
             .select_related("stream")
             .order_by("binding__created")
         )
+        templates = None
         workflow = trial = activation = project = customer_version = None
         items = [present(j, enabled) for j in available]
         if name == "opportunity" and items and all(item["valid"] for item in items):
@@ -546,6 +549,10 @@ def links(request, name, key):
             gate = WebsiteGate.objects.filter(opportunity=record).first()
             if not gate:
                 activation = synthetic_kickoff.token(record, proof)
+                if activation and "job" in proof["base"]:
+                    templates = synthetic_kickoff.choices(proof["base"])
+                    if not templates:
+                        activation = None
             if gate and reveal(gate, gate.binding, "scope")["customer"] == str(
                 record.customer_id
             ):
@@ -561,6 +568,14 @@ def links(request, name, key):
                         and gate.signal.project.customer_id == record.customer_id
                     ):
                         project = gate.signal.project_id
+                if (
+                    settings
+                    and gate.signal_id
+                    and proof.get("restored")
+                    and synthetic_kickoff.current(gate, proof)
+                ):
+                    trial = "Original evidence restored and reviewed."
+                    proof["passed"] = True
                 if workflow in (READY, RELEASED, SYNTHETIC) and (
                     not gate.observed
                     or gate.observed < now() - FRESH
@@ -580,6 +595,7 @@ def links(request, name, key):
                 "workflow": workflow,
                 "trial": trial,
                 "activation": activation,
+                "templates": templates,
                 "syntheticProject": project,
                 "customerVersion": customer_version,
                 "providers": list(enabled.values()),
@@ -786,7 +802,7 @@ def observe(stream, payload, data, job=None):
             if kind == "invoice":
                 facts["paymentTimes"] = times
             if kind == "submission":
-                evidence_trial.submission(job, row, facts, fetch)
+                evidence_trial.submission(job, row, facts, fetch, opportunity)
     return facts
 
 

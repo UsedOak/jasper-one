@@ -216,7 +216,8 @@ test('Gmail renewal and client switching preserve the existing setup until confi
   expect(changes).toBe(0)
 })
 
-test('Fictional provider links stay scoped to the opportunity', async ({ page }) => {
+test('Fictional provider links stay scoped to the opportunity', async ({ page, browserName }) => {
+  const withTemplate = browserName === 'chromium'
   await page.goto('/service')
   await page.getByLabel('Username', { exact: true }).fill('operator')
   await page.getByLabel('Password', { exact: true }).fill(process.env.TEST_PASSWORD!)
@@ -237,10 +238,14 @@ test('Fictional provider links stay scoped to the opportunity', async ({ page })
       actions.push(data.action)
       expect(data.reason).toBe('Synthetic check')
       if (data.action === 'review') expect(data.candidate).toBe('candidate')
-      if (data.action === 'synthetic') expect(data.revision).toBe('fixture-version')
+      if (data.action === 'synthetic') {
+        expect(data.revision).toBe('fixture-version')
+        expect(data.template).toBe(withTemplate ? 'example-plan' : undefined)
+      }
     }
     await route.fulfill({
       json: {
+        templates: withTemplate ? [{id:'example-plan',name:'Planning',platform:'Infrastructure',version:2,percent:25}] : null,
         activation: actions.length === 1 ? 'fixture-version' : null,
         syntheticProject: actions.includes('synthetic') ? 'test-id' : null,
         trial: 'Drafts recorded. Waiting for quote acceptance.',
@@ -331,11 +336,12 @@ test('Fictional provider links stay scoped to the opportunity', async ({ page })
       await expect(progress.locator('dd')).toHaveText(['Not linked', 'Not linked', 'partially paid'])
       await panel.getByRole('button', { name: 'Enable synthetic kickoff' }).click()
       await page.setViewportSize({ width: 320, height: 740 })
-      await expect(panel.getByText(/72 hours/)).toBeVisible()
+      if (withTemplate) await panel.getByLabel('Kickoff template').selectOption('example-plan')
+      else await expect(panel.getByText(/72 hours/)).toBeVisible()
       expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(3)
       await panel.getByLabel('Reason for this change').fill('Synthetic check')
       await panel.getByRole('button', { name: 'Confirm synthetic kickoff' }).click()
-      await expect(panel.getByRole('link', { name: 'Open synthetic website project' })).toHaveAttribute('href', '/projects/test-id')
+      await expect(panel.getByRole('link', { name: 'Open synthetic project' })).toHaveAttribute('href', '/projects/test-id')
       await panel.getByText('Payments (1)').click()
       await expect(panel.getByRole('listitem')).toHaveText(['USD 100.00'])
       await panel.getByText('Recent checks and changes').click()
@@ -507,4 +513,55 @@ test('Administrator opts into each provider independently', async ({ page }) => 
       )
     }
   }
+})
+
+test('A reusable kickoff template survives reload and recovery requires review', async ({page})=>{
+  await page.goto('/business')
+  await page.getByLabel('Username',{exact:true}).fill('operator')
+  await page.getByLabel('Password',{exact:true}).fill(process.env.TEST_PASSWORD!)
+  await page.getByRole('button',{name:'Sign in'}).click()
+  const panel=page.getByRole('region',{name:'Synthetic kickoffs'})
+  await expect(panel).toContainText('No visible enrollments')
+  await page.getByRole('button',{name:'New kickoff template'}).press('Enter')
+  await page.getByLabel('Workflow name').fill('Fixture installation')
+  await page.getByLabel('Applies to').selectOption('Infrastructure')
+  await page.getByLabel('Required deposit').fill('25')
+  await page.getByLabel('Enable for future events').check()
+  await page.getByRole('button',{name:'Run simulation'}).click()
+  await expect(page.getByText('Simulation · No actions saved')).toBeVisible()
+  for (const width of [320,390,768,1024,1440]){
+    await page.setViewportSize({width,height:900})
+    expect(await page.locator('.builder').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThan(3)
+  }
+  await page.getByLabel('Reason for configuration').fill('Synthetic installation')
+  await page.getByLabel('I reviewed the workflow').check()
+  await page.getByRole('button',{name:'Save revision'}).click()
+  await expect(page.getByRole('heading',{name:'Fixture installation · v1'})).toBeVisible()
+  let resumed=false
+  await page.route('**/api/workflows',async route=>{
+    const body=route.request().postDataJSON()
+    if(body.action==='resume'){
+      expect(body.reason).toBe('Checked original evidence')
+      expect(body.token).toBe('fixture')
+      resumed=true
+      return route.fulfill({json:{resumed:1}})
+    }
+    if(body.action!=='kickoffs')return route.continue()
+    return route.fulfill({json:{more:false,rows:resumed?[]:[{
+      id:'test',template:'Fixture installation',version:1,job:'Install',customer:'Test Studio',
+      state:'On hold',token:'fixture',count:1,required:20000
+    }]}})
+  })
+  await page.reload()
+  await expect(page.locator('.flowPreview').first()).toContainText('25% deposit')
+  await page.getByRole('button',{name:/Use (light|dark) theme/}).click()
+  await expect(panel).toContainText('Original evidence restored')
+  for(const width of [1440,1024,768,390,320]){
+    await page.setViewportSize({width,height:900})
+    expect(await panel.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThan(3)
+  }
+  await panel.getByLabel('Reason for resuming').fill('Checked original evidence')
+  await panel.getByRole('button',{name:'Confirm and resume'}).click()
+  await expect(panel).toContainText('No visible enrollments')
+  expect(resumed).toBe(true)
 })

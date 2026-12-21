@@ -824,7 +824,13 @@ class Monitoring(fixtures.Protected):
     def test_synthetic_stages(self):
         self.synthetic_evidence("draft")
 
-    def synthetic_evidence(self, enable_at=None):
+    def test_template_infrastructure(self):
+        self.synthetic_evidence("draft", "Infrastructure")
+
+    def test_template_website(self):
+        self.synthetic_evidence("draft", "Website")
+
+    def synthetic_evidence(self, enable_at=None, category=None):
         from customers.models import Contact, Person
         from files.tests import picture
 
@@ -833,14 +839,28 @@ class Monitoring(fixtures.Protected):
 
         self.enable()
         self.enable("docuseal")
-        self.customer.email = "jo7-02@example.com"
+
+        def workflow(action, status=200, **fields):
+            response = self.client.post(
+                "/api/workflows",
+                {"action": action, **fields},
+                secure=True,
+                content_type="application/json",
+            )
+            self.assertEqual(response.status_code, status, response.content[:200])
+            return response.json()
+
+        email = "signer@example.test" if category else trial.EMAIL
+        self.customer.email = (
+            "studio@example.test" if category else "jo7-02@example.com"
+        )
         self.customer.save()
         Contact.objects.create(
             customer=self.customer,
-            person=Person.objects.create(name="Taylor Example", email=trial.EMAIL),
+            person=Person.objects.create(name="Taylor Example", email=email),
         )
         self.opp.stage = "New Inquiry"
-        self.opp.name = trial.JOB
+        self.opp.name = "Synthetic install" if category else trial.JOB
         self.opp.save()
         BillingSync.objects.create(
             customer=self.customer,
@@ -853,22 +873,25 @@ class Monitoring(fixtures.Protected):
             **self.record,
             "status": "draft",
             "amount_paid": 0,
-            "items": [{"description": trial.JOB}],
+            "items": [{"description": self.opp.name}],
             "customer_name": self.customer.name,
             "customer_email": self.customer.email,
         }
         quote = {**invoice, "id": "b" * 32, "total": 400}
+        if category:
+            quote["total"] = 800
+            invoice["items"] = [{"description": self.opp.name + " [Deposit]"}]
         party = {
             "id": 1,
             "name": "Taylor Example",
             "role": "Taylor Example",
-            "email": trial.EMAIL,
+            "email": email,
             "status": "pending",
             "created_at": stamp,
         }
         doc = {
             "id": 73,
-            "name": trial.TITLE,
+            "name": "Scope of Work - " + self.opp.name,
             "created_at": stamp,
             "updated_at": stamp,
             "submitters": [party],
@@ -876,7 +899,7 @@ class Monitoring(fixtures.Protected):
         }
         payments = []
         for purpose, row in (
-            ("invoice", invoice),
+            ("deposit" if category else "invoice", invoice),
             ("quote", quote),
             ("agreement", doc),
         ):
@@ -921,11 +944,58 @@ class Monitoring(fixtures.Protected):
         def enable():
             if enable_at == "draft":
                 self.client.force_login(operator())
+            fields = {}
+            if category:
+                from .synthetic_kickoff import plan
+
+                spec = plan()
+                spec.update(
+                    category=category,
+                    trigger="Synthetic project kickoff",
+                    condition="Always",
+                    kickoff={
+                        "percent": 25,
+                        "platform": "WordPress" if category == "Website" else category,
+                    },
+                )
+                for row in spec["rows"]:
+                    row["condition"] = "Always"
+                spec["rows"][-1]["amount"] = 48
+
+                def save(version, **kwargs):
+                    return workflow(
+                        "save",
+                        version=version,
+                        spec=spec,
+                        confirmed=True,
+                        reason="Fixture",
+                        **kwargs,
+                    )
+
+                spec["kickoff"]["percent"] = 50
+                old = save(0)
+                self.assertEqual(
+                    self.client.get(self.url, secure=True).json()["templates"], []
+                )
+                spec["kickoff"]["percent"] = 25
+                new = save(1, series=old["series"])
             revision = self.client.get(self.url, secure=True).json()["activation"]
             self.assertTrue(revision)
             self.post(409, action="synthetic", revision="stale")
             self.post(400, action="synthetic", revision=revision, accepted=True)
-            result = self.post(action="synthetic", revision=revision)
+            if category:
+                self.post(
+                    409, action="synthetic", revision=revision, template=old["id"]
+                )
+                fields["template"] = new["id"]
+                self.assertEqual(
+                    self.client.get(self.url, secure=True).json()["templates"][0]["id"],
+                    new["id"],
+                )
+            result = self.post(action="synthetic", revision=revision, **fields)
+            if category:
+                spec["enabled"] = False
+                save(2, series=old["series"])
             self.assertIn("deposit", [i["purpose"] for i in result["items"]])
             self.post(409, action="synthetic", revision=revision)
             self.client.force_login(self.owner)
@@ -943,7 +1013,7 @@ class Monitoring(fixtures.Protected):
             {"id": "first", "amount": 100, "invoice_id": self.key, "created_at": stamp}
         )
         invoice.update(status="partially_paid", amount_paid=100)
-        cycle("$100 recorded")
+        cycle("deposit paid" if category else "$100 recorded")
         if enable_at == "draft":
             self.opp.refresh_from_db()
             self.assertEqual(self.opp.stage, "Agreement Pending")
@@ -963,7 +1033,7 @@ class Monitoring(fixtures.Protected):
             response.getheader.return_value = "application/pdf"
             pdf = picture("PDF")
             response.read.side_effect = [pdf, pdf + b"\n"]
-            cycle("audit PDF archived")
+            cycle("deposit paid" if category else "audit PDF archived")
             conn.return_value.request.assert_called_with("GET", "/file/id/audit.pdf")
             payments.append({**payments[0], "id": "second"})
             invoice.update(status="paid", amount_paid=200)
@@ -971,7 +1041,8 @@ class Monitoring(fixtures.Protected):
             cycle("rehearsal passed")
             self.assertEqual(response.read.call_count, 2)
             self.assertEqual(
-                InboxItem.objects.filter(kind__startswith="Trial ").count(), 5
+                InboxItem.objects.filter(kind__startswith="Trial ").count(),
+                4 if category else 5,
             )
             if enable_at:
                 if enable_at == "passed":
@@ -995,7 +1066,7 @@ class Monitoring(fixtures.Protected):
                 self.assertEqual(Task.objects.count(), 3)
                 self.assertEqual(
                     Task.objects.get(config__key="preview").deadline,
-                    gate.eligible + timedelta(hours=72),
+                    gate.eligible + timedelta(hours=48 if category else 72),
                 )
                 from workflows import engine
 
@@ -1022,8 +1093,20 @@ class Monitoring(fixtures.Protected):
                     {"version": task.version, "state": "Completed"},
                     "Synthetic task complete",
                 )
+                manual = category == "Website"
+                if manual:
+                    preview = Task.objects.get(config__key="preview")
+                    engine.edit(
+                        preview,
+                        self.owner,
+                        {"version": preview.version, "state": "On hold"},
+                        "Manual hold",
+                    )
                 payments[0]["id"] = "other"
-                cycle("changed or missing")
+                if category:
+                    self.assertEqual(Project.objects.get().kind, category)
+                cycle("changed since" if category else "changed or missing")
+                self.assertNotIn("token", workflow("kickoffs")["rows"][0])
                 self.assertEqual(Task.objects.filter(state="On hold").count(), 2)
                 self.assertEqual(Task.objects.filter(state="Completed").count(), 1)
                 payments[0]["id"] = "first"
@@ -1037,11 +1120,57 @@ class Monitoring(fixtures.Protected):
                         {"version": held.version, "state": "Completed"},
                         "Attempt after hold",
                     )
+                entry = workflow("kickoffs")["rows"][0]
+                self.assertEqual(entry["count"], 1 if manual else 2)
+                workflow(
+                    "resume", 400, id=entry["id"], token=entry["token"], reason=" "
+                )
+                if category:
+                    self.customer.refresh_from_db()
+                    self.customer.status = "Do Not Engage"
+                    self.customer.version += 1
+                    self.customer.save()
+                    self.assertEqual(workflow("kickoffs")["rows"], [])
+                    workflow(
+                        "resume",
+                        403,
+                        id=entry["id"],
+                        token=entry["token"],
+                        reason="Restricted",
+                    )
+                    self.customer.status = "Prospect"
+                    self.customer.version += 1
+                    self.customer.save()
+                    workflow(
+                        "resume",
+                        409,
+                        id=entry["id"],
+                        token=entry["token"],
+                        reason="Expired review",
+                    )
+                    entry = workflow("kickoffs")["rows"][0]
+                fields = {"id": entry["id"], "reason": "Reviewed restored payment"}
+                workflow("resume", 409, token="stale", **fields)
+                workflow("resume", token=entry["token"], **fields)
+                workflow("resume", 409, token=entry["token"], **fields)
+                call_command("process_workflows")
+                self.assertEqual(
+                    Task.objects.filter(state="Ready").count(), 1 if manual else 2
+                )
+                if manual:
+                    preview.refresh_from_db()
+                    self.assertEqual(preview.state, "On hold")
+                    self.assertEqual(
+                        preview.deadline, gate.eligible + timedelta(hours=48)
+                    )
+                self.assertEqual(Task.objects.filter(state="Completed").count(), 1)
+                self.assertEqual(Project.objects.count(), 1)
+                self.assertEqual(Signal.objects.count(), 1)
                 verify()
                 return
             payments[0]["id"] = "other"
             cycle("changed or missing")
-            quote["items"] = [{"description": trial.JOB, "changed": True}]
+            quote["items"] = [{"description": self.opp.name, "changed": True}]
             cycle("changed test documents")
             link = ProviderLink.objects.get(stream__provider="docuseal")
             self.post(action="unlink", id=str(link.pk), revision=link.version)

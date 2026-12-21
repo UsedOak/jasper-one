@@ -234,7 +234,15 @@ def hold(gate, actor):
     ):
         before = engine.state(task)
         task.state = "On hold"
-        engine.update(task, actor, before, gate.state)
+        engine.update(
+            task,
+            actor,
+            before,
+            gate.state,
+            "workflow.evidence_hold"
+            if gate.signal.origin == "Synthetic test"
+            else "workflow.changed",
+        )
 
 
 def release(gate, actor, scope):

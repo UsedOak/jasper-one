@@ -54,6 +54,32 @@ def plan():
     )
 
 
+def matching(base):
+    for recipe in engine.latest():
+        spec = recipe.spec
+        if spec["trigger"] == rules.KICKOFF and spec["enabled"]:
+            percent = spec["kickoff"]["percent"]
+            if (base["total"] * percent + 50) // 100 == base["required"]:
+                yield recipe
+
+
+def choices(base):
+    return [
+        dict(
+            id=str(r.pk),
+            name=r.spec["name"],
+            version=r.version,
+            category=r.spec["category"],
+            **r.spec["kickoff"],
+        )
+        for r in matching(base)
+    ]
+
+
+def domain(record):
+    return DOMAIN if trial.legacy(record) else f"test-{record.pk.hex}.example.org"
+
+
 def token(record, proof):
     if not proof or record.stage not in (*EARLY, "Agreement Pending"):
         return None
@@ -61,7 +87,7 @@ def token(record, proof):
         return None
     if (
         Project.objects.filter(origin=record).exists()
-        or record.customer.sites.filter(domain=DOMAIN).exists()
+        or record.customer.sites.filter(domain=domain(record)).exists()
     ):
         return None
     return digest(
@@ -69,7 +95,7 @@ def token(record, proof):
     )
 
 
-def enable(record, actor, revision, reason):
+def enable(record, actor, revision, reason, template=None):
     from .provider_sync import configuration
 
     if (
@@ -88,6 +114,16 @@ def enable(record, actor, revision, reason):
             "Evidence changed. Reload the opportunity before enabling kickoff."
         )
     base = proof["base"]
+    settings = {"baseline": base, "domain": domain(record)}
+    if "job" in base:
+        recipe = next((r for r in matching(base) if str(r.pk) == template), None)
+        if not recipe:
+            raise Conflict("Choose a current template matching the deposit.")
+        settings.update(plan=recipe.spec, recipe=str(recipe.pk), version=recipe.version)
+    elif template is None and trial.legacy(record):
+        settings.update(plan=plan())
+    else:
+        raise Conflict("Review the synthetic template.")
     quote, invoice, submission = base["keys"]
     scope = kickoff.Scope(
         quote,
@@ -95,11 +131,11 @@ def enable(record, actor, revision, reason):
         invoice,
         submission,
         base["customer"],
-        trial.JOB,
+        base.get("job", trial.JOB),
         (("signer", base["party"]),),
-        40000,
-        20000,
-        "Static",
+        base.get("total", 40000),
+        base.get("required", 20000),
+        settings["plan"].get("kickoff", {}).get("platform", "Static"),
         False,
         False,
         "eligible",
@@ -109,7 +145,7 @@ def enable(record, actor, revision, reason):
         record,
         *streams,
         scope,
-        synthetic={"baseline": base, "plan": plan(), "domain": DOMAIN},
+        synthetic=settings,
     )
     engine.log(
         actor,
@@ -125,7 +161,7 @@ def emit(project, actor, gate, definition):
     signal = Signal.objects.create(
         project=project,
         actor=actor,
-        name=EVENT,
+        name=rules.KICKOFF if "kickoff" in definition else EVENT,
         origin="Synthetic test",
         token=f"synthetic:{gate.pk}",
         occurred=gate.eligible,
@@ -139,7 +175,7 @@ def emit(project, actor, gate, definition):
         "workflow.event",
         signal.pk,
         project,
-        event=EVENT,
+        event=signal.name,
         origin=signal.origin,
         occurred=signal.occurred,
     )
@@ -162,7 +198,7 @@ def process(gate, actor, settings):
     if (
         not proof
         or proof["base"] != settings["baseline"]
-        or settings["domain"] != DOMAIN
+        or settings["domain"] != domain(record)
     ):
         stop(gate, actor, "Review synthetic evidence")
         return
@@ -177,7 +213,7 @@ def process(gate, actor, settings):
     if (
         record.stage not in (*EARLY, "Agreement Pending")
         or Project.objects.filter(origin=record).exists()
-        or record.customer.sites.filter(domain=DOMAIN).exists()
+        or record.customer.sites.filter(domain=domain(record)).exists()
     ):
         stop(gate, actor, "Review existing project, website or opportunity stage")
         return
@@ -212,18 +248,21 @@ def process(gate, actor, settings):
         "Archived",
     )
     advance(gate, actor, "Accepted")
+    definition = settings["plan"]
+    platform = definition.get("kickoff", {}).get("platform", "Static")
     projects.change(
         {
-            "name": "JO7-02 Static website · Synthetic",
+            "name": record.name[:140] + " · Synthetic",
             "customer": str(record.customer_id),
-            "kind": "Website",
+            "kind": definition["category"],
             "status": "Planning",
             "origin": str(record.pk),
             "confirmed": True,
-            "domain": DOMAIN,
-            "siteName": "JO7-02 test",
-            "platform": "Static",
-            "scope": trial.JOB,
+            "domain": settings["domain"],
+            "siteName": record.name[:90] + " test",
+            "platformType": platform,
+            "network": [],
+            "scope": record.name,
             "milestones": [],
         },
         actor,
@@ -236,24 +275,40 @@ def process(gate, actor, settings):
     kickoff.save(gate, actor, before)
 
 
-def current(gate, proof):
+def current(gate, proof, *, recovering=False):
     record = gate.opportunity
     project = gate.signal.project
+    scope = reveal(gate, gate.binding, "scope")
+    settings = scope["synthetic"]
     prior = reveal(gate.snapshot, gate.snapshot.original)
-    return not (
-        gate.state != ACTIVE
+    if (
+        not (proof.get("passed") or proof.get("restored"))
+        or proof.get("base") != settings["baseline"]
+    ):
+        return False
+    if not recovering and (
+        gate.state != ACTIVE or prior["snapshots"] != proof["snapshots"]
+    ):
+        return False
+    if (
+        gate.signal.origin != "Synthetic test"
         or record.stage != "Accepted"
-        or not proof.get("passed")
-        or prior["snapshots"] != proof["snapshots"]
+        or scope["customer"] != str(record.customer_id)
         or not engine.allowed(project)
         or project.status == "On hold"
         or project.origin_id != record.pk
         or project.customer_id != record.customer_id
-        or not project.site_id
-        or project.site.domain != DOMAIN
-        or project.site.customer_id != record.customer_id
-        or engine.context(project)["platform"] != "Static"
-        or project.details.get("scope") != trial.JOB
+        or project.kind != settings["plan"]["category"]
+        or project.details.get("scope") != scope["scope"]
+    ):
+        return False
+    if project.kind == "Infrastructure":
+        return not project.site_id
+    return bool(
+        project.site_id
+        and project.site.domain == settings["domain"]
+        and project.site.customer_id == record.customer_id
+        and engine.context(project)["platform"] == scope["platform"]
     )
 
 

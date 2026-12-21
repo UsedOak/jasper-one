@@ -52,7 +52,8 @@ class Workflow(TestCase):
         self.call("save",spec=cfg,version=1,series=recipe["series"])
         self.assertEqual(Task.objects.count(),4)
         kwargs=dict(signal=str(c.signal_id),series=recipe["series"])
-        review=self.call("review",**kwargs)
+        with patch("workflows.api.now", return_value=now().replace(microsecond=999)):
+            review=self.call("review",**kwargs)
         self.call("apply",token=review["token"],**kwargs)
         self.assertEqual(Task.objects.count(),5)
         self.assertEqual(Task.objects.get(pk=a.pk).recipe.version,1)

@@ -134,7 +134,7 @@ def advance(gate, actor, stage):
         opportunity.pk,
         "Opportunity updated",
         {"stage": [old, stage]},
-        "Synthetic website kickoff"
+        "Synthetic project kickoff"
         if "synthetic" in reveal(gate, gate.binding, "scope")
         else "Verified website workflow evidence",
     )

@@ -7,7 +7,7 @@ import {useTask} from './equipmentApi'
 import './workflows.css'
 
 type Row={key:string,title:string,type:string,condition:string,unit:string,amount:number,priority:string,party:string,criteria:string,anchor:string,deps:string[],base:string,fixed:string,notify:boolean}
-type Spec={name:string,description:string,trigger:string,module:string,category:string,classification:string,completedName:string,condition:string,enabled:boolean,holidays:string[],rows:Row[]}
+type Spec={kickoff?:{percent:number,platform:string},name:string,description:string,trigger:string,module:string,category:string,classification:string,completedName:string,condition:string,enabled:boolean,holidays:string[],rows:Row[]}
 type Definition={id:string,series:string,version:number,spec:Spec,actor:string,at:string}
 type Catalog={serviceTriggers:string[],recipes:Definition[],manual:string[],events:string[],triggers:string[],criteria:string[],conditions:string[],units:string[],priorities:string[],parties:string[],states:string[],timezone:string}
 export type Work={id:string,title:string,project:string,projectName:string,priority:string,party:string,state:string,timing:string,deadline:string,original:string,completed:string,activated:string,occurred:string,event:string,origin:string,series:string,revision:number,version:number,criteria:string,type:string,signal:string}
@@ -20,7 +20,7 @@ function row(title='',unit='Immediately',priority='Standard'):Row{
  return {key:crypto.randomUUID(),title,type:'Action',condition:'Always',unit,amount:1,priority,party:'Operator',criteria:'Manual',anchor:'Activation',deps:[],base:'',fixed:'',notify:false}
 }
 function example():Spec{
- return {name:'Website kickoff',description:'Plan purchases and the initial design after verified acceptance, signing and deposit.',trigger:'Website release verified',module:'Projects',category:'Website',classification:'',completedName:'',condition:'Always',enabled:false,holidays:[],
+ return {kickoff:undefined,name:'Website kickoff',description:'Plan purchases and the initial design after verified acceptance, signing and deposit.',trigger:'Website release verified',module:'Projects',category:'Website',classification:'',completedName:'',condition:'Always',enabled:false,holidays:[],
  rows:[{...row('Purchase domain','Immediately','High'),condition:'Needs domain'},{...row('Purchase hosting','Immediately','High'),condition:'Needs hosting'},
  {...row('Produce first customer design preview','Hours'),amount:72,anchor:'Event'}]}
 }
@@ -45,12 +45,13 @@ function Timing({r,update,c}:{r:Row,update:(v:Partial<Row>)=>void,c:Catalog}){
 }
 function Preview({s}:{s:Spec}){
  return <div className="flowPreview"><h3>When · {s.trigger} {s.completedName}</h3>
+ {s.kickoff&&<p>{s.kickoff.platform} · {s.kickoff.percent}% deposit · Synthetic only</p>}
  <p>{s.category} · {s.classification||'All services'} · {s.condition} · {s.enabled?'Enabled on save':'Disabled'}</p>
  {s.rows.map((r,i)=><p key={r.key}><b>{i+1}. {r.type} · {r.title}</b> · {r.condition} · {r.unit==='Fixed'?r.fixed:r.unit==='None'?'No deadline':(r.unit==='Immediately'?'Immediately':r.amount+' '+r.unit)+' from '+r.anchor} · {r.priority} · {r.party} · {r.criteria}
  {r.deps.length?' · After '+r.deps.map(k=>s.rows.find(a=>a.key===k)?.title).join(', '):' · Independent'}</p>)}</div>
 }
-function Builder({c,csrf,initial,close}:{c:Catalog,csrf:string,initial?:Definition,close:()=>void}){
- const [s,set]=useState<Spec>(()=>initial?.spec||example()),[reason,why]=useState(''),[confirmed,confirm]=useState(false)
+function Builder({c,csrf,initial,close,template}:{template:boolean,c:Catalog,csrf:string,initial?:Definition,close:()=>void}){
+ const [s,set]=useState<Spec>(()=>initial?.spec||(template?{...example(),name:'Project kickoff',trigger:'Synthetic project kickoff',description:'Create a test project after acceptance, payment and signing.',kickoff:{platform:'Static',percent:50},rows:[row('Review project scope'),{...row('Prepare project plan','Hours'),amount:72,anchor:'Event'}]}:example())),[reason,why]=useState(''),[confirmed,confirm]=useState(false)
  const [facts,fact]=useState({domain:false,hosting:false,platform:'Static'})
  const [sim,result]=useState<{state:string,deadline:string,config:Row}[]>()
  const task=useTask(),cache=useQueryClient()
@@ -59,7 +60,7 @@ function Builder({c,csrf,initial,close}:{c:Catalog,csrf:string,initial?:Definiti
  function move(i:number,step:number){
  const rows=[...s.rows];rows.splice(i+step,0,...rows.splice(i,1));patch({rows})
  }
- const service=s.module==="Service"
+ const service=s.module==="Service", k=s.kickoff, internal=service||!!k
  const data={spec:s,series:initial?.series,version:initial?.version||0,reason,confirmed,facts}
  return <form className="panel projectForm builder" onSubmit={e=>{e.preventDefault();task.run(async()=>{
  await call(csrf,{...data,action:'save'});await cache.invalidateQueries({queryKey:['recipes']});close()})}}>
@@ -68,15 +69,21 @@ function Builder({c,csrf,initial,close}:{c:Catalog,csrf:string,initial?:Definiti
  <div className="projectFields">
  {!initial&&select('Module',['Projects','Service'],s.module,module=>patch(module==='Service'?{...example(),module,category:'Any',trigger:'Ticket created',name:'Ticket review',description:'Review the issue and agree on a next step.',rows:[row('Review ticket')]}:example()))}
  <label>Workflow name<input required value={s.name} onChange={e=>patch({name:e.target.value})}/></label>
- {!service&&select('Applies to',['Website','Infrastructure','Any'],s.category,category=>patch({category}))}
- {!service&&<label>Service classification<input placeholder="Any classification" value={s.classification} onChange={e=>patch({classification:e.target.value})}/></label>}
+ {!service&&select('Applies to',k?['Website','Infrastructure']:['Website','Infrastructure','Any'],s.category,category=>patch({category,kickoff:k?{...k,platform:category==='Website'?'Static':category}:undefined}))}
+ {!internal&&<label>Service classification<input placeholder="Any classification" value={s.classification} onChange={e=>patch({classification:e.target.value})}/></label>}
  <label>Description<input value={s.description} onChange={e=>patch({description:e.target.value})}/></label>
- {select('When',service?c.serviceTriggers:c.triggers,s.trigger,trigger=>patch({trigger,completedName:''}))}
+ {select('When',service?c.serviceTriggers:c.triggers,s.trigger,trigger=>patch(trigger==='Synthetic project kickoff'?{
+ trigger,category:s.category==='Infrastructure'?'Infrastructure':'Website',classification:'',condition:'Always',
+ kickoff:{percent:50,platform:s.category==='Infrastructure'?'Infrastructure':'Static'},completedName:'',
+ rows:s.rows.map(r=>({...r,condition:'Always',type:'Action',party:'Operator',criteria:'Manual'}))
+ }:{trigger,completedName:'',kickoff:undefined}))}
+ {k&&<label>Required deposit (%)<input type="number" min="1" max="100" required value={k.percent||''} onChange={e=>patch({kickoff:{...k,percent:Number(e.target.value)}})}/></label>}
+ {k&&s.category==='Website'&&select('Website platform',['Static','WordPress'],k.platform,platform=>patch({kickoff:{...k,platform}}))}
  {s.trigger==='Action completed'&&<label>Completed action name<input placeholder="Any action" value={s.completedName} onChange={e=>patch({completedName:e.target.value})}/></label>}
- {!service&&select('Only if',c.conditions,s.condition,condition=>patch({condition}))}
+ {!internal&&select('Only if',c.conditions,s.condition,condition=>patch({condition}))}
  <label>Business holidays · YYYY-MM-DD<input placeholder="Comma separated" defaultValue={s.holidays.join(', ')} onChange={e=>patch({holidays:e.target.value.split(',').map(x=>x.trim()).filter(Boolean)})}/></label>
  </div>
- {service?<small>Internal operator actions only. Completing a task cannot authorize work. Changes apply to future events.</small>:<small>Verified deposit and agreement events require future authoritative integrations. For manual records choose Deposit attested. A manual record cannot verify payment.</small>}
+ {k?<small>Enroll each test opportunity after discovery. The deposit invoice must match the percentage of the quote rounded to cents. Event deadlines start when the final requirement is met. Enrolled opportunities keep this revision.</small>:service?<small>Internal operator actions only. Completing a task cannot authorize work. Changes apply to future events.</small>:<small>Verified deposit and agreement events require future authoritative integrations. For manual records choose Deposit attested. A manual record cannot verify payment.</small>}
  <RepeatRows rows={s.rows} title="Then" noun="outcome" disabled={s.rows.length>=24} add={()=>patch({rows:[...s.rows,row()]})}
  remove={key=>patch({rows:s.rows.filter(x=>x.key!==key)})}
  render={r=>{
@@ -84,11 +91,11 @@ function Builder({c,csrf,initial,close}:{c:Catalog,csrf:string,initial?:Definiti
  return <div className="outcome"><div className="projectLine"><b>Outcome {i+1}</b>
  <Button type="button" disabled={!i} onClick={()=>move(i,-1)}>Move up</Button><Button type="button" disabled={i===s.rows.length-1} onClick={()=>move(i,1)}>Move down</Button></div>
  <div className="projectFields">
- {!service&&select('Result',['Action','Event'],r.type,type=>change({type,title:type==='Event'?c.events[0]:'',criteria:'Manual'}))}
+ {!internal&&select('Result',['Action','Event'],r.type,type=>change({type,title:type==='Event'?c.events[0]:'',criteria:'Manual'}))}
  {r.type==='Action'?<label>Action name<input required value={r.title} onChange={e=>change({title:e.target.value})}/></label>:select('Internal event',c.events,r.title,title=>change({title}))}
- {!service&&select('Branch condition',c.conditions,r.condition,condition=>change({condition}))}
- <Timing r={r} c={service?{...c,parties:['Operator']}:c} update={change}/>
- {!service&&r.type==='Action'&&select('Completion criteria',c.criteria,r.criteria,criteria=>change({criteria}))}
+ {!internal&&select('Branch condition',c.conditions,r.condition,condition=>change({condition}))}
+ <Timing r={r} c={internal?{...c,parties:['Operator']}:c} update={change}/>
+ {!internal&&r.type==='Action'&&select('Completion criteria',c.criteria,r.criteria,criteria=>change({criteria}))}
  <label className="toggle"><input type="checkbox" checked={r.notify} onChange={()=>change({notify:!r.notify})}/>Notify when available · preference only</label>
  </div>
  {i>0&&<div><b>Requires completion of</b>{s.rows.slice(0,i).map(x=><label className="toggle" key={x.key}><input type="checkbox" checked={r.deps.includes(x.key)} onChange={e=>{const deps=e.target.checked?[...r.deps,x.key]:r.deps.filter(k=>k!==x.key);change({deps,base:deps[0]||'',anchor:deps.length?r.anchor:'Activation'})}}/>{x.title}</label>)}</div>}
@@ -98,7 +105,7 @@ function Builder({c,csrf,initial,close}:{c:Catalog,csrf:string,initial?:Definiti
  <label className="toggle"><input type="checkbox" checked={s.enabled} onChange={()=>patch({enabled:!s.enabled})}/>Enable for future events</label>
  <Preview s={s}/>
  <h3>Simulate · synthetic input only</h3>
- {!service&&<div className="projectFields">{(['domain','hosting'] as const).map(k=><label key={k} className="toggle"><input type="checkbox" checked={facts[k]} onChange={()=>{fact({...facts,[k]:!facts[k]});result(undefined)}}/>Existing {k}</label>)}
+ {!internal&&<div className="projectFields">{(['domain','hosting'] as const).map(k=><label key={k} className="toggle"><input type="checkbox" checked={facts[k]} onChange={()=>{fact({...facts,[k]:!facts[k]});result(undefined)}}/>Existing {k}</label>)}
  {select('Platform',['Static','WordPress','Other'],facts.platform,platform=>{fact({...facts,platform});result(undefined)})}</div>}
  <Button type="button" disabled={task.busy} onClick={()=>task.run(async()=>result((await call<{simulation:typeof sim}>(csrf,{...data,action:'simulate'})).simulation))}>Run simulation</Button>
  {sim&&<div role="status">Simulation · No actions saved{!sim.length&&' · Trigger condition unmet'}{sim.map(r=><p key={r.config.key}>{r.config.title} · {r.state} · {r.deadline?clock(r.deadline):r.state==='Pending prerequisites'?'Calculated on activation':'No deadline'}</p>)}</div>}
@@ -109,13 +116,16 @@ function Builder({c,csrf,initial,close}:{c:Catalog,csrf:string,initial?:Definiti
  </form>
 }
 export function Business({csrf}:{csrf:string}){
+ const [template,setTemplate]=useState(false)
  const {data:c,isError}=useCatalog(csrf),[edit,open]=useState<Definition|null>()
  if(!c)return <p>{isError?'Configuration unavailable':'Loading workflows…'}</p>
  const current=c.recipes.filter((r,i)=>c.recipes.findIndex(x=>x.series===r.series)===i)
  return <section className="projectArea flow"><p className="eyebrow">Business configuration</p><h1>Workflows</h1>
- {edit!==undefined?<Builder c={c} csrf={csrf} initial={edit||undefined} close={()=>open(undefined)}/>:<>
+ {edit!==undefined?<Builder template={template} c={c} csrf={csrf} initial={edit||undefined} close={()=>open(undefined)}/>:<>
  <p>Configure actions and internal events. Revisions apply to new events unless you review and apply changes to a project.</p>
- <Button variant="primary" onClick={()=>open(null)}>New workflow</Button>
+ <div className="projectLine"><Button variant="primary" onClick={()=>{setTemplate(false);open(null)}}>New workflow</Button>
+ <Button onClick={()=>{setTemplate(true);open(null)}}>New kickoff template</Button></div>
+ <Kickoffs csrf={csrf}/>
  {!current.length&&<p>No workflows yet. Start with the editable website kickoff example.</p>}
  {current.map(r=><section className="panel projectCard" key={r.id}><h2>{r.spec.name} · v{r.version}</h2><p>{r.spec.description}</p><Preview s={r.spec}/><Button onClick={()=>open(r)}>Edit workflow</Button>
  <details><summary>Revision history</summary>{c.recipes.filter(x=>x.series===r.series).map(v=><div key={v.id}>{clock(v.at)} · {v.actor} · v{v.version}<Preview s={v.spec}/></div>)}</details></section>)}</>}</section>
@@ -182,5 +192,45 @@ export function WorkPanel({csrf,project}:{csrf:string,project:string}){
  {group('Next actions',ready)}{group('Waiting, blocked & scheduled events',active.filter(x=>!ready.includes(x)))}
  {!!done.length&&<details><summary>Closed outcomes ({done.length})</summary>{group('History',done)}</details>}
  <details><summary>Workflow activity ({b.history.length})</summary>{b.history.map(h=><p key={h.id}>{clock(h.at)} · {h.actor} · {h.action} {h.after?.title} {h.event} {h.origin} {h.before&&h.before.state+" "+h.before.priority+' '+clock(h.before.deadline)+' → '}{h.after&&h.after.state+" "+h.after.priority+' '+clock(h.after.deadline)} {h.reason}</p>)}</details>
+ </section>
+}
+
+type Kickoff = {
+ id:string, customer:string, customerId:string, job:string, state:string, template:string,
+ version?:number, required:number, project?:string, issue?:string, token?:string, count?:number
+}
+function Kickoffs({csrf}:{csrf:string}){
+ const [page,go]=useState(0)
+ const {data,isError,refetch}=useQuery({
+  queryKey:['kickoffs',page],
+  queryFn:()=>call<{rows:Kickoff[],more:boolean}>(csrf,{action:'kickoffs',page}),
+  refetchInterval:30000,retry:false
+ })
+ const task=useTask()
+ return <section className="panel projectCard" aria-label="Synthetic kickoffs">
+  <h2>Test project kickoffs</h2>
+  {isError?<p role="alert">Workflow checks unavailable. <Button onClick={()=>refetch()}>Retry</Button></p>
+   :!data?<p>Loading kickoffs…</p>
+   :!data.rows.length?<p>No visible enrollments on this page. Enable a template and select it on a test opportunity.</p>
+   :data.rows.map(r=><article className="kickoffRow" key={r.id}>
+    <div><Link to={'/customers/'+r.customerId+'?tab=opportunities'}>{r.customer} · {r.job}</Link>
+     <p>{r.template} {r.version&&'· v'+r.version} · ${(r.required/100).toFixed(2)} deposit</p>
+     {r.project&&<Link to={'/projects/'+r.project}>Open project</Link>}
+    </div>
+    <div><strong>{r.state}</strong>{r.issue&&<p>{r.issue}</p>}
+     {r.token&&<form key={r.token} className="projectForm" onSubmit={e=>{
+      e.preventDefault()
+      const reason=new FormData(e.currentTarget).get('reason')
+      task.run(async()=>{await call(csrf,{action:'resume',id:r.id,token:r.token,reason});await refetch()})
+     }}>
+      <p>Original evidence restored. {r.count} held tasks can resume with their original deadlines.</p>
+      <label>Reason for resuming<input name="reason" required maxLength={240}/></label>
+      <Button disabled={task.busy} type="submit">Confirm and resume</Button>
+     </form>}
+    </div>
+   </article>)}
+  {task.error&&<p role="alert">{task.error}</p>}
+  <div className="projectLine">{page>0&&<Button onClick={()=>go(page-1)}>Previous</Button>}
+   {data?.more&&<Button onClick={()=>go(page+1)}>Next</Button>}</div>
  </section>
 }

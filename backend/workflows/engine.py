@@ -61,6 +61,7 @@ def ingest_verified(p,actor,envelope,facts):
         envelope.occurred,facts)
 
 def enqueue(p,actor,name,origin,token,occurred,facts=None,chain=None):
+    R.require(name != R.KICKOFF,"Synthetic kickoff requires a bound opportunity.")
     R.require(name in R.TRIGGERS and occurred.tzinfo and occurred<=now())
     if name in R.VERIFIED:R.require(R.VERIFIED[name]==origin)
     prior=Signal.objects.filter(token=token).first()

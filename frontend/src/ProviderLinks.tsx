@@ -55,7 +55,7 @@ type Candidate = {
   title: string
   kind: 'submission' | 'quote' | 'invoice'
 }
-type Data = { customerVersion?: number | null; activation?: string | null; syntheticProject?: string | null; trial?: string | null; workflow?: string | null; candidates: Candidate[]; discovery: string[]; items: Item[]; providers: string[] }
+type Data = { templates?: {id:string; name:string; version:number; category:string; platform:string; percent:number}[] | null; customerVersion?: number | null; activation?: string | null; syntheticProject?: string | null; trial?: string | null; workflow?: string | null; candidates: Candidate[]; discovery: string[]; items: Item[]; providers: string[] }
 type Props = { csrf: string; subject: string; id: string; version: number; restricted: boolean }
 export function ProviderLinks(props: Props) {
   const [open, setOpen] = useState(false)
@@ -77,9 +77,9 @@ function Progress({ data }: { data: Data }) {
       <strong>{data.workflow || 'Tracking only'}</strong>
       {data.trial && (
         <div role="status">
-          <strong>JO7-02 synthetic verification</strong>
+          <strong>Synthetic verification</strong>
           <p>{data.trial}</p>
-          <small>For this test only, the invoice represents the deposit and operator acceptance simulates customer approval. No work is authorized.</small>
+          <small>Operator acceptance simulates customer approval. No work is authorized.</small>
         </div>
       )}
       <dl>
@@ -205,8 +205,9 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
         <p>Read-only development tracking. These records cannot authorize work or send documents.</p>
       )}
       {!restricted && data.syntheticProject && (
-        <Link to={'/projects/' + data.syntheticProject}>Open synthetic website project</Link>
+        <Link to={'/projects/' + data.syntheticProject}>Open synthetic project</Link>
       )}
+      {!restricted && data.templates?.length === 0 && <p>Enable a kickoff template in Workflows with a deposit percentage matching this invoice.</p>}
       {!restricted && data.activation && !edit && (
         <Button onClick={() => {
           say('')
@@ -216,14 +217,21 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
       )}
       {edit?.action === 'synthetic' && (
         <form onSubmit={submit}>
-          <strong>Enable automatic kickoff for JO7-02?</strong>
+          {edit.activation !== data.activation ? <p role="alert">The evidence changed. Cancel and review the current records.</p> : data.templates ? <>
+            <strong>Enable automatic test project creation?</strong>
+            <p>Jasper One will create one project after quote acceptance, full deposit and signed scope verification. This revision stays attached to the opportunity.</p>
+            <label>Kickoff template<select name="template" required defaultValue="">
+              <option value="" disabled>Choose a matching template</option>
+              {data.templates.map(t=><option key={t.id} value={t.id}>{t.name} · v{t.version} · {t.platform} · {t.percent}% deposit</option>)}
+            </select></label>
+          </> : <><strong>Enable automatic kickoff for JO7-02?</strong>
           <p>Use the $200 invoice as the test deposit. Once the $400 quote is accepted, the deposit is paid and both signed evidence files are archived, Jasper One will advance the opportunity and create one test project.</p>
-          <p>Domain and hosting tasks start immediately. The first preview is due 72 hours after the last qualifying event. No purchases or messages will be sent.</p>
+          <p>Domain and hosting tasks start immediately. The first preview is due 72 hours after the last qualifying event. No purchases or messages will be sent.</p></>}
           <label>Reason for this change<input required maxLength={240} name="reason" /></label>
           {error && <p role="alert">{error}</p>}
           <div className="providerButtons">
             <Button type="button" disabled={busy} onClick={() => {set(undefined); fail('')}}>Cancel</Button>
-            <Button variant="primary" disabled={busy}>{busy ? 'Saving…' : 'Confirm synthetic kickoff'}</Button>
+            <Button variant="primary" disabled={busy || edit.activation !== data.activation}>{busy ? 'Saving…' : 'Confirm synthetic kickoff'}</Button>
           </div>
         </form>
       )}

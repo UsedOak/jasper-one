@@ -43,3 +43,22 @@ class Calendar(unittest.TestCase):
         a,b,c=r.plan(cfg,dict(domain=True,hosting=False),occurred,now)
         self.assertEqual((a["state"],b["deadline"],c["deadline"]),("Skipped",now,occurred+timedelta(hours=72)))
         self.assertEqual(c["config"]["priority"],"Standard")
+
+
+class KickoffTemplate(unittest.TestCase):
+    def test_only_internal_actions_and_valid_deposits(self):
+        base = {**spec(outcome("plan")), "category": "Website", "trigger": r.KICKOFF}
+        settings = {"percent": 25, "platform": "Static"}
+        valid = {**base, "kickoff": settings}
+        self.assertEqual(r.validate(valid)["kickoff"], settings)
+        for percent in (0, -1, 101, True, 0.5, "25"):
+            with self.assertRaises(ValueError):
+                r.validate({**valid, "kickoff": {**settings, "percent": percent}})
+        for override in (
+            {"category": "Infrastructure"}, {"category": "Any"},
+            {"rows": [outcome("plan", party="Customer")]},
+            {"rows": [outcome("plan", criteria="Deposit verified")]},
+            {"rows": [outcome("Preview ready", type="Event")]},
+        ):
+            with self.assertRaises(ValueError):
+                r.validate({**valid, **override})

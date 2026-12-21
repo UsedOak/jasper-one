@@ -12,7 +12,8 @@ FINAL=STATES[-3:]
 MANUAL=["Deposit attested","Customer approval","Customer feedback","Work requested"]
 VERIFIED={"Website release verified":"Jasper One","Deposit verified":"Inkvoice","Agreement executed":"DocuSeal"}
 EMIT=["Review requested","Preview ready","Revision requested","Handoff requested","Work recorded"]
-TRIGGERS=["project.created","project.updated","project.equipment_linked","project.material_linked","Action completed",*MANUAL,*VERIFIED,*EMIT]
+KICKOFF="Synthetic project kickoff"
+TRIGGERS=[KICKOFF,"project.created","project.updated","project.equipment_linked","project.material_linked","Action completed",*MANUAL,*VERIFIED,*EMIT]
 CONDITIONS=["Always","Needs domain","Has domain","Needs hosting","Has hosting","WordPress","Static","Other"]
 UNITS=["Immediately","Hours","Calendar days","Business days","Weeks","Fixed","None"]
 SERVICE_TRIGGERS=["Intake review","Ticket created","Ticket waiting","Follow-up scheduled","Order drafted",
@@ -77,6 +78,16 @@ def validate(spec):
     require(spec.get("trigger") in (SERVICE_TRIGGERS if service else TRIGGERS) and spec.get("condition") in CONDITIONS)
     if service:require(spec["condition"]=="Always" and not spec.get("classification"),"Choose a Service trigger.")
     require(type(spec.get("enabled")) is bool)
+    extra={}
+    if spec["trigger"]==KICKOFF:
+        settings=spec.get("kickoff")
+        require(isinstance(settings,dict) and spec["category"] in ("Website","Infrastructure"))
+        require(spec["condition"]=="Always" and not spec.get("classification"))
+        percent=settings.get("percent")
+        require(type(percent) is int and 1<=percent<=100,"Enter a whole deposit percentage from 1 to 100.")
+        platform=settings.get("platform")
+        require(platform in (("Static","WordPress") if spec["category"]=="Website" else ("Infrastructure",)))
+        extra["kickoff"]={"percent":percent,"platform":platform}
     items=spec.get("rows")
     require(isinstance(items,list) and 1<=len(items)<=24,"Use 1–24 outcomes.")
     holidays=spec.get("holidays",[])
@@ -95,9 +106,9 @@ def validate(spec):
         require(r.get("unit") in UNITS and r.get("anchor") in ["Event","Activation","Prerequisite"])
         require(r["anchor"]!="Prerequisite" or r.get("base") in deps,"Select an anchor prerequisite.")
         require(type(r.get("amount")) is int and 0<=r["amount"]<=3660)
-        if service:
+        if service or extra:
             require(r["type"]=="Action" and r["criteria"]=="Manual" and r["condition"]=="Always" and r["party"]=="Operator",
-                    "Service workflows support internal operator actions only.")
+                    "Service and synthetic kickoff workflows support internal operator actions only.")
         if spec["trigger"]=="Website release verified":
             require(r["type"]=="Action" and r["criteria"]=="Manual","Website release creates operator tasks only.")
         if r["unit"]=="Fixed":local(r.get("fixed"))
@@ -109,7 +120,7 @@ def validate(spec):
         keys.add(key)
     return dict(name=text(spec.get("name")),description=text(spec.get("description",""),800,False),
         classification=text(spec.get("classification",""),100,False),completedName=text(spec.get("completedName",""),160,False),
-        rows=rows,holidays=holidays,**{k:spec[k] for k in ["enabled","trigger","category","condition","module"]})
+        rows=rows,holidays=holidays,**extra,**{k:spec[k] for k in ["enabled","trigger","category","condition","module"]})
 
 def cycles(specs):
     edges={}
