@@ -2,7 +2,7 @@
 
 ## Restart point
 
-Pass A started from dev.17. The owner directive is preserved locally in `STAGE-7.5-OWNER-DIRECTIVE.md`. Read the [pause checkpoint](DEVELOPMENT.md#current-development-handoff) before resuming. Capture the same synthetic fixture before and after. No shared screens have changed.
+Pass A completed on dev.17. The owner directive is preserved locally in `STAGE-7.5-OWNER-DIRECTIVE.md`. Read the [pause checkpoint](DEVELOPMENT.md#current-development-handoff) before resuming. Capture the same synthetic fixture before and after. No shared screens have changed.
 
 ## Control map
 
@@ -22,3 +22,16 @@ Keep BusinessAccess and BusinessConfiguration distinct. Preserve restricted and 
 ## Sequence
 
 A baseline → B selected opportunity → C builder and timing → D review, directory and project → E shared accessibility and responsive checks → F regression, publication review and owner walkthrough. Save each checkpoint. Leave dev.17 owner testing paused throughout.
+
+## Pass A captured
+
+On the development VM, ran `REFINEMENT_CAPTURE="$PWD/logs/stage75/before" PGPORT=55446 bash logs/stage75/run.sh`. The local wrapper built a staged archive with `npm --prefix frontend run build` then ran `pg_virtualenv -v 18 bash scripts/browser.sh refinement.spec.ts` on port 18445. Both Chromium touch scenarios passed. The build retained the existing bundle size warning. Eight viewport captures remain local in `logs/stage75/before/{390,1440}` with names opportunity, deposit, workflow and deadline. The isolated operator opened the synthetic site opportunity. The GET fixture supplies a USD 400 accepted quote, signed scope and USD 75 applied to a USD 200 deposit. The editable website example has two independent purchases and a 72-hour preview changed to 84 without saving.
+
+| Task after reaching workspace | Clicks | 390 × 844 | 1440 × 900 |
+| --- | --- | --- | --- |
+| Expand Billing & agreements and reveal deposit amount | 1 | 1045 px | 744 px |
+| New workflow and focus preview Interval | 2 | 3195 px | 1129 px |
+
+Distances are vertical browser scroll deltas to reveal the target, excluding login and navigation. The current opportunity hides the blocker and requires mental subtraction. The builder labels timing as Interval and Event and exposes unrelated purchase forms. Repeat the same fixture after the redesign, updating only navigation, selectors and the stored status projection.
+
+**Next** · Pass B. Customers links identify an opportunity by fragment. Select that row or the sole visible one. Keep lists lazy. The provider panel currently requests candidates and histories together every 30 seconds while expanded. Reuse the existing server decision and restrict a lightweight read separately. Keep project navigation available even when the current observations fail validation. Review the integration browser tests and core.test_provider_sync alongside the new fixture.
