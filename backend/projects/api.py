@@ -542,10 +542,17 @@ def create(d, actor):
 
 
 @transaction.atomic
-def change(d, actor, action, result=None):
+def change(d, actor, action, result=None, *, synthetic=False):
     storage.lock()
     if action == "create":
         p = create(d, actor)
+        if p.origin_id and not synthetic:
+            from core.inbox import reveal
+            from core.models import WebsiteGate
+
+            gate = WebsiteGate.objects.filter(opportunity_id=p.origin_id).first()
+            if gate and "synthetic" in reveal(gate, gate.binding, "scope"):
+                raise Conflict("This test opportunity already has automatic project creation enabled.")
     else:
         p = get(Project, pk=uid(d.get("id")))
         expect_version(p.version, d.get("version"))

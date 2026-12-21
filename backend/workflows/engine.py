@@ -78,6 +78,12 @@ def enqueue(p,actor,name,origin,token,occurred,facts=None,chain=None):
 
 def project_event(b,row):
     if b.action not in R.TRIGGERS or not allowed(row.project):return
+    if row.project.origin_id:
+        from core.inbox import reveal
+        from core.models import WebsiteGate
+
+        gate = WebsiteGate.objects.filter(opportunity_id=row.project.origin_id).first()
+        if gate and "synthetic" in reveal(gate, gate.binding, "scope"):return
     if not any(r.spec["enabled"] and r.spec["trigger"]==b.action for r in latest()):return
     signal=enqueue(row.project,row.actor,b.action,"Projects","ledger:"+str(b.id),b.created)
     attempt(signal)
@@ -102,7 +108,7 @@ def finish(t,actor,reason,at):
     t.state="Completed"
     t.completed=at
     update(t,actor,before,reason,"workflow.completed")
-    if t.project_id:
+    if t.project_id and t.signal.origin!="Synthetic test":
         emit_completion(t,actor,at)
     activate_dependents(t,actor)
 
@@ -172,7 +178,7 @@ def drain_batch():
         if allowed(t.project):finish(t,t.signal.actor,"Scheduled internal event",max(t.deadline,t.activated))
 
 def edit(t,actor,d,reason):
-    if t.signal.name=="Website release verified":
+    if t.signal.name=="Website release verified" or t.signal.origin=="Synthetic test":
         from core.kickoff import require_current
         require_current(t.signal)
     expect_version(t.version,d.get("version"))

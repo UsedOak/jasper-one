@@ -71,7 +71,7 @@ def check_actor(actor, opportunity):
 
 
 @transaction.atomic
-def bind(actor, opportunity, billing, signing, scope):
+def bind(actor, opportunity, billing, signing, scope, *, synthetic=None):
     lock()
     opportunity.refresh_from_db()
     check_actor(actor, opportunity)
@@ -118,9 +118,10 @@ def bind(actor, opportunity, billing, signing, scope):
         deposit=digest(f"{billing.pk}:{scope.deposit}"),
         submission=digest(f"{signing.pk}:{scope.submission}"),
     )
-    gate.binding = protect(
-        gate, dict(asdict(scope), customer=str(opportunity.customer_id)), "scope"
-    )
+    binding = dict(asdict(scope), customer=str(opportunity.customer_id))
+    if synthetic:
+        binding["synthetic"] = synthetic
+    gate.binding = protect(gate, binding, "scope")
     gate.save(force_insert=True)
     engine.log(
         actor,
@@ -339,6 +340,7 @@ def reconcile(
     expect_version(gate.version, version)
     before = gate.state
     scope = reveal(gate, gate.binding, "scope")
+    require("synthetic" not in scope)
     state, eligible = assess(gate, scope, facts, document, audit)
     if str(gate.opportunity.customer_id) != scope["customer"]:
         state, eligible = "Review customer mapping", None
@@ -417,9 +419,14 @@ def project_changed(project, actor):
         save(gate, actor, before)
 
 
+SYNTHETIC = "Synthetic kickoff complete"
+
+
 def attention():
     rows = (
-        WebsiteGate.objects.exclude(state=RELEASED, observed__gte=now() - FRESH)
+        WebsiteGate.objects.exclude(
+            state__in=(RELEASED, SYNTHETIC), observed__gte=now() - FRESH
+        )
         .filter(opportunity__archived=False)
         .exclude(opportunity__customer__status__in=["Archived", "Do Not Engage"])
         .select_related("opportunity")
@@ -430,7 +437,7 @@ def attention():
             "customer": g.opportunity.customer_id,
             "name": g.opportunity.name,
             "state": "Refresh verification before release"
-            if g.state in (READY, RELEASED) and g.observed < now() - FRESH
+            if g.state in (READY, RELEASED, SYNTHETIC) and g.observed < now() - FRESH
             else g.state,
         }
         for g in rows.order_by("observed", "id")[:12]
@@ -438,9 +445,19 @@ def attention():
 
 
 def require_current(signal):
+    if signal.origin == "Synthetic test":
+        from .synthetic_kickoff import task_current
+
+        require(
+            task_current(signal),
+            "Test evidence is stale or on hold. Review the opportunity.",
+        )
+        return
     require(
         WebsiteGate.objects.filter(
-            signal=signal, state=RELEASED, observed__gte=now() - FRESH
+            signal=signal,
+            state=RELEASED,
+            observed__gte=now() - FRESH,
         ).exists(),
         "Website authorization is stale or on hold. Review evidence first.",
     )

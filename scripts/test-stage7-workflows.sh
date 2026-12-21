@@ -13,5 +13,8 @@ python backend/manage.py test --noinput -v 2 \
     core.test_provider_sync.Monitoring.test_website_payment_first \
     core.test_provider_sync.Monitoring.test_website_signatures_first \
     core.test_provider_sync.Monitoring.test_synthetic_evidence \
+    core.test_provider_sync.Monitoring.test_synthetic_kickoff \
+    core.test_provider_sync.Monitoring.test_synthetic_stages \
+    core.test_provider_discovery.Discovery.test_explicit_invoice_purpose \
     core.test_provider_sync.Monitoring.test_pdf_boundary \
     core.test_kickoff core.test_mail_sync

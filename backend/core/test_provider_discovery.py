@@ -164,6 +164,30 @@ class Discovery(test_connections.Protected):
                 lambda path: {"data": [{}], "pagination": {"next": "../../"}},
             )
 
+    def test_explicit_invoice_purpose(self):
+        from . import discovery_jobs as jobs
+
+        self.customer.email = "billing@example.test"
+        self.customer.save()
+        for suffix, purpose in [
+            ("", "invoice"),
+            (" [Deposit]", "deposit"),
+            (" [Balance]", "balance"),
+        ]:
+            data = {
+                "customer_name": self.customer.name,
+                "customer_email": self.customer.email,
+                "items": [{"description": self.opp.name + suffix}],
+            }
+            self.assertEqual(jobs.match("invoice", data, None, None), self.opp)
+            self.assertEqual(jobs.invoice_purpose(data, self.opp), purpose)
+        test_provider_sync.Opportunity.objects.create(
+            customer=self.customer,
+            name=self.opp.name + " [Balance]",
+            stage="New Inquiry",
+        )
+        self.assertIsNone(jobs.match("invoice", data, None, None))
+
     def test_scheduled_discovery_and_review(self):
         from unittest.mock import patch
 

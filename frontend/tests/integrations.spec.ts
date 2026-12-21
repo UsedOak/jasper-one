@@ -237,9 +237,12 @@ test('Fictional provider links stay scoped to the opportunity', async ({ page })
       actions.push(data.action)
       expect(data.reason).toBe('Synthetic check')
       if (data.action === 'review') expect(data.candidate).toBe('candidate')
+      if (data.action === 'synthetic') expect(data.revision).toBe('fixture-version')
     }
     await route.fulfill({
       json: {
+        activation: actions.length === 1 ? 'fixture-version' : null,
+        syntheticProject: actions.includes('synthetic') ? 'test-id' : null,
         trial: 'Drafts recorded. Waiting for quote acceptance.',
         providers: ['inkvoice', 'docuseal'],
         discovery: ['inkvoice', 'docuseal'],
@@ -326,6 +329,13 @@ test('Fictional provider links stay scoped to the opportunity', async ({ page })
         await expect.poll(() => progress.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
       }
       await expect(progress.locator('dd')).toHaveText(['Not linked', 'Not linked', 'partially paid'])
+      await panel.getByRole('button', { name: 'Enable synthetic kickoff' }).click()
+      await page.setViewportSize({ width: 320, height: 740 })
+      await expect(panel.getByText(/72 hours/)).toBeVisible()
+      expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(3)
+      await panel.getByLabel('Reason for this change').fill('Synthetic check')
+      await panel.getByRole('button', { name: 'Confirm synthetic kickoff' }).click()
+      await expect(panel.getByRole('link', { name: 'Open synthetic website project' })).toHaveAttribute('href', '/projects/test-id')
       await panel.getByText('Payments (1)').click()
       await expect(panel.getByRole('listitem')).toHaveText(['USD 100.00'])
       await panel.getByText('Recent checks and changes').click()
@@ -341,7 +351,7 @@ test('Fictional provider links stay scoped to the opportunity', async ({ page })
     await panel.getByRole('button', { name }).click()
     await expect(panel.locator('form')).toHaveCount(0)
   }
-  expect(actions).toEqual(['review', 'refresh', 'unlink'])
+  expect(actions).toEqual(['review', 'synthetic', 'refresh', 'unlink'])
   await expect(panel).toContainText('History retained')
   let category = 'auto'
   await page.route('**/api/provider-links/opportunity/*', async (route) => {

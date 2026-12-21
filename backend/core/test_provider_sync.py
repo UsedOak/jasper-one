@@ -816,6 +816,15 @@ class Monitoring(fixtures.Protected):
         verify()
 
     def test_synthetic_evidence(self):
+        self.synthetic_evidence()
+
+    def test_synthetic_kickoff(self):
+        self.synthetic_evidence("passed")
+
+    def test_synthetic_stages(self):
+        self.synthetic_evidence("draft")
+
+    def synthetic_evidence(self, enable_at=None):
         from customers.models import Contact, Person
         from files.tests import picture
 
@@ -830,6 +839,7 @@ class Monitoring(fixtures.Protected):
             customer=self.customer,
             person=Person.objects.create(name="Taylor Example", email=trial.EMAIL),
         )
+        self.opp.stage = "New Inquiry"
         self.opp.name = trial.JOB
         self.opp.save()
         BillingSync.objects.create(
@@ -908,7 +918,25 @@ class Monitoring(fixtures.Protected):
                 list(ProviderLink.objects.values_list("problem", flat=True)),
             )
 
+        def enable():
+            if enable_at == "draft":
+                self.client.force_login(operator())
+            revision = self.client.get(self.url, secure=True).json()["activation"]
+            self.assertTrue(revision)
+            self.post(409, action="synthetic", revision="stale")
+            self.post(400, action="synthetic", revision=revision, accepted=True)
+            result = self.post(action="synthetic", revision=revision)
+            self.assertIn("deposit", [i["purpose"] for i in result["items"]])
+            self.post(409, action="synthetic", revision=revision)
+            self.client.force_login(self.owner)
+
         cycle("Drafts recorded")
+        if enable_at == "draft":
+            enable()
+            quote["status"] = "sent"
+            cycle("Drafts recorded")
+            self.opp.refresh_from_db()
+            self.assertEqual(self.opp.stage, "Quote Sent")
         quote["status"] = "accepted"
         cycle("Quote accepted")
         payments.append(
@@ -916,6 +944,10 @@ class Monitoring(fixtures.Protected):
         )
         invoice.update(status="partially_paid", amount_paid=100)
         cycle("$100 recorded")
+        if enable_at == "draft":
+            self.opp.refresh_from_db()
+            self.assertEqual(self.opp.stage, "Agreement Pending")
+            self.assertFalse(Project.objects.exists())
         doc.update(
             status="completed",
             completed_at=stamp,
@@ -941,6 +973,72 @@ class Monitoring(fixtures.Protected):
             self.assertEqual(
                 InboxItem.objects.filter(kind__startswith="Trial ").count(), 5
             )
+            if enable_at:
+                if enable_at == "passed":
+                    enable()
+                    with patch(
+                        "core.synthetic_kickoff.emit", side_effect=ValueError("Fixture")
+                    ):
+                        cycle("rehearsal passed")
+                    self.assertFalse(Project.objects.exists())
+                    self.assertFalse(Task.objects.exists())
+                    self.opp.refresh_from_db()
+                    self.assertEqual(self.opp.stage, "New Inquiry")
+                cycle("rehearsal passed")
+                cycle("rehearsal passed")
+                self.opp.refresh_from_db()
+                gate = WebsiteGate.objects.get()
+                self.assertEqual(gate.state, "Synthetic kickoff complete")
+                self.assertEqual(self.opp.stage, "Accepted")
+                self.assertEqual(Project.objects.get().origin, self.opp)
+                self.assertEqual(Signal.objects.count(), 1)
+                self.assertEqual(Task.objects.count(), 3)
+                self.assertEqual(
+                    Task.objects.get(config__key="preview").deadline,
+                    gate.eligible + timedelta(hours=72),
+                )
+                from workflows import engine
+
+                info = self.client.get(self.url, secure=True).json()
+                self.assertEqual(
+                    info["syntheticProject"], str(Project.objects.get().pk)
+                )
+                self.assertIsNone(info["activation"])
+                self.assertEqual(info["customerVersion"], self.opp.customer.version)
+                task = Task.objects.get(config__key="domain")
+                with (
+                    patch("core.provider_sync.configuration", return_value=None),
+                    self.assertRaises(ValueError),
+                ):
+                    engine.edit(
+                        task,
+                        self.owner,
+                        {"version": task.version, "state": "Completed"},
+                        "Disconnected",
+                    )
+                engine.edit(
+                    task,
+                    self.owner,
+                    {"version": task.version, "state": "Completed"},
+                    "Synthetic task complete",
+                )
+                payments[0]["id"] = "other"
+                cycle("changed or missing")
+                self.assertEqual(Task.objects.filter(state="On hold").count(), 2)
+                self.assertEqual(Task.objects.filter(state="Completed").count(), 1)
+                payments[0]["id"] = "first"
+                cycle("changed since verification")
+                self.assertEqual(Task.objects.filter(state="On hold").count(), 2)
+                held = Task.objects.get(config__key="hosting")
+                with self.assertRaises(ValueError):
+                    engine.edit(
+                        held,
+                        self.owner,
+                        {"version": held.version, "state": "Completed"},
+                        "Attempt after hold",
+                    )
+                verify()
+                return
             payments[0]["id"] = "other"
             cycle("changed or missing")
             quote["items"] = [{"description": trial.JOB, "changed": True}]

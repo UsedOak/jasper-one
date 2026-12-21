@@ -219,11 +219,14 @@ def submission(job, row, facts, fetch):
         facts["captureIssue"] = issue
 
 
-def progress(record, links, enabled, actor=None):
+def progress(record, links, enabled, actor=None, *, proof=None):
     from .provider_sync import binding, valid_target
 
     if not fixture(record):
         return None
+    if len(links) > 12:
+        return "Review the number of linked test records."
+    links = [link for link in links if binding(link)["purpose"] != "balance"]
     if len(links) != 3:
         return "Waiting for exactly one quote, one invoice and one Scope of Work."
     rows = {}
@@ -236,10 +239,12 @@ def progress(record, links, enabled, actor=None):
             or link.problem
             or not link.snapshot_id
             or not link.checked
+            or link.checked > now()
             or link.checked < now() - kickoff.FRESH
         ):
             return "Waiting for fresh automatic matches from both providers."
-        rows[data["purpose"]] = (
+        purpose = "invoice" if data["purpose"] == "deposit" else data["purpose"]
+        rows[purpose] = (
             link,
             data,
             reveal(link.snapshot, link.snapshot.original)["facts"],
@@ -295,6 +300,16 @@ def progress(record, links, enabled, actor=None):
         return "Waiting for both unpaid drafts and the pending scope."
     if any(base[k] != v for k, v in current.items()):
         return "Review changed test documents, line items or signer."
+    snapshots = sorted(str(j.snapshot_id) for j in links)
+    if proof is not None and not any(j.lease for j in links):
+        proof.update(
+            base=base,
+            quote=q,
+            invoice=i,
+            agreement=s,
+            snapshots=snapshots,
+            checked=min(j.checked for j in links),
+        )
     accepted = checkpoint(target, "Trial accepted")
     if accepted and (q["state"] != "accepted" or accepted["updated"] != q["updated"]):
         return "Review changed quote acceptance."
@@ -308,6 +323,8 @@ def progress(record, links, enabled, actor=None):
             "Trial accepted",
             {"updated": q["updated"], "snapshot": str(rows["quote"][0].snapshot_id)},
         )
+    if proof and accepted and accepted["snapshot"] == str(rows["quote"][0].snapshot_id):
+        proof["accepted"] = True
     payments = i["applied"]
     times = i.get("paymentTimes", {})
     partial = checkpoint(target, "Trial partial")
@@ -336,10 +353,11 @@ def progress(record, links, enabled, actor=None):
         return "Signed PDF and audit PDF archived. Record the second $100."
     if len(payments) != 2 or i["state"] != "paid":
         return "Review the two payments and paid invoice status."
-    snapshots = sorted(str(j.snapshot_id) for j in links)
     passed = checkpoint(target, "Trial passed")
     success = "Kickoff rehearsal passed. Both $100 payments and both PDFs verified."
     if passed:
+        if proof and proof.get("accepted") and passed["snapshots"] == snapshots:
+            proof["passed"] = True
         return (
             success
             if passed["snapshots"] == snapshots
@@ -423,14 +441,18 @@ def simulate(billing, signing, base, current, q, i, s, files):
     return state
 
 
+def active_links(record):
+    return list(
+        ProviderLink.objects.filter(
+            subject="opportunity", target=record.pk, active=True
+        ).select_related("stream", "binding", "snapshot")[:13]
+    )
+
+
 def record_check(job, actor):
     from .provider_sync import configuration
 
     record = Opportunity.objects.get(pk=job.target)
-    links = list(
-        ProviderLink.objects.filter(
-            subject="opportunity", target=job.target, active=True
-        ).select_related("binding", "stream", "snapshot")[:4]
-    )
+    links = active_links(record)
     enabled = {cfg[1].pk for p in connections.HOSTS if (cfg := configuration(p))}
     progress(record, links, enabled, actor)

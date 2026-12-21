@@ -1,6 +1,6 @@
-# Stage 7 · Automatic discovery · 0.7.0-dev.13
+# Stage 7 · Automatic discovery · 0.7.0-dev.15
 
-See [opportunity progress and verified website workflows](STAGE-7-WORKFLOWS.md) for the dev.13 scheduler and synthetic qualification tests.
+See [opportunity progress and verified website workflows](STAGE-7-WORKFLOWS.md) for the scheduled synthetic kickoff and authority boundaries.
 
 ## Provider ownership
 
@@ -8,6 +8,12 @@ Open **Billing & agreements** on the relevant workspace. Each section has its ow
 
 - **Inkvoice** owns quotes, invoices and payments. Quotes retain the quote purpose. Invoices support ordinary, deposit and balance purposes. Expand Payments under the invoice for individual applied amounts from its last verified snapshot. Missing payment evidence is never treated as zero. Payments cannot be assigned independently or used as agreements.
 - **DocuSeal** owns agreement and service coverage submissions. Review unmatched agreements here. A customer or opportunity that also has Inkvoice records does not change a submission's source.
+
+## Invoice designations
+
+For a single-line Inkvoice invoice, append exactly ` [Deposit]` or ` [Balance]` to the full opportunity name in the line description. For example, `Studio website [Balance]` can match the one eligible opportunity named `Studio website`. If the full literal description also names another job, discovery requires review. The same customer and account checks still apply. Changing the designation on a linked invoice triggers review.
+
+An unmarked invoice stays ordinary. The JO7-02 rehearsal has a separate operator confirmation to designate the specific existing $200 invoice. A balance payment never satisfies the deposit. No payment amount, title fragment or payment order establishes authority.
 
 ## Customer sync
 

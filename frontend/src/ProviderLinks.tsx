@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Button } from './Button'
@@ -55,7 +55,7 @@ type Candidate = {
   title: string
   kind: 'submission' | 'quote' | 'invoice'
 }
-type Data = { trial?: string | null; workflow?: string | null; candidates: Candidate[]; discovery: string[]; items: Item[]; providers: string[] }
+type Data = { customerVersion?: number | null; activation?: string | null; syntheticProject?: string | null; trial?: string | null; workflow?: string | null; candidates: Candidate[]; discovery: string[]; items: Item[]; providers: string[] }
 type Props = { csrf: string; subject: string; id: string; version: number; restricted: boolean }
 export function ProviderLinks(props: Props) {
   const [open, setOpen] = useState(false)
@@ -120,7 +120,8 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
     },
   })
   const [edit, set] = useState<{
-    action: 'review' | 'refresh' | 'unlink' | 'classify'
+    action: 'review' | 'refresh' | 'unlink' | 'classify' | 'synthetic'
+    activation?: string
     item?: Item
     source: Source
   }>()
@@ -129,6 +130,12 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
   const [error, fail] = useState('')
   const [notice, say] = useState('')
   const data = result.data
+  useEffect(() => {
+    if (data?.customerVersion && data.customerVersion > version) {
+      void cache.invalidateQueries({ queryKey: ['customer'] })
+      void cache.invalidateQueries({ queryKey: ['projects'] })
+    }
+  }, [cache, data?.customerVersion, version])
   if (result.isError)
     return (
       <p role="alert">
@@ -155,7 +162,7 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
           version,
           action,
           id: item?.id,
-          revision: item?.version,
+          revision: edit.activation ?? item?.version,
         }),
       })
       if (!r.ok) {
@@ -173,7 +180,9 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
       void cache.invalidateQueries({ queryKey: ['agreements'] })
       set(undefined)
       say(
-        action === 'classify'
+        action === 'synthetic'
+          ? 'Synthetic kickoff enabled. The scheduler will check the evidence.'
+          : action === 'classify'
           ? 'Document type saved.'
           : action === 'unlink'
             ? 'Link removed. History retained.'
@@ -194,6 +203,29 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
         <Progress data={data} />
       ) : (
         <p>Read-only development tracking. These records cannot authorize work or send documents.</p>
+      )}
+      {!restricted && data.syntheticProject && (
+        <Link to={'/projects/' + data.syntheticProject}>Open synthetic website project</Link>
+      )}
+      {!restricted && data.activation && !edit && (
+        <Button onClick={() => {
+          say('')
+          fail('')
+          set({ action: 'synthetic', source: 'inkvoice', activation: data.activation! })
+        }}>Enable synthetic kickoff</Button>
+      )}
+      {edit?.action === 'synthetic' && (
+        <form onSubmit={submit}>
+          <strong>Enable automatic kickoff for JO7-02?</strong>
+          <p>Use the $200 invoice as the test deposit. Once the $400 quote is accepted, the deposit is paid and both signed evidence files are archived, Jasper One will advance the opportunity and create one test project.</p>
+          <p>Domain and hosting tasks start immediately. The first preview is due 72 hours after the last qualifying event. No purchases or messages will be sent.</p>
+          <label>Reason for this change<input required maxLength={240} name="reason" /></label>
+          {error && <p role="alert">{error}</p>}
+          <div className="providerButtons">
+            <Button type="button" disabled={busy} onClick={() => {set(undefined); fail('')}}>Cancel</Button>
+            <Button variant="primary" disabled={busy}>{busy ? 'Saving…' : 'Confirm synthetic kickoff'}</Button>
+          </div>
+        </form>
       )}
       {!data.providers.length && (
         <p>Automatic checks are off. An Administrator can enable them in Integrations.</p>
@@ -336,7 +368,7 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
                 ({unmatched.length})
               </Button>
             )}
-            {edit?.source === source && (
+            {edit?.source === source && edit.action !== 'synthetic' && (
               <form onSubmit={submit} autoComplete="off">
                 {edit.action === 'classify' ? (
                   <>

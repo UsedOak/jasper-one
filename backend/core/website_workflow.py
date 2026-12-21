@@ -12,7 +12,7 @@ from django.db.models import F
 from django.utils.timezone import now
 from files.storage import lock
 from foundation.policy import is_owner
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from . import kickoff, provider_sync
 from .inbox import digest, reveal
@@ -134,15 +134,17 @@ def advance(gate, actor, stage):
         opportunity.pk,
         "Opportunity updated",
         {"stage": [old, stage]},
-        "Verified website workflow evidence",
+        "Synthetic website kickoff"
+        if "synthetic" in reveal(gate, gate.binding, "scope")
+        else "Verified website workflow evidence",
     )
 
 
 def stop(gate, actor, reason):
+    before, gate.state = gate.state, reason
     kickoff.hold(gate, actor)
     gate.observed = now()
-    if gate.state != reason:
-        before, gate.state = gate.state, reason
+    if before != reason:
         kickoff.save(gate, actor, before)
     else:
         gate.version += 1
@@ -172,6 +174,26 @@ def process(pk):
             gate.opportunity.customer_id
         ) or gate.opportunity.stage in ("Lost", "Deferred"):
             stop(gate, actor, "Review opportunity or customer")
+            return
+        if "synthetic" in scope:
+            from . import synthetic_kickoff
+
+            try:
+                with transaction.atomic():
+                    synthetic_kickoff.process(gate, actor, scope["synthetic"])
+            except (
+                ValidationError,
+                ValueError,
+                KeyError,
+                TypeError,
+                OSError,
+                InvalidTag,
+                PermissionDenied,
+            ):
+                gate.refresh_from_db()
+                stop(
+                    gate, actor, "Review synthetic project setup and protected evidence"
+                )
             return
         rows = observations(gate, scope)
         by_purpose, files = normalize(gate, rows)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0-dev.15 · Automated synthetic website kickoff · 2026-12-21
+
+- Add one-time operator confirmation on JO7-02. Reuse the passed provider evidence and advance opportunity stages on the shared scheduler.
+- Create one planning project and domain, hosting and first-preview actions together. Protect against replay, stale reads and duplicate conversion. Hold outstanding actions on changed evidence.
+- Recognize explicit deposit and balance suffixes on single-line invoices and flag changed or ambiguous matches. Show the designated invoice and link to the generated project.
+
 ## 0.7.0-dev.14 · Synthetic provider evidence · 2026-12-21
 
 - Track JO7-02 drafts, operator acceptance, two distinct payments and completion of the existing Scope of Work through scheduled reads. Show the next checkpoint in the opportunity.

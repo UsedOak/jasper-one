@@ -385,6 +385,7 @@ def present(job, enabled):
 @transaction.atomic
 @sensitive_variables()
 def links(request, name, key):
+    from . import synthetic_kickoff
     from .discovery_jobs import choices, resolve
 
     with_write = request.method == "POST"
@@ -409,6 +410,7 @@ def links(request, name, key):
     if with_write:
         data = request.data
         check(isinstance(data, dict))
+        starting = data.get("action") == "synthetic"
         reviewing = data.get("action") == "review"
         adding = reviewing or data.get("action") == "link"
         check(
@@ -424,7 +426,9 @@ def links(request, name, key):
                     else []
                 ),
                 *(
-                    ["purpose", "candidate"]
+                    ["revision"]
+                    if starting
+                    else ["purpose", "candidate"]
                     if reviewing
                     else ["purpose", "key"]
                     if adding
@@ -444,7 +448,10 @@ def links(request, name, key):
             and len(reason) <= 240,
             "Enter a short reason.",
         )
-        if adding:
+        if starting:
+            scope(record)
+            synthetic_kickoff.enable(record, actor, data["revision"], reason.strip())
+        elif adding:
             scope(record)
             if reviewing:
                 try:
@@ -528,31 +535,53 @@ def links(request, name, key):
             .select_related("stream")
             .order_by("binding__created")
         )
-        workflow = None
+        workflow = trial = activation = project = customer_version = None
         items = [present(j, enabled) for j in available]
         if name == "opportunity" and items and all(item["valid"] for item in items):
-            from .kickoff import FRESH, READY, RELEASED
+            from .kickoff import FRESH, READY, RELEASED, SYNTHETIC
+
+            proof = {}
+            trial = evidence_trial.progress(record, available, enabled, proof=proof)
 
             gate = WebsiteGate.objects.filter(opportunity=record).first()
+            if not gate:
+                activation = synthetic_kickoff.token(record, proof)
             if gate and reveal(gate, gate.binding, "scope")["customer"] == str(
                 record.customer_id
             ):
                 workflow = gate.state
-                if workflow in (READY, RELEASED) and (
+                settings = reveal(gate, gate.binding, "scope").get("synthetic")
+                if settings:
+                    customer_version = record.customer.version
+                    for item in items:
+                        if str(item["id"]) == settings["baseline"]["invoice"]:
+                            item["purpose"] = "deposit"
+                    if (
+                        gate.signal_id
+                        and gate.signal.project.customer_id == record.customer_id
+                    ):
+                        project = gate.signal.project_id
+                if workflow in (READY, RELEASED, SYNTHETIC) and (
                     not gate.observed
                     or gate.observed < now() - FRESH
                     or gate.billing_id not in enabled
                     or gate.signing_id not in enabled
-                    or any(item["stale"] for item in items)
+                    or (settings and not proof.get("passed"))
+                    or any(
+                        item["stale"]
+                        for item in items
+                        if not settings or item["purpose"] != "balance"
+                    )
                 ):
                     workflow = "Refresh workflow evidence"
         return Response(
             {
                 "items": items,
                 "workflow": workflow,
-                "trial": evidence_trial.progress(record, available, enabled)
-                if items and all(i["valid"] for i in items)
-                else None,
+                "trial": trial,
+                "activation": activation,
+                "syntheticProject": project,
+                "customerVersion": customer_version,
                 "providers": list(enabled.values()),
                 "discovery": [enabled[k] for k in discovery if k in enabled],
                 "candidates": choices(discovery) if discovery else [],
@@ -733,7 +762,7 @@ def observe(stream, payload, data, job=None):
         validate(isinstance(row["items"], list))
         facts["revision"] = digest(json.dumps(row["items"], sort_keys=True))
     if data.get("automatic"):
-        from .discovery_jobs import match
+        from .discovery_jobs import invoice_purpose, match
 
         opportunity = match(kind, row, stream, payload.get("roles"))
         if (
@@ -743,6 +772,10 @@ def observe(stream, payload, data, job=None):
         ):
             raise ReviewRequired(
                 "Automatic match changed. Review the customer and job."
+            )
+        if kind == "invoice" and invoice_purpose(row, opportunity) != data["purpose"]:
+            raise ReviewRequired(
+                "Invoice purpose changed. Review the billing assignment."
             )
         if kind != "submission" and opportunity.customer.name != row.get(
             "customer_name"

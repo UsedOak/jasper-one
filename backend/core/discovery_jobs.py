@@ -192,6 +192,15 @@ def billing_owner(stream, row):
     return None, ""
 
 
+def invoice_purpose(row, opportunity):
+    """An explicit single-line suffix labels billing only, never authorizes work."""
+    title = text(row["items"][0]["description"])
+    for purpose in ("deposit", "balance"):
+        if title == f"{opportunity.name} [{purpose.title()}]":
+            return purpose
+    return "invoice"
+
+
 def assess(kind, row, stream=None, roles=None):
     """Exact job and party only. Never infer deposit, coverage or authority."""
     signing = kind == "submission"
@@ -323,6 +332,10 @@ def assess(kind, row, stream=None, roles=None):
                     ):
                         titles.add(name)
     titles_query = Q(name=title)
+    if kind == "invoice":
+        match = re.fullmatch(r"(.+) \[(?:Deposit|Balance)\]", title)
+        if match:
+            titles_query |= Q(name=match[1])
     if signing:
         # Include every case variant, even when one spelling matches exactly.
         titles_query = Q()
@@ -646,6 +659,8 @@ def finish(cfg, scan, found, problem, retry=None, visible=None, seen=None):
         )
         if opportunity:
             purpose = "agreement" if kind == "submission" else kind
+            if kind == "invoice":
+                purpose = invoice_purpose(detail, opportunity)
             sync.add(
                 opportunity,
                 "opportunity",
