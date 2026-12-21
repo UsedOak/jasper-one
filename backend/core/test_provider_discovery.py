@@ -444,6 +444,61 @@ class Discovery(test_connections.Protected):
         self.assertEqual(ProviderLink.objects.get().target, self.opp.pk)
         self.assertFalse(jobs.choices([stream]))
 
+    def test_docuseal_case_variants_require_one_job(self):
+        from unittest.mock import patch
+
+        from . import discovery_jobs as jobs
+
+        self.enable("docuseal")
+        self.send("docuseal", "discover", 3)
+        self.customer.kind = "Individual"
+        self.customer.email = "buyer@example.test"
+        self.customer.save()
+        self.opp.name = "JO7-02 Static website"
+        self.opp.save()
+        at = now().isoformat()
+        title = "Scope of Work - JO7-02 Static Website"
+        row = {
+            "id": 42,
+            "template": {"name": title},
+            "created_at": at,
+            "updated_at": at,
+            "status": "pending",
+            "submitters": [
+                {
+                    "id": 1,
+                    "submission_id": 42,
+                    "role": "Buyer",
+                    "name": self.customer.name,
+                    "email": self.customer.email,
+                    "created_at": at,
+                    "status": "pending",
+                }
+            ],
+        }
+        self.assertEqual(
+            jobs.assess("submission", dict(row, name="jo7-02"))[0], self.opp
+        )
+        self.assertIsNone(
+            jobs.assess("submission", dict(row, name=title + " redesign"))[0]
+        )
+        with patch(
+            "core.connections.exchange",
+            side_effect=[self.user, {"data": [row], "pagination": {"next": None}}, row],
+        ):
+            jobs.run("docuseal")
+        url = f"/api/provider-links/opportunity/{self.opp.pk}"
+        (item,) = self.client.get(url, secure=True).json()["items"]
+        self.assertEqual(item["group"], "Scope of work")
+        self.assertIn(title, item["title"])
+        test_provider_sync.Opportunity.objects.create(
+            customer=self.customer, name="JO7-02 Static Website", stage="New Inquiry"
+        )
+        for variant in (title, "JO7-02"):
+            match, why = jobs.assess("submission", dict(row, name=variant))
+            self.assertIsNone(match)
+            self.assertIn("Multiple", why)
+
     def test_signer_configuration_and_review_category(self):
         from unittest.mock import patch
 

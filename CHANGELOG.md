@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0-dev.12 · DocuSeal title matching · 2026-12-21
+
+- Ignore capitalization in DocuSeal opportunity names and complete job codes. Preserve the submitted title and keep competing matches in review. Inkvoice matching remains unchanged.
+
 ## 0.7.0-dev.11 · Onboarding and provider matching · 2026-12-20
 
 - Add opt-in [Inkvoice customer sync](docs/STAGE-7-LINKS.md#customer-sync) for new onboarding and clients. The workflow timer checks durable assignments, reconciles uncertain responses, preserves provider changes and records protected history. Add core.0011 with runtime grants and no backfill.

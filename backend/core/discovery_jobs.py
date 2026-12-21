@@ -322,11 +322,16 @@ def assess(kind, row, stream=None, roles=None):
                         for pattern in agreement_titles.PATTERNS.values()
                     ):
                         titles.add(name)
-    titles_query = Q(name__in=titles)
+    titles_query = Q(name=title)
     if signing:
+        # Include every case variant, even when one spelling matches exactly.
+        titles_query = Q()
         for ref in titles:
-            if re.fullmatch(r"[A-Z][A-Z0-9]{1,11}-[0-9]{2,10}", ref):
-                titles_query |= Q(name__startswith=ref + " ")
+            titles_query |= Q(name__iexact=ref)
+            if re.fullmatch(
+                r"[A-Z][A-Z0-9]{1,11}-[0-9]{2,10}", ref, re.IGNORECASE | re.ASCII
+            ):
+                titles_query |= Q(name__istartswith=ref + " ")
     jobs = list(Opportunity.objects.filter(titles_query, customer=customer)[:2])
     if not jobs:
         return None, "No opportunity matches the full job title for this customer."
