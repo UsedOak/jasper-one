@@ -360,6 +360,7 @@ def present(job, enabled):
         "title": data.get("title", "") if valid else "",
         **(agreement_titles.display(job, data, current) if valid else {}),
         "valid": valid,
+        "nameWarning": bool(current and current.get("nameWarning")),
         "history": history(job) if valid else [],
         "checked": job.checked,
         "active": job.active,
@@ -714,6 +715,10 @@ def observe(stream, payload, data):
             raise ReviewRequired(
                 "Automatic match changed. Review the customer and job."
             )
+        if kind != "submission" and opportunity.customer.name != row.get(
+            "customer_name"
+        ):
+            facts["nameWarning"] = True
     return facts
 
 
@@ -832,6 +837,11 @@ def run(provider):
     deadline = time.monotonic() + 15
     try:
         from .discovery_jobs import run as discover
+
+        if provider == "inkvoice":
+            from .billing_sync import run as publish
+
+            publish()
 
         for _ in range(5):
             if time.monotonic() >= deadline:

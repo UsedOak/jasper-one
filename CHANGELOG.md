@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0-dev.11 · Onboarding and provider matching · 2026-12-20
+
+- Add opt-in [Inkvoice customer sync](docs/STAGE-7-LINKS.md#customer-sync) for new onboarding and clients. The workflow timer checks durable assignments, reconciles uncertain responses, preserves provider changes and records protected history. Add core.0011 with runtime grants and no backfill.
+- Prefer verified billing IDs over unclaimed name differences. Show a warning on linked documents. Resolve unique named signers and job references with matching Jasper contacts. Prepare DocuSeal recipients locally, with no submission or delivery.
+
 ## 0.7.0-dev.10 · Automatic document matching · 2026-12-20
 
 - [Reuse checked Inkvoice customer identities](docs/STAGE-7-LINKS.md#automatic-matching) for exact jobs. Retire unresolved legacy quote pointers only after repeated absence and independent verification of a discovered quote for the same job. Preserve evidence and audit history.

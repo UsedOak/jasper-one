@@ -50,3 +50,5 @@ GRANT SELECT, INSERT, UPDATE (available, due, lease, checked, failures, problem)
     ON core_discoveryscan TO jasperone;
 GRANT SELECT, INSERT, UPDATE (evidence_id) ON core_discoveryrecord TO jasperone;
 GRANT USAGE ON SEQUENCE core_discoveryscan_id_seq, core_discoveryrecord_id_seq TO jasperone;
+GRANT SELECT, INSERT, UPDATE (due, checked, revision, failures, problem, identity, fingerprint, pending)
+    ON core_billingsync TO jasperone;

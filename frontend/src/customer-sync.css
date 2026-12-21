@@ -1,0 +1,25 @@
+.customerSync,
+.customerSync form,
+.customerSync label {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.customerSync summary {
+  cursor: pointer;
+  padding-block: 0.75rem;
+  font-weight: 600;
+}
+.customerSync details,
+.customerSync select {
+  min-width: 0;
+  width: 100%;
+}
+.customerSync select {
+  min-height: 44px;
+  padding-inline: 0.6rem;
+  border-radius: 0.5rem;
+  background: inherit;
+  color: inherit;
+}

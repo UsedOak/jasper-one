@@ -41,6 +41,7 @@ type Profile = {
   verified: string | null
   pending: boolean
   authorized: boolean
+  publishing?: boolean
   roles?: string[]
   monitor?: {
     utc?: boolean
@@ -73,6 +74,8 @@ const actions = {
   check: 'Check access',
   disconnect: 'Disconnect',
   sync: 'Import new test mail',
+  publishCustomers: 'Enable customer sync',
+  stopPublishing: 'Pause customer sync',
   roles: 'Signer roles',
   confirmUTC: 'Confirm UTC',
   discover: 'Start discovery',
@@ -165,6 +168,8 @@ export function Integrations({ csrf }: { csrf: string }) {
                 switch: ' consent requested.',
                 check: ' access verified.',
                 disconnect: ' disconnected locally.',
+                publishCustomers: ' customer sync enabled for new onboarding.',
+                stopPublishing: ' customer sync paused.',
                 roles: ' customer signer roles saved.',
                 confirmUTC: ' UTC confirmed. Blocked timestamp checks queued.',
                 discover: ' discovery scheduled.',
@@ -396,6 +401,15 @@ export function Integrations({ csrf }: { csrf: string }) {
                         {row.monitor ? 'Pause automatic sync' : 'Enable automatic sync'}
                       </Button>
                     )}
+                    {row.provider === 'inkvoice' && row.monitor && row.verified && (
+                      <Button
+                        onClick={() =>
+                          open(row, row.publishing ? 'stopPublishing' : 'publishCustomers')
+                        }
+                      >
+                        {row.publishing ? actions.stopPublishing : actions.publishCustomers}
+                      </Button>
+                    )}
                     {row.provider === 'docuseal' && row.monitor && row.verified && (
                       <Button onClick={() => open(row, 'roles')}>Signer roles</Button>
                     )}
@@ -447,7 +461,19 @@ export function Integrations({ csrf }: { csrf: string }) {
                 : actions[edit.action]}{' '}
               {selected.title}
             </h2>
-            {edit.action === 'roles' ? (
+            {edit.action === 'publishCustomers' ? (
+              <p>
+                Allow customer writes to the synthetic Inkvoice account. Grant customer read, create
+                and update access first. New entries into Onboarding or Client will sync their
+                billing name, contact, phone, email and billing address. Existing customers are
+                skipped. Previously queued work resumes. No invoices or emails will be sent.
+              </p>
+            ) : edit.action === 'stopPublishing' ? (
+              <p>
+                Pause customer writes. Document monitoring continues. Previously queued work is
+                retained.
+              </p>
+            ) : edit.action === 'roles' ? (
               <>
                 <label>
                   Customer signer roles

@@ -691,6 +691,8 @@ class Monitoring(fixtures.Protected):
         from . import discovery_jobs as jobs
         from .models import DiscoveryScan
 
+        self.customer.name = "JO7-01 Studio"
+        self.customer.save()
         self.enable()
         self.link()
         self.poll(100)
@@ -708,7 +710,7 @@ class Monitoring(fixtures.Protected):
             id="c" * 32,
             status="draft",
             quote_number="QT-1",
-            customer_name=self.customer.name,
+            customer_name="J07-01 Studio",
             customer_email="buyer@example.test",
             items=[{"description": self.opp.name}],
             total=400,
@@ -742,15 +744,40 @@ class Monitoring(fixtures.Protected):
         self.assertIsNotNone(replacement.checked)
         scan()
         old.refresh_from_db()
+        self.assertTrue(sync.present(replacement, {invoice.stream_id})["nameWarning"])
         self.assertFalse(old.active)
         self.assertEqual(sync.binding(old)["key"], "b" * 32)
         self.assertEqual(sync.history(old)[0]["action"], "unlink")
         self.assertEqual(ProviderLink.objects.filter(active=True).count(), 2)
+        from . import billing_sync
+
+        self.send("inkvoice", "publishCustomers", 4)
+        self.customer.status = "Client"
+        self.customer.email = "changed@example.test"
+        self.customer.save()
+        billing_sync.enqueue(
+            self.customer, self.owner, {"status": ["Prospect", "Client"]}
+        )
+        with patch(
+            "core.connections.exchange",
+            side_effect=[
+                self.me,
+                {
+                    "success": True,
+                    "data": {"server": {"version": "0.7.1", "api_level": 1}},
+                },
+                {"success": True, "data": {"items": [], "total": 0, "page": 1}},
+            ],
+        ) as transport:
+            billing_sync.run()
+        self.assertIn("already links", billing_sync.BillingSync.objects.get().problem)
+        self.assertEqual(transport.call_count, 3)
         self.assertIsNone(
             jobs.assess("quote", dict(quote, customer_id="unrelated"), invoice.stream)[
                 0
             ]
         )
+        Customer.objects.create(name="Other", kind="Business", status="Client")
         self.assertIsNone(
             jobs.assess("quote", dict(quote, customer_name="Other"), invoice.stream)[0]
         )

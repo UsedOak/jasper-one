@@ -42,6 +42,7 @@ type Item = {
   due: string | null
   valid: boolean
   history: { at: string; action: string; state: string | null; detail: string | null }[]
+  nameWarning?: boolean
   busy: boolean
 }
 type Candidate = {
@@ -179,6 +180,11 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
                 <strong>{item.purpose ? purposes[item.purpose] : 'Check document source'}</strong>
                 {item.group && <strong>{item.group}</strong>}
                 {item.title && <span>{item.title}</span>}
+                {item.nameWarning && (
+                  <small>
+                    Verified Inkvoice customer ID. The billing name differs from Jasper One.
+                  </small>
+                )}
                 {item.created && <small>Created {new Date(item.created).toLocaleString()}</small>}
                 {item.documents
                   ?.filter((name) => name !== item.title)

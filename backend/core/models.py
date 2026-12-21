@@ -202,3 +202,25 @@ class DiscoveryRecord(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["stream", "identity"], name="discovery_identity")]
+
+
+class BillingSync(models.Model):
+    """One outbound assignment per account and newly enrolled customer."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    stream = models.ForeignKey(InboxStream, on_delete=models.PROTECT)
+    customer = models.ForeignKey("customers.Customer", on_delete=models.PROTECT)
+    enrolled = models.DateTimeField(auto_now_add=True)
+    due = models.DateTimeField(null=True, db_index=True)
+    checked = models.DateTimeField(null=True)
+    revision = models.PositiveIntegerField(default=1)
+    failures = models.PositiveSmallIntegerField(default=0)
+    problem = models.CharField(max_length=160, blank=True)
+    identity = models.CharField(max_length=64, null=True)
+    fingerprint = models.CharField(max_length=64, blank=True)
+    pending = models.CharField(max_length=64, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["stream", "customer"], name="billing_assignment"),
+            models.UniqueConstraint(fields=["stream", "identity"], name="billing_identity"),
+        ]

@@ -104,6 +104,7 @@ from . import accounts, integrations, connections
 from .inbox import inbox
 from .provider_sync import links
 from .agreement_titles import agreements
+from .billing_sync import workspace as provider_workspace
 from rest_framework.decorators import permission_classes
 
 
@@ -129,6 +130,7 @@ urlpatterns = [
     path("service/<uuid:record_id>", lambda request, record_id: index(request)),
     path("api/service", service_endpoint),
     path("api/inbox", inbox),
+    path("api/customer-sync/<uuid:key>", provider_workspace),
     path("api/customer-agreements/<uuid:key>", agreements),
     path("api/provider-links/<str:name>/<uuid:key>", links),
     path("oauth/google", connections.callback),

@@ -188,3 +188,7 @@ Before live use verify the installed editions, safe listing behavior, pagination
 ## Stage 7 · Document ownership · 2026-12-20
 
 Inkvoice supplies quotes, invoices and their payments. Agreements come only from DocuSeal. Keep service coverage as a DocuSeal submission purpose. Separate the two providers during discovery review, enforce allowed purposes on the server and retain the source when showing linked records. See [provider ownership](STAGE-7-LINKS.md#provider-ownership).
+
+## Stage 7 · Customer synchronization · 2026-12-20
+
+Jasper One owns onboarding. The owner authorized implementing [automatic customer sync](STAGE-7-LINKS.md#customer-sync) and preserving all existing synthetic records. New onboarding and client entries after separate Administrator activation are eligible. Existing customer records are never bulk exported. A verified billing ID outranks an unclaimed spelling variation. A DocuSeal signer and job reference can support local association only. The existing fixture lacks a matching Jasper contact. Keep that exception open. Standalone DocuSeal contact creation remains unsupported by the verified contract. No authority to create submissions or send documents is implied.

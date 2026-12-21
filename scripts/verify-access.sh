@@ -175,6 +175,31 @@ with TemporaryDirectory() as directory, patch.dict(os.environ,CREDENTIALS_DIRECT
     reviewed=post(path,action="review",candidate=choices[0]["id"],purpose="agreement",
         version=scoped["version"],reason="Synthetic")
     assert len(reviewed["items"])==1 and not reviewed["candidates"]
+    from core import billing_sync
+    from core.models import BillingSync
+    profile={"settings":{"base":"https://billing.jasperitfl.com","secret":secrets.token_hex()},"verified":now().isoformat()}
+    account={"success":True,"data":identity}
+    with patch("core.connections.exchange",return_value=account):
+        enable("inkvoice",profile,actor,False)
+    profile["monitor"]["publishCustomers"]=True
+    with transaction.atomic():
+        persist(IntegrationSetting(provider="inkvoice"),profile,actor,"setup.publishCustomers","Synthetic")
+    enrolled=post("customers",data=dict(name="Billing fixture",kind="Business",status="Onboarding",email="billing@example.test"))
+    def transport(host,path,headers=None,customer=None):
+        if path.endswith("/me"):
+            return account
+        if path.endswith("/config"):
+            return {"success":True,"data":{"server":{"version":"0.7.1","api_level":1}}}
+        if "?" in path:
+            return {"success":True,"data":{"items":[],"total":0,"page":1}}
+        assert customer["email"]=="billing@example.test"
+        return {"success":True,"data":dict(customer,id="a"*32,created_at=now().isoformat())}
+    with patch("core.connections.exchange",side_effect=transport):
+        billing_sync.run()
+    assert BillingSync.objects.get().identity
+    assert employee.get("/api/customer-sync/"+enrolled["id"],secure=True).json()["job"]["checked"]
+    assert employee.post("/api/admin/integrations",{},secure=True,content_type="application/json").status_code==403
+    print("Synthetic customer sync verified under runtime grants.")
     network.assert_not_called()
     print("Synthetic discovery and review verified under the runtime role.")
     print("Synthetic DocuSeal link, automatic read and unlink verified. Work authorization stayed blocked.")

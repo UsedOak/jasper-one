@@ -34,32 +34,56 @@ class Missing(Unavailable):
     """An expired cursor or unavailable message."""
 
 
+class CustomerDenied(Unavailable):
+    """Inkvoice rejected the request before authorizing a customer write."""
+
+
 class Oversize(Unavailable):
     """Response exceeds the protected development limit."""
 
 
 @sensitive_variables()
-def exchange(host, path, headers=None, form=None):
+def exchange(host, path, headers=None, form=None, *, customer=None):
     if host not in (*HOSTS.values(), GMAIL, TOKEN):
         raise Unavailable("Destination unavailable.")
     conn = HTTPSConnection(host, timeout=6)
     try:
         body = urlencode(form) if form else None
+        method = "POST" if body else "GET"
+        if customer is not None:
+            import re
+
+            if (
+                host != HOSTS["inkvoice"]
+                or not re.fullmatch(r"/api/v1/customers(?:/[a-f0-9]{32})?", path)
+                or form
+            ):
+                raise Unavailable("Invalid billing destination.")
+            method = "POST" if path.endswith("/customers") else "PUT"
+            body = json.dumps(customer).encode()
         conn.request(
-            "POST" if body else "GET",
+            method,
             path,
             body,
             {
                 "Accept": "application/json",
                 **(headers or {}),
                 **(
-                    {"Content-Type": "application/x-www-form-urlencoded"}
+                    {
+                        "Content-Type": "application/json"
+                        if customer is not None
+                        else "application/x-www-form-urlencoded"
+                    }
                     if body
                     else {}
                 ),
             },
         )
         response = conn.getresponse()
+        if customer is not None and response.status in (401, 403):
+            raise CustomerDenied(
+                "Check Inkvoice customer create and update permissions, then recheck."
+            )
         if response.status in (400, 401, 403):
             raise Unavailable(
                 "Access denied. Check credentials, permissions and provider access rules."
@@ -96,7 +120,8 @@ def exchange(host, path, headers=None, form=None):
                 else "Endpoint unavailable. Check the provider version or mailbox history window."
             )
         if (
-            response.status != 200
+            response.status
+            != (201 if customer is not None and method == "POST" else 200)
             or response.headers.get_content_type() != "application/json"
         ):
             raise Unavailable(

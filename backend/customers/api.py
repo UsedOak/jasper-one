@@ -29,6 +29,9 @@ def audit(customer, actor, subject, action, changes, reason="", initial=False):
     if not initial:
         customer.version += 1
         customer.save(update_fields=["version", "updated"])
+    from core.billing_sync import enqueue
+    if subject == customer.pk or action.startswith(("Contact", "Location", "Shared contact", "Merged", "Retired")):
+        enqueue(customer, actor, changes)
     record_history(Activity, customer=customer, actor=actor, subject=subject,
                             action=action, version=customer.version,
                             changes=changes, reason=reason)

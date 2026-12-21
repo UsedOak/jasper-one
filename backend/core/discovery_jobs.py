@@ -137,7 +137,15 @@ def billing_owner(stream, row):
     ):
         return None, ""
     owners = set()
+    from .models import BillingSync
+
+    mapped = BillingSync.objects.filter(stream=stream, identity=digest(key)).first()
     trusted = False
+    if mapped:
+        owners.add(str(mapped.customer_id))
+        if mapped.problem or mapped.pending or not mapped.checked:
+            return None, "Review the Inkvoice customer synchronization first."
+        trusted = True
     links = ProviderLink.objects.filter(
         stream=stream, active=True, snapshot__isnull=False
     ).select_related("binding", "snapshot", "stream")
@@ -195,10 +203,28 @@ def assess(kind, row, stream=None, roles=None):
             p for p in row["submitters"] if text(p.get("role")).casefold() in allowed
         ]
         if not people:
-            return (
-                None,
-                "No signer has a configured customer role. Check DocuSeal signer roles in Admin.",
-            )
+            # Some templates use a person's name in the role slot.
+            # Only a unique, exact Jasper contact can resolve that case.
+            people = [
+                p
+                for p in row["submitters"]
+                if text(p.get("name"))
+                and text(p.get("role")).casefold() == text(p.get("name")).casefold()
+                and text(p.get("email"))
+                and Customer.objects.filter(
+                    Q(kind="Individual", name=p["name"], email__iexact=p["email"])
+                    | Q(
+                        contact__archived=False,
+                        contact__person__name=p["name"],
+                        contact__person__email__iexact=p["email"],
+                    )
+                ).exists()
+            ]
+            if not people:
+                return (
+                    None,
+                    "No customer role or matching named signer. Check the contact name and email or DocuSeal signer roles.",
+                )
         if len(people) != 1:
             return (
                 None,
@@ -257,7 +283,15 @@ def assess(kind, row, stream=None, roles=None):
                 None,
                 "Signer name and email do not match a current contact or individual.",
             )
-    elif customer.name != name or (
+    elif (
+        customer.name != name
+        and (
+            not verified
+            or Customer.objects.filter(name__iexact=name)
+            .exclude(pk=customer.pk)
+            .exists()
+        )
+    ) or (
         email
         and customer.email
         and customer.email.lower() != email.lower()
@@ -288,7 +322,12 @@ def assess(kind, row, stream=None, roles=None):
                         for pattern in agreement_titles.PATTERNS.values()
                     ):
                         titles.add(name)
-    jobs = list(Opportunity.objects.filter(customer=customer, name__in=titles)[:2])
+    titles_query = Q(name__in=titles)
+    if signing:
+        for ref in titles:
+            if re.fullmatch(r"[A-Z][A-Z0-9]{1,11}-[0-9]{2,10}", ref):
+                titles_query |= Q(name__startswith=ref + " ")
+    jobs = list(Opportunity.objects.filter(titles_query, customer=customer)[:2])
     if not jobs:
         return None, "No opportunity matches the full job title for this customer."
     if len(jobs) > 1:

@@ -68,6 +68,7 @@ def profile(row):
         "roles": payload.get("roles", provider_sync.DEFAULT_ROLES)
         if row.provider == "docuseal"
         else None,
+        "publishing": bool((payload.get("monitor") or {}).get("publishCustomers")),
         "monitor": provider_sync.health(payload) if row.provider != "gmail" else None,
         "pending": payload.get("pending", {}).get("until", 0) > time.time(),
         "failure": payload.get("failure", ""),
@@ -216,6 +217,8 @@ def prepare(request):
             "switch",
             "discover",
             "roles",
+            "publishCustomers",
+            "stopPublishing",
             "confirmUTC",
             "enable",
             "pause",
@@ -287,7 +290,15 @@ def prepare(request):
         audit = "setup." + action
         content.pop("failure", None)
         try:
-            if action == "roles":
+            if action in ("publishCustomers", "stopPublishing"):
+                check(
+                    provider == "inkvoice"
+                    and state["verified"]
+                    and content.get("monitor"),
+                    "Enable Inkvoice monitoring first.",
+                )
+                content["monitor"]["publishCustomers"] = action == "publishCustomers"
+            elif action == "roles":
                 check(
                     state["verified"] and content.get("monitor"), "Enable sync first."
                 )

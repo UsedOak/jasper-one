@@ -1,3 +1,4 @@
+import {CustomerSync} from './CustomerSync'
 import {ProviderLinks,Agreements} from './ProviderLinks'
 import {useMemo} from 'react'
 import {RelationshipPicker,customerLabel,customerSearch,type CustomerOption} from './Selection'
@@ -278,6 +279,7 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
           {next.length?next.map(item=><button key={item.id} className="follow" onClick={()=>edit({group:'opportunities',row:item})}>
             <CalendarDays/><span>{item.name}<small><time>{dateOnly(item.follow_up!)}</time> · {item.next_step||item.stage}</small></span></button>):<p>No follow-ups scheduled.</p>}
         </section>
+        {c.status!==DNE && c.status!=='Archived' && <CustomerSync key={c.id} id={c.id} csrf={csrf} version={c.version} status={c.status}/>}
         <section className="panel"><h2>Recent activity</h2><Timeline c={c} limit={3}/>
           <Button onClick={()=>changeTab('activity')}>All activity <ArrowRight/></Button></section>
       </div></div></>:tab==='agreements'?<Agreements key={c.id} customer={c.id}/>:tab==='correspondence'?<Inbox csrf={csrf} customer={c.id}/>:tab==='projects'?<ProjectList csrf={csrf} customer={c.id}/>:tab==='equipment'?<Equipment key={c.id} csrf={csrf} customer={c}/>:tab==='files'?<Files key={c.id} csrf={csrf} customer={c}/>:tab==='activity'?<section className="panel"><h2>Activity timeline</h2><Timeline c={c}/></section>:

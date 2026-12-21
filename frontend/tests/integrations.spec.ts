@@ -111,7 +111,34 @@ test('Review a message without exposing its body or sending mail', async ({ page
   )
   const customers = await (await page.request.get('/api/customers?q=Service%20Fixture')).json()
   const customer = customers.items.find((item: { name: string }) => item.name === 'Service Fixture')
+  await page.route('**/api/customer-sync/*', async (route) => {
+    if (route.request().method() === 'POST') {
+      expect(route.request().postDataJSON().role).toBe('Buyer')
+      return route.fulfill({
+        json: { role: 'Buyer', name: 'Alex Example', email: 'buyer@example.test' },
+      })
+    }
+    return route.fulfill({
+      json: {
+        enabled: true,
+        version: 1,
+        roles: ['Buyer'],
+        recipients: [{ id: 'p', name: 'Alex Example', email: 'buyer@example.test' }],
+        job: null,
+      },
+    })
+  })
   await page.goto('/customers/' + customer.id)
+  await page.getByText('Prepare DocuSeal recipient').click()
+  await page.getByRole('combobox', { name: 'Template role' }).selectOption('Buyer')
+  await page.getByRole('button', { name: 'Preview recipient' }).click()
+  await expect(page.locator('.customerSync output')).toContainText('Alex Example')
+  for (const width of [320, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(
+      await page.locator('.customerSync').evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThan(3)
+  }
   await expect(page.getByText('Email linked', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Activity', exact: true }).click()
   await expect(page.getByText(/Fixture correspondence/)).toHaveCount(0)
@@ -378,6 +405,7 @@ test('Administrator opts into each provider independently', async ({ page }) => 
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.getByText('Recent activity').waitFor()
   const enabled = new Set<string>()
+  let publishing = false
   let utc = false
   const discovering = new Set<string>()
   function profile(provider: string) {
@@ -385,6 +413,7 @@ test('Administrator opts into each provider independently', async ({ page }) => 
       provider,
       version: 3,
       saved: true,
+      publishing,
       verified: new Date().toISOString(),
       readable: true,
       origin: 'https://fixture.test',
@@ -412,6 +441,8 @@ test('Administrator opts into each provider independently', async ({ page }) => 
     )
     if (action === 'roles') expect(provider).toBe('docuseal')
     else if (action === 'confirmUTC') utc = true
+    else if (action === 'publishCustomers' || action === 'stopPublishing')
+      publishing = action === 'publishCustomers'
     else if (action === 'discover') discovering.add(provider)
     else if (action === 'enable') enabled.add(provider)
     else enabled.delete(provider)
@@ -427,7 +458,9 @@ test('Administrator opts into each provider independently', async ({ page }) => 
     for (const name of [
       'Enable automatic sync',
       'Start discovery',
-      ...(provider === 'Inkvoice' ? ['Confirm UTC'] : ['Signer roles']),
+      ...(provider === 'Inkvoice'
+        ? ['Confirm UTC', 'Enable customer sync', 'Pause customer sync']
+        : ['Signer roles']),
       'Pause automatic sync',
     ]) {
       await card.getByRole('button', { name }).click()
@@ -435,7 +468,7 @@ test('Administrator opts into each provider independently', async ({ page }) => 
       if (name === 'Signer roles')
         await dialog.getByLabel('Customer signer roles').fill('Client, Owner')
       if (name === 'Confirm UTC') await dialog.getByRole('checkbox').check()
-      if (provider === 'Inkvoice' && name.startsWith('Enable'))
+      if (provider === 'Inkvoice' && name === 'Enable automatic sync')
         await expect(dialog.getByRole('checkbox')).not.toBeChecked()
       await dialog.getByLabel('Reason for change').fill('Synthetic records')
       await dialog
@@ -445,7 +478,7 @@ test('Administrator opts into each provider independently', async ({ page }) => 
       await dialog.getByRole('button', { name }).click()
       await expect(dialog).toBeHidden()
       await expect(card).toContainText(
-        name.startsWith('Enable')
+        name.startsWith('Enable') || name === 'Pause customer sync'
           ? '1 linked'
           : name === 'Start discovery' || name === 'Signer roles'
             ? 'awaiting review'

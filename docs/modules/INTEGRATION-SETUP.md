@@ -1,4 +1,4 @@
-# Development connections · 0.7.0-dev.10
+# Development connections · 0.7.0-dev.11
 
 For Inkvoice and DocuSeal see [automatic discovery and review](../STAGE-7-LINKS.md). Start discovery separately on each synthetic account after reviewing the Inkvoice quote expiry warning. Enable each provider before creating the fictional records to monitor.
 
@@ -62,7 +62,7 @@ Each check processes up to ten additions at complete [history record](https://de
 
 ## Inkvoice
 
-Use the development instance at `https://billing.jasperitfl.com`. In Settings → API and webhooks generate a dedicated [scoped bearer token](https://docs.inkvoice.app/api/integrations). Disable full access. Request only read access for quotes, invoices and customers as available. Jasper One checks [GET /api/v1/auth/me](https://docs.inkvoice.app/api/authentication). The account check does not prove record-level permissions or compatibility with a particular instance version.
+Use the development instance at `https://billing.jasperitfl.com`. In Settings → API and webhooks generate a dedicated [scoped bearer token](https://docs.inkvoice.app/api/integrations). Disable full access. Use read access for quotes, invoices and customers. Only [optional outbound customer sync](../STAGE-7-LINKS.md#customer-sync) needs customer create and update permissions. Leave writes off during the existing JO7-01 test. Jasper One checks [GET /api/v1/auth/me](https://docs.inkvoice.app/api/authentication). The account check does not prove record-level permissions or compatibility with a particular instance version.
 
 ## DocuSeal
 
