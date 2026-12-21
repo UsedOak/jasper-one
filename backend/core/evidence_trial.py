@@ -131,6 +131,40 @@ def signer(row, record):
     )
 
 
+def acceptance(record, facts):
+    return (
+        facts.get("documentTitle", "").casefold()
+        == ("Project Acceptance - " + record.name).casefold()
+    )
+
+
+def closeout_link(record, link):
+    from .provider_sync import binding
+
+    data = binding(link)
+    if data["purpose"] == "balance":
+        return True
+    if data["purpose"] != "agreement":
+        return False
+    if not link.snapshot_id:
+        # Discovery precedes the detail read by one worker cycle. A known
+        # acceptance can wait for that read without displacing the original scope.
+        if not data.get("automatic") or not data.get("evidence"):
+            return False
+        item = InboxItem.objects.filter(
+            pk=data["evidence"], stream=link.stream, kind="Discovery"
+        ).first()
+        if not item:
+            return False
+        source = reveal(item, item.original)
+        return (
+            source.get("key") == data["key"]
+            and source.get("kind") == "submission"
+            and acceptance(record, source)
+        )
+    return acceptance(record, reveal(link.snapshot, link.snapshot.original)["facts"])
+
+
 @sensitive_variables()
 def submission(job, row, facts, fetch, record):
     from .provider_sync import timestamp
@@ -144,7 +178,25 @@ def submission(job, row, facts, fetch, record):
     if facts["state"] != "completed" or not facts["party"]:
         return
     base = checkpoint(job.target, "Trial drafts")
-    if (
+    final = acceptance(record, facts)
+    if final:
+        from projects.models import Project
+
+        from .execution import enrollment
+
+        project = Project.objects.filter(
+            origin=record, archived=False, details__has_key="execution"
+        ).first()
+        if (
+            not project
+            or not enrollment(project)
+            or not base
+            or not base.get("contact")
+            or facts.get("contact") != base["contact"]
+            or str(job.pk) == base["submission"]
+        ):
+            return
+    elif (
         not base
         or base["submission"] != str(job.pk)
         or base["party"] != facts["party"]
@@ -174,7 +226,11 @@ def submission(job, row, facts, fetch, record):
             if previous.get("pdfStamp") == stamp:
                 facts.update(signedAt=completed.isoformat(), pdfStamp=stamp)
                 return
-        archive = checkpoint(job.target, "Trial PDFs")
+        archive = (
+            checkpoint(job.pk, "Acceptance PDFs")
+            if final
+            else checkpoint(job.target, "Trial PDFs")
+        )
         if archive:
             if archive["stamp"] == stamp:
                 facts.update(signedAt=completed.isoformat(), pdfStamp=stamp)
@@ -221,6 +277,7 @@ def submission(job, row, facts, fetch, record):
             return
         facts.update(signedAt=completed.isoformat(), pdfStamp=stamp)
         facts["_archive"] = {
+            "acceptance": final,
             "stamp": stamp,
             "files": [
                 {
@@ -247,7 +304,7 @@ def progress(record, links, enabled, actor=None, *, proof=None):
         return None
     if len(links) > 12:
         return "Review the number of linked test records."
-    links = [link for link in links if binding(link)["purpose"] != "balance"]
+    links = [link for link in links if not closeout_link(record, link)]
     if len(links) != 3:
         return "Waiting for exactly one quote, one invoice and one Scope of Work."
     rows = {}

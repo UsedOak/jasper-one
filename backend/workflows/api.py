@@ -19,9 +19,10 @@ def spec_data(r):
     return dict(id=r.id,series=r.series,version=r.version,spec=r.spec,at=r.created,actor=r.actor.username)
 
 def details(p):
+    from core.execution import summary
     at=now()
     tasks=Task.objects.filter(project=p).select_related("project","signal","recipe").order_by("deadline","created")
-    return dict(editable=E.allowed(p),tasks=[E.task_data(t,at) for t in tasks],
+    return dict(execution=summary(p),editable=E.allowed(p),tasks=[E.task_data(t,at) for t in tasks],
         failures=list(Signal.objects.filter(project=p,processed=None,failures__gt=0).values("id","name","failures","retry")),
         history=[dict(id=h.id,actor=("System · initiated by " if h.changes.get("system") else "")+h.actor.username,at=h.created,action=h.action,reason=h.reason,subject=h.subject,
           before=h.changes.get("before"),after=h.changes.get("after"),event=h.changes.get("event"),origin=h.changes.get("origin"))
@@ -122,6 +123,11 @@ def handle(d,actor):
     if action=="list":return Response(details(p))
     require_new_business(p.customer)
     R.require(E.allowed(p),"Project is closed or restricted.")
+    from core import execution
+    if action=="execution":
+        execution.command(p,actor,d)
+        return Response(details(p))
+    execution.check_action(p,action,d)
     if action in ("review","apply"):return revision(p,d,actor)
     reason=R.text(d.get("reason"),500)
     if action=="record":
@@ -152,6 +158,7 @@ def handle(d,actor):
         E.log(actor,"workflow.retried",s.id,p,reason)
         E.attempt(s)
     else:raise ValueError("Unknown workflow operation.")
+    if p.details.get("execution"):execution.advance(p,actor)
     return Response(details(p))
 
 @api_view(["POST"])

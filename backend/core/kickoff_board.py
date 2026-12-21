@@ -10,7 +10,7 @@ from workflows import engine, rules
 from workflows.models import Log, Task
 
 from . import evidence_trial as trial
-from . import kickoff, provider_sync
+from . import execution, kickoff, provider_sync
 from . import synthetic_kickoff as synthetic
 from .inbox import digest, reveal, store
 from .models import WebsiteGate
@@ -38,6 +38,17 @@ def review(gate, actor):
         "project": project.pk if project else None,
         "observed": gate.observed,
     }
+    if project:
+        row["execution"] = execution.summary(project, gate)
+        tasks = Task.objects.filter(project=project).exclude(state__in=rules.FINAL)
+        row["overdue"] = tasks.filter(deadline__lt=now()).count()
+        row["waiting"] = tasks.filter(
+            state__in=["On hold", "Pending prerequisites", "Waiting"]
+        ).count()
+        row["upcoming"] = [
+            {"title": t.config["title"], "due": t.deadline}
+            for t in tasks.filter(deadline__gte=now()).order_by("deadline", "pk")[:3]
+        ]
     if not project:
         proof = {}
         message = trial.progress(
@@ -66,9 +77,22 @@ def review(gate, actor):
         proof=proof,
     )
     if not synthetic.current(gate, proof, recovering=True):
-        row["issue"] = (
-            "Review the original project and scope." if proof.get("passed") else message
-        )
+        if (
+            project.status == "Completed"
+            and project.details.get("execution")
+            and proof.get("passed")
+        ):
+            issues, _ = execution.settlement(gate, project)
+            row["issue"] = (
+                " ".join(issues)
+                or "Review changes to the original project or final evidence."
+            )
+        else:
+            row["issue"] = (
+                "Review the original project and scope."
+                if proof.get("passed")
+                else message
+            )
         return row, None, []
     held = []
     versions = []

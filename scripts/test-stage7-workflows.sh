@@ -17,6 +17,7 @@ python backend/manage.py test --noinput -v 2 \
     core.test_provider_sync.Monitoring.test_synthetic_stages \
     core.test_provider_sync.Monitoring.test_template_infrastructure \
     core.test_provider_sync.Monitoring.test_template_website \
+    core.test_provider_sync.Monitoring.test_project_execution \
     workflows.test_rules.KickoffTemplate \
     core.test_provider_discovery.Discovery.test_explicit_invoice_purpose \
     core.test_provider_sync.Monitoring.test_pdf_boundary \

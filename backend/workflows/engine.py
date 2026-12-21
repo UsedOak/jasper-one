@@ -109,7 +109,7 @@ def finish(t,actor,reason,at):
     t.state="Completed"
     t.completed=at
     update(t,actor,before,reason,"workflow.completed")
-    if t.project_id and t.signal.origin!="Synthetic test":
+    if t.project_id and t.signal.origin!="Synthetic test" and not t.project.details.get("execution"):
         emit_completion(t,actor,at)
     activate_dependents(t,actor)
 

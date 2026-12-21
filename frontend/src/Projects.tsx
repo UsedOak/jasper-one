@@ -53,6 +53,7 @@ type Summary = {
 type Detail = Summary & {
   website?: Site
   details: {
+    execution?: object
     scope: string
     notes: string
     description: string
@@ -549,8 +550,9 @@ function ProjectForm({
         <label>
           Status
           <Select name="status" defaultValue={p?.status}>
-            {stages()}
+            {p?.details.execution ? <option>{p.status}</option> : stages()}
           </Select>
+          {p?.details.execution && <small>Managed by project execution</small>}
         </label>
         <label>
           Service location
@@ -1137,7 +1139,7 @@ function Workspace({ csrf, p, save }: { p: Detail; save: (p: Detail) => void } &
         art={
           <Art p={{ ...p, photo: p.files.find((f) => ['Screenshot', 'Photo'].includes(f.role))?.photo }} />
         }
-        actions={write && <Button onClick={() => set(true)}>Edit project</Button>}
+        actions={write && !(p.details.execution && ['Completed','On hold'].includes(p.status)) && <Button onClick={() => set(true)}>Edit project</Button>}
       >
         <p>
           {p.place} {p.domain}
@@ -1156,7 +1158,7 @@ function Workspace({ csrf, p, save }: { p: Detail; save: (p: Detail) => void } &
       {task.error && <p role="alert">{task.error}</p>}
       {task.busy && <p role="status">Working…</p>}
       {tab==='summary'&&<ProviderLinks subject="project" csrf={csrf} id={p.id} version={p.version} restricted={!write}/>}
-      {tab==='summary'&&<WorkPanel key={p.id} project={p.id} csrf={csrf}/>}
+      {tab==='summary'&&<WorkPanel key={p.id} version={p.version} project={p.id} csrf={csrf}/>}
       {tab === 'summary' && (
         <div className="projectGrid rich">
           <article className="panel projectCard">
@@ -1291,6 +1293,7 @@ export function Projects({ csrf }: Props) {
     cache.setQueryData(['project', p.id], p)
     for (const key of ['projects', 'overview', 'projectOptions', 'equipment', 'asset'])
       void cache.invalidateQueries({ queryKey: [key] })
+    if(p.details.execution) void cache.invalidateQueries({queryKey:['work',p.id]})
     if (!id) nav('/projects/' + p.id, { replace: true })
   }
   return (

@@ -206,6 +206,9 @@ def process(gate, actor, settings):
         if not current(gate, proof):
             stop(gate, actor, "Synthetic kickoff on hold · review changes")
             return
+        from .execution import reconcile
+
+        reconcile(gate, actor)
         gate.observed = proof["checked"]
         gate.version += 1
         gate.save(update_fields=["observed", "version"])
@@ -290,12 +293,18 @@ def current(gate, proof, *, recovering=False):
         gate.state != ACTIVE or prior["snapshots"] != proof["snapshots"]
     ):
         return False
+    from .execution import blockers, intact
+
+    execution = project.details.get("execution")
+    closed = bool(execution and project.status == "Completed")
+    if closed and (project.archived or not intact(gate, project)):
+        return False
     if (
         gate.signal.origin != "Synthetic test"
         or record.stage != "Accepted"
         or scope["customer"] != str(record.customer_id)
-        or not engine.allowed(project)
-        or project.status == "On hold"
+        or (not closed and not engine.allowed(project))
+        or (project.status == "On hold" and not blockers(execution or {}))
         or project.origin_id != record.pk
         or project.customer_id != record.customer_id
         or project.kind != settings["plan"]["category"]

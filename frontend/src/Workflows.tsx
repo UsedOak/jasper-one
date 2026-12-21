@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect,useState} from 'react'
 import {useQuery,useQueryClient} from '@tanstack/react-query'
 import {Link} from 'react-router-dom'
 import {Button} from './Button'
@@ -12,7 +12,8 @@ type Definition={id:string,series:string,version:number,spec:Spec,actor:string,a
 type Catalog={serviceTriggers:string[],recipes:Definition[],manual:string[],events:string[],triggers:string[],criteria:string[],conditions:string[],units:string[],priorities:string[],parties:string[],states:string[],timezone:string}
 export type Work={id:string,title:string,project:string,projectName:string,priority:string,party:string,state:string,timing:string,deadline:string,original:string,completed:string,activated:string,occurred:string,event:string,origin:string,series:string,revision:number,version:number,criteria:string,type:string,signal:string}
 type History={id:string,subject:string,actor:string,action:string,reason:string,event:string,origin:string,at:string,before?:Work,after?:Work}
-type Board={editable:boolean,tasks:Work[],history:History[],failures:{id:string,name:string,failures:number,retry:string}[]}
+type Execution={status:string,version:number,enabled:boolean,paused:boolean,held:boolean,issues:string[],change:boolean,approval:boolean}
+type Board={execution?:Execution|null,editable:boolean,tasks:Work[],history:History[],failures:{id:string,name:string,failures:number,retry:string}[]}
 type Review={changes:{title:string,change:string,before:string,after:string,state:string,priority:string}[],token:string}
 const zone='America/New_York'
 export const clock=(s?:string)=>s?new Date(s).toLocaleString('en-US',{timeZone:zone,dateStyle:'medium',timeStyle:'short'}):'No deadline'
@@ -134,17 +135,59 @@ const closed=(w:Work)=>['Completed','Skipped','Cancelled'].includes(w.state)
 export function WorkLinks({items,label}:{items:Work[],label:string}){
  return items?.length?<><h3>{label}</h3>{items.map(w=><Link className="opRow" key={w.id} to={'/projects/'+w.project}><span>{w.title}<small>{w.projectName} · {w.priority} · {w.state} · {w.party}</small></span><span>{w.timing}<small>{w.deadline&&clock(w.deadline)}</small></span></Link>)}</>:null
 }
-export function WorkPanel({csrf,project}:{csrf:string,project:string}){
+function ExecutionControls({csrf,project,info}:{csrf:string,project:string,info:Execution}){
+ const cache=useQueryClient(), task=useTask()
+ const [selection,choose]=useState<{operation:string,label:string,open:boolean,version:number}>()
+ const commands:[string,string,boolean][]=info.enabled?[
+  ['change',info.change?'Resolve change request':'Open change request',!info.change],
+  ['approval',info.approval?'Record approval':'Await approval',!info.approval]
+ ]:info.status==='Planning'?[['start','Enable automated execution',true]]:[]
+ return <section className="execution" aria-label="Synthetic project execution">
+  <h3>Synthetic execution · {info.status}</h3>
+  {info.enabled&&info.status==='Completed'&&!info.held&&<p>Project acceptance and final payment verified.</p>}
+  {!info.enabled&&<p>Enable automatic stages and closeout on this test project. Finish every task, milestone and checklist item before final review.</p>}
+  {info.enabled&&info.status!=='Completed'&&<p>Change requests and approval holds pause this project. Closeout requires payment in full and a Project Acceptance signed after review begins.</p>}
+  {info.issues.map(issue=><p key={issue}>{issue}</p>)}
+  {info.held?<Link to="/business">Review workflow evidence</Link>:info.status!=='Completed'&&(
+   selection?<form className="projectForm" onSubmit={e=>{
+    e.preventDefault()
+    const reason=new FormData(e.currentTarget).get('reason')
+    task.run(async()=>{
+     const result=await call<Board>(csrf,{action:'execution',project,operation:selection.operation,
+      version:selection.version,open:selection.open,confirmed:true,reason})
+     cache.setQueryData(['work',project],result)
+     for(const key of ['project','projects','overview','kickoffs'])void cache.invalidateQueries({queryKey:[key]})
+     choose(undefined)
+    })
+   }}>
+    <strong>{selection.label}</strong>
+    <p>{selection.operation==='start'?'Jasper One will manage the project status. This switch is permanent for this test.':selection.open?'Task updates pause until all holds are resolved. Original deadlines stay in place.':'Resolving an internal hold cannot replace a signed Project Acceptance.'}</p>
+    <label>Reason for this change<input required name="reason" maxLength={240}/></label>
+    {selection.version!==info.version&&<p role="alert">The project changed. Cancel and review the latest stage.</p>}
+    {task.error&&<p role="alert">{task.error}</p>}
+    <div className="projectLine"><Button type="button" disabled={task.busy} onClick={()=>choose(undefined)}>Cancel</Button>
+     <Button variant="primary" type="submit" disabled={task.busy||selection.version!==info.version}>{task.busy?'Saving…':'Confirm change'}</Button></div>
+   </form>:<div className="projectLine">{commands.map(([operation,label,open])=>
+    <Button key={operation} onClick={()=>choose({operation,label,open,version:info.version})}>{label}</Button>)}</div>
+  )}
+ </section>
+}
+
+export function WorkPanel({csrf,project,version}:{csrf:string,project:string,version?:number}){
  const {data:c,isError}=useCatalog(csrf),cache=useQueryClient(),task=useTask()
  const queryKey=['work',project]
- const {data:b,isError:failed}=useQuery({queryKey,queryFn:()=>call<Board>(csrf,{project,action:'list'}),retry:false})
+ const {data:b,isError:failed}=useQuery({queryKey,queryFn:()=>call<Board>(csrf,{project,action:'list'}),retry:false,refetchInterval:q=>q.state.data?.execution?30000:false})
  const [mode,set]=useState(''),[w,pick]=useState<Work>(),[draft,change]=useState(()=>row('','None'))
  const [review,show]=useState<Review>(),[key,id]=useState(()=>crypto.randomUUID()),[state,status]=useState(''),[adjust,toggle]=useState(false)
+ useEffect(()=>{
+  if(version&&b?.execution&&b.execution.version>version)void cache.invalidateQueries({queryKey:['project',project]})
+ },[cache,project,version,b?.execution?.version])
  if(!c||!b)return <p>{failed||isError?'Actions unavailable. Reload to retry.':'Loading actions…'}</p>
  function open(m:string,item?:Work){
  set(m);pick(item);change(row('','None'));toggle(false);status(item?.state||'');show(undefined);id(crypto.randomUUID())
  if(m==='apply')task.run(async()=>show(await call<Review>(csrf,{action:'review',project,signal:item?.signal,series:item?.series})))
  }
+ const editable=b.editable&&!b.execution?.held&&!b.execution?.paused
  const active=b.tasks.filter(x=>!closed(x)),done=b.tasks.filter(closed)
  const ready=active.filter(x=>['Ready','In progress'].includes(x.state)&&x.party==='Operator'&&x.type==='Action')
  const late=ready.filter(x=>x.timing==='Overdue').length
@@ -152,12 +195,13 @@ export function WorkPanel({csrf,project}:{csrf:string,project:string}){
  return items.length?<><h3>{title}</h3>{items.map(x=><div className="workLine" key={x.id}>
  <div><strong>{x.title}</strong> · {x.state} · {x.party}<p>{x.priority} · <b className={x.timing==='Overdue'?'late':''}>{x.timing}</b> {x.deadline&&clock(x.deadline)} {x.completed&&'Completed '+clock(x.completed)}</p>
  <small>{x.event} · {x.origin} {x.revision&&' · v'+x.revision} · {x.type==='Event'?'Internal event':x.criteria} · Original due {clock(x.original)}</small></div>
- {b?.editable&&!closed(x)&&<Button onClick={()=>open('edit',x)}>Manage</Button>}
+ {editable&&!closed(x)&&<Button onClick={()=>open('edit',x)}>Manage</Button>}
  </div>)}</>:null
  }
  return <section className="panel projectCard flow"><h2>Project actions</h2>
- <p>{late?late+' overdue for you':ready.length?'Ready to proceed':'No immediate operator work'} · {done.filter(x=>x.state==='Completed'&&x.type==='Action').length} of {b.tasks.filter(x=>x.type==='Action').length} actions completed · Eastern time</p>
- {b.editable&&!mode&&<div className="projectLine"><Button variant="primary" onClick={()=>open('add')}>Add action</Button><Button onClick={()=>open('record')}>Record event</Button><Link to="/business">Configure workflows</Link>
+ {b.execution&&!mode&&<ExecutionControls project={project} csrf={csrf} info={b.execution}/>}
+ <p>{b.execution?.paused||b.execution?.held?'Project paused':late?late+' overdue for you':ready.length?'Ready to proceed':'No immediate operator work'} · {done.filter(x=>x.state==='Completed'&&x.type==='Action').length} of {b.tasks.filter(x=>x.type==='Action').length} actions completed · Eastern time</p>
+ {editable&&!mode&&<div className="projectLine"><Button variant="primary" onClick={()=>open('add')}>Add action</Button>{!b.execution?.enabled&&<Button onClick={()=>open('record')}>Record event</Button>}<Link to="/business">Configure workflows</Link>
  {b.tasks.filter((x,i,a)=>x.series&&a.findIndex(t=>t.series===x.series&&t.signal===x.signal)===i&&!a.some(t=>t.series===x.series&&t.signal===x.signal&&t.revision===c.recipes.find(r=>r.series===x.series)?.version)).map(x=>{
  const latest=c.recipes.find(r=>r.series===x.series)
  return latest?.spec.enabled&&latest.version>x.revision?<Button key={x.id} onClick={()=>open('apply',x)}>Review {latest.spec.name} v{latest.version} · {clock(x.occurred)}</Button>:null
@@ -169,18 +213,20 @@ export function WorkPanel({csrf,project}:{csrf:string,project:string}){
  task.run(async()=>{
  const result=await call<Board>(csrf,{project,key,action:mode,id:w?.id,version:w?.version,signal:w?.signal,series:w?.series,token:review?.token,confirmed:f.has('confirmed'),reason:f.get('reason'),
  ...(mode==='record'?{event:f.get('event'),domain:f.has('domain'),hosting:f.has('hosting'),occurred:f.get('occurred')}:mode==='add'?{spec:{...example(),rows:[draft]}}:mode==='edit'?{state,priority:f.get('priority'),...(f.has('party')?{party:f.get('party')}:{}),...(adjust?{deadline:f.get('deadline')}:{})}:{})})
- cache.setQueryData(queryKey,result);void cache.invalidateQueries({queryKey:['overview']});open('')
+ cache.setQueryData(queryKey,result)
+ for(const key of ['overview','project','projects','kickoffs'])void cache.invalidateQueries({queryKey:[key]})
+ open('')
  })
  }}>
  <h3>{{add:'New project action',record:'Manual attestation',edit:w?.title,apply:'Review changes',retry:'Retry failed event'}[mode]}</h3>
  {mode==='apply'&&review?.changes.map((d,i)=><p key={i}>{d.change} · {d.title} · {d.state} {d.priority} · {clock(d.before)} → {clock(d.after)}</p>)}
  {mode==='record'&&<p>Manual evidence cannot verify payment or signature. Confirm the following facts as of the event.</p>}
- {mode==='edit'&&<p>Only this action changes. Completion releases eligible prerequisites. Skipping or cancelling leaves dependent work blocked.</p>}
+ {mode==='edit'&&<p>Only this action changes. Completion releases eligible prerequisites. {b.execution?.enabled?'All execution tasks are required.':'Skipping or cancelling leaves dependent work blocked.'}</p>}
  <div className="projectFields">
  {mode==='add'&&<><label>Action name<input required value={draft.title} onChange={e=>change({...draft,title:e.target.value})}/></label><Timing c={c} r={draft} update={v=>change({...draft,...v})}/></>}
  {mode==='record'&&<><label>Event<select name="event">{c.manual.map(x=><option key={x}>{x}</option>)}</select></label><label>Occurred · blank means now<input name="occurred" type="datetime-local"/></label>
  <label className="toggle"><input type="checkbox" name="domain"/>Domain already available</label><label className="toggle"><input type="checkbox" name="hosting"/>Hosting already available</label></>}
- {mode==='edit'&&w&&<>{select('Action status',c.states.filter(s=>w.state==='Pending prerequisites'?[w.state,'Skipped','Cancelled'].includes(s):s!==c.states[0]&&(s!=='Completed'||w.criteria==='Manual'&&w.type==='Action')),state,status)}
+ {mode==='edit'&&w&&<>{select('Action status',c.states.filter(s=>!b.execution?.enabled||!['Skipped','Cancelled'].includes(s)).filter(s=>w.state==='Pending prerequisites'?[w.state,'Skipped','Cancelled'].includes(s):s!==c.states[0]&&(s!=='Completed'||w.criteria==='Manual'&&w.type==='Action')),state,status)}
  {state!=='Completed'&&<><label>Priority<select name="priority" defaultValue={w.priority}>{c.priorities.map(x=><option key={x}>{x}</option>)}</select></label>
  {w.activated&&<label>Responsible<select name="party" defaultValue={w.party}>{c.parties.map(x=><option key={x}>{x}</option>)}</select></label>}
  {w.activated&&<label className="toggle"><input type="checkbox" checked={adjust} onChange={()=>toggle(!adjust)}/>Change deadline</label>}
@@ -196,6 +242,7 @@ export function WorkPanel({csrf,project}:{csrf:string,project:string}){
 }
 
 type Kickoff = {
+ execution?:Execution,overdue?:number,waiting?:number,upcoming?:{title:string,due:string}[],
  id:string, customer:string, customerId:string, job:string, state:string, template:string,
  version?:number, required:number, project?:string, issue?:string, token?:string, count?:number
 }
@@ -208,7 +255,7 @@ function Kickoffs({csrf}:{csrf:string}){
  })
  const task=useTask()
  return <section className="panel projectCard" aria-label="Synthetic kickoffs">
-  <h2>Test project kickoffs</h2>
+  <h2>Test project kickoffs &amp; execution</h2>
   {isError?<p role="alert">Workflow checks unavailable. <Button onClick={()=>refetch()}>Retry</Button></p>
    :!data?<p>Loading kickoffs…</p>
    :!data.rows.length?<p>No visible enrollments on this page. Enable a template and select it on a test opportunity.</p>
@@ -217,7 +264,11 @@ function Kickoffs({csrf}:{csrf:string}){
      <p>{r.template} {r.version&&'· v'+r.version} · ${(r.required/100).toFixed(2)} deposit</p>
      {r.project&&<Link to={'/projects/'+r.project}>Open project</Link>}
     </div>
-    <div><strong>{r.state}</strong>{r.issue&&<p>{r.issue}</p>}
+    <div><strong>{r.execution?.enabled&&!r.execution.held?r.execution.status:r.state}</strong>
+     {r.execution?.issues.map(issue=><p key={issue}>{issue}</p>)}
+     {!!r.overdue&&<p className="late">{r.overdue} overdue</p>}
+     {!!r.waiting&&<p>{r.waiting} waiting or blocked</p>}
+     {r.upcoming?.map((t,i)=><p key={i}>{t.title} · {clock(t.due)} ET</p>)}{r.issue&&<p>{r.issue}</p>}
      {r.token&&<form key={r.token} className="projectForm" onSubmit={e=>{
       e.preventDefault()
       const reason=new FormData(e.currentTarget).get('reason')

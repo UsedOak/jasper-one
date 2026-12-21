@@ -830,7 +830,10 @@ class Monitoring(fixtures.Protected):
     def test_template_website(self):
         self.synthetic_evidence("draft", "Website")
 
-    def synthetic_evidence(self, enable_at=None, category=None):
+    def test_project_execution(self):
+        self.synthetic_evidence("draft", "Infrastructure", delivery=True)
+
+    def synthetic_evidence(self, enable_at=None, category=None, delivery=False):
         from customers.models import Contact, Person
         from files.tests import picture
 
@@ -911,7 +914,15 @@ class Monitoring(fixtures.Protected):
                 "Test discovery",
             )
 
+        extra = {}
+
         def fetch(host, path, headers):
+            if path in extra:
+                return (
+                    extra[path]
+                    if "submissions" in path
+                    else {"success": True, "data": extra[path]}
+                )
             if path == "/api/user":
                 return self.user
             if path == "/api/submissions/73":
@@ -960,6 +971,8 @@ class Monitoring(fixtures.Protected):
                 )
                 for row in spec["rows"]:
                     row["condition"] = "Always"
+                if delivery:
+                    spec["rows"][1]["deps"] = ["domain"]
                 spec["rows"][-1]["amount"] = 48
 
                 def save(version, **kwargs):
@@ -1076,6 +1089,221 @@ class Monitoring(fixtures.Protected):
                 )
                 self.assertIsNone(info["activation"])
                 self.assertEqual(info["customerVersion"], self.opp.customer.version)
+                if delivery:
+                    from .inbox import store
+
+                    project = Project.objects.get()
+                    self.client.force_login(operator("Delivery"))
+
+                    def act(action, status=200, **fields):
+                        return workflow(
+                            action,
+                            status,
+                            project=str(project.pk),
+                            reason="Synthetic execution",
+                            confirmed=True,
+                            **fields,
+                        )
+
+                    def control(operation, status=200, opened=True):
+                        project.refresh_from_db()
+                        return act(
+                            "execution",
+                            status,
+                            operation=operation,
+                            version=project.version,
+                            open=opened,
+                        )
+
+                    def complete(key, status=200):
+                        item = Task.objects.get(config__key=key)
+                        return act(
+                            "edit",
+                            status,
+                            id=str(item.pk),
+                            version=item.version,
+                            state="Completed",
+                        )
+
+                    self.assertFalse(act("list")["execution"]["enabled"])
+                    control("start")
+                    act("execution", 409, operation="approval", open=True, version=1)
+                    self.assertEqual(
+                        Task.objects.get(config__key="hosting").state,
+                        "Pending prerequisites",
+                    )
+                    complete("hosting", 400)
+                    self.assertEqual(
+                        complete("domain")["execution"]["status"], "In progress"
+                    )
+                    self.assertEqual(
+                        Task.objects.get(config__key="hosting").state, "Ready"
+                    )
+                    control("change")
+                    control("approval")
+                    complete("hosting", 400)
+                    control("change", opened=False)
+                    self.assertEqual(act("list")["execution"]["status"], "On hold")
+                    cycle("rehearsal passed")
+                    control("approval", opened=False)
+
+                    def dates(rows):
+                        project.refresh_from_db()
+                        result = self.client.post(
+                            "/api/projects",
+                            {
+                                "action": "edit",
+                                "id": str(project.pk),
+                                "version": project.version,
+                                "status": project.status,
+                                "name": project.name,
+                                "scope": project.details["scope"],
+                                "network": [],
+                                "milestones": rows,
+                                "checklist": [],
+                            },
+                            secure=True,
+                            content_type="application/json",
+                        )
+                        self.assertEqual(result.status_code, 200, result.content[:160])
+                        return result.json()["milestones"]
+
+                    rows = dates([{"name": "Verify delivery"}])
+                    complete("hosting")
+                    self.assertEqual(
+                        complete("preview")["execution"]["status"], "In progress"
+                    )
+                    rows[0]["actual"] = now().date().isoformat()
+                    rows[0]["expected"] = ""
+                    dates(rows)
+                    cycle("rehearsal passed")
+                    project.refresh_from_db()
+                    self.assertEqual(project.status, "In review")
+                    self.assertEqual(
+                        len(workflow("kickoffs")["rows"][0]["execution"]["issues"]), 2
+                    )
+                    forged = self.client.post(
+                        "/api/projects",
+                        {
+                            "action": "edit",
+                            "id": str(project.pk),
+                            "version": project.version,
+                            "milestones": [],
+                            "checklist": [],
+                            "network": [],
+                            "name": project.name,
+                            "status": "Completed",
+                            "scope": project.details["scope"],
+                        },
+                        secure=True,
+                        content_type="application/json",
+                    )
+                    self.assertEqual(forged.status_code, 400)
+                    stamp2 = now().isoformat()
+                    acceptance = {
+                        **doc,
+                        "id": 74,
+                        "name": "Project Acceptance - " + self.opp.name,
+                        "created_at": stamp2,
+                        "updated_at": stamp2,
+                        "completed_at": stamp2,
+                        "submitters": [
+                            {
+                                **party,
+                                "id": 2,
+                                "created_at": stamp2,
+                                "completed_at": stamp2,
+                            }
+                        ],
+                    }
+                    balance = {
+                        **invoice,
+                        "id": "d" * 32,
+                        "items": [{"description": self.opp.name + " [Balance]"}],
+                        "created_at": stamp2,
+                        "updated_at": stamp2,
+                        "total": 600,
+                        "amount_paid": 300,
+                        "status": "partially_paid",
+                    }
+                    final_payments = [
+                        {
+                            "id": "settlement",
+                            "invoice_id": balance["id"],
+                            "amount": 300,
+                            "created_at": stamp2,
+                        }
+                    ]
+                    extra.update(
+                        {
+                            "/api/submissions/74": acceptance,
+                            "/api/v1/invoices/" + balance["id"]: balance,
+                            "/api/v1/invoices/"
+                            + balance["id"]
+                            + "/payments": final_payments,
+                        }
+                    )
+                    discovery = store(
+                        gate.signing,
+                        self.owner,
+                        "test-acceptance",
+                        "test",
+                        "Discovery",
+                        {
+                            "summary": "Test",
+                            "documentTitle": acceptance["name"],
+                            "key": "74",
+                            "kind": "submission",
+                        },
+                        "Archived",
+                    )
+                    for purpose, row in (
+                        ("agreement", acceptance),
+                        ("balance", balance),
+                    ):
+                        sync.add(
+                            self.opp,
+                            "opportunity",
+                            {
+                                "purpose": purpose,
+                                "key": str(row["id"]),
+                                "automatic": True,
+                                "evidence": str(discovery.pk)
+                                if purpose == "agreement"
+                                else None,
+                            },
+                            self.owner,
+                            "Test discovery",
+                        )
+                    self.assertFalse(act("list")["execution"]["held"])
+                    self.assertIn(
+                        "rehearsal passed",
+                        self.client.get(self.url, secure=True).json()["trial"],
+                    )
+                    response.read.side_effect = [pdf + b"\n\n", pdf + b"\n\n\n"]
+                    cycle("rehearsal passed")
+                    self.assertEqual(
+                        InboxItem.objects.filter(kind="Acceptance PDFs").count(), 1
+                    )
+                    result = act("list")["execution"]
+                    self.assertEqual(result["status"], "In review")
+                    self.assertEqual(len(result["issues"]), 1, result)
+                    balance.update(status="paid", amount_paid=600)
+                    final_payments.append({**final_payments[0], "id": "remaining"})
+                    cycle("rehearsal passed")
+                    cycle("rehearsal passed")
+                    self.assertEqual(act("list")["execution"]["status"], "Completed")
+                    self.assertEqual(
+                        InboxItem.objects.filter(kind="Synthetic closeout").count(), 1
+                    )
+                    self.assertFalse(act("list")["execution"]["held"])
+                    final_payments[0]["id"] = "replacement"
+                    cycle("rehearsal passed")
+                    self.assertTrue(act("list")["execution"]["held"])
+                    self.assertNotIn("token", workflow("kickoffs")["rows"][0])
+                    self.assertEqual(Task.objects.filter(state="Completed").count(), 3)
+                    verify()
+                    return
                 task = Task.objects.get(config__key="domain")
                 with (
                     patch("core.provider_sync.configuration", return_value=None),

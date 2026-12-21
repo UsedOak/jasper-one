@@ -565,3 +565,50 @@ test('A reusable kickoff template survives reload and recovery requires review',
   await expect(panel).toContainText('No visible enrollments')
   expect(resumed).toBe(true)
 })
+
+test('Synthetic execution pauses for independent holds and shows closeout requirements', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Username', { exact: true }).fill('operator')
+  await page.getByLabel('Password', { exact: true }).fill(process.env.TEST_PASSWORD!)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByText('Recent activity').waitFor()
+  const {csrf}=await (await page.request.get('/api/session')).json()
+  const headers={'X-CSRFToken':csrf,Referer:'https://localhost:18443/'}
+  const customer=await (await page.request.post('/api/customers',{headers,data:{data:{name:'Execution Lab',kind:'Business',status:'Prospect'}}})).json()
+  const project=await (await page.request.post('/api/projects',{headers,data:{action:'create',customer:customer.id,kind:'Infrastructure',name:'Execution sample',status:'Planning'}})).json()
+  const info={version:1,enabled:false,status:'Planning',approval:false,change:false,held:false,paused:false,issues:[] as string[]}
+  await page.route('**/api/workflows',async route=>{
+    const body=route.request().postDataJSON()
+    if(body.action==='catalog')return route.continue()
+    if(body.action==='execution'){
+      expect(body.version).toBe(info.version)
+      expect(body.reason).toBe('Synthetic review')
+      expect(body.confirmed).toBe(true)
+      info.version++
+      info.enabled=true
+      if(body.operation==='change')info.change=body.open
+      if(body.operation==='approval')info.approval=body.open
+      info.paused=info.approval||info.change
+      info.status=info.paused?'On hold':'In review'
+      info.issues=info.paused?['Review hold']:['Waiting for full balance payment of USD 600.00.']
+    }
+    return route.fulfill({json:{execution:info,editable:true,tasks:[],failures:[],history:[]}})
+  })
+  await page.goto('/projects/'+project.id)
+  const panel=page.getByRole('region',{name:'Synthetic project execution'})
+  for(const [index,action] of ['Enable automated execution','Open change request','Await approval','Resolve change request','Record approval'].entries()){
+    await page.setViewportSize({width:[1440,1024,768,390,320][index],height:850})
+    await panel.getByRole('button',{name:action}).press('Enter')
+    await panel.getByLabel('Reason for this change').fill('Synthetic review')
+    expect(await panel.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThan(3)
+    await panel.getByRole('button',{name:'Confirm change'}).click()
+    await expect(panel.getByLabel('Reason for this change')).toHaveCount(0)
+    if(index>0&&index<4){
+      await expect(panel).toContainText('On hold')
+      await expect(page.getByRole('button',{name:'Add action',exact:true})).toHaveCount(0)
+    }
+    if(index===1)await page.getByRole('button',{name:/Use (light|dark) theme/}).click()
+  }
+  await expect(panel).toContainText('Waiting for full balance payment')
+  await expect(page.getByRole('button',{name:'Add action',exact:true})).toBeVisible()
+})

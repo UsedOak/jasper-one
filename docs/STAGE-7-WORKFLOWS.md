@@ -1,8 +1,20 @@
-# Stage 7 · Project kickoff and correspondence · 0.7.0-dev.16
+# Stage 7 · Project execution and correspondence · 0.7.0-dev.17
 
 ## What the operator sees
 
 Expand **Billing & agreements** on an opportunity. The progress summary follows the linked quote, DocuSeal agreement and designated deposit invoice. A generic invoice, balance invoice or service coverage is excluded. Multiple documents keep their separate statuses. **Tracking only** means that the records are monitored and have no authority to start work. The open panel refreshes every 30 seconds. Check the individual records for payment details, signer counts and review reasons.
+
+## Synthetic project execution
+
+Use a planning project created by a reusable synthetic kickoff with current evidence, only its kickoff signal and no skipped or cancelled tasks. Installation leaves enrollment off. The older JO7-02 trial stays separate. No need to repeat a successful kickoff.
+
+1. Open the project overview and select **Enable automated execution**. Review the project, enter a reason and confirm. This enrolls the project permanently for this rehearsal. Jasper One controls the stage and protects the approved scope. Add delivery milestones and checklist items before finishing work.
+2. Start a task. Expect **In progress**. Try **Open change request** and **Await approval** with separate reasons. Both pause task edits. Resolve the change and check that the project stays **On hold** until you record approval too. Existing deadlines remain in place. Workflows shows overdue and waiting counts and the next three deadlines per project.
+3. Complete tasks in prerequisite order, tick each checklist item and enter actual dates for all current milestones. Expect **In review**. Any return to delivery or a hold resets the review start time. Local approval cannot satisfy provider acceptance.
+4. Only in the development providers, use the original synchronized customer and signer. For a USD 800 quote with USD 200 deposited, create one USD 600 Inkvoice invoice after kickoff with one line named exactly `<opportunity name> [Balance]`. Simulate partial payment first. A fully prepaid quote needs no balance invoice. Create one DocuSeal submission named `Project Acceptance - <opportunity name>` and simulate signing after review starts. Use reserved test addresses, no outgoing mail and no real transaction.
+5. Verify the project remains **In review** with a partial balance. Simulate the remaining payment. The shared scheduler requires fresh automatic assignments, distinct payment references and timestamps, the same customer and signer, and separate signed and audit PDFs. Expect **Completed** once. A later change to the verified evidence puts the workflow under review and retains completion history. Restore original evidence and use reviewed recovery in Workflows. A replacement document or payment cannot silently replace the recorded evidence.
+
+The stage and hold flags live in versioned project details. History records the actor and reason. The protected evidence store keeps a separate acceptance archive and closeout fingerprint. This is a development rehearsal only.
 
 ## Reusable synthetic kickoff
 

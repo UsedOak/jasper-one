@@ -870,7 +870,14 @@ def commit(cfg, claimed, facts, problem, retry):
     else:
         archive = facts.pop("_archive", None)
         if archive:
-            evidence_trial.save(job.stream, actor, job.target, "Trial PDFs", archive)
+            if archive.pop("acceptance", False):
+                evidence_trial.save(
+                    job.stream, actor, job.pk, "Acceptance PDFs", archive
+                )
+            else:
+                evidence_trial.save(
+                    job.stream, actor, job.target, "Trial PDFs", archive
+                )
         if previous != facts or job.problem:
             job.version += 1
             job.snapshot = note(

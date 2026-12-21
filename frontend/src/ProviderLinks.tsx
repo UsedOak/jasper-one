@@ -71,6 +71,8 @@ function Progress({ data }: { data: Data }) {
     ['quote', 'Quote'],
     ['agreement', 'Agreement'],
     ['deposit', 'Deposit'],
+    ['balance', 'Final balance'],
+    ['acceptance', 'Project acceptance'],
   ] as const
   return (
     <section aria-label="Opportunity progress" className="providerProgress">
@@ -84,7 +86,9 @@ function Progress({ data }: { data: Data }) {
       )}
       <dl>
         {checks.map(([purpose, label]) => {
-          const rows = data.items.filter((item) => item.purpose === purpose)
+          const rows = data.items.filter(item =>
+            (item.purpose === 'agreement' && item.group === 'Project acceptance' ? 'acceptance' : item.purpose) === purpose)
+          if (!rows.length && (purpose === 'acceptance' || purpose === 'balance')) return null
           const status = rows.map((item) =>
             !item.valid || item.problem ? 'Review required'
               : !item.enabled ? 'Paused'

@@ -588,7 +588,18 @@ def change(d, actor, action, result=None, *, synthetic=False):
             p.location = None
         if before and p.site:
             expect_version(p.site.version, d.get("siteVersion"))
+        execution = p.details.get("execution")
+        if execution:
+            check(p.status==before["status"] and p.status not in ["Completed","On hold"],"Execution controls the project stage. Review holds first.")
+            from core import execution as delivery
+            from core import synthetic_kickoff
+            gate=delivery.enrollment(p)
+            check(gate,"Check project enrollment.")
+            check(synthetic_kickoff.task_current(gate.signal),"Review the project evidence before editing.")
         p.details = details(d, p)
+        if execution:
+            check(p.details["scope"]==before["details"]["scope"],"Preserve the approved scope.")
+            p.details["execution"]=execution
         if before:
             p.version += 1
         p.save()
@@ -604,6 +615,8 @@ def change(d, actor, action, result=None, *, synthetic=False):
         if p.origin_id:
             from core.kickoff import project_changed
             project_changed(p, actor)
+            if execution:
+                delivery.advance(p,actor)
     elif action in ("website", "test"):
         s = p.site
         check(s)

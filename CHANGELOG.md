@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0-dev.17 · Automated synthetic project execution · 2026-12-21
+
+- Enable automatic stages per eligible planning project. Track prerequisite tasks, milestones, checklist items, change requests and approvals. Show overdue work, waits and upcoming deadlines in Workflows.
+- Require verified final payment and signed project acceptance for automatic completion. Preserve separate scope and acceptance archives and flag subsequent changes for review.
+- Keep existing projects unchanged on installation. No database migration or new outbound provider actions.
+
 ## 0.7.0-dev.16 · Reusable synthetic project workflows · 2026-12-21
 
 - Configure versioned static website, WordPress and infrastructure templates in Workflows. Choose a deposit percentage and independent or dependent operator deadlines.

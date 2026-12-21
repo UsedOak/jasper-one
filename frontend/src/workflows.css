@@ -30,3 +30,16 @@
 }
 .kickoffRow > div { min-width: 0; }
 .kickoffRow p { max-width: 55ch; margin-block: .35rem; }
+
+.flow .execution {
+  display: grid;
+  min-width: 0;
+  gap: .65rem;
+  border-inline-start: 3px solid var(--accent);
+  padding: 1rem;
+  background: var(--soft);
+  border-radius: .6rem;
+}
+.execution p { max-width: 65ch; }
+.execution form { min-width: 0; }
+.execution .projectLine { flex-wrap: wrap; }
