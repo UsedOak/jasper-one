@@ -2,7 +2,9 @@
 
 ## Current development handoff
 
-**0.7.0-dev.15 · 2026-12-21 · Installation pending** · See [synthetic kickoff](STAGE-7-WORKFLOWS.md#synthetic-kickoff-on-the-installed-vm). Reuse the passed JO7-02 records. Leave external systems unchanged. After enabling kickoff, verify the Accepted stage, single planning project and three internal test tasks. Stage 7, physical devices, provider authority and production release remain open.
+**0.7.0-dev.15 · 2026-12-21 · Installed, owner confirmed [synthetic kickoff](STAGE-7-WORKFLOWS.md#synthetic-kickoff-on-the-installed-vm)** · Preserve the JO7-02 evidence and resulting workflow. Do not repeat activation. Stage 7, physical device checks and production authority remain open.
+
+All 139 tracked backend and VERSION files matched 4ff847ec55e0f8beb72e3c45b1a0ac91c986570a byte for byte. `diff -qr` matched the installed frontend to the installer build. LAN and public readiness checks passed. `systemctl is-active jasper-one jasper-workflows.timer` reported both active. `systemctl show jasper-workflows.service` reported success and exit code 0 at 08:45:55 UTC. The UI result is owner-confirmed. No independent database count of installed projects or tasks was performed.
 
 **Install and recover** · Use `bash scripts/deploy-refinement.sh --development 192.168.0.140 <verified-sha>` in the reviewed export on the VM. No migration or automatic enrollment. Before enabling, recover by running `bash install.sh --development 192.168.0.140 110666b85ef1afd6dd106c034a2dbf28f7736417` from the verified dev.14 export with publishing paused. After enabling, preserve the dev.15 scheduler and task checks. If recovery is needed pause the workflow timer, retain all evidence and install a corrected dev.15 build before resuming. Dev.14 cannot safely interpret synthetic gate bindings or enforce their task holds. Verify the installed files, app readiness and workflow timer.
 
