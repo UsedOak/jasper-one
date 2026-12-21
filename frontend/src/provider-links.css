@@ -113,3 +113,14 @@
 .providerProgress dd::first-letter {
   text-transform: uppercase;
 }
+.providerProgress [role='status'] {
+  margin-block: 0.75rem;
+  padding: 0.85rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.75rem;
+  max-width: 65ch;
+  overflow-wrap: anywhere;
+}
+.providerProgress [role='status'] p {
+  margin-block: 0.35rem;
+}

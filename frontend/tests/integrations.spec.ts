@@ -240,6 +240,7 @@ test('Fictional provider links stay scoped to the opportunity', async ({ page })
     }
     await route.fulfill({
       json: {
+        trial: 'Drafts recorded. Waiting for quote acceptance.',
         providers: ['inkvoice', 'docuseal'],
         discovery: ['inkvoice', 'docuseal'],
         candidates: actions.length
@@ -319,6 +320,11 @@ test('Fictional provider links stay scoped to the opportunity', async ({ page })
     if (name === 'Queue check') {
       const progress = panel.getByRole('region', { name: 'Opportunity progress' })
       await expect(progress).toContainText('Tracking only')
+      for (const width of [320, 768, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 900 })
+        await expect(progress.getByRole('status')).toContainText('Drafts recorded')
+        await expect.poll(() => progress.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      }
       await expect(progress.locator('dd')).toHaveText(['Not linked', 'Not linked', 'partially paid'])
       await panel.getByText('Payments (1)').click()
       await expect(panel.getByRole('listitem')).toHaveText(['USD 100.00'])

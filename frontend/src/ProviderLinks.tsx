@@ -55,7 +55,7 @@ type Candidate = {
   title: string
   kind: 'submission' | 'quote' | 'invoice'
 }
-type Data = { workflow?: string | null; candidates: Candidate[]; discovery: string[]; items: Item[]; providers: string[] }
+type Data = { trial?: string | null; workflow?: string | null; candidates: Candidate[]; discovery: string[]; items: Item[]; providers: string[] }
 type Props = { csrf: string; subject: string; id: string; version: number; restricted: boolean }
 export function ProviderLinks(props: Props) {
   const [open, setOpen] = useState(false)
@@ -75,6 +75,13 @@ function Progress({ data }: { data: Data }) {
   return (
     <section aria-label="Opportunity progress" className="providerProgress">
       <strong>{data.workflow || 'Tracking only'}</strong>
+      {data.trial && (
+        <div role="status">
+          <strong>JO7-02 synthetic verification</strong>
+          <p>{data.trial}</p>
+          <small>For this test only, the invoice represents the deposit and operator acceptance simulates customer approval. No work is authorized.</small>
+        </div>
+      )}
       <dl>
         {checks.map(([purpose, label]) => {
           const rows = data.items.filter((item) => item.purpose === purpose)

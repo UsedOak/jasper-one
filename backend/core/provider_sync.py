@@ -29,7 +29,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from service.models import Record
 
-from . import agreement_titles, connections
+from . import agreement_titles, connections, evidence_trial
 from .accounts import locked
 from .inbox import digest, reveal, store
 from .models import (
@@ -550,6 +550,9 @@ def links(request, name, key):
             {
                 "items": items,
                 "workflow": workflow,
+                "trial": evidence_trial.progress(record, available, enabled)
+                if items and all(i["valid"] for i in items)
+                else None,
                 "providers": list(enabled.values()),
                 "discovery": [enabled[k] for k in discovery if k in enabled],
                 "candidates": choices(discovery) if discovery else [],
@@ -605,7 +608,7 @@ def eligible(row, stream, utc):
 
 
 @sensitive_variables()
-def observe(stream, payload, data):
+def observe(stream, payload, data, job=None):
     provider = stream.provider
     settings = payload["settings"]
     kind, key = data["kind"], data["key"]
@@ -704,6 +707,7 @@ def observe(stream, payload, data):
             payments = fetch("payments")
             validate(isinstance(payments, list) and len(payments) <= 500)
             applied = {}
+            times = {}
             for payment in payments:
                 validate(
                     isinstance(payment, dict)
@@ -711,7 +715,7 @@ def observe(stream, payload, data):
                     and isinstance(payment.get("id"), str)
                     and payment["id"]
                 )
-                eligible(payment, stream, utc)
+                times[payment["id"]] = eligible(payment, stream, utc).isoformat()
                 validate(payment["id"] not in applied)
                 applied[payment["id"]] = cents(payment.get("amount"))
             if fetch("invoice") != row:
@@ -744,6 +748,12 @@ def observe(stream, payload, data):
             "customer_name"
         ):
             facts["nameWarning"] = True
+        if job and evidence_trial.fixture(opportunity):
+            facts["trial"] = True
+            if kind == "invoice":
+                facts["paymentTimes"] = times
+            if kind == "submission":
+                evidence_trial.submission(job, row, facts, fetch)
     return facts
 
 
@@ -809,6 +819,9 @@ def commit(cfg, claimed, facts, problem, retry):
         job.problem = problem
         note(job, actor, "sync.review", problem)
     else:
+        archive = facts.pop("_archive", None)
+        if archive:
+            evidence_trial.save(job.stream, actor, job.target, "Trial PDFs", archive)
         if previous != facts or job.problem:
             job.version += 1
             job.snapshot = note(
@@ -822,9 +835,14 @@ def commit(cfg, claimed, facts, problem, retry):
             job.subject == "opportunity"
             and WebsiteGate.objects.filter(opportunity_id=job.target).exists()
         )
-        job.due = now() + timedelta(
-            minutes=30 if facts["state"] in CLOSED and not bound else 1
+        delay = (
+            30
+            if facts["state"] in CLOSED and not bound and not facts.get("trial")
+            else 1
         )
+        if facts.get("captureIssue"):
+            delay = 4 if previous and previous.get("captureIssue") else 2
+        job.due = now() + timedelta(minutes=delay)
     job.save(
         update_fields=[
             "version",
@@ -836,6 +854,8 @@ def commit(cfg, claimed, facts, problem, retry):
             "problem",
         ]
     )
+    if not problem and facts.get("trial"):
+        evidence_trial.record_check(job, actor)
 
 
 @sensitive_variables()
@@ -854,7 +874,7 @@ def tick(provider):
         account = connections.probe(provider, payload["settings"])
         if account_key(provider, account) != str(stream.account):
             raise ReviewRequired(IDENTITY)
-        facts = observe(stream, payload, data)
+        facts = observe(stream, payload, data, job)
     except (connections.Unavailable, ReviewRequired) as exc:
         commit(cfg, job, None, str(exc)[:160], getattr(exc, "retry_after", None))
     except (ValueError, TypeError, KeyError, OverflowError):

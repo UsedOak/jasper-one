@@ -814,3 +814,163 @@ class Monitoring(fixtures.Protected):
             "different customers", jobs.assess("quote", quote, invoice.stream)[1]
         )
         verify()
+
+    def test_synthetic_evidence(self):
+        from customers.models import Contact, Person
+        from files.tests import picture
+
+        from . import evidence_trial as trial
+        from .models import BillingSync, WebsiteGate
+
+        self.enable()
+        self.enable("docuseal")
+        self.customer.email = "jo7-02@example.com"
+        self.customer.save()
+        Contact.objects.create(
+            customer=self.customer,
+            person=Person.objects.create(name="Taylor Example", email=trial.EMAIL),
+        )
+        self.opp.name = trial.JOB
+        self.opp.save()
+        BillingSync.objects.create(
+            customer=self.customer,
+            stream=InboxStream.objects.get(provider="inkvoice"),
+            identity=sync.digest("fixture"),
+            checked=now(),
+        )
+        stamp = self.record["created_at"]
+        invoice = {
+            **self.record,
+            "status": "draft",
+            "amount_paid": 0,
+            "items": [{"description": trial.JOB}],
+            "customer_name": self.customer.name,
+            "customer_email": self.customer.email,
+        }
+        quote = {**invoice, "id": "b" * 32, "total": 400}
+        party = {
+            "id": 1,
+            "name": "Taylor Example",
+            "role": "Taylor Example",
+            "email": trial.EMAIL,
+            "status": "pending",
+            "created_at": stamp,
+        }
+        doc = {
+            "id": 73,
+            "name": trial.TITLE,
+            "created_at": stamp,
+            "updated_at": stamp,
+            "submitters": [party],
+            "status": "pending",
+        }
+        payments = []
+        for purpose, row in (
+            ("invoice", invoice),
+            ("quote", quote),
+            ("agreement", doc),
+        ):
+            sync.add(
+                self.opp,
+                "opportunity",
+                {"purpose": purpose, "key": str(row["id"]), "automatic": True},
+                self.owner,
+                "Test discovery",
+            )
+
+        def fetch(host, path, headers):
+            if path == "/api/user":
+                return self.user
+            if path == "/api/submissions/73":
+                return doc
+            if path == "/api/v1/auth/me":
+                return self.me
+            return {
+                "success": True,
+                "data": {
+                    "/api/v1/quotes/" + quote["id"]: quote,
+                    "/api/v1/invoices/" + self.key: invoice,
+                    "/api/v1/invoices/" + self.key + "/payments": payments,
+                }[path],
+            }
+
+        self.enterContext(patch("core.connections.exchange", side_effect=fetch))
+
+        def cycle(expected):
+            ProviderLink.objects.filter(active=True).update(due=now())
+            call_command("process_workflows")
+            response = self.client.get(self.url, secure=True)
+            self.assertNotIn(b"/file/", response.content)
+            self.assertNotIn(b"JVBER", response.content)
+            self.assertIn(
+                expected,
+                response.json()["trial"],
+                list(ProviderLink.objects.values_list("problem", flat=True)),
+            )
+
+        cycle("Drafts recorded")
+        quote["status"] = "accepted"
+        cycle("Quote accepted")
+        payments.append(
+            {"id": "first", "amount": 100, "invoice_id": self.key, "created_at": stamp}
+        )
+        invoice.update(status="partially_paid", amount_paid=100)
+        cycle("$100 recorded")
+        doc.update(
+            status="completed",
+            completed_at=stamp,
+            audit_log_url="https://sign.jasperitfl.com/file/id/audit.pdf",
+            documents=[{"url": "https://sign.jasperitfl.com/file/id/signed.pdf"}],
+        )
+        party.update(status="completed", completed_at=stamp)
+        with patch("core.evidence_trial.HTTPSConnection") as conn:
+            response = conn.return_value.getresponse.return_value
+            response.status = 302
+            cycle("Waiting for a readable signed PDF")
+            response.status = 200
+            response.getheader.return_value = "application/pdf"
+            pdf = picture("PDF")
+            response.read.side_effect = [pdf, pdf + b"\n"]
+            cycle("audit PDF archived")
+            conn.return_value.request.assert_called_with("GET", "/file/id/audit.pdf")
+            payments.append({**payments[0], "id": "second"})
+            invoice.update(status="paid", amount_paid=200)
+            cycle("rehearsal passed")
+            cycle("rehearsal passed")
+            self.assertEqual(response.read.call_count, 2)
+            self.assertEqual(
+                InboxItem.objects.filter(kind__startswith="Trial ").count(), 5
+            )
+            payments[0]["id"] = "other"
+            cycle("changed or missing")
+            quote["items"] = [{"description": trial.JOB, "changed": True}]
+            cycle("changed test documents")
+            link = ProviderLink.objects.get(stream__provider="docuseal")
+            self.post(action="unlink", id=str(link.pk), revision=link.version)
+            cycle("exactly one")
+        verify()
+        self.assertFalse(WebsiteGate.objects.exists())
+        self.assertFalse(Task.objects.exists())
+        self.assertFalse(Project.objects.exists())
+
+    def test_pdf_boundary(self):
+        from . import evidence_trial as trial
+
+        with patch("core.evidence_trial.HTTPSConnection") as conn:
+            for url in (
+                "https://example.com/file/id/a.pdf",
+                "https://sign.jasperitfl.com/api/user",
+                "https://sign.jasperitfl.com/file/id/%2F",
+                "https://sign.jasperitfl.com/file/id/name?key=x",
+                "http://sign.jasperitfl.com/file/id/name",
+            ):
+                with self.assertRaises(ValueError):
+                    trial.download(url)
+            conn.assert_not_called()
+            res = conn.return_value.getresponse.return_value
+            res.status = 200
+            res.getheader.return_value = "application/pdf"
+            res.read.return_value = b"%PDF-" + bytes(trial.LIMIT)
+            with self.assertRaises(ValueError):
+                trial.download("https://sign.jasperitfl.com/file/id/a.pdf")
+            res.read.assert_called_once_with(trial.LIMIT + 1)

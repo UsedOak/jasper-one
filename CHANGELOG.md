@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0-dev.14 · Synthetic provider evidence · 2026-12-21
+
+- Track JO7-02 drafts, operator acceptance, two distinct payments and completion of the existing Scope of Work through scheduled reads. Show the next checkpoint in the opportunity.
+- Archive the signed and audit PDFs under encryption and rehearse kickoff without issuing authority. Keep relationship changes paused.
+
 ## 0.7.0-dev.13 · Website workflow verification · 2026-12-21
 
 - Show linked quote, agreement and designated deposit progress in the opportunity. Distinguish tracking from verified kickoff.
