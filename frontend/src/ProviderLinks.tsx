@@ -45,6 +45,8 @@ type Item = {
   busy: boolean
 }
 type Candidate = {
+  documentTitle?: string
+  documents?: string[]
   provider: Source
   purposes: Purpose[]
   why?: string
@@ -108,7 +110,13 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
       const r = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
-        body: JSON.stringify({ ...fields, version, action, id: item?.id, revision: item?.version }),
+        body: JSON.stringify({
+          ...fields,
+          version,
+          action,
+          id: item?.id,
+          revision: item?.version,
+        }),
       })
       if (!r.ok) {
         const body = await r.json()
@@ -321,6 +329,11 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
                     {candidate && (
                       <div role="status">
                         <strong>{candidate.title}</strong>
+                        {candidate.documents
+                          ?.filter((name) => name !== candidate.documentTitle)
+                          .map((name) => (
+                            <small key={name}>{name}</small>
+                          ))}
                         {candidate.why && <p>{candidate.why}</p>}
                       </div>
                     )}
@@ -331,6 +344,19 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
                           {options.map((k) => (
                             <option key={k} value={k}>
                               {purposes[k]}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    {candidate?.kind === 'submission' && (
+                      <label>
+                        Document type
+                        <select key={candidate.id} name="category" defaultValue="auto">
+                          <option value="auto">Automatic from title</option>
+                          {Object.entries(types).map(([value, label]) => (
+                            <option key={value} value={value}>
+                              {label}
                             </option>
                           ))}
                         </select>

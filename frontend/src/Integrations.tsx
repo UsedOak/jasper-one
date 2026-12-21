@@ -41,6 +41,7 @@ type Profile = {
   verified: string | null
   pending: boolean
   authorized: boolean
+  roles?: string[]
   monitor?: {
     utc?: boolean
     discovery?: {
@@ -72,6 +73,7 @@ const actions = {
   check: 'Check access',
   disconnect: 'Disconnect',
   sync: 'Import new test mail',
+  roles: 'Signer roles',
   confirmUTC: 'Confirm UTC',
   discover: 'Start discovery',
   enable: 'Enable automatic sync',
@@ -163,6 +165,7 @@ export function Integrations({ csrf }: { csrf: string }) {
                 switch: ' consent requested.',
                 check: ' access verified.',
                 disconnect: ' disconnected locally.',
+                roles: ' customer signer roles saved.',
                 confirmUTC: ' UTC confirmed. Blocked timestamp checks queued.',
                 discover: ' discovery scheduled.',
                 enable: ' automatic sync enabled.',
@@ -393,6 +396,9 @@ export function Integrations({ csrf }: { csrf: string }) {
                         {row.monitor ? 'Pause automatic sync' : 'Enable automatic sync'}
                       </Button>
                     )}
+                    {row.provider === 'docuseal' && row.monitor && row.verified && (
+                      <Button onClick={() => open(row, 'roles')}>Signer roles</Button>
+                    )}
                     {row.provider === 'inkvoice' && row.monitor && !row.monitor.utc && (
                       <Button onClick={() => open(row, 'confirmUTC')}>Confirm UTC</Button>
                     )}
@@ -441,7 +447,19 @@ export function Integrations({ csrf }: { csrf: string }) {
                 : actions[edit.action]}{' '}
               {selected.title}
             </h2>
-            {edit.action === 'confirmUTC' ? (
+            {edit.action === 'roles' ? (
+              <>
+                <label>
+                  Customer signer roles
+                  <input required name="roles" defaultValue={edit.row.roles?.join(', ')} />
+                </label>
+                <p>
+                  Separate customer roles with commas. Exclude staff and supplier roles. Automatic
+                  matching requires one eligible signer, a verified contact and an exact job title.
+                  Changes apply on subsequent checks and cannot authorize work.
+                </p>
+              </>
+            ) : edit.action === 'confirmUTC' ? (
               <>
                 <p>
                   Confirm only if this Inkvoice installation stores timezone-free SQLite timestamps

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0-dev.10 · Automatic document matching · 2026-12-20
+
+- [Reuse checked Inkvoice customer identities](docs/STAGE-7-LINKS.md#automatic-matching) for exact jobs. Retire unresolved legacy quote pointers only after repeated absence and independent verification of a discovered quote for the same job. Preserve evidence and audit history.
+- Configure DocuSeal customer signer roles, recognize full job titles paired with document types and show file names and type selection during exception review. Keep ambiguous matches in review. No migration or provider writes.
+
 ## 0.7.0-dev.9 · Inkvoice recovery and customer agreements · 2026-12-20
 
 - [Recover exact linked IDs](docs/STAGE-7-LINKS.md#recovering-discovery-checks) through discovery and verify UTC for Inkvoice 0.7.1 API level 1. Preserve unknown timestamps and missing identities for review.

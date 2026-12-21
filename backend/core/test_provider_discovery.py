@@ -443,3 +443,78 @@ class Discovery(test_connections.Protected):
         scan()
         self.assertEqual(ProviderLink.objects.get().target, self.opp.pk)
         self.assertFalse(jobs.choices([stream]))
+
+    def test_signer_configuration_and_review_category(self):
+        from unittest.mock import patch
+
+        from . import discovery_jobs as jobs
+
+        self.enable("docuseal")
+        self.send("docuseal", "roles", 3, {"roles": "Client, client"}, status=400)
+        saved = self.send("docuseal", "roles", 3, {"roles": "Principal, Client"})
+        self.assertEqual(saved["roles"], ["Principal", "Client"])
+        self.send("docuseal", "roles", 3, {"roles": "Other"}, status=409)
+        self.send("docuseal", "discover", 4)
+        self.customer.kind = "Individual"
+        self.customer.email = "buyer@example.test"
+        self.customer.save()
+        at = now().isoformat()
+        party = {
+            "id": 1,
+            "submission_id": 42,
+            "name": self.customer.name,
+            "email": self.customer.email,
+            "role": "principal",
+            "created_at": at,
+            "status": "pending",
+        }
+        row = {
+            "id": 42,
+            "name": self.opp.name,
+            "created_at": at,
+            "updated_at": at,
+            "status": "pending",
+            "submitters": [party],
+            "documents": [{"name": "Sample scope.pdf"}],
+        }
+        self.assertIsNone(jobs.assess("submission", row)[0])
+        self.assertEqual(
+            jobs.assess("submission", row, roles=saved["roles"])[0], self.opp
+        )
+        self.assertIn(
+            "Multiple",
+            jobs.assess(
+                "submission",
+                dict(row, submitters=[party, dict(party, id=2)]),
+                roles=saved["roles"],
+            )[1],
+        )
+        self.assertEqual(
+            jobs.assess(
+                "submission",
+                dict(row, name="Scope of Work - Site.pdf"),
+                roles=saved["roles"],
+            )[0],
+            self.opp,
+        )
+        self.assertIsNone(
+            jobs.assess("submission", dict(row, name="Site 2"), roles=saved["roles"])[0]
+        )
+        row["name"] = "Different project"
+        with patch(
+            "core.connections.exchange",
+            side_effect=[self.user, {"data": [row], "pagination": {"next": None}}, row],
+        ):
+            jobs.run("docuseal")
+        self.url = f"/api/provider-links/opportunity/{self.opp.pk}"
+        candidate = self.client.get(self.url, secure=True).json()["candidates"][0]
+        self.assertEqual(candidate["documents"], ["Sample scope.pdf"])
+        body = {
+            "action": "review",
+            "purpose": "agreement",
+            "candidate": candidate["id"],
+        }
+        post = test_provider_sync.Monitoring.post
+        post(self, 400, category="invoice", **body)
+        result = post(self, category="acceptance", **body)
+        self.assertEqual(result["items"][0]["group"], "Project acceptance")

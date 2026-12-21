@@ -686,3 +686,81 @@ class Monitoring(fixtures.Protected):
         self.client.logout()
         self.assertEqual(self.client.get(url, secure=True).status_code, 403)
         verify()
+
+    def test_checked_invoice_anchors_new_quote_and_retires_only_empty_pointer(self):
+        from . import discovery_jobs as jobs
+        from .models import DiscoveryScan
+
+        self.enable()
+        self.link()
+        self.poll(100)
+        invoice = ProviderLink.objects.get()
+        self.link(purpose="quote", key="b" * 32)
+        old = ProviderLink.objects.exclude(pk=invoice.pk).get()
+        with patch(
+            "core.connections.exchange",
+            side_effect=[self.me, connections.Missing("404")],
+        ):
+            sync.tick("inkvoice")
+        self.send("inkvoice", "discover", 3)
+        quote = dict(
+            self.record,
+            id="c" * 32,
+            status="draft",
+            quote_number="QT-1",
+            customer_name=self.customer.name,
+            customer_email="buyer@example.test",
+            items=[{"description": self.opp.name}],
+            total=400,
+        )
+        listing = {
+            "success": True,
+            "data": {"items": [quote], "total": 1, "page": 1, "limit": 20},
+        }
+        detail = {"success": True, "data": quote}
+
+        def scan(*extra):
+            DiscoveryScan.objects.filter(kind="quote").update(
+                due=now() - timedelta(minutes=1)
+            )
+            with patch(
+                "core.connections.exchange", side_effect=[self.me, listing, *extra]
+            ):
+                jobs.run("inkvoice")
+
+        scan(detail)
+        old.refresh_from_db()
+        self.assertEqual(old.problem, jobs.ABSENT)
+        replacement = ProviderLink.objects.exclude(pk__in=[invoice.pk, old.pk]).get()
+        self.assertTrue(sync.binding(replacement)["automatic"])
+        scan()
+        old.refresh_from_db()
+        self.assertTrue(old.active)
+        with patch("core.connections.exchange", side_effect=[self.me, detail]):
+            sync.tick("inkvoice")
+        replacement.refresh_from_db()
+        self.assertIsNotNone(replacement.checked)
+        scan()
+        old.refresh_from_db()
+        self.assertFalse(old.active)
+        self.assertEqual(sync.binding(old)["key"], "b" * 32)
+        self.assertEqual(sync.history(old)[0]["action"], "unlink")
+        self.assertEqual(ProviderLink.objects.filter(active=True).count(), 2)
+        self.assertIsNone(
+            jobs.assess("quote", dict(quote, customer_id="unrelated"), invoice.stream)[
+                0
+            ]
+        )
+        self.assertIsNone(
+            jobs.assess("quote", dict(quote, customer_name="Other"), invoice.stream)[0]
+        )
+        Customer.objects.create(
+            name="Another",
+            kind="Business",
+            status="Prospect",
+            email=quote["customer_email"],
+        )
+        self.assertIn(
+            "different customers", jobs.assess("quote", quote, invoice.stream)[1]
+        )
+        verify()

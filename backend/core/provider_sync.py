@@ -52,6 +52,8 @@ def allowed(provider, kind):
     return options if provider == source else ()
 
 
+DEFAULT_ROLES = ("Buyer", "Customer", "Client", "Signer")
+
 CLOSED = {
     "paid",
     "voided",
@@ -280,6 +282,7 @@ def add(record, name, data, actor, reason):
             else "Explicit development link",
             "evidence": data.get("evidence"),
             "automatic": data.get("automatic", False),
+            "category": data.get("category", "auto"),
             "title": data.get("title", ""),
             "key": key,
             "purpose": purpose,
@@ -407,7 +410,12 @@ def links(request, name, key):
                 "action",
                 "reason",
                 "version",
-                *(["category"] if data.get("action") == "classify" else []),
+                *(
+                    ["category"]
+                    if data.get("action") == "classify"
+                    or (reviewing and "category" in data)
+                    else []
+                ),
                 *(
                     ["purpose", "candidate"]
                     if reviewing
@@ -438,9 +446,16 @@ def links(request, name, key):
                     raise ValidationError("Invalid discovery.") from None
                 check(isinstance(data["purpose"], str))
                 evidence = resolve(discovery, token, data["purpose"])
+                if "category" in data:
+                    check(
+                        evidence["kind"] == "submission"
+                        and isinstance(data["category"], str)
+                        and data["category"] in (*agreement_titles.TYPES, "auto")
+                    )
                 data = {
                     "purpose": data["purpose"],
                     "key": evidence["key"],
+                    "category": data.get("category", "auto"),
                     "evidence": str(token),
                     "stream": evidence["stream"],
                     "title": evidence["summary"],
@@ -690,7 +705,7 @@ def observe(stream, payload, data):
     if data.get("automatic"):
         from .discovery_jobs import match
 
-        opportunity = match(kind, row)
+        opportunity = match(kind, row, stream, payload.get("roles"))
         if (
             not opportunity
             or str(opportunity.pk) != data["target"]

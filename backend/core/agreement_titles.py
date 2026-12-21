@@ -68,7 +68,7 @@ def display(job, data, current):
         .order_by("-created")
         .first()
     )
-    choice = "auto"
+    choice = data.get("category", "auto")
     if manual:
         value = reveal(manual, manual.original)
         if value["binding"] != str(job.binding_id):

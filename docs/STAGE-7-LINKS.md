@@ -1,4 +1,4 @@
-# Stage 7 · Automatic discovery · 0.7.0-dev.9
+# Stage 7 · Automatic discovery · 0.7.0-dev.10
 
 ## Provider ownership
 
@@ -8,6 +8,16 @@ Open **Billing & agreements** on the relevant workspace. Each section has its ow
 - **DocuSeal** owns agreement and service coverage submissions. Review unmatched agreements here. A customer or opportunity that also has Inkvoice records does not change a submission's source.
 
 This release requires no migration or relinking. Preserve the existing streams, cutoffs and encrypted history. Existing quote 404 and timestamp warnings require separate evidence as described below.
+
+## Automatic matching
+
+**Inkvoice.** A quote or invoice needs an exact business name and a single line describing one current opportunity by its full name. A unique primary billing email identifies a customer. Jasper can also use the Inkvoice customer ID from a healthy, independently assigned link checked in this same account within 35 minutes. This lets a checked invoice identify a new quote even when the primary email is blank. Automatically linked records cannot establish trust in themselves. Shared emails, conflicting assignments, changed targets or contradictory billing details go to review. Jasper checks up to 500 active snapshots and stops matching on overflow.
+
+**Quote recovery.** A never-checked legacy pointer with no discovery evidence can retire after repeated absence from complete eligible lists. Exactly one independently discovered, successfully checked quote for the same job must appear in the latest list, with a healthy check within 35 minutes. The original binding and audit history survive. A previously verified quote stays available for investigation. No document is edited or deleted at Inkvoice.
+
+**DocuSeal.** Under **Admin → Integrations → DocuSeal → Signer roles**, choose up to 12 distinct comma-separated customer roles. Defaults are Buyer, Customer, Client and Signer. Matching ignores role case and requires exactly one eligible signer with an exact name and unique email matching a current contact or individual. Exclude supplier and staff roles. A name such as **Scope of Work - Site.pdf** can match **Site**. Jasper accepts a recognized document type before or after the full opportunity title with a spaced dash, spaced middle dot or colon and space. A short code alone cannot match a longer title. Competing jobs, missing contacts and uncertain roles remain in review.
+
+**Exceptions.** Discovery revisits pending items after local corrections. Review reasons identify missing or conflicting information. A reviewer can see available DocuSeal file names and select a document type when confirming an exception. The classification persists in the protected link, can be changed later and never grants authority. Use the existing Refresh action after correcting an already linked record with stopped checks.
 
 ## Recovering discovery checks
 
@@ -26,7 +36,7 @@ This release requires no migration or relinking. Preserve the existing streams, 
 ## Development limits and recovery
 
 - Discovery checks the configured account and uses fixed origins. The complete list window is bounded to five pages of 20 per kind including older entries. Unsupported pagination or oversized responses can stop a scan. Older rows are skipped before detail reads or persistence. Untrusted times or shapes produce an Administrator warning. Up to four detail reads per pass including reconsideration. Pending choices age out after ten minutes without refreshed list evidence. Per-kind leases expire after three minutes. Transient failures back off at least two minutes. After two failed attempts or a hard failure, correct the cause and use **Retry discovery**.
-- Automatic association is limited to one eligible opportunity with an exact title, unique customer email ownership and exact party identity. Inkvoice needs the customer name and primary email plus one line description matching the job. DocuSeal needs a named submission and a single Buyer matching an individual or active contact. Shared details, nonmatching names or multiple jobs need review. Automatic links recheck these conditions on subsequent reads. Generic invoices never imply a deposit. Scope and signer authority, payment qualification, customer export and automatic work release remain separate. Existing drafts can require review because they lack exact job or contact information.
+- [Automatic matching](#automatic-matching) applies on discovery and on subsequent automatic reads. Scope, signer authority, payment qualification, customer export and work release remain separate. Generic invoices never imply a deposit.
 - core.0010 adds scan state and pointers to encrypted evidence. Protected details stay out of global search and activity. The list of available candidates is rebuilt from scans. The former link API remains compatible with dev.5. The UI uses evidence tokens instead of provider keys.
 - For recovery pause the affected provider in Administration. Preserve the database, protected evidence, keys and original cutoff. Reinstall the exact tested revision with the development wrapper. Never reset streams or reverse a populated migration to retry discovery. Provider edition, clock conventions, host deployment and owner acceptance require independent verification.
 

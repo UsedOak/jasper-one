@@ -223,6 +223,7 @@ test('Fictional provider links stay scoped to the opportunity', async ({ page })
                 provider: 'docuseal',
                 kind: 'submission',
                 title: 'Agreement · Example',
+                documents: ['Studio scope of work.pdf'],
                 purposes: ['agreement', 'coverage'],
               },
               {
@@ -267,6 +268,8 @@ test('Fictional provider links stay scoped to the opportunity', async ({ page })
   await panel.locator('summary').click()
   await panel.getByText(/Review unmatched DocuSeal agreements/).click()
   await panel.getByLabel('Unmatched DocuSeal document').selectOption('agreement')
+  await expect(panel.getByText('Studio scope of work.pdf')).toBeVisible()
+  await panel.getByRole('combobox', { name: 'Document type' }).selectOption('scope')
   await expect(panel.getByLabel('DocuSeal purpose').locator('option')).toHaveText([
     'Agreement',
     'Service coverage',
@@ -400,8 +403,15 @@ test('Administrator opts into each provider independently', async ({ page }) => 
     if (route.request().method() === 'GET')
       return route.fulfill({ json: ['inkvoice', 'docuseal'].map(profile) })
     const { provider, action, settings } = route.request().postDataJSON()
-    expect(settings).toEqual(action === 'confirmUTC' ? { utc: 'on' } : {})
-    if (action === 'confirmUTC') utc = true
+    expect(settings).toEqual(
+      action === 'roles'
+        ? { roles: 'Client, Owner' }
+        : action === 'confirmUTC'
+          ? { utc: 'on' }
+          : {},
+    )
+    if (action === 'roles') expect(provider).toBe('docuseal')
+    else if (action === 'confirmUTC') utc = true
     else if (action === 'discover') discovering.add(provider)
     else if (action === 'enable') enabled.add(provider)
     else enabled.delete(provider)
@@ -417,11 +427,13 @@ test('Administrator opts into each provider independently', async ({ page }) => 
     for (const name of [
       'Enable automatic sync',
       'Start discovery',
-      ...(provider === 'Inkvoice' ? ['Confirm UTC'] : []),
+      ...(provider === 'Inkvoice' ? ['Confirm UTC'] : ['Signer roles']),
       'Pause automatic sync',
     ]) {
       await card.getByRole('button', { name }).click()
       const dialog = page.getByRole('dialog')
+      if (name === 'Signer roles')
+        await dialog.getByLabel('Customer signer roles').fill('Client, Owner')
       if (name === 'Confirm UTC') await dialog.getByRole('checkbox').check()
       if (provider === 'Inkvoice' && name.startsWith('Enable'))
         await expect(dialog.getByRole('checkbox')).not.toBeChecked()
@@ -435,7 +447,7 @@ test('Administrator opts into each provider independently', async ({ page }) => 
       await expect(card).toContainText(
         name.startsWith('Enable')
           ? '1 linked'
-          : name === 'Start discovery'
+          : name === 'Start discovery' || name === 'Signer roles'
             ? 'awaiting review'
             : name === 'Confirm UTC'
               ? 'confirmed as UTC'

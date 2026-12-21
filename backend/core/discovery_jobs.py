@@ -15,7 +15,7 @@ from files.storage import lock
 from foundation.policy import Conflict, is_owner
 from rest_framework.exceptions import PermissionDenied
 
-from . import connections
+from . import agreement_titles, connections
 from . import provider_sync as sync
 from .inbox import digest, reveal, store
 from .models import DiscoveryRecord, DiscoveryScan, IntegrationSetting, ProviderLink
@@ -85,6 +85,8 @@ def choices(streams):
                 "title": data["summary"],
                 "kind": data["kind"],
                 "why": data.get("why", ""),
+                "documents": data.get("documents", []),
+                "documentTitle": data.get("documentTitle", ""),
             }
         )
     return result
@@ -124,13 +126,84 @@ def text(value):
     )
 
 
-def assess(kind, row):
-    """Exact composite match only. Never infer a deposit, coverage or authority."""
-    if kind == "submission":
-        title = text(row.get("name"))
-        people = [p for p in row["submitters"] if p.get("role") == "Buyer"]
+def billing_owner(stream, row):
+    """Independent, successful, operator-assigned records establish account identity."""
+    key = row.get("customer_id")
+    if (
+        not stream
+        or not isinstance(key, str)
+        or not key
+        or stream.provider != "inkvoice"
+    ):
+        return None, ""
+    owners = set()
+    trusted = False
+    links = ProviderLink.objects.filter(
+        stream=stream, active=True, snapshot__isnull=False
+    ).select_related("binding", "snapshot", "stream")
+    # Discovery covers at most 100 documents per billing kind. Refuse
+    # partial evidence if this development stream grows beyond the bound.
+    for index, job in enumerate(links.order_by("pk")[:501].iterator(chunk_size=100)):
+        if index == 500:
+            return (
+                None,
+                "Too many billing links for a complete customer identity check.",
+            )
+        snapshot = reveal(job.snapshot, job.snapshot.original)
+        if snapshot["facts"].get("customer") != digest(key):
+            continue
+        data = sync.binding(job)
+        if snapshot["binding"] != str(job.binding_id) or not sync.valid_target(
+            job, data
+        ):
+            return None, "The Inkvoice customer has a restricted or changed assignment."
+        owners.add(data["customer"])
+        if (
+            not data.get("automatic")
+            and not job.problem
+            and job.checked
+            and job.checked >= now() - timedelta(minutes=35)
+        ):
+            trusted = True
+    if len(owners) > 1:
+        return None, "This Inkvoice customer is linked to multiple Jasper customers."
+    if trusted:
+        return Customer.objects.get(pk=owners.pop()), ""
+    if (
+        owners
+        and not Customer.objects.filter(
+            pk=next(iter(owners)), email__iexact=text(row.get("customer_email"))
+        )
+        .exclude(email="")
+        .exists()
+    ):
+        return (
+            None,
+            "No current independent check confirms this Inkvoice customer. Check the billing email.",
+        )
+    return None, ""
+
+
+def assess(kind, row, stream=None, roles=None):
+    """Exact job and party only. Never infer deposit, coverage or authority."""
+    signing = kind == "submission"
+    verified = None
+    if signing:
+        title = agreement_titles.titles(row)["documentTitle"]
+        allowed = {r.casefold() for r in (roles or sync.DEFAULT_ROLES)}
+        people = [
+            p for p in row["submitters"] if text(p.get("role")).casefold() in allowed
+        ]
+        if not people:
+            return (
+                None,
+                "No signer has a configured customer role. Check DocuSeal signer roles in Admin.",
+            )
         if len(people) != 1:
-            return None, "Expected one signer with the Buyer role."
+            return (
+                None,
+                "Multiple signers have customer roles. Verify the intended signer.",
+            )
         name, email = text(people[0].get("name")), text(people[0].get("email"))
     else:
         items = row.get("items")
@@ -142,17 +215,33 @@ def assess(kind, row):
             return None, "Expected one line describing the opportunity."
         title = text(items[0].get("description"))
         name, email = text(row.get("customer_name")), text(row.get("customer_email"))
-    if not title or not name or not email or "@" not in email:
-        return None, "Missing job title, party name or email."
-    owners = list(
-        Customer.objects.filter(
-            Q(email__iexact=email) | Q(contacts__email__iexact=email)
-        ).distinct()[:2]
+        verified, issue = billing_owner(stream, row)
+        if issue:
+            return None, issue
+    if not title or not name:
+        return None, "Missing job title or party name."
+    if (not verified or row.get("customer_email")) and ("@" not in email):
+        return None, "Missing or invalid party email."
+    owners = (
+        list(
+            Customer.objects.filter(
+                Q(email__iexact=email) | Q(contacts__email__iexact=email)
+            ).distinct()[:2]
+        )
+        if email
+        else []
     )
-    if len(owners) != 1:
-        return None, "The email does not identify one customer."
-    customer = owners[0]
-    if kind == "submission":
+    if len(owners) > 1:
+        return None, "Multiple Jasper customers share this email."
+    if not owners and not verified:
+        return None, "No Jasper customer or contact has this email."
+    customer = verified or owners[0]
+    if verified and owners and owners[0] != verified:
+        return (
+            None,
+            "The billing email and verified Inkvoice customer identify different customers.",
+        )
+    if signing:
         if not (
             (
                 customer.kind == "Individual"
@@ -164,12 +253,48 @@ def assess(kind, row):
             ).count()
             == 1
         ):
-            return None, "Buyer details do not match a current contact or individual."
-    elif customer.name != name or customer.email.lower() != email.lower():
+            return (
+                None,
+                "Signer name and email do not match a current contact or individual.",
+            )
+    elif customer.name != name or (
+        email
+        and customer.email
+        and customer.email.lower() != email.lower()
+        and not (
+            verified
+            and customer.contact_set.filter(
+                archived=False, person__email__iexact=email
+            ).exists()
+        )
+    ):
         return None, "Billing name or primary email differs."
-    jobs = list(Opportunity.objects.filter(customer=customer, name=title)[:2])
-    if len(jobs) != 1 or jobs[0].stage in ("Lost", "Converted"):
-        return None, "The title does not identify one current opportunity."
+    elif not verified and not customer.email:
+        return None, "Missing Jasper primary billing email."
+    titles = {title}
+    if signing:
+        # Only strip an explicit document type separated from the complete
+        # opportunity name. A common project prefix alone is insufficient.
+        base = re.sub(r"(?i)\.pdf$", "", title).strip()
+        titles.add(base)
+        for delimiter in (" - ", " · ", " — ", ": "):
+            for left, _, right in (
+                base.partition(delimiter),
+                base.rpartition(delimiter),
+            ):
+                for name, category in ((left, right), (right, left)):
+                    if name and any(
+                        re.fullmatch(pattern, category, re.IGNORECASE)
+                        for pattern in agreement_titles.PATTERNS.values()
+                    ):
+                        titles.add(name)
+    jobs = list(Opportunity.objects.filter(customer=customer, name__in=titles)[:2])
+    if not jobs:
+        return None, "No opportunity matches the full job title for this customer."
+    if len(jobs) > 1:
+        return None, "Multiple opportunities match this job title for the customer."
+    if jobs[0].stage in ("Lost", "Converted"):
+        return None, "The matching opportunity is lost or converted."
     try:
         sync.scope(jobs[0])
     except PermissionDenied:
@@ -177,18 +302,18 @@ def assess(kind, row):
     return jobs[0], ""
 
 
-def match(kind, row):
-    return assess(kind, row)[0]
+def match(kind, row, stream, roles):
+    return assess(kind, row, stream, roles)[0]
 
 
-def label(kind, row):
+def label(kind, row, roles=None):
     if kind == "submission":
-        from .agreement_titles import titles
-
-        title = titles(row)["documentTitle"]
-        validate(title)
+        title = agreement_titles.titles(row)["documentTitle"] or "Untitled submission"
         buyer = [
-            text(p.get("name")) for p in row["submitters"] if p.get("role") == "Buyer"
+            text(p.get("name"))
+            for p in row["submitters"]
+            if text(p.get("role")).casefold()
+            in {role.casefold() for role in roles or sync.DEFAULT_ROLES}
         ]
         return " · ".join(
             filter(
@@ -325,7 +450,9 @@ def fetch_batch(cfg, scan):
                     detail.get("customer_id")
                     and detail["customer_id"] == row.get("customer_id")
                 )
-            found.append((identity, key, detail, label(kind, detail)))
+            found.append(
+                (identity, key, detail, label(kind, detail, payload.get("roles")))
+            )
             visible.append(identity)
         except ReviewRequired as exc:
             problem = str(exc)[:160]
@@ -340,6 +467,33 @@ def fetch_batch(cfg, scan):
 
 ABSENT = "Inkvoice 404. The linked ID is missing from the eligible quote list. Check newly discovered quotes for this job."
 MISSING = "Inkvoice returned 404 for the linked quote. Check access and whether the record still exists."
+
+
+def confirmed_quote(job, seen):
+    # Only retire an unverified legacy pointer after a separate discovered
+    # quote passed its own detail check and remains in this complete list.
+    if job.snapshot_id or job.checked or sync.binding(job).get("evidence"):
+        return None
+    candidates = ProviderLink.objects.filter(
+        stream=job.stream,
+        subject=job.subject,
+        target=job.target,
+        active=True,
+        problem="",
+        snapshot__isnull=False,
+        checked__gte=now() - timedelta(minutes=35),
+        identity__in=seen,
+    ).select_related("binding", "stream")
+    matches = []
+    for candidate in candidates:
+        data = sync.binding(candidate)
+        if (
+            data["kind"] == "quote"
+            and data.get("evidence")
+            and sync.valid_target(candidate, data)
+        ):
+            matches.append(candidate)
+    return matches[0] if len(matches) == 1 else None
 
 
 def reconcile(stream, kind, actor, seen, complete):
@@ -367,6 +521,23 @@ def reconcile(stream, kind, actor, seen, complete):
             job.due = now()
             action = "refresh"
             reason = "Discovery verified the original provider ID and eligible creation time."
+        elif (
+            complete
+            and kind == "quote"
+            and job.problem == ABSENT
+            and (replacement := confirmed_quote(job, seen))
+        ):
+            job.active = False
+            job.version += 1
+            job.save(update_fields=["active", "version"])
+            sync.note(
+                job,
+                actor,
+                "unlink",
+                "Unverified quote ID absent on repeat discovery. A separate discovered quote was verified for this job.",
+                confirmed=str(replacement.pk),
+            )
+            continue
         elif (
             complete
             and kind == "quote"
@@ -402,18 +573,20 @@ def finish(cfg, scan, found, problem, retry=None, visible=None, seen=None):
     for identity, key, detail, summary in found:
         if ProviderLink.objects.filter(stream=stream, identity=identity).exists():
             continue
-        opportunity, why = assess(kind, detail)
+        opportunity, why = assess(kind, detail, stream, cfg[3].get("roles"))
+        metadata = agreement_titles.titles(detail) if kind == "submission" else {}
         evidence = store(
             stream,
             actor,
             "match:"
             + identity
             + ":"
-            + digest(detail["updated_at"] + "|" + why + "|" + summary),
+            + digest(repr((detail["updated_at"], why, summary, metadata))),
             identity,
             "Discovery",
             {
                 "summary": summary,
+                **metadata,
                 "why": why,
                 "kind": kind,
                 "key": key,
@@ -440,7 +613,7 @@ def finish(cfg, scan, found, problem, retry=None, visible=None, seen=None):
                     "title": summary,
                 },
                 actor,
-                "Automatic match on exact job, party name and unique email",
+                "Automatic match on exact job and verified party identity",
             )
     task.lease = None
     task.available = visible or []

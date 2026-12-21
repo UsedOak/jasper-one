@@ -1,4 +1,4 @@
-# Development connections · 0.7.0-dev.9
+# Development connections · 0.7.0-dev.10
 
 For Inkvoice and DocuSeal see [automatic discovery and review](../STAGE-7-LINKS.md). Start discovery separately on each synthetic account after reviewing the Inkvoice quote expiry warning. Enable each provider before creating the fictional records to monitor.
 
@@ -65,6 +65,8 @@ Each check processes up to ten additions at complete [history record](https://de
 Use the development instance at `https://billing.jasperitfl.com`. In Settings → API and webhooks generate a dedicated [scoped bearer token](https://docs.inkvoice.app/api/integrations). Disable full access. Request only read access for quotes, invoices and customers as available. Jasper One checks [GET /api/v1/auth/me](https://docs.inkvoice.app/api/authentication). The account check does not prove record-level permissions or compatibility with a particular instance version.
 
 ## DocuSeal
+
+With monitoring enabled, **Signer roles** configures [customer matching](../STAGE-7-LINKS.md#automatic-matching). Changes require Administrator reauthentication and a reason. Keep only customer-side role names. A role never establishes signing authority.
 
 Use the development instance at `https://sign.jasperitfl.com`. Get a separate development API key in Settings → API. Prefer [test mode](https://www.docuseal.com/resources/use-test-mode) where supported. Jasper One sends the [X-Auth-Token header](https://www.docuseal.com/docs/api) to the self-hosted [GET /api/user route](https://github.com/docusealco/docuseal/blob/master/config/routes.rb) and checks the [account response](https://github.com/docusealco/docuseal/blob/master/app/controllers/api/users_controller.rb). Version and edition support require an actual owner check.
 

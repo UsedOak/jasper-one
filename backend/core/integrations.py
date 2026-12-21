@@ -65,6 +65,9 @@ def profile(row):
         "updated": row.updated,
         "verified": payload.get("verified"),
         "authorized": bool(payload.get("refresh")),
+        "roles": payload.get("roles", provider_sync.DEFAULT_ROLES)
+        if row.provider == "docuseal"
+        else None,
         "monitor": provider_sync.health(payload) if row.provider != "gmail" else None,
         "pending": payload.get("pending", {}).get("until", 0) > time.time(),
         "failure": payload.get("failure", ""),
@@ -212,6 +215,7 @@ def prepare(request):
             "callback",
             "switch",
             "discover",
+            "roles",
             "confirmUTC",
             "enable",
             "pause",
@@ -231,6 +235,21 @@ def prepare(request):
             provider == "gmail"
             and isinstance(data["settings"], dict)
             and set(data["settings"]) == {"client", "secret"}
+        )
+    elif action == "roles":
+        settings = data["settings"]
+        check(
+            provider == "docuseal"
+            and isinstance(settings, dict)
+            and set(settings) == {"roles"}
+            and isinstance(settings["roles"], str)
+        )
+        roles = [value.strip() for value in settings["roles"].split(",")]
+        check(
+            1 <= len(roles) <= 12
+            and all(0 < len(value) <= 60 and value.isprintable() for value in roles)
+            and len({value.casefold() for value in roles}) == len(roles),
+            "Enter 1 to 12 distinct customer role names, separated by commas.",
         )
     elif action == "confirmUTC":
         check(provider == "inkvoice" and data["settings"] == {"utc": "on"})
@@ -268,7 +287,12 @@ def prepare(request):
         audit = "setup." + action
         content.pop("failure", None)
         try:
-            if action == "confirmUTC":
+            if action == "roles":
+                check(
+                    state["verified"] and content.get("monitor"), "Enable sync first."
+                )
+                content["roles"] = roles
+            elif action == "confirmUTC":
                 check(
                     state["verified"] and content.get("monitor"), "Enable sync first."
                 )
