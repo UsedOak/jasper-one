@@ -18,15 +18,145 @@ from .models import Log,Recipe,Task,Signal
 def spec_data(r):
     return dict(id=r.id,series=r.series,version=r.version,spec=r.spec,at=r.created,actor=r.actor.username)
 
+def task_notes(tasks):
+    by_signal={}
+    for t in tasks:
+        by_signal.setdefault(t.signal_id,{})[t.config.get("key")]=t
+    held={}
+    held_ids=[t.pk for t in tasks if t.state=="On hold"]
+    if held_ids:
+        for row in Log.objects.filter(action="workflow.evidence_hold",subject__in=held_ids).order_by("-created"):
+            if row.subject not in held:
+                held[row.subject]=row
+    notes={}
+    for t in tasks:
+        peers=by_signal.get(t.signal_id,{})
+        deps=t.config.get("deps") or []
+        waiting=[peers[k].config["title"] for k in deps if k not in peers or peers[k].state!="Completed"]
+        dependents=[p.config["title"] for p in peers.values() if t.config.get("key") in (p.config.get("deps") or [])]
+        hold=None
+        if t.state=="On hold":
+            log=held.get(t.pk)
+            automatic=bool(log and log.changes.get("after",{}).get("version")==t.version)
+            hold=dict(kind="automatic" if automatic else "manual",reason=(log.reason if automatic and log.reason else "Workflow evidence needs review." if automatic else "Set by an operator. Resume with a reason in the project."))
+        notes[t.pk]=dict(waitingFor=waiting,dependents=dependents,hold=hold)
+    return notes
+
 def details(p):
     from core.execution import summary
     at=now()
-    tasks=Task.objects.filter(project=p).select_related("project","signal","recipe").order_by("deadline","created")
-    return dict(execution=summary(p),editable=E.allowed(p),tasks=[E.task_data(t,at) for t in tasks],
+    tasks=list(Task.objects.filter(project=p).select_related("project","signal","recipe").order_by("deadline","created"))
+    notes=task_notes(tasks)
+    info=summary(p)
+    return dict(execution=info,test=bool(info),projectStatus=p.status,editable=E.allowed(p),tasks=[{**E.task_data(t,at),**notes[t.pk]} for t in tasks],
         failures=list(Signal.objects.filter(project=p,processed=None,failures__gt=0).values("id","name","failures","retry")),
         history=[dict(id=h.id,actor=("System · initiated by " if h.changes.get("system") else "")+h.actor.username,at=h.created,action=h.action,reason=h.reason,subject=h.subject,
           before=h.changes.get("before"),after=h.changes.get("after"),event=h.changes.get("event"),origin=h.changes.get("origin"))
           for h in Log.objects.filter(project=p).select_related("actor").order_by("-created")])
+
+def active_work():
+    from core.execution import summary
+    from core.models import WebsiteGate
+    at=now()
+    projects={p.id:p for p in Project.objects.filter(archived=False,customer__retirement__isnull=True)
+        .exclude(status__in=["Completed","Cancelled"])
+        .exclude(customer__status__in=["Archived","Do Not Engage"])
+        .select_related("customer","origin")}
+    ids=list(projects)
+    open_tasks=list(Task.objects.filter(project_id__in=ids).exclude(state__in=R.FINAL)
+        .select_related("project__customer","project__origin","signal","recipe").order_by("deadline","created")) if ids else []
+    all_tasks=list(Task.objects.filter(project_id__in=ids,recipe__isnull=False).values("recipe__series","state","project_id")) if ids else []
+    failures=list(Signal.objects.filter(project_id__in=ids,processed=None,failures__gt=0)
+        .select_related("project__customer").order_by("-failures","created")) if ids else []
+    test_projects=set(WebsiteGate.objects.filter(signal__project_id__in=ids,signal__origin="Synthetic test").values_list("signal__project_id",flat=True)) if ids else set()
+    project_info={}
+    for p in projects.values():
+        if p.details.get("execution") or p.id in test_projects:
+            info=summary(p)
+            if info:
+                project_info[p.id]=info
+    def project_hold(p):
+        info=project_info.get(p.id)
+        if info:
+            if info.get("held"):
+                return dict(kind="automatic",reason="Workflow evidence needs review. Open Testing to review evidence and resume with a reason.")
+            if info.get("change") or info.get("approval"):
+                reasons=[]
+                if info.get("change"):reasons.append("Change request is open.")
+                if info.get("approval"):reasons.append("Approval is pending.")
+                return dict(kind="automatic",reason=" ".join(reasons))
+            if info.get("paused"):
+                return dict(kind="automatic",reason="Execution is paused by a hold.")
+        if p.status=="On hold":
+            return dict(kind="manual",reason="Project status is On hold.")
+        return None
+    notes=task_notes(open_tasks)
+    lanes={key:[] for key in ("overdue","ready","waiting","hold","upcoming")}
+    for t in open_tasks:
+        p=t.project
+        note=notes[t.pk]
+        info=project_info.get(p.id)
+        timing=R.timing(t.deadline,at)
+        overdue=timing=="Overdue"
+        hold=note["hold"] or project_hold(p)
+        evidence=list(info.get("issues",[])) if info else []
+        if note["hold"] and note["hold"]["reason"] not in evidence:
+            evidence.insert(0,note["hold"]["reason"])
+        waiting_reason=""
+        if t.state=="Pending prerequisites":
+            waiting_reason="Waiting for "+", ".join(note["waitingFor"]) if note["waitingFor"] else "Waiting for prerequisites"
+        elif t.state=="Waiting":
+            waiting_reason="Marked Waiting"
+        elif t.state=="On hold":
+            waiting_reason="On hold"
+        elif t.config["type"]=="Event":
+            waiting_reason="Scheduled internal event"
+        elif t.config["party"]!="Operator":
+            waiting_reason="Waiting on "+t.config["party"]
+        else:
+            waiting_reason="Waiting"
+        if overdue:
+            lane="overdue"
+        elif hold:
+            lane="hold"
+        elif t.state in ("Pending prerequisites","Waiting") or t.config["party"]!="Operator":
+            lane="waiting"
+        elif t.config["type"]=="Event":
+            lane="upcoming"
+        elif t.state in ("Ready","In progress"):
+            lane="upcoming" if timing=="Upcoming" else "ready"
+        else:
+            lane="waiting"
+        origin=p.origin
+        item=dict({**E.task_data(t,at)},lane=lane,overdue=overdue,test=p.id in test_projects,
+            customerId=p.customer_id,customerName=p.customer.name,projectStatus=p.status,
+            opportunityId=p.origin_id,opportunityName=origin.name if origin else "",
+            workflow=t.recipe.spec.get("name","") if t.recipe else "",
+            hold=hold,waitingReason=waiting_reason,evidence=evidence)
+        lanes[lane].append(item)
+    recipe_ids={str(item) for s in failures for item in (s.recipes or [])}
+    recipe_series={str(r.id):str(r.series) for r in Recipe.objects.filter(id__in=list(recipe_ids))} if recipe_ids else {}
+    failed=[]
+    for s in failures:
+        p=s.project
+        info=project_info.get(p.id)
+        series=next((recipe_series.get(str(item)) for item in (s.recipes or []) if str(item) in recipe_series),"")
+        failed.append(dict(id=str(s.pk),name=s.name,project=p.id,projectName=p.name,customerId=p.customer_id,
+            customerName=p.customer.name,failures=s.failures,retry=s.retry,origin=s.origin,series=series,
+            test=p.id in test_projects or s.origin=="Synthetic test",
+            evidence=list(info.get("issues",[])) if info else []))
+    stats={}
+    for row in all_tasks:
+        key=str(row["recipe__series"])
+        entry=stats.setdefault(key,dict(active=0,projects=set(),completed=0))
+        if row["state"] in R.FINAL:
+            if row["state"]=="Completed":entry["completed"]+=1
+        else:
+            entry["active"]+=1
+            entry["projects"].add(row["project_id"])
+    workflows={key:dict(active=value["active"],projects=len(value["projects"]),completed=value["completed"]) for key,value in stats.items()}
+    return dict(at=at,lanes=lanes,failed=failed,workflows=workflows,
+        summary=dict(**{key:len(value) for key,value in lanes.items()},failed=len(failed)))
 
 def revision(p,d,actor):
     signal=get(Signal,project=p,pk=uid(d.get("signal")),processed__isnull=False)
@@ -105,6 +235,8 @@ def handle(d,actor):
         return Response(dict(serviceTriggers=R.SERVICE_TRIGGERS,triggers=R.TRIGGERS,events=R.EMIT,manual=R.MANUAL,priorities=R.PRIORITIES,
             parties=R.PARTIES,criteria=R.CRITERIA,conditions=R.CONDITIONS,units=R.UNITS,states=R.STATES,
             timezone=R.ZONE.key,recipes=[spec_data(r) for r in Recipe.objects.select_related("actor").order_by("-created")]))
+    if action=="active":
+        return Response(active_work())
     if action in ("save","simulate"):
         spec=R.validate(d.get("spec"))
         series=uid(d["series"]) if d.get("series") else uuid4()

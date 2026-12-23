@@ -113,6 +113,45 @@ class Workflow(TestCase):
                 model.objects.update(created=now())
         verify()
 
+    def test_active_work_summary(self):
+        from .models import Signal
+        cfg = spec(outcome("Late", unit="Hours", amount=1, anchor="Event"),
+                   outcome("Future", unit="Hours", amount=120, anchor="Event"))
+        recipe = self.call("save", spec=cfg, version=0)
+        self.call("record", event="Work requested", domain=False, hosting=False,
+                  key=str(uuid4()), occurred=(now()-timedelta(days=2)).isoformat())
+        self.call("add", spec=spec(outcome("manual_hold", title="Manual hold", unit="Hours", amount=24)), key=str(uuid4()))
+        manual = Task.objects.get(config__title="Manual hold")
+        self.call("edit", id=str(manual.id), version=1, state="On hold")
+        self.call("add", spec=spec(outcome("auto_hold", title="Automatic hold", unit="Hours", amount=24)), key=str(uuid4()))
+        automatic = Task.objects.get(config__title="Automatic hold")
+        Task.objects.filter(pk=automatic.pk).update(state="On hold")
+        e.log(self.actor, "workflow.evidence_hold", automatic.pk, self.p, "Evidence changed",
+              after={"version": automatic.version})
+        Signal.objects.create(project=self.p, actor=self.actor, name="Work requested",
+            origin="Manual attestation", token=str(uuid4()), occurred=now(), context={},
+            chain=[], recipes=[], failures=2)
+        response = self.client.post("/api/workflows", {"action": "active"}, secure=True,
+                                    content_type="application/json")
+        self.assertEqual(response.status_code, 200, getattr(response, "data", None))
+        data = response.json()
+        self.assertIn("Late", [x["title"] for x in data["lanes"]["overdue"]])
+        self.assertIn("Future", [x["title"] for x in data["lanes"]["upcoming"]])
+        holds = {x["title"]: x["hold"] for x in data["lanes"]["hold"]}
+        self.assertEqual(holds["Manual hold"]["kind"], "manual")
+        self.assertEqual(holds["Automatic hold"]["kind"], "automatic")
+        self.assertEqual(holds["Automatic hold"]["reason"], "Evidence changed")
+        self.assertEqual(data["failed"][0]["name"], "Work requested")
+        self.assertEqual(data["workflows"][recipe["series"]]["active"], 2)
+        self.assertEqual(data["workflows"][recipe["series"]]["projects"], 1)
+        self.c.status = "Do Not Engage"
+        self.c.save()
+        response = self.client.post("/api/workflows", {"action": "active"}, secure=True,
+                                    content_type="application/json")
+        self.assertEqual(response.json()["summary"],
+                         {"overdue": 0, "ready": 0, "waiting": 0, "hold": 0, "upcoming": 0, "failed": 0})
+        verify()
+
     def test_directory_and_invalid_network(self):
         def post(**data):
             return self.client.post("/api/projects", data, secure=True, content_type="application/json")

@@ -1,6 +1,7 @@
 import {ProviderLinks} from './ProviderLinks'
-import {WorkPanel} from './Workflows'
-import { useMemo, useState, type FormEvent } from 'react'
+import {WorkPanel,useProjectBoard} from './Workflows'
+import {requirementStatus} from './Readiness'
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Globe, Network, Plus, ArrowLeft, FileText, ArrowUpRight } from 'lucide-react'
@@ -1083,6 +1084,61 @@ function WebsiteView({
     </div>
   )
 }
+type CloseoutItem = {
+  id: string
+  purpose?: string | null
+  group?: string
+  enabled?: boolean
+  checked?: string | null
+  stale?: boolean
+  busy?: boolean
+  problem?: boolean | string
+  state?: string | null
+  detail?: string
+  valid?: boolean
+  total?: number | null
+  credited?: number | null
+  remaining?: number | null
+}
+function ProjectCloseout({ csrf, p, restricted, test }: { csrf: string; p: Detail; restricted: boolean; test: boolean }) {
+  const result = useQuery<{ items: CloseoutItem[] }>({
+    queryKey: ['provider-links', 'project', p.id],
+    queryFn: async ({ signal }) => {
+      const response = await fetch('/api/provider-links/project/' + p.id, { signal, cache: 'no-store' })
+      if (!response.ok) throw new Error('Could not load closeout records.')
+      return response.json()
+    },
+    refetchInterval: 30000,
+    retry: false,
+  })
+  const items = (result.data?.items || []).filter((item) => item.valid !== false)
+  const balance = items.filter((item) => item.purpose === 'balance')
+  const acceptance = items.filter((item) => item.purpose === 'agreement' && item.group === 'Project acceptance')
+  const scopeSignatures = items.filter((item) => item.purpose === 'agreement' && item.group !== 'Project acceptance')
+  function statusText(list: CloseoutItem[]) {
+    if (!list.length) return 'Not linked'
+    if (list.length > 1) return `${list.length} records · Review required`
+    return requirementStatus(list[0])
+  }
+  function row(title: string, list: CloseoutItem[]) {
+    const text = statusText(list)
+    const warn = list.length > 0 && (list.length > 1 || /review required|overdue|paused|unavailable|waiting/i.test(text))
+    const detail = list.length === 1 && list[0].detail && !text.includes(list[0].detail) ? list[0].detail : ''
+    return <div className="closeoutRow">
+      <div><strong>{title}</strong>{detail && <small>{detail}</small>}</div>
+      <span className={`closeoutStatus ${warn ? 'review' : text === 'Not linked' ? 'pending' : ''}`}>{text}</span>
+    </div>
+  }
+  return <section className="panel projectCard closeout" aria-label="Project closeout">
+    <div className="flowHead"><h2>Billing &amp; closeout</h2>{test && <span className="testTag">Test only · Synthetic</span>}</div>
+    <p>Final payment and signed project acceptance are separate closeout requirements. A scope signature does not count as final acceptance.</p>
+    {result.isError ? <p role="alert">Closeout evidence unavailable. <Button onClick={() => result.refetch()}>Retry</Button></p>
+      : !result.data ? <p role="status">Loading closeout requirements…</p>
+      : <div className="closeoutList">{row('Final payment', balance)}{row('Signed project acceptance', acceptance)}</div>}
+    {!!scopeSignatures.length && !acceptance.length && <p className="wfMeta">A scope agreement is linked separately. It does not satisfy signed project acceptance.</p>}
+    <ProviderLinks subject="project" csrf={csrf} id={p.id} version={p.version} restricted={restricted} />
+  </section>
+}
 function Workspace({ csrf, p, save }: { p: Detail; save: (p: Detail) => void } & Props) {
   const tabs = {
     summary: 'Overview',
@@ -1097,6 +1153,36 @@ function Workspace({ csrf, p, save }: { p: Detail; save: (p: Detail) => void } &
   const task = useTask(),
     write = !p.archived && !blocked(p.customer),
     d = p.details
+  const board = useProjectBoard(csrf, p.id)
+  const execution = board.data?.execution
+  const test = !!board.data?.test || !!execution
+  const openTasks = (board.data?.tasks || []).filter((item) => !['Completed', 'Skipped', 'Cancelled'].includes(item.state))
+  const overdueCount = openTasks.filter((item) => item.timing === 'Overdue').length
+  const failedCount = board.data?.failures.length || 0
+  const health = p.archived
+    ? 'Archived'
+    : blocked(p.customer)
+      ? 'Restricted'
+      : execution?.held
+        ? 'Evidence hold'
+        : execution?.paused || p.status === 'On hold'
+          ? 'On hold'
+          : overdueCount || failedCount
+            ? 'Needs attention'
+            : p.status === 'Completed'
+              ? 'Complete'
+              : execution?.enabled
+                ? 'On track'
+                : board.data
+                  ? 'No urgent work'
+                  : 'Checking…'
+  let primary: ReactNode = null
+  if (!p.archived && !blocked(p.customer)) {
+    if (execution?.held) primary = <Button variant="primary" asChild><Link to="/business?view=testing">Review test evidence</Link></Button>
+    else if (execution?.paused || p.status === 'On hold') primary = <Button variant="primary" onClick={() => document.getElementById('project-work')?.scrollIntoView({ block: 'start' })}>Review holds</Button>
+    else if (p.status === 'Completed') primary = <Button variant="primary" onClick={() => choose('history')}>View activity</Button>
+    else if (write && !(p.details.execution && ['Completed', 'On hold'].includes(p.status))) primary = <Button variant="primary" onClick={() => set(true)}>Edit project</Button>
+  }
   function change(action: string, extra: object = {}) {
     task.run(async () => {
       const args = { action, id: p.id, version: p.version, siteVersion: p.website?.version, ...extra }
@@ -1139,12 +1225,17 @@ function Workspace({ csrf, p, save }: { p: Detail; save: (p: Detail) => void } &
         art={
           <Art p={{ ...p, photo: p.files.find((f) => ['Screenshot', 'Photo'].includes(f.role))?.photo }} />
         }
-        actions={write && !(p.details.execution && ['Completed','On hold'].includes(p.status)) && <Button onClick={() => set(true)}>Edit project</Button>}
+        actions={primary}
       >
-        <p>
-          {p.place} {p.domain}
+        <p className="projectIdentity">
+          <Link to={'/customers/' + p.customer.id + '?tab=projects'}>{p.customer.name}</Link>
+          <span className="projectState">{p.archived ? 'Archived' : p.status}</span>
+          <span className="projectHealth">Health · {health}</span>
+          {test && <span className="testTag">Test project · Synthetic only</span>}
         </p>
-        <span className="projectState">{p.archived ? 'Archived' : p.status}</span> {p.customer.status}
+        <p className="projectMetaLine">
+          {[p.place, p.domain].filter(Boolean).join(' · ') || 'No location or domain recorded'} · Customer status · {p.customer.status}
+        </p>
       </RecordHeader>
       <RecordTabs
         items={(Object.keys(tabs) as Tab[]).filter((k) => k !== 'website' || p.website)}
@@ -1157,10 +1248,10 @@ function Workspace({ csrf, p, save }: { p: Detail; save: (p: Detail) => void } &
       />
       {task.error && <p role="alert">{task.error}</p>}
       {task.busy && <p role="status">Working…</p>}
-      {tab==='summary'&&<ProviderLinks subject="project" csrf={csrf} id={p.id} version={p.version} restricted={!write}/>}
       {tab==='summary'&&<WorkPanel key={p.id} version={p.version} project={p.id} csrf={csrf}/>}
       {tab === 'summary' && (
         <div className="projectGrid rich">
+          <ProjectCloseout csrf={csrf} p={p} restricted={!write} test={test}/>
           <article className="panel projectCard">
             <h2>Scope & objectives</h2>
             <p>{d.description}</p>
@@ -1172,25 +1263,28 @@ function Workspace({ csrf, p, save }: { p: Detail; save: (p: Detail) => void } &
               </>
             )}
           </article>
-          <article className="panel projectCard">
-            <h2>Milestones</h2>
-            {!p.milestones.length && <p>No milestones recorded.</p>}
-            {p.milestones.map((m) => (
-              <div className="opRow" key={m.id}>
-                <b>{m.name}</b>
-                <span>
-                  Expected · {m.expected || '—'}
-                  <small>Actual · {m.actual || '—'}</small>
-                </span>
-              </div>
-            ))}
-            <h3>Checklist</h3>
-            {!d.checklist.length && <p>No items recorded.</p>}
-            {d.checklist.map((r, i) => (
-              <p key={i}>
-                {r.done ? '✓ Complete' : 'Open'} · {r.name}
-              </p>
-            ))}
+          <article className="panel projectCard projectPlan">
+            <details>
+              <summary>Milestones &amp; checklist · {p.milestones.length} milestone{p.milestones.length === 1 ? '' : 's'} · {d.checklist.filter((item) => !item.done).length} checklist open</summary>
+              <h3>Milestones</h3>
+              {!p.milestones.length && <p>No milestones recorded.</p>}
+              {p.milestones.map((m) => (
+                <div className="opRow" key={m.id}>
+                  <b>{m.name}</b>
+                  <span>
+                    Expected · {m.expected || '—'}
+                    <small>Actual · {m.actual || '—'}</small>
+                  </span>
+                </div>
+              ))}
+              <h3>Checklist</h3>
+              {!d.checklist.length && <p>No items recorded.</p>}
+              {d.checklist.map((r, i) => (
+                <p key={i}>
+                  {r.done ? '✓ Complete' : 'Open'} · {r.name}
+                </p>
+              ))}
+            </details>
           </article>
           {!p.site && (
             <article className="panel projectCard">

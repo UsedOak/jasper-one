@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0-dev.20 · Workflow workspace and project next steps · 2026-12-23
+
+- Separate Workflows into Workflows, Active work and Testing with local navigation, deep links, filters and revision history. Keep urgent test failures visible with a test label and show failed event diagnostics in Testing.
+- Make workflow cards read naturally and distinguish kickoff templates from configured workflows. Active work leads with overdue, ready, waiting, manual or automatic hold, upcoming and failed groups with project, opportunity and evidence links.
+- Rework the project workspace with customer, stage, health and test status in the header, one primary action, grouped actionable and blocked work, collapsed closed outcomes and project plan, and separate final payment and signed project acceptance closeout requirements.
+- Add one read-only active work summary action and project board annotations. Preserve restricted and archived guards, manual actions and never-enrolled projects; do not enable automatic progression.
+
 ## 0.7.0-dev.19 · Workflow builder and deadline editor · 2026-12-23
 
 - Split the workflow builder into Basics, Trigger, Actions and Review over one draft with an unsaved indicator, guarded discards and guarded module, trigger and project-type changes. Lock the module on revisions and offer blank or editable example starts.

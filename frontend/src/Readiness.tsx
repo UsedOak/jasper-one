@@ -48,6 +48,26 @@ function status(row:Row) {
   if(row.credited==null || row.remaining==null) return state+' · '+amount(row.total)
   return amount(row.credited)+' of '+amount(row.total)+' received · '+amount(row.remaining)+' remaining'
 }
+export type RequirementState = {
+  enabled?:boolean; checked?:string|null; stale?:boolean; busy?:boolean
+  problem?:boolean|string; state?:string|null; total?:number|null
+  credited?:number|null; remaining?:number|null
+}
+// Reuse the opportunity readiness vocabulary on contextual project closeout rows.
+export function requirementStatus(item:RequirementState) {
+  const row:Row = {
+    id:'', purpose:'quote', enabled:item.enabled!==false, checked:item.checked??null,
+    stale:!!item.stale, busy:!!item.busy, problem:item.problem??false,
+    state:item.state??undefined, total:item.total??undefined,
+    credited:item.credited??undefined, remaining:item.remaining??undefined,
+  }
+  const text=status(row)
+  if(!warning(row) && item.total!=null && item.credited!=null && item.remaining!=null) {
+    const label=states[row.state!] || row.state || ''
+    if(label && !text.startsWith(label)) return label+' · '+text
+  }
+  return text
+}
 async function read<T>(url:string,signal:AbortSignal):Promise<T> {
   const response=await fetch(url,{signal,cache:'no-store'})
   if(!response.ok) throw new Error('Unavailable')
