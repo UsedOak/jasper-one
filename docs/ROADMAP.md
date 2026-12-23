@@ -47,6 +47,8 @@ Preserve the integrated Stage 5 workflow and Stage 6 Service walkthroughs deferr
 
 #### 8.1 Business settings and workflow actions
 
+Technical plan: [Stage 8.1 plan](STAGE-8.1.md).
+
 Separate Business Settings from platform Administration and personal preferences. Support business identity, branding, timezone, hours, USD, service and pricing defaults, deposits, terms, quote expiry, display numbering, categories, tags and basic typed fields. Preserve immutable IDs, existing references, accepted terms and external authority. Validate dependencies and uniqueness. Version, preview, audit and restore settings as new revisions. Allow a validated portable configuration without records, credentials, mappings, development identifiers or activation state. Test invalid imports, concurrent edits and unchanged historical records.
 
 Extend [the existing workflow engine](modules/WORKFLOWS.md) and scheduler. Use numbered editable cards with trigger, conditions, outcomes, dependencies, priority, waiting party, deadlines and escalation. Support simulation and reviewed application of revisions. Surface manual and automatic tasks together with source, next action, original and current deadline, history and dependent effects. Require reasons for overrides. Never let a reason substitute for provider authority.
