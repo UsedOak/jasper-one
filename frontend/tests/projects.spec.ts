@@ -156,6 +156,7 @@ test('Business configuration dry run, navigation and delayed project action',asy
   await page.getByText('Recent activity').waitFor()
   await page.getByRole('link',{name:'Workflows',exact:true}).click()
   await page.getByRole('button',{name:'New workflow'}).click()
+  await page.getByRole('button',{name:'4 · Review',exact:true}).click()
   await page.getByLabel('Existing domain').check()
   await page.getByRole('button',{name:'Run simulation'}).click()
   await expect(page.getByText('Purchase domain · Skipped')).toBeVisible()

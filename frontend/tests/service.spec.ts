@@ -129,6 +129,8 @@ test('configure a Service workflow and complete its action', async ({ page }) =>
   await button('Sign in').click()
   await button('New workflow').click()
   await page.getByRole('combobox', { name: 'Module' }).selectOption('Service')
+  await page.getByRole('button', { name: 'Replace draft', exact: true }).click()
+  await button('4 · Review').click()
   await label('Enable for future events').check()
   await label('Reason for configuration').fill('Synthetic review')
   await label('I reviewed the workflow and its effects').check()

@@ -2,8 +2,8 @@ import {useEffect,useState} from 'react'
 import {useQuery,useQueryClient} from '@tanstack/react-query'
 import {Link} from 'react-router-dom'
 import {Button} from './Button'
-import {RepeatRows} from './RepeatRows'
 import {useTask} from './equipmentApi'
+import {Builder} from './WorkflowBuilder'
 import './workflows.css'
 
 type Row={key:string,title:string,type:string,condition:string,unit:string,amount:number,priority:string,party:string,criteria:string,anchor:string,deps:string[],base:string,fixed:string,notify:boolean}
@@ -50,71 +50,6 @@ function Preview({s}:{s:Spec}){
  <p>{s.category} · {s.classification||'All services'} · {s.condition} · {s.enabled?'Enabled on save':'Disabled'}</p>
  {s.rows.map((r,i)=><p key={r.key}><b>{i+1}. {r.type} · {r.title}</b> · {r.condition} · {r.unit==='Fixed'?r.fixed:r.unit==='None'?'No deadline':(r.unit==='Immediately'?'Immediately':r.amount+' '+r.unit)+' from '+r.anchor} · {r.priority} · {r.party} · {r.criteria}
  {r.deps.length?' · After '+r.deps.map(k=>s.rows.find(a=>a.key===k)?.title).join(', '):' · Independent'}</p>)}</div>
-}
-function Builder({c,csrf,initial,close,template}:{template:boolean,c:Catalog,csrf:string,initial?:Definition,close:()=>void}){
- const [s,set]=useState<Spec>(()=>initial?.spec||(template?{...example(),name:'Project kickoff',trigger:'Synthetic project kickoff',description:'Create a test project after acceptance, payment and signing.',kickoff:{platform:'Static',percent:50},rows:[row('Review project scope'),{...row('Prepare project plan','Hours'),amount:72,anchor:'Event'}]}:example())),[reason,why]=useState(''),[confirmed,confirm]=useState(false)
- const [facts,fact]=useState({domain:false,hosting:false,platform:'Static'})
- const [sim,result]=useState<{state:string,deadline:string,config:Row}[]>()
- const task=useTask(),cache=useQueryClient()
- function patch(d:Partial<Spec>){set({...s,...d});result(undefined);confirm(false)}
- function update(r:Row,d:Partial<Row>){patch({rows:s.rows.map(x=>x.key===r.key?{...x,...d}:x)})}
- function move(i:number,step:number){
- const rows=[...s.rows];rows.splice(i+step,0,...rows.splice(i,1));patch({rows})
- }
- const service=s.module==="Service", k=s.kickoff, internal=service||!!k
- const data={spec:s,series:initial?.series,version:initial?.version||0,reason,confirmed,facts}
- return <form className="panel projectForm builder" onSubmit={e=>{e.preventDefault();task.run(async()=>{
- await call(csrf,{...data,action:'save'});await cache.invalidateQueries({queryKey:['recipes']});close()})}}>
- <h2>{initial?'Revise workflow':'New workflow · editable example'}</h2>
- <p>{s.module} · Eastern time. Each outcome is independent unless it has prerequisites. This creates internal work only.</p>
- <div className="projectFields">
- {!initial&&select('Module',['Projects','Service'],s.module,module=>patch(module==='Service'?{...example(),module,category:'Any',trigger:'Ticket created',name:'Ticket review',description:'Review the issue and agree on a next step.',rows:[row('Review ticket')]}:example()))}
- <label>Workflow name<input required value={s.name} onChange={e=>patch({name:e.target.value})}/></label>
- {!service&&select('Applies to',k?['Website','Infrastructure']:['Website','Infrastructure','Any'],s.category,category=>patch({category,kickoff:k?{...k,platform:category==='Website'?'Static':category}:undefined}))}
- {!internal&&<label>Service classification<input placeholder="Any classification" value={s.classification} onChange={e=>patch({classification:e.target.value})}/></label>}
- <label>Description<input value={s.description} onChange={e=>patch({description:e.target.value})}/></label>
- {select('When',service?c.serviceTriggers:c.triggers,s.trigger,trigger=>patch(trigger==='Synthetic project kickoff'?{
- trigger,category:s.category==='Infrastructure'?'Infrastructure':'Website',classification:'',condition:'Always',
- kickoff:{percent:50,platform:s.category==='Infrastructure'?'Infrastructure':'Static'},completedName:'',
- rows:s.rows.map(r=>({...r,condition:'Always',type:'Action',party:'Operator',criteria:'Manual'}))
- }:{trigger,completedName:'',kickoff:undefined}))}
- {k&&<label>Required deposit (%)<input type="number" min="1" max="100" required value={k.percent||''} onChange={e=>patch({kickoff:{...k,percent:Number(e.target.value)}})}/></label>}
- {k&&s.category==='Website'&&select('Website platform',['Static','WordPress'],k.platform,platform=>patch({kickoff:{...k,platform}}))}
- {s.trigger==='Action completed'&&<label>Completed action name<input placeholder="Any action" value={s.completedName} onChange={e=>patch({completedName:e.target.value})}/></label>}
- {!internal&&select('Only if',c.conditions,s.condition,condition=>patch({condition}))}
- <label>Business holidays · YYYY-MM-DD<input placeholder="Comma separated" defaultValue={s.holidays.join(', ')} onChange={e=>patch({holidays:e.target.value.split(',').map(x=>x.trim()).filter(Boolean)})}/></label>
- </div>
- {k?<small>Enroll each test opportunity after discovery. The deposit invoice must match the percentage of the quote rounded to cents. Event deadlines start when the final requirement is met. Enrolled opportunities keep this revision.</small>:service?<small>Internal operator actions only. Completing a task cannot authorize work. Changes apply to future events.</small>:<small>Verified deposit and agreement events require future authoritative integrations. For manual records choose Deposit attested. A manual record cannot verify payment.</small>}
- <RepeatRows rows={s.rows} title="Then" noun="outcome" disabled={s.rows.length>=24} add={()=>patch({rows:[...s.rows,row()]})}
- remove={key=>patch({rows:s.rows.filter(x=>x.key!==key)})}
- render={r=>{
- const i=s.rows.indexOf(r),change=(d:Partial<Row>)=>update(r,d)
- return <div className="outcome"><div className="projectLine"><b>Outcome {i+1}</b>
- <Button type="button" disabled={!i} onClick={()=>move(i,-1)}>Move up</Button><Button type="button" disabled={i===s.rows.length-1} onClick={()=>move(i,1)}>Move down</Button></div>
- <div className="projectFields">
- {!internal&&select('Result',['Action','Event'],r.type,type=>change({type,title:type==='Event'?c.events[0]:'',criteria:'Manual'}))}
- {r.type==='Action'?<label>Action name<input required value={r.title} onChange={e=>change({title:e.target.value})}/></label>:select('Internal event',c.events,r.title,title=>change({title}))}
- {!internal&&select('Branch condition',c.conditions,r.condition,condition=>change({condition}))}
- <Timing r={r} c={internal?{...c,parties:['Operator']}:c} update={change}/>
- {!internal&&r.type==='Action'&&select('Completion criteria',c.criteria,r.criteria,criteria=>change({criteria}))}
- <label className="toggle"><input type="checkbox" checked={r.notify} onChange={()=>change({notify:!r.notify})}/>Notify when available · preference only</label>
- </div>
- {i>0&&<div><b>Requires completion of</b>{s.rows.slice(0,i).map(x=><label className="toggle" key={x.key}><input type="checkbox" checked={r.deps.includes(x.key)} onChange={e=>{const deps=e.target.checked?[...r.deps,x.key]:r.deps.filter(k=>k!==x.key);change({deps,base:deps[0]||'',anchor:deps.length?r.anchor:'Activation'})}}/>{x.title}</label>)}</div>}
- {r.deps.some(k=>!s.rows.slice(0,i).some(x=>x.key===k))&&<Button type="button" onClick={()=>change({deps:[],anchor:'Activation',base:''})}>Clear invalid prerequisites</Button>}
- {r.anchor==='Prerequisite'&&<label>Anchor action<select value={r.base} onChange={e=>change({base:e.target.value})}>{r.deps.map(k=><option key={k} value={k}>{s.rows.find(x=>x.key===k)?.title}</option>)}</select></label>}
- </div>}}/>
- <label className="toggle"><input type="checkbox" checked={s.enabled} onChange={()=>patch({enabled:!s.enabled})}/>Enable for future events</label>
- <Preview s={s}/>
- <h3>Simulate · synthetic input only</h3>
- {!internal&&<div className="projectFields">{(['domain','hosting'] as const).map(k=><label key={k} className="toggle"><input type="checkbox" checked={facts[k]} onChange={()=>{fact({...facts,[k]:!facts[k]});result(undefined)}}/>Existing {k}</label>)}
- {select('Platform',['Static','WordPress','Other'],facts.platform,platform=>{fact({...facts,platform});result(undefined)})}</div>}
- <Button type="button" disabled={task.busy} onClick={()=>task.run(async()=>result((await call<{simulation:typeof sim}>(csrf,{...data,action:'simulate'})).simulation))}>Run simulation</Button>
- {sim&&<div role="status">Simulation · No actions saved{!sim.length&&' · Trigger condition unmet'}{sim.map(r=><p key={r.config.key}>{r.config.title} · {r.state} · {r.deadline?clock(r.deadline):r.state==='Pending prerequisites'?'Calculated on activation':'No deadline'}</p>)}</div>}
- <label>Reason for configuration<input required value={reason} onChange={e=>why(e.target.value)}/></label>
- <label className="toggle"><input type="checkbox" checked={confirmed} onChange={()=>confirm(!confirmed)}/>I reviewed the workflow and its effects</label>
- {task.error&&<p role="alert">{task.error}</p>}
- <div className="projectLine"><Button type="button" onClick={close}>Cancel</Button><Button type="submit" variant="primary" disabled={!confirmed||task.busy}>Save revision</Button></div>
- </form>
 }
 export function Business({csrf}:{csrf:string}){
  const [template,setTemplate]=useState(false)

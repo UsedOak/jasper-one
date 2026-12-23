@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0-dev.19 · Workflow builder and deadline editor · 2026-12-23
+
+- Split the workflow builder into Basics, Trigger, Actions and Review over one draft with an unsaved indicator, guarded discards and guarded module, trigger and project-type changes. Lock the module on revisions and offer blank or editable example starts.
+- Show outcomes as compact cards with timing sentences, conditions, dependencies and priorities. Add side-panel or full-screen action editing, Apply changes, duplicate, remove with dependent resolution, move controls that block prerequisite-order violations and a searchable prerequisite picker with warnings for blocked deadlines.
+- Replace timing inputs with sentence-based deadline choices: immediately, after a period (hours, calendar days, business days or weeks from the workflow trigger, activation or a named prerequisite), a specific Eastern date or no deadline. Show business holidays only for business-day timing and explain completion criteria and notifications.
+- Review the draft summary and revision changes before saving, keep simulation in a separate testing area, validate fields with jump links, and handle stale revision conflicts without discarding the draft. No backend, schema or provider changes.
+
 ## 0.7.0-dev.18 · Opportunity project readiness · 2026-12-23
 
 - Show a Project readiness section under the selected opportunity with missing links, review warnings, verification overdue or paused checks, deposit remaining and an Open project action.
