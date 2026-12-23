@@ -2,7 +2,7 @@
 
 ## Restart point
 
-Passes A baseline, B1/B2 selected opportunity readiness, C workflow builder and deadline editor, D review, directory and project and E shared accessibility and responsive checks are recorded on dev.21. The owner directive is preserved locally in `STAGE-7.5-OWNER-DIRECTIVE.md` and is not committed. Read the [current checkpoint](DEVELOPMENT.md#current-development-handoff) before resuming. Capture the same synthetic fixture before and after. Installation, physical device checks and owner acceptance remain pending; Pass F is next.
+Passes A baseline, B1/B2 selected opportunity readiness, C workflow builder and deadline editor, D review, directory and project, E shared accessibility and responsive checks and F regression, publication review and owner walkthrough are recorded through dev.22. The owner directive is preserved locally in `STAGE-7.5-OWNER-DIRECTIVE.md` and is not committed. Read the [current checkpoint](DEVELOPMENT.md#current-development-handoff) before resuming. Capture the same synthetic fixture before and after. Stage 7.5 source is complete and published; installation, physical device checks and owner acceptance remain pending, and the paused dev.17 owner testing resumes only after installation.
 
 ## Control map
 
@@ -121,4 +121,43 @@ The new `shared.spec.ts` checks the shared shell, skip link focus, keyboard sign
 
 Verification on the development VM, 2026-12-23: `npm --prefix frontend run build` passed (`tsc --noEmit` then Vite; existing bundle warning retained). `logs/stage75/passe.sh` on port 18449 ran `shared.spec.ts` and `refinement.spec.ts` with `PASSE_CAPTURE="$PWD/logs/stage75/passe"` and `REFINEMENT_CAPTURE="$PWD/logs/stage75/passe/refinement"`; 9 Chromium tests passed with 27 verified audit entries and 72 captures. The earlier combined run passed 32 of 37 Chromium tests, including all account, integration, project, service and refinement tests; after fixing narrow-width aside padding and theme setup, the focused rerun passed the remaining 5 shared and workspace tests with 40 verified audit entries. The equipment, files, foundation, policies, qa and review suites then passed 26 Chromium tests with 302 verified audit entries. WebKit passed all 3 `shared.spec.ts` tests with 18 verified audit entries and captures in `logs/stage75/passe-webkit`. Existing captures in `logs/stage75/{before,passc,passd}` were not changed. Physical device checks, installation and owner acceptance are not done.
 
-**Next** · Pass F regression, publication review and owner walkthrough. Keep all prior captures and the paused dev.17 installation. No installation or owner acceptance yet.
+### F · Regression, publication review and owner walkthrough
+
+The final pass ran the repository checks against the staged dev.22 source and reviewed the complete outgoing history. No runtime, schema, provider or workflow behavior changed after Pass E.
+
+**Regression checks** on the development VM, 2026-12-23:
+
+- Backend: `source .venv/bin/activate && PGPORT=55455 pg_virtualenv -v 18 bash scripts/test.sh` ran Django checks, migration drift checks, the full suite across core, customers, files, equipment, foundation, projects, workflows and service, and `bash -n install.sh`; 198 tests passed in 226 s. `ruff check` and `ruff format --check` passed on `backend/core/provider_sync.py` and `backend/core/test_provider_sync.py`. `backend/workflows/api.py` and `backend/workflows/tests.py` keep the existing compact style findings (24 and 6; 20 before Pass D additions across the two files) and were not reformatted in this pass. `bash -n` and `shellcheck` passed on `scripts/deploy-refinement.sh` and `install.sh`.
+- Build and Chromium: `logs/stage75/passe.sh` on port 18449 built the staged archive with `tsc --noEmit` and Vite (existing bundle-size warning retained) and ran all 13 `frontend/tests/*.spec.ts` files with `PASSE_CAPTURE="$PWD/logs/stage75/passf"` and `REFINEMENT_CAPTURE="$PWD/logs/stage75/passf/refinement"`. 63 tests passed in 4.5 minutes with 493 verified audit entries. 72 new captures are in `logs/stage75/passf`, including the 8 refinement baseline captures. Test counts by file: accounts 1, equipment 4, files 7, foundation 5, integrations 8, policies 2, projects 2, qa 6, refinement 6, review 2, service 7, shared 3 and workspace 10.
+- WebKit: `logs/stage75/passe-wk.sh` on port 18446 ran all 13 suites with captures in `logs/stage75/passf-webkit`; 61 tests passed and 2 failed in 8.8 minutes. The two failures are the existing `files.spec.ts` file workspace tests at 390 and 320 px: they timed out in the capture helper's `.fmArt img` decode wait after the application steps passed, and the same test also fails on the paused dev.17 baseline in WebKit. Chromium passed all 7 files tests. The other 61 WebKit tests passed, including shared, refinement, integrations, projects, service, accounts and workspace.
+- Publication review: The Pass F commit was pushed to `codex/stage-7-integrations` and merged with current `origin/main`; the combined tree matches the tested branch tree because main's two newer documentation commits were already equivalent to branch commits (`AGENTS.md` matched and the branch kept its Stage 7 roadmap entry). The combined result was published to `origin/main` and the remote SHAs were verified.  `git diff --cached --check` and `python3 logs/stage7/scan.py` passed (local links and secret patterns). The outgoing branch diff contains only tracked source, test, documentation and script files; `docs/fixtures/JO7-01.pdf` is the existing synthetic fixture. The untracked local `STAGE-7.5-OWNER-DIRECTIVE.md` and all captures remain uncommitted. The branch includes the preceding Stage 7 source commits (dev.2–dev.17) already recorded in the handoff; dev.17 installation, physical/provider qualification and owner acceptance stay paused and are not claimed by publication. Main's two newer documentation commits (`AGENTS.md` publication rule and Stage 8 roadmap guidance) were merged and preserved; the Stage 7 roadmap entry from the branch was kept.
+- Existing captures in `logs/stage75/{before,after,passc,passd,passe,passe-webkit}` and the installed VM at `0.7.0-dev.17` were not changed.
+
+**Known limitations**: Physical-device checks, installation and owner acceptance are not done. Browser checks use Chromium and WebKit with synthetic fixtures. Version-conflict reload in the workflow builder is implemented but not browser-tested. Shared business calendar storage remains proposed; per-workflow holidays are retained. The Vite bundle-size warning remains. Stage 7 provider qualification and live contract checks remain open and paused.
+
+**Relocated controls**:
+
+| Task | Where to find it |
+| --- | --- |
+| Opportunity answer and blocker | Customers → open an opportunity; Project readiness sits under identity and sales stage |
+| Requirement evidence | Readiness row → one-tap details dialog; Close or Escape returns focus |
+| Provider management | Manage links · Billing & agreements or Billing and Agreements buttons |
+| Workflow timing and action edit | Workflows → New workflow or Edit → 3 · Actions → Edit; side panel on desktop, full-screen on phone; Apply changes saves the draft, Save revision saves the workflow |
+| Simulation | Builder Review or Workflows → Testing; results clear after edits and say No actions saved |
+| Workflow directory, active work, testing | Workflows → Workflows / Active work / Testing |
+| Project next action and blockers | Projects → project header and next action; blocked or waiting work is grouped below with reasons |
+| Closeout requirements | Project → Billing & closeout card; final payment and signed project acceptance stay separate |
+| System details / Integrations | Admin return link at the top of each page |
+| Shared keyboard and touch help | Skip to main content link; 44 px targets; visible focus; Escape closes menu and dialogs and returns focus |
+
+**Owner walkthrough** (after an authorized installation, using synthetic records; not performed in this pass):
+
+1. On a phone, open a partially paid opportunity. Confirm the remaining deposit and next action appear before management controls. Open Deposit and then the supporting invoice; close the detail and confirm focus returns to the requirement row.
+2. Open a workflow with several actions. In 3 · Actions, read which outcomes can start together. Edit the design preview deadline, change 72 to 84 hours and use Apply changes. Confirm other actions are unchanged and the draft shows Unsaved changes.
+3. In Review, run the simulation in Simulation · test only. Confirm it says No actions saved and shows the expected change. Change an early section and confirm stale results disappear before saving. Save a revision with a reason; confirm earlier enrollments keep the old version.
+4. Open a project with blocked work. Find the blocker and reason in the blocked or waiting group, then the next available task. Check the Billing & closeout card for final payment and signed acceptance. Open a manage control, cancel without saving and confirm focus returns.
+5. Return to the original opportunity or workflow. Confirm selected record, scroll position and unsaved input are handled as expected; do not leave a revision saved by accident.
+
+Report: installed version, device and browser, result for each step, and any confusing label, hidden warning or overflow.
+
+**Next** · Install when the owner authorizes it, then run the owner walkthrough above and resume the paused dev.17 checkpoint. No installation or owner acceptance in Pass F.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0-dev.22 · Stage 7.5 closeout · 2026-12-23
+
+- Run the full backend, build, Chromium and WebKit regression checks against the staged Stage 7.5 source and review the outgoing history for unintended files, secrets and paused work.
+- Record the owner walkthrough, relocated controls, remaining limitations and publication status. No runtime, schema or provider behavior changes.
+
 ## 0.7.0-dev.21 · Shared accessibility and responsive checks · 2026-12-23
 
 - Add a shared accessibility layer imported after module styles: visible 3 px focus rings, 44 px touch targets, skip link, reduced-motion and forced-colors rules, dialog viewport limits, safe-area offline padding and long-content wrapping.
