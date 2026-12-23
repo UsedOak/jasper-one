@@ -13,8 +13,14 @@ for(const width of [1440,390,768,320]){
     const fits=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
     const capture=async(name:string)=>{
       await fits()
-      await page.locator('.fmArt img').evaluateAll(async imgs=>Promise.all(imgs.map(img=>(img as HTMLImageElement).decode())))
-      if(process.env.CAPTURE)await page.screenshot({path:'test-results/'+name+'-'+width+'.png',fullPage:true})
+      if(process.env.CAPTURE){
+        await page.locator('.fmArt img').evaluateAll(async imgs=>Promise.all(imgs.map(async img=>{
+          const image=img as HTMLImageElement
+          if(!image.complete||!image.naturalWidth)return
+          await Promise.race([image.decode().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,2000))])
+        })))
+        await page.screenshot({path:'test-results/'+name+'-'+width+'.png',fullPage:true})
+      }
     }
     async function upload(names:string[]){
       await page.getByLabel('Choose files').setInputFiles(names.map(n=>join(folder,n)))
