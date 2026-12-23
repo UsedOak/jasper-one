@@ -2,7 +2,7 @@
 
 ## Restart point
 
-Pass A completed on dev.17. The owner directive is preserved locally in `STAGE-7.5-OWNER-DIRECTIVE.md`. Read the [pause checkpoint](DEVELOPMENT.md#current-development-handoff) before resuming. Capture the same synthetic fixture before and after. No shared screens have changed.
+Pass A baseline and Pass B2 selected opportunity readiness are recorded on dev.18. The owner directive is preserved locally in `STAGE-7.5-OWNER-DIRECTIVE.md` and is not committed. Read the [current checkpoint](DEVELOPMENT.md#current-development-handoff) before resuming. Capture the same synthetic fixture before and after. Installation, physical device checks and owner acceptance remain pending; Pass C is next.
 
 ## Control map
 
@@ -43,3 +43,40 @@ GET the existing opportunity provider-links route with `?view=readiness`. This o
 `source .venv/bin/activate` then `PGPORT=55453 pg_virtualenv -v 18 bash logs/stage75/api.sh` passed Django checks, migration drift checks and two isolated tests (Monitoring.test_stored_readiness and Monitoring.test_project_execution in core.test_provider_sync). Verified USD 0, 75 and 200 against 200, stale suppression, no external call, no candidate or history read, restricted access and project navigation. Ruff check and format passed on provider_sync.py and test_provider_sync.py.
 
 **Next** · B2 selected opportunity UI and one-tap detail views. Preserve independent cache keys, existing management operations and context. Extend the capture fixture for both response shapes. No installation or owner acceptance yet.
+
+### B2 · Selected opportunity readiness
+
+The opportunity card now renders a Project readiness section directly beneath identity and sales stage, above the
+sales history and management controls. It reads only the stored `?view=readiness` projection with its own
+`['readiness', id]` cache key and refreshes every 30 seconds. When one opportunity is visible, or the link targets
+it by fragment, the section renders on the card; other opportunity rows link to `?tab=opportunities#<id>` and keep
+the list lazy. The section shows the operational answer (Project created, missing Quote, Service agreement or
+Deposit, review, verification or pause warning, deposit remaining), the next step, requirement rows and closeout
+rows when present, an Open project action and Billing and Agreements buttons. Manage links opens the existing
+scoped provider panel; a change in that panel invalidates the readiness query. Restricted and archived cards omit
+the section.
+
+One-tap details open a modal dialog that fetches the full opportunity links only when opened, filters to the
+selected requirement or the Billing or Agreements scope, and keeps loading, error with Retry, empty, payment and
+verification history states. Escape or Close returns focus to the button that opened it. For opportunities the
+existing disclosure is labelled Manage links · Billing & agreements. No backend, schema, provider or workflow
+changes; the previous full panel still works.
+
+Source verification on the VM, 2026-12-21: `logs/stage75/both.sh` built a staged archive with `git write-tree`,
+ran `npm --prefix frontend run build`, then ran
+`CAPTURE=1 pg_virtualenv -v 18 bash scripts/browser.sh refinement.spec.ts integrations.spec.ts` in Chromium on
+port 18445. 11 tests passed with 31 verified audit entries: eight integration tests and three refinement tests.
+The refinement fixture matched Pass A: deposit scroll delta fell from 1045 px to 73 px at 390 × 844 and from
+744 px to 63 px at 1440 × 900. Clicking the Deposit requirement opens the detail dialog and Escape restores
+focus. The workflow deadline baseline stays 3195 px at 390 and 1129 px at 1440 for Pass C. Eight after captures
+are in `logs/stage75/after/{390,1440}`. The supplemental WebKit run (`logs/stage75/wk.sh`, port 18444) passed
+3 refinement tests with 9 verified audit entries; its eight captures are in `logs/stage75/webkit/{390,1440}`.
+
+The new test "Readiness never promotes missing or uncertain evidence" checks missing quote, agreement and deposit
+links, pending signature, stale, paused and duplicate deposit evidence, suppresses dollar amounts before a
+deposit is linked, follows the existing project link during review, and shows Project readiness unavailable with
+no readiness region on 403. The build retains the existing bundle size warning. Physical device and owner
+acceptance are not done.
+
+**Next** · Pass C workflow builder and timing. Keep the baseline workflow fixture and measure the preview
+Interval task change after the redesign. No installation or owner acceptance yet.

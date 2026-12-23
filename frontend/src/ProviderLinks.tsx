@@ -61,7 +61,7 @@ export function ProviderLinks(props: Props) {
   const [open, setOpen] = useState(false)
   return (
     <details className="providerLinks" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>Billing &amp; agreements</summary>
+      <summary>{props.subject==='opportunity'?'Manage links · Billing & agreements':'Billing & agreements'}</summary>
       {open && <Panel key={props.id} {...props} />}
     </details>
   )
@@ -181,6 +181,7 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
       }
       await cache.cancelQueries({ queryKey })
       cache.setQueryData(queryKey, await r.json())
+      if (subject === 'opportunity') void cache.invalidateQueries({ queryKey: ['readiness', id] })
       void cache.invalidateQueries({ queryKey: ['agreements'] })
       set(undefined)
       say(

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0-dev.18 · Opportunity project readiness · 2026-12-23
+
+- Show a Project readiness section under the selected opportunity with missing links, review warnings, verification overdue or paused checks, deposit remaining and an Open project action.
+- Open Billing, Agreements or one requirement in a one-tap details dialog with loading, retry and empty states. Keep provider management under Manage links.
+- Preserve existing access, provider and workflow behavior. No database migration or external calls.
+
 ## 0.7.0-dev.17 · Automated synthetic project execution · 2026-12-21
 
 - Enable automatic stages per eligible planning project. Track prerequisite tasks, milestones, checklist items, change requests and approvals. Show overdue work, waits and upcoming deadlines in Workflows.

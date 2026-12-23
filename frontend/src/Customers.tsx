@@ -1,3 +1,4 @@
+import {Readiness} from './Readiness'
 import {CustomerSync} from './CustomerSync'
 import {ProviderLinks,Agreements} from './ProviderLinks'
 import {useMemo} from 'react'
@@ -305,6 +306,9 @@ function Related({csrf,version,customer,group,rows,edit,restricted}:{csrf:string
       <header><span className="symbol"><Icon/></span>
         {row.stage&&<Badge status={row.stage}/>}{row.billing&&<Badge status="Billing"/>}{row.shared&&<Badge status="Shared"/>}</header>
       <h2>{row.person?.name||row.name}</h2>
+      {group==='opportunities'&&!restricted&&!archived&&(active.length===1||hash==='#'+row.id
+        ?<Readiness key={row.id} id={row.id}/>
+        :<Button asChild><Link to={'?tab=opportunities#'+row.id}>View project readiness</Link></Button>)}
       {row.person&&<><p>{row.role}</p><Reach item={row.person}/></>}
       {row.address&&<p>{[row.address,row.city,row.region,row.postal,row.country].filter(Boolean).join(', ')}</p>}
       {group==='opportunities'&&!restricted&&!archived&&['Accepted','Converted'].includes(row.stage||'')&&<Button asChild><Link to={'/projects?new=1&customer='+customer+'&origin='+row.id}>Create project</Link></Button>}
