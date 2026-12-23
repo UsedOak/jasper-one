@@ -1347,8 +1347,25 @@ class Monitoring(fixtures.Protected):
                     final_payments[0]["id"] = "replacement"
                     cycle("rehearsal passed")
                     self.assertTrue(act("list")["execution"]["held"])
-                    self.assertNotIn("token", workflow("kickoffs")["rows"][0])
+                    changed = workflow("kickoffs")["rows"][0]
+                    self.assertNotIn("token", changed)
+                    self.assertTrue(changed.get("issue"))
                     self.assertEqual(Task.objects.filter(state="Completed").count(), 3)
+                    final_payments[0]["id"] = "settlement"
+                    cycle("rehearsal passed")
+                    entry = workflow("kickoffs")["rows"][0]
+                    self.assertIn("token", entry)
+                    workflow(
+                        "resume",
+                        id=entry["id"],
+                        token=entry["token"],
+                        reason="Restored original balance payment",
+                    )
+                    self.assertFalse(act("list")["execution"]["held"])
+                    self.assertEqual(act("list")["execution"]["status"], "Completed")
+                    self.assertEqual(
+                        InboxItem.objects.filter(kind="Synthetic closeout").count(), 1
+                    )
                     verify()
                     return
                 task = Task.objects.get(config__key="domain")

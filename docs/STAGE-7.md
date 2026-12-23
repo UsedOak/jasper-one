@@ -1,5 +1,9 @@
 # Stage 7 · Integrations and automation qualification
 
+## Current status · 2026-12-23
+
+Stage 7 source scope is complete on `main` and installed as `0.7.0-dev.23`. See [project execution and verification](STAGE-7-WORKFLOWS.md#verification-and-closeout--2026-12-23), [provider linking](STAGE-7-LINKS.md) and [direct evidence](STAGE-7-DIRECT.md). Live installed-provider closeout, complete mailbox operations, production activation and physical-device checks remain separate unverified gates; live provider qualification and physical-device checks carry to Stage 10. Stage 8 requires separate owner authorization.
+
 On December 19, 2026 the owner authorized preparation and confirmed Gmail, Inkvoice and DocuSeal. The first increment includes [Administrator setup](modules/INTEGRATION-SETUP.md), encrypted write-only storage and offline contract tests. External access, activation and writes have separate gates. The owner later authorized [manual development connections](modules/INTEGRATION-SETUP.md). Leave all connections off until the owner initiates setup. Preserve the [integration contract](INTEGRATIONS.md) and [Service decisions](DECISIONS.md).
 
 ## Current direction

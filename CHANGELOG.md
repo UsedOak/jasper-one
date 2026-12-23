@@ -4,6 +4,7 @@
 
 - Return focus to the project action's `Manage` button after `Cancel` closes the edit form, including at tablet width.
 - Add regression checks for focus return and confirm the refinement suite passes in WebKit.
+- Extend the isolated project execution scenario to verify reviewed recovery after changed closeout evidence restores completion without another closeout record.
 
 ## 0.7.0-dev.22 · Stage 7.5 closeout · 2026-12-23
 

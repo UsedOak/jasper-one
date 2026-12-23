@@ -81,6 +81,18 @@ The encrypted Qualification entry is internal. Its stream, gate, purpose and exa
 
 Gmail runs independently through the existing opt-in scheduler. Once a conversation is confirmed, subsequent eligible inbox and sent messages from the same unique participant are associated with the customer. Unmatched or conflicting correspondence stays in review. Mail cannot supply financial or signature evidence.
 
+## Verification and closeout · 2026-12-23
+
+The owner directed completion of the remaining Stage 7 checks after Stage 7.5. The paused dev.17 walkthrough is covered by the isolated synthetic checks below; no manual device walkthrough is required. These checks use disposable PostgreSQL and mocked provider traffic and do not change JO7-02, JO7-16 or installed provider records.
+
+- `PGPORT=55451 pg_virtualenv -v 18 bash scripts/test-stage7-workflows.sh` — all 28 scenarios passed. They cover enrollment, independent change and approval holds, task, checklist and milestone progression, partial and full balance payments, separate signed project acceptance after review, single completion, evidence-change holds and reviewed recovery with preserved completion history.
+- `pg_virtualenv -v 18 bash scripts/verify-access.sh "$PWD" "$PWD/.venv/bin/python"` — runtime role checks passed for both roles, workflows, synthetic billing, discovery, customer sync and audit.
+- `pg_virtualenv -v 18 bash scripts/test.sh` — all 198 backend tests passed with no migration drift.
+- Chromium and WebKit `integrations.spec.ts` — 8 tests passed in each engine with 28 verified audit entries per run, including the synthetic execution controls, holds, closeout requirements and reviewed recovery.
+- Installed `0.7.0-dev.23` is from `main` commit `75baf59`; `/healthz` is ready and `jasper-one` and `jasper-workflows.timer` are active. The test-only closeout change does not alter installed runtime behavior.
+
+The installed development-provider closeout steps require new synthetic balance or acceptance documents in Inkvoice and DocuSeal. They were not repeated for this closeout. Live provider closeout, real provider API behavior and physical-device checks remain unverified and carry to Stage 10 qualification. Stage 7 source scope is complete on `main`. Stage 8 requires separate owner authorization.
+
 ## Repeat the synthetic tests
 
 From a compatible checkout with dependencies installed, run
