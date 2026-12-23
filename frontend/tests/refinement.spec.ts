@@ -536,7 +536,8 @@ test('Project workspace leads with work, separates holds and shows closeout requ
   await plan.locator('summary').click()
   await expect(plan).toContainText('Review mockups')
   await expect(plan).toContainText('Confirm equipment list')
-  await ready.getByRole('button',{name:'Manage',exact:true}).click()
+  const readyManage=ready.getByRole('button',{name:'Manage',exact:true})
+  await readyManage.click()
   const form=work.locator('form.projectForm')
   await expect(form).toBeVisible()
   await form.getByRole('combobox',{name:'Action status',exact:true}).selectOption('Completed')
@@ -544,6 +545,7 @@ test('Project workspace leads with work, separates holds and shows closeout requ
   await expect(form).toContainText('Dependent outcomes: Prepare design. They become eligible after completion.')
   await form.getByRole('button',{name:'Cancel',exact:true}).click()
   await expect(form).toHaveCount(0)
+  await expect(readyManage).toBeFocused()
   for(const width of [320,390,768,1440]){
     await page.setViewportSize({width,height:900})
     const issue=await page.evaluate(()=>{
@@ -552,6 +554,15 @@ test('Project workspace leads with work, separates holds and shows closeout requ
       return (root.scrollWidth>root.clientWidth+3?'document':null)||(area&&area.scrollWidth>area.clientWidth+3?'projectArea':null)
     })
     expect(issue,'project '+width).toBeNull()
+    if(width===768){
+      const tabletManage=ready.getByRole('button',{name:'Manage',exact:true})
+      await tabletManage.click()
+      const tabletForm=work.locator('form.projectForm')
+      await expect(tabletForm).toBeVisible()
+      await tabletForm.getByRole('button',{name:'Cancel',exact:true}).click()
+      await expect(tabletForm).toHaveCount(0)
+      await expect(tabletManage).toBeFocused()
+    }
     if(width===390){
       await page.evaluate(()=>document.fonts.ready)
       await page.screenshot({path:output!+'/project-390.png',fullPage:true,animations:'disabled'})

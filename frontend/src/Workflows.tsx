@@ -471,13 +471,24 @@ export function WorkPanel({csrf,project,version}:{csrf:string,project:string,ver
  const {data:b,isError:failed}=useProjectBoard(csrf,project)
  const [mode,set]=useState(''),[w,pick]=useState<Work>(),[draft,change]=useState(()=>row('','None'))
  const [review,show]=useState<Review>(),[key,id]=useState(()=>crypto.randomUUID()),[state,status]=useState(''),[adjust,toggle]=useState(false)
+ const [returnTo,setReturnTo]=useState('')
  useEffect(()=>{
   if(version&&b?.execution&&b.execution.version>version)void cache.invalidateQueries({queryKey:['project',project]})
  },[cache,project,version,b?.execution?.version])
+ useEffect(()=>{
+  if(mode||!returnTo)return
+  const node=document.getElementById('work-manage-'+returnTo)
+  setReturnTo('')
+  node?.focus({preventScroll:true})
+ },[mode,returnTo])
  if(!c||!b)return <p>{failed||isError?'Actions unavailable. Reload to retry.':'Loading actions…'}</p>
  function open(m:string,item?:Work){
   set(m);pick(item);change(row('','None'));toggle(false);status(item?.state||'');show(undefined);id(crypto.randomUUID())
   if(m==='apply')task.run(async()=>show(await call<Review>(csrf,{action:'review',project,signal:item?.signal,series:item?.series})))
+ }
+ function closeForm(){
+  if(mode==='edit'&&w?.id)setReturnTo(w.id)
+  open('')
  }
  const editable=b.editable&&!b.execution?.held&&!b.execution?.paused
  const active=b.tasks.filter(x=>!closed(x)),done=b.tasks.filter(closed)
@@ -522,7 +533,7 @@ export function WorkPanel({csrf,project,version}:{csrf:string,project:string,ver
  <div><strong>{x.title}</strong> · {x.state} · {x.party}<p>{x.priority} · <b className={x.timing==='Overdue'?'late':''}>{x.timing}</b> {x.deadline&&clock(x.deadline)} {x.completed&&'Completed '+clock(x.completed)}</p>
  {(reason||x.timing==='Overdue'&&(holdFor(x)||blocked.includes(x)))&&<p className="reasonLine">{reasonText(x)} · Responsible: {x.party}</p>}
  <small>{x.event} · {x.origin} {x.revision&&' · v'+x.revision} · {x.type==='Event'?'Internal event':x.criteria} · Original due {clock(x.original)}{x.waitingFor?.length?` · Waiting for ${x.waitingFor.join(', ')}`:''}</small></div>
- {editable&&!closed(x)&&<Button onClick={()=>open('edit',x)}>Manage</Button>}
+ {editable&&!closed(x)&&<Button id={'work-manage-'+x.id} onClick={()=>open('edit',x)}>Manage</Button>}
  </div>)}</section>:null
  }
  const showHoldReason=projectHold?`${projectHold.kind==='automatic'?'Automatic hold':'Manual hold'} · ${projectHold.reason}`:''
@@ -547,7 +558,7 @@ export function WorkPanel({csrf,project,version}:{csrf:string,project:string,ver
  ...(mode==='record'?{event:f.get('event'),domain:f.has('domain'),hosting:f.has('hosting'),occurred:f.get('occurred')}:mode==='add'?{spec:{...example(),rows:[draft]}}:mode==='edit'?{state,priority:f.get('priority'),...(f.has('party')?{party:f.get('party')}:{}),...(adjust?{deadline:f.get('deadline')}:{})}:{})})
  cache.setQueryData(queryKey,result)
  for(const key of ['overview','project','projects','kickoffs','workflow-active'])void cache.invalidateQueries({queryKey:[key]})
- open('')
+ closeForm()
  })
  }}>
  <h3>{{add:'New project action',record:'Manual attestation',edit:w?.title,apply:'Review changes',retry:'Retry failed event'}[mode]}</h3>
@@ -566,7 +577,7 @@ export function WorkPanel({csrf,project,version}:{csrf:string,project:string,ver
  {adjust&&<><p>Only this deadline changes. Dependent actions still wait for actual completion.</p><label>New deadline · Eastern · blank removes<input type="datetime-local" name="deadline"/></label></>}</>}</>}
  <label>Reason or evidence<input name="reason" required maxLength={500}/></label>
  {['apply','record'].includes(mode)&&<label className="toggle"><input name="confirmed" type="checkbox" required/>I confirm this {mode==='apply'?'revision plan':'manual event'}</label>}
- </div><div className="projectLine"><Button type="button" onClick={()=>open('')}>Cancel</Button><Button type="submit" variant="primary" disabled={task.busy||mode==='apply'&&!review}>Save changes</Button></div></form>}
+ </div><div className="projectLine"><Button type="button" onClick={closeForm}>Cancel</Button><Button type="submit" variant="primary" disabled={task.busy||mode==='apply'&&!review}>Save changes</Button></div></form>}
  {task.error&&<p role="alert">{task.error}</p>}
  {group('Overdue',overdue,false)}
  {group('Ready work',readyNow)}

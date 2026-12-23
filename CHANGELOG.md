@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0-dev.23 · Manage Cancel focus return · 2026-12-23
+
+- Return focus to the project action's `Manage` button after `Cancel` closes the edit form, including at tablet width.
+- Add regression checks for focus return and confirm the refinement suite passes in WebKit.
+
 ## 0.7.0-dev.22 · Stage 7.5 closeout · 2026-12-23
 
 - Run the full backend, build, Chromium and WebKit regression checks against the staged Stage 7.5 source and review the outgoing history for unintended files, secrets and paused work.
