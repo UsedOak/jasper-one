@@ -175,4 +175,6 @@ Open `https://192.168.0.140:8443` on the same LAN, or `https://one.jasperitfl.co
 
 **Follow-up fix · 2026-12-23** · The tablet check found that project action `Manage` → `Cancel` closed the form but left focus on `BODY`. `WorkPanel` now restores focus to the action's `Manage` button after the edit form closes. The isolated WebKit refinement suite passed all 6 tests with 15 verified audit entries, including the 768 px focus-return assertion, on `0.7.0-dev.23`. A separate synthetic opportunity with a partially paid deposit is prepared on the installed VM for the remaining-deposit phone check; existing opportunities and provider records are unchanged.
 
-**Next** · Reinstall `0.7.0-dev.23` when ready, then run the phone and tablet checks above and resume the paused dev.17 checkpoint. Installation and direct checks for dev.22 are complete; physical-device checks and owner acceptance remain pending.
+**Owner phone check · 2026-12-23** · On a physical phone, the owner confirmed the installed `0.7.0-dev.22` build shows the synthetic partially paid opportunity with the `Deposit outstanding` headline, the `Agreement signed. The deposit invoice has $100.00 remaining.` next step, and the `$100.00 of $200.00 received · $100.00 remaining` Deposit row. Other phone and tablet steps remain pending.
+
+**Next** · Reinstall `0.7.0-dev.23` when ready, then run the remaining phone and tablet checks above and resume the paused dev.17 checkpoint. Installation and direct checks for dev.22 are complete; physical-device checks and owner acceptance remain pending.
