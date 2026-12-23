@@ -242,6 +242,16 @@ Add one end-to-end synthetic test with:
 - Extend workflow builder, active work and project/Service task views with numbering, escalation, calendar label, Manual/Automatic label, source, next action, original/current deadlines, dependents and escalation state. Replace hardcoded **Eastern** labels.
 - Keep **Admin** and **Your profile** unchanged in permission and scope. Add a link from settings history to audit metadata only; do not expose raw configuration through the ledger.
 
+### 8.8 Workflow settings UI safeguard
+
+The workflows module must be beautiful and functional. Before it closes, each workflow screen must present the right options in a clean layout. A screen fails this gate if it shows too many choices at once, if a choice is unclear, or if a choice does nothing.
+
+- **No stub controls.** Each shown option saves, reloads and changes real behavior. The engine uses it, and a test proves it. Hide a control that does not apply, or move it to the deferred list with a reason.
+- **Curated options.** Show only the options the workflow needs now. Put the rest in a collapsed **Advanced** group. Group fields by purpose: **Trigger**, **Conditions**, **Actions**, **Time and calendar**, **Escalation**, **Tasks**, **Notifications**. Keep about 7 fields visible in each group. Start with a sensible default, so a simple workflow needs only a few clicks.
+- **Plain help text.** Use plain names, not internal keys. Each choice gets one short line that says what it does. Each input gets a label, a visible limit or example, an error next to the field that says how to fix it, and a plain-English preview before save.
+- **Clean layout.** Reuse the project's layout, spacing, colors and field styles. Use one aligned grid, clear section headings, one primary button (**Save**) and enough white space to scan the screen. Do not nest boxes or crowd controls. The screen works at normal desktop width with no sideways scroll, and adapts to available container width.
+- **Closeout check.** Keep an options table in the module docs. Include one row for each workflow option: name, control, help text, default, where it is stored, where the engine uses it and the test that covers it. Do a visual review of each workflow screen and record the result. Any missing row, unclear choice, dead control, crowded screen or untested option blocks closeout of the workflows module.
+
 ## 9. Migrations, jobs, failure cases and recovery
 
 ### 9.1 Migrations
@@ -341,6 +351,8 @@ Status values: **Gap** means current code lacks it; **Plan** names the section; 
 | 8.1-17 | Test a service request with multiple orders, mixed coverage, billing review and outstanding balance after ticket closure. | Section 8.6. One synthetic end-to-end scenario with provider proof and unchanged history. | Gap · plan |
 | 8.1-18 | Exercise business hours, daylight-saving changes, retries, competing workers, hold/resume and stale edits. | Sections 6.2, 8.2, 10.1. Pure DST tests plus transactional worker/escalation tests. | Partial · gap · U1, U9 |
 | 8.1-19 | Verify exactly one obligation per qualifying outcome. | Sections 8.2, 10.1. Existing single-slot unique constraint extended to escalation and retries. | Partial · verification plan |
+| 8.1-20 | Workflow options pass the UI safeguard: no stub controls, curated choices, plain help text and clean layout. | Section 8.8. Options table is complete; each control saves, reloads and changes real behavior. | Gap · plan |
+| 8.1-21 | Record the workflow options table and visual review before module closeout. | Section 8.8. Any missing row, dead control, crowded screen or untested option blocks closeout. | Gap · plan |
 
 ## 12. Provisional choices and unresolved decisions
 
@@ -375,5 +387,6 @@ Implement in reviewable slices after this plan is accepted:
 - Existing records, references, accepted terms, completed tasks, JO7-02, JO7-16 and Stage 7 evidence are unchanged by tests.
 - Stage 7 and Stage 7.5 backend, workflow, access and browser checks pass with the new work.
 - New tests cover invalid imports, concurrent edits, DST/hours, retries, competing workers, hold/resume, stale edits, one obligation per outcome, override reasons without authority, and the Service and domain/hosting scenarios.
+- The workflows module passes the workflow settings UI safeguard in section 8.8: all shown options are real, the options table is complete, and the visual review is recorded.
 - Settings revisions, history and portable files contain no records, credentials, mappings, development identifiers or activation state.
 - The handoff records what was built, exact checks run, and that live-provider, mailbox, provider-write, production, physical-device and owner-acceptance checks remain carried to Stage 10 (and notification delivery to Stage 8.2).
