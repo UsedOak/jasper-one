@@ -151,14 +151,26 @@ The final pass ran the repository checks against the staged dev.22 source and re
 | System details / Integrations | Admin return link at the top of each page |
 | Shared keyboard and touch help | Skip to main content link; 44 px targets; visible focus; Escape closes menu and dialogs and returns focus |
 
-**Owner walkthrough** (after installation, using synthetic records; not performed yet):
+**Owner walkthrough** (prepared on the installed `0.7.0-dev.22` VM; not performed yet):
 
-1. On a phone, open a partially paid opportunity. Confirm the remaining deposit and next action appear before management controls. Open Deposit and then the supporting invoice; close the detail and confirm focus returns to the requirement row.
-2. Open a workflow with several actions. In 3 · Actions, read which outcomes can start together. Edit the design preview deadline, change 72 to 84 hours and use Apply changes. Confirm other actions are unchanged and the draft shows Unsaved changes.
-3. In Review, run the simulation in Simulation · test only. Confirm it says No actions saved and shows the expected change. Change an early section and confirm stale results disappear before saving. Save a revision with a reason; confirm earlier enrollments keep the old version.
-4. Open a project with blocked work. Find the blocker and reason in the blocked or waiting group, then the next available task. Check the Billing & closeout card for final payment and signed acceptance. Open a manage control, cancel without saving and confirm focus returns.
-5. Return to the original opportunity or workflow. Confirm selected record, scroll position and unsaved input are handled as expected; do not leave a revision saved by accident.
+Open `https://192.168.0.140:8443` on the same LAN, or `https://one.jasperitfl.com`. Accept the local certificate if the browser asks. Sign in with the owner account. Use synthetic records only. Do not send provider mail, share signing links or charge a card. Check both light and dark themes. Record the device, OS and browser, orientation and result for each step.
 
-Report: installed version, device and browser, result for each step, and any confusing label, hidden warning or overflow.
+**Phone · iPhone Safari** (portrait, plus one landscape check):
 
-**Next** · Run the owner walkthrough above and resume the paused dev.17 checkpoint. Installation and direct checks are complete; physical-device checks and owner acceptance remain pending.
+1. **Shell and version.** Confirm `Admin → System details` shows `0.7.0-dev.22`, then use `Admin` to return. Open `Menu`, open `Customers`, rotate to landscape and back. Expect no horizontal scroll, clipped text or overlapping controls.
+2. **Opportunity readiness.** Open `Customers` → a synthetic partially paid opportunity whose `Project readiness` shows `Deposit` and a nonzero `remaining` amount. Confirm the `Project readiness` headline and next step show the remaining deposit and next action before the management controls. Tap `Deposit`, check the detail shows the supporting invoice and payments, then tap `Close`. Confirm the `Deposit` row gets focus. Open `Billing` and `Agreements`; each dialog has the correct title and `Close` returns focus. Expect no clipped amounts or labels.
+3. **Builder and deadline.** Open `Workflows` → `Edit workflow` for a workflow with several actions. If none is available, use `New workflow` with the editable example. Open `3 · Actions`, read which outcomes can start together and their prerequisites, then tap `Edit` for the design preview action. On the phone the editor must open full-screen. Change `Amount` from `72` to `84`; confirm the live deadline sentence says `due 84 hours after the workflow trigger`; tap `Apply changes`. Confirm only that action changed and `Unsaved changes` is visible.
+4. **Simulation and save.** Open `4 · Review` → `Run simulation` under `Simulation · test only`. Expect `Simulation · No actions saved` and the expected change. Change an earlier value and confirm the stale result clears. Enter `Reason for configuration`, tick `I reviewed the workflow and its effects`, and tap `Save revision`. Use reason `Stage 7.5 phone walkthrough`. Confirm the new revision saves and the builder states that enrolled opportunities keep this revision. Save only on the phone.
+5. **Return state.** Open `Customers`, then return to the opportunity or workflow. Confirm the selected record and scroll position are usable, unsaved input is kept or warns before discard, and no revision was saved by accident.
+
+**Tablet · iPad Safari** (portrait and landscape):
+
+1. **Version, layout and zoom.** Confirm `Admin → System details` shows `0.7.0-dev.22`. Check Overview, Customers, Workflows, Projects and Files in both themes and both orientations. Use Safari page zoom at 200% on Overview and Workflows. Expect no horizontal scroll, clipped text or overlapping controls.
+2. **Project blocked work.** Open `Projects` → a synthetic project with blocked or waiting work. Confirm the header shows where the project stands and one primary action. Expected work group order: `Overdue`, `Ready work`, `Upcoming deadlines`, `Blocked or waiting`. In `Blocked or waiting`, each card shows its reason and responsible party, such as `Marked Waiting`, `Manual hold` or automatic hold.
+3. **Closeout and cancel.** On the same project, open `Billing & closeout` / `Project closeout`. Confirm `Final payment` and `Signed project acceptance` are separate rows and a linked scope agreement does not mark acceptance as signed. Tap `Manage` in `Ready work` (or `Edit project`), change nothing, and tap `Cancel`. Confirm the form closes and focus returns to `Manage`. Do not send, pay or alter provider records.
+4. **Builder side panel.** Open `Workflows` → `Edit workflow` → `3 · Actions` → `Edit` on an action. On the tablet the editor must open as a side panel, not full-screen. If a keyboard is attached, tab through the dialog and press `Escape`; the dialog must close and focus must return to the `Edit` button. Otherwise tap `Cancel` and confirm focus returns. Discard the draft.
+5. **Directory and return state.** Use `Workflows` / `Active work` / `Testing` links; confirm the active tab, deep link and browser back work. Make a draft change in the builder without saving, then leave; confirm a warning appears before discarding or the draft remains. Reopen the workflow and confirm the tablet saved no revision.
+
+**Report back**: installed version, device and OS/browser, theme and orientation, pass/fail for each step, and any confusing label, hidden warning, clipped text, overlap or horizontal scroll. If a required synthetic record is missing, report it and do not replace or delete records.
+
+**Next** · Run the phone and tablet checks above and resume the paused dev.17 checkpoint. Installation and direct checks are complete; physical-device checks and owner acceptance remain pending.
