@@ -1,0 +1,177 @@
+/* Stage 7.5 shared accessibility and responsive refinements */
+:root {
+  --focus-ring: 3px;
+  --touch-target: 44px;
+}
+button,
+a,
+summary,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+.field:focus-within {
+  outline: var(--focus-ring) solid var(--accent);
+  outline-offset: 2px;
+}
+.field input:focus-visible,
+.content .crm .search input:focus-visible {
+  outline: none;
+}
+.crm .search {
+  padding-block: 0;
+  padding-inline: 12px;
+}
+.crm .search input {
+  min-height: var(--touch-target);
+}
+.command input {
+  min-height: var(--touch-target);
+}
+.content :focus-visible,
+.identities :focus-visible,
+dialog :focus-visible {
+  outline-width: var(--focus-ring);
+  outline-offset: 2px;
+}
+.content:focus,
+.actionEditor:focus,
+.confirmDialog:focus {
+  outline: none;
+}
+
+/* Shared 44px minimum targets for controls used across modules. */
+.app button { min-height: var(--touch-target); }
+.theme button,
+.shell aside button,
+.shell nav a,
+.shell .menuToggle button,
+.crm .tabs button,
+.providerLinks summary,
+.identities summary,
+.readiness > .requirement,
+.projectPlan summary,
+.flow .projectDetails > summary,
+.flow .activeDetails summary,
+.flow .flowNav a,
+.wfMenu summary,
+.flow .builderSections button,
+.flow .reviewEdit,
+.editorErrors button,
+.saveSummary button {
+  min-height: var(--touch-target);
+}
+.iconButton,
+.editorClose,
+.dragHandle,
+.actionMenu summary,
+.chip button,
+.theme button,
+.fmPick {
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+}
+.actionEditor label.choice,
+.actionEditor label.toggle,
+.flow .projectForm label.toggle,
+.identities label.tick {
+  min-height: var(--touch-target);
+}
+.systemPage .backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--touch-target);
+  color: var(--accent);
+  font-weight: 600;
+}
+.offline {
+  padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+}
+dialog {
+  max-width: calc(100vw - 12px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (forced-colors: active) {
+  button,
+  summary,
+  input,
+  select,
+  textarea,
+  .panel,
+  .choice,
+  .stateTag,
+  .typeTag,
+  .testTag,
+  .lateTag,
+  .providerLinks,
+  .workSummary,
+  .activeSummary {
+    border-color: ButtonText;
+  }
+  :focus-visible {
+    outline: 3px solid Highlight !important;
+    outline-offset: 2px !important;
+  }
+  .ghost[aria-pressed='true'],
+  [aria-current='page'],
+  .choice:has(input:checked) {
+    outline: 2px solid Highlight;
+  }
+}
+
+/* Skip navigation for keyboard users. */
+.skipLink {
+  position: absolute;
+  left: 12px;
+  top: -80px;
+  z-index: 80;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  padding: 10px 16px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 650;
+  box-shadow: 0 6px 20px #00163326;
+}
+.skipLink:focus {
+  top: 12px;
+}
+
+/* 200% zoom and narrow containers: let long names and critical values wrap. */
+.content :where(.panel, .projectCard, .workflowCard, .systemPage, .identities, .svc, .fmMain) {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .content {
+    padding-inline: 12px;
+  }
+  .command {
+    width: calc(100vw - 16px);
+    margin: 4dvh auto;
+  }
+}

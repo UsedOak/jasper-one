@@ -5,9 +5,9 @@ import {Business} from './Workflows'
 import {Workflow} from 'lucide-react'
 import {useState, useEffect, type FormEvent} from 'react'
 import {createRoot} from 'react-dom/client'
-import {BrowserRouter, Routes, Route, NavLink, useLocation} from 'react-router-dom'
+import {BrowserRouter, Routes, Route, NavLink, Link, useLocation} from 'react-router-dom'
 import {QueryClient, QueryClientProvider, useQuery} from '@tanstack/react-query'
-import {ArrowRight, Eye, EyeOff, Moon, Sun, LayoutDashboard, Cpu, LogOut,
+import {ArrowRight, ArrowLeft, Eye, EyeOff, Moon, Sun, LayoutDashboard, Cpu, LogOut,
   KeyRound, UserRound, ShieldCheck, Layers3} from 'lucide-react'
 import '@fontsource-variable/inter/index.css'
 import './style.css'
@@ -24,6 +24,7 @@ import {Users,Menu,X,FolderOpen,Files as Forms} from 'lucide-react'
 
 import {Admin,Profile,Portrait,accountRequest,type Session,type Account} from './Accounts'
 import {Command, Dashboard, type Data} from './Overview'
+import './accessibility.css'
 const authChannel=new BroadcastChannel('jasper-auth')
 const cache = new QueryClient({defaultOptions:{queries:{retry:false, staleTime:0}}})
 async function request<T>(path:string, csrf?:string, body?:URLSearchParams):Promise<T> {
@@ -98,14 +99,14 @@ function Login({session}:{session:Session}){
 }
 
 function System({data}:{data:Data}){
-  return <div className="systemPage"><p className="eyebrow">Development Center</p><h1>System details</h1>
+  return <div className="systemPage"><Link className="backLink" to="/admin"><ArrowLeft aria-hidden size={17}/> Admin</Link><p className="eyebrow">Development Center</p><h1>System details</h1>
     <div className="systemGrid"><section className="panel"><h2>Running installation</h2>
       <dl>{Object.entries({Environment:data.mode,Version:data.version,Build:data.build,
         'Active files':data.fileCount,'Object storage':(data.bytes/1048576).toFixed(1)+' MiB','Available space':data.free==null?'Unavailable':(data.free/1073741824).toFixed(1)+' GiB',PostgreSQL:data.database,'Authentication events':data.events,
         Integrations:'Disabled','Backup monitoring':'Not configured'}).map(([key,value])=>
         <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
     </section>
-    <section className="panel sectionTitle"><h2>0.7.0-dev.20 · Workflow workspace and project next steps</h2><p>Separate configured workflows, active work and synthetic testing. Project workspaces lead with ready and blocked work, distinct holds and separate final payment and signed acceptance closeout.</p><h2>0.7.0-dev.19 · Workflow builder and deadline editor</h2><p>Edit workflows in Basics, Trigger, Actions and Review. Change one outcome in a side panel or full-screen view, use sentence-based deadline choices and review dependencies, warnings and simulation before saving.</p><h2>0.7.0-dev.18 · Project readiness on opportunities</h2><p>See missing links, review warnings and deposit balances directly under the selected opportunity. Open Billing, Agreements or one requirement for verified details.</p><h2>0.7.0-dev.17 · Synthetic project execution</h2><p>Enable automatic stages on a planning project from a test kickoff template. Review holds, deadlines and final payment and acceptance in Workflows.</p><h2>0.7.0-dev.16 · Test project workflows</h2><p>Build a kickoff template in Workflows and enroll a synthetic opportunity under Billing &amp; agreements. Review blocked projects and resume held tasks after the original evidence returns.</p><h2>0.7.0-dev.9 · Customer agreements</h2><p>Browse DocuSeal titles by type and project. Set a document type in Billing &amp; agreements. Discovery rechecks failed Inkvoice IDs and verifies UTC on supported servers.</p><h2>0.7.0-dev.8 · Provider-specific review</h2><p>Inkvoice shows quotes, invoices and payments. Review DocuSeal agreements and service coverage separately.</p><h2>0.7.0-dev.7 · Integration review</h2><p>Review reasons now appear with the full document title. Inkvoice administrators can confirm verified UTC storage without pausing discovery.</p><h2>0.7.0-dev.6 · Automatic document discovery</h2><p>Start discovery in Integrations for each synthetic account. Review uncertain matches by document name in Billing &amp; agreements. No provider IDs are needed.</p><h2>0.7.0-dev.5 · Billing and agreements</h2><p>Enable read-only development checks in Admin. Link fictional Inkvoice and DocuSeal records from opportunities, projects, tickets and work orders. Source status alone cannot release work.</p><h2>0.7.0-dev.4 · Mail sync</h2><p>Enable scheduled Gmail checks in Admin. Review conversations and linked mail in customer records. Website release checks use isolated fixtures only. Provider account checks do not verify payments or signatures.</p><h2>0.7.0-dev.3 · Gmail and customer activity</h2><p>Open linked mail from customer activity. Renew Gmail consent or switch Google clients without resetting your import position.</p><h2>0.7.0-dev.2 · Development connections</h2><p>Administrator-controlled account checks and manual Gmail intake. Review correspondence in Service. Automatic authorization and financial actions stay off.</p><h2>0.6.0-dev.2 · Service</h2>
+    <section className="panel sectionTitle"><h2>0.7.0-dev.21 · Shared accessibility and responsive checks</h2><p>Skip to main content, visible focus, larger touch targets, keyboard menu close and return links from System details and Integrations. Readable status wording and long-content wrapping across widths and themes.</p><h2>0.7.0-dev.20 · Workflow workspace and project next steps</h2><p>Separate configured workflows, active work and synthetic testing. Project workspaces lead with ready and blocked work, distinct holds and separate final payment and signed acceptance closeout.</p><h2>0.7.0-dev.19 · Workflow builder and deadline editor</h2><p>Edit workflows in Basics, Trigger, Actions and Review. Change one outcome in a side panel or full-screen view, use sentence-based deadline choices and review dependencies, warnings and simulation before saving.</p><h2>0.7.0-dev.18 · Project readiness on opportunities</h2><p>See missing links, review warnings and deposit balances directly under the selected opportunity. Open Billing, Agreements or one requirement for verified details.</p><h2>0.7.0-dev.17 · Synthetic project execution</h2><p>Enable automatic stages on a planning project from a test kickoff template. Review holds, deadlines and final payment and acceptance in Workflows.</p><h2>0.7.0-dev.16 · Test project workflows</h2><p>Build a kickoff template in Workflows and enroll a synthetic opportunity under Billing &amp; agreements. Review blocked projects and resume held tasks after the original evidence returns.</p><h2>0.7.0-dev.9 · Customer agreements</h2><p>Browse DocuSeal titles by type and project. Set a document type in Billing &amp; agreements. Discovery rechecks failed Inkvoice IDs and verifies UTC on supported servers.</p><h2>0.7.0-dev.8 · Provider-specific review</h2><p>Inkvoice shows quotes, invoices and payments. Review DocuSeal agreements and service coverage separately.</p><h2>0.7.0-dev.7 · Integration review</h2><p>Review reasons now appear with the full document title. Inkvoice administrators can confirm verified UTC storage without pausing discovery.</p><h2>0.7.0-dev.6 · Automatic document discovery</h2><p>Start discovery in Integrations for each synthetic account. Review uncertain matches by document name in Billing &amp; agreements. No provider IDs are needed.</p><h2>0.7.0-dev.5 · Billing and agreements</h2><p>Enable read-only development checks in Admin. Link fictional Inkvoice and DocuSeal records from opportunities, projects, tickets and work orders. Source status alone cannot release work.</p><h2>0.7.0-dev.4 · Mail sync</h2><p>Enable scheduled Gmail checks in Admin. Review conversations and linked mail in customer records. Website release checks use isolated fixtures only. Provider account checks do not verify payments or signatures.</p><h2>0.7.0-dev.3 · Gmail and customer activity</h2><p>Open linked mail from customer activity. Renew Gmail consent or switch Google clients without resetting your import position.</p><h2>0.7.0-dev.2 · Development connections</h2><p>Administrator-controlled account checks and manual Gmail intake. Review correspondence in Service. Automatic authorization and financial actions stay off.</p><h2>0.6.0-dev.2 · Service</h2>
       <p>Customer-scoped links, itemized coverage review and synthetic Prospect and opportunity routing. Email intake is provisional and limited to isolated tests. External approvals, execution and billing remain unavailable.</p>
       <h2>0.5.5-dev.2</h2>
       <p>Only current frontend assets are served. Rejected hostnames are omitted from logs. The unused Gunicorn control socket is disabled.</p>
@@ -121,6 +122,17 @@ function Workspace({session}:{session:Session}){
   const [open,setOpen]=useState(false)
   const locationKey=useLocation().key
   useEffect(()=>{setOpen(false); if(location.pathname==='/')void cache.invalidateQueries({queryKey:['overview']})},[locationKey])
+  useEffect(()=>{
+    if(!open)return
+    const close=(event:KeyboardEvent)=>{
+      if(event.key==='Escape'){
+        setOpen(false)
+        document.querySelector<HTMLButtonElement>('.menuToggle button')?.focus()
+      }
+    }
+    window.addEventListener('keydown',close)
+    return()=>window.removeEventListener('keydown',close)
+  },[open])
   async function leave(){
     try {
       await request<Session>('logout',session.csrf)
@@ -145,7 +157,7 @@ function Workspace({session}:{session:Session}){
       <NavLink to="/business"><Workflow/>Workflows</NavLink>
       {session.account.administrator&&<NavLink className="adminLink" to="/admin"><ShieldCheck/>Admin</NavLink>}
     </nav><Button onClick={leave} aria-label="Sign out"><LogOut/><span>Sign out</span></Button></aside>
-    <main className="content">
+    <main className="content" id="main-content" tabIndex={-1}>
       <div className="account"><Command csrf={session.csrf}/><NavLink className="profileLink" to="/profile" aria-label="Your profile"><Portrait a={session.account}/>{session.account.display}</NavLink></div>
       {failed && <p role="alert">Sign-out failed. Reconnect and try again.</p>}
       {info.isError?<Retry/>:info.data?<Routes>
@@ -204,6 +216,7 @@ function App(){
     return ()=>{window.removeEventListener('offline',update);window.removeEventListener('online',update)}
   },[])
   return <div className={dark?'dark app':'app'}>
+    {session.data?.user&&<a className="skipLink" href="#main-content">Skip to main content</a>}
     {!session.data?.account?.required&&<div className="theme"><Button disabled={saving} aria-label={dark?'Use light theme':'Use dark theme'} onClick={toggleTheme}>{dark?<Sun/>:<Moon/>}</Button></div>}
     {themeError&&<p role="alert">Theme could not be saved.</p>}
     {offline && <div className="offline" role="status">Offline · Reconnect to continue</div>}

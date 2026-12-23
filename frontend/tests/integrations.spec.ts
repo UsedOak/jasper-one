@@ -333,7 +333,7 @@ test('Fictional provider links stay scoped to the opportunity', async ({ page, b
         await expect(progress.getByRole('status')).toContainText('Drafts recorded')
         await expect.poll(() => progress.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
       }
-      await expect(progress.locator('dd')).toHaveText(['Not linked', 'Not linked', 'partially paid'])
+      await expect(progress.locator('dd')).toHaveText(['Not linked', 'Not linked', 'Partially paid'])
       await panel.getByRole('button', { name: 'Enable synthetic kickoff' }).click()
       await page.setViewportSize({ width: 320, height: 740 })
       if (withTemplate) await panel.getByLabel('Kickoff template').selectOption('example-plan')

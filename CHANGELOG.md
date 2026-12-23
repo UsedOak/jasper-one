@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0-dev.21 · Shared accessibility and responsive checks · 2026-12-23
+
+- Add a shared accessibility layer imported after module styles: visible 3 px focus rings, 44 px touch targets, skip link, reduced-motion and forced-colors rules, dialog viewport limits, safe-area offline padding and long-content wrapping.
+- Use readable shared status names, showing Waiting for signature for sent or pending scope agreements while project acceptance keeps Pending, across readiness, provider progress and history.
+- Add Escape close with focus return for the mobile menu, an Admin return link on System details beside Integrations, and replace the undefined workflow kickoff border token.
+- Add cross-module Chromium and WebKit checks for widths 320–1440, both themes, 200% zoom, long names, large amounts, ten-action workflows, focus containment, focus return and target sizes.
+
 ## 0.7.0-dev.20 · Workflow workspace and project next steps · 2026-12-23
 
 - Separate Workflows into Workflows, Active work and Testing with local navigation, deep links, filters and revision history. Keep urgent test failures visible with a test label and show failed event diagnostics in Testing.

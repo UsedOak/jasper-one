@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Button } from './Button'
+import { statusName } from './Readiness'
 import './provider-links.css'
 
 const purposes = {
@@ -94,7 +95,7 @@ function Progress({ data }: { data: Data }) {
               : !item.enabled ? 'Paused'
               : !item.checked ? 'Awaiting check'
               : item.stale ? 'Check overdue'
-              : item.state?.replaceAll('_', ' ') || 'Unknown',
+              : statusName(item.purpose,item.state,item.group),
           )
           return (
             <div key={purpose}>
@@ -291,7 +292,7 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
                           : item.stale
                             ? 'Stale'
                             : 'Checked'}
-                  {item.state ? ' · ' + item.state.replaceAll('_', ' ') : ''}
+                  {item.state ? ' · ' + statusName(item.purpose,item.state,item.group) : ''}
                 </b>
                 {item.detail && <span>{item.detail}</span>}
                 {source === 'inkvoice' &&
@@ -322,7 +323,7 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
                       <p key={event.at}>
                         <small>{new Date(event.at).toLocaleString()}</small>
                         <br />
-                        {event.state?.replaceAll('_', ' ') ||
+                        {(event.state && statusName(item.purpose,event.state,item.group)) ||
                           (event.action === 'classify'
                             ? 'Document type changed'
                             : event.action === 'refresh'

@@ -107,7 +107,7 @@ test('Readiness never promotes missing or uncertain evidence', async ({page})=>{
   }
   await check([quote],'Service agreement not linked')
   await check([quote,agreement,{...deposit,purpose:'balance'}],'Deposit not linked')
-  await check([quote,deposit,{...agreement,state:'pending'}],'Pending')
+  await check([quote,deposit,{...agreement,state:'pending'}],'Waiting for signature')
   await check([quote,agreement,{...deposit,stale:true}],'Verification overdue')
   await expect(panel).not.toContainText('$0.00 remaining')
   await check([quote,agreement,{...deposit,enabled:false}],'Checks paused')
