@@ -56,6 +56,13 @@ settings=employee.get("/api/business/settings",secure=True).json()
 assert settings["document"]["business"]["display_name"]=="Jasper IT Solutions"
 preview=employee.post("/api/business/settings",json.dumps(dict(action="preview",document=settings["document"],base_version=settings["version"])),secure=True,content_type="application/json")
 assert preview.status_code==200, preview.content
+changed=json.loads(json.dumps(settings["document"]))
+changed["business"]["display_name"]="Synthetic Settings"
+preview=employee.post("/api/business/settings",json.dumps(dict(action="preview",document=changed,base_version=settings["version"])),secure=True,content_type="application/json")
+assert preview.status_code==200, preview.content
+saved=employee.post("/api/business/settings",json.dumps(dict(action="save",document=changed,base_version=settings["version"],token=preview.json()["token"],confirmed=True,reason="Synthetic access check")),secure=True,content_type="application/json")
+assert saved.status_code==200, saved.content
+assert saved.json()["version"]==2
 assert employee.get("/api/business/settings/history",secure=True).status_code==200
 assert employee.get("/api/admin/accounts",secure=True).status_code==403
 profiles=admin.get("/api/admin/integrations",secure=True).json()

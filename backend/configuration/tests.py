@@ -8,7 +8,7 @@ from core.models import Account
 from customers.models import Customer
 from django.contrib.auth.models import User
 from django.db import DatabaseError, connection, transaction
-from django.test import Client, TestCase
+from django.test import Client, TestCase, TransactionTestCase
 from foundation.ledger import verify
 from foundation.models import Audit, Business
 
@@ -687,3 +687,92 @@ class SettingsFoundation(TestCase):
             secure=True,
         )
         self.assertEqual(response.status_code, 403)
+
+
+class ConcurrentSaves(TransactionTestCase):
+    def test_shared_writer_lock_serializes_concurrent_saves(self):
+        import time
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Event, Lock
+
+        from django.db import connections
+
+        from configuration import services
+
+        if not SettingsRevision.objects.exists():
+            document = S.seed_document()
+            SettingsRevision.objects.create(
+                version=1,
+                schema=1,
+                document=document,
+                actor=None,
+                reason="Initial compatibility settings.",
+                source="seed",
+                digest=S.digest(document),
+            )
+        owner = User.objects.create_superuser("ConcurrentOwner")
+        document = S.seed_document()
+        document["business"]["display_name"] = "Concurrent Save"
+        preview = services.preview_edit(document, 1, owner)
+        payload = json.dumps(
+            {
+                "action": "save",
+                "document": document,
+                "base_version": 1,
+                "token": preview["token"],
+                "confirmed": True,
+                "reason": "Concurrent save",
+            }
+        )
+        original = services.record_history
+        started, release, gate = Event(), Event(), Lock()
+
+        def slow_history(*args, **kwargs):
+            wait = False
+            with gate:
+                if not started.is_set():
+                    started.set()
+                    wait = True
+            if wait and not release.wait(timeout=10):
+                raise RuntimeError("Concurrent save test timed out.")
+            return original(*args, **kwargs)
+
+        def save():
+            try:
+                client = Client()
+                client.force_login(owner)
+                return client.post(
+                    "/api/business/settings",
+                    payload,
+                    content_type="application/json",
+                    secure=True,
+                ).status_code
+            finally:
+                connections.close_all()
+
+        with (
+            patch("configuration.services.record_history", new=slow_history),
+            ThreadPoolExecutor(max_workers=2) as pool,
+        ):
+            first = pool.submit(save)
+            self.assertTrue(
+                started.wait(timeout=10), "First save did not reach the write."
+            )
+            second = pool.submit(save)
+            time.sleep(0.5)
+            release.set()
+            statuses = sorted([first.result(timeout=20), second.result(timeout=20)])
+        self.assertEqual(statuses, [200, 409])
+        self.assertEqual(
+            list(
+                SettingsRevision.objects.order_by("version").values_list(
+                    "version", flat=True
+                )
+            ),
+            [1, 2],
+        )
+        head = SettingsRevision.objects.get(version=2)
+        self.assertEqual(head.reason, "Concurrent save")
+        self.assertEqual(head.document["business"]["display_name"], "Concurrent Save")
+        self.assertEqual(SettingsLog.objects.count(), 1)
+        self.assertEqual(verify()[0], 1)

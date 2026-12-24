@@ -5,6 +5,7 @@ from uuid import UUID
 
 from django.core import signing
 from django.db import transaction
+from files.storage import lock
 from foundation.ledger import record_history
 from foundation.policy import Conflict
 
@@ -397,7 +398,8 @@ def _sync_definitions(document):
 @transaction.atomic
 def apply_preview(data, actor, operation):
     """Apply a confirmed preview as one new immutable revision."""
-    head = SettingsRevision.objects.select_for_update().order_by("-version").first()
+    lock()
+    head = SettingsRevision.objects.order_by("-version").first()
     if head is None:
         raise ValueError("Settings are not initialized.")
     base_version = data.get("base_version")
