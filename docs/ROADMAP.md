@@ -57,6 +57,8 @@ Prove parallel domain and hosting actions only when applicable, with an independ
 
 #### 8.2 Action center, notifications and field work
 
+Technical plan: [Stage 8.2 plan](STAGE-8.2.md).
+
 Order the overview around urgent and overdue items, opportunities, active project work, upcoming commitments and secondary health. Separate actionable work from waiting and blocked items. Deep-link to the next permitted action. Keep urgent banners until verified resolution or a permitted reasoned override. Support widget position, visibility, density, landing page and favorites without hiding required alerts.
 
 Build a searchable notification center and per-user, multi-device Web Push management. Apply Critical, High, Standard and Informational priorities, configurable reminders, quiet hours, privacy and escalation. Minimize payloads. Distinguish queued, sent, failed, read and resolved. Test denied permission, revoked subscriptions, duplicates, offline retries, logout and role changes. Reading or dismissing a notification cannot complete work.
