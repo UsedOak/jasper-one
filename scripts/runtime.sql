@@ -52,3 +52,7 @@ GRANT SELECT, INSERT, UPDATE (evidence_id) ON core_discoveryrecord TO jasperone;
 GRANT USAGE ON SEQUENCE core_discoveryscan_id_seq, core_discoveryrecord_id_seq TO jasperone;
 GRANT SELECT, INSERT, UPDATE (due, checked, revision, failures, problem, identity, fingerprint, pending)
     ON core_billingsync TO jasperone;
+GRANT SELECT, INSERT ON configuration_settingsrevision, configuration_settingslog TO jasperone;
+GRANT SELECT, INSERT ON configuration_categorydefinition, configuration_tagdefinition TO jasperone;
+GRANT SELECT, INSERT, UPDATE (type) ON configuration_fielddefinition TO jasperone;
+GRANT SELECT, INSERT, UPDATE, DELETE ON configuration_recordclassification, configuration_typedfieldvalue TO jasperone;

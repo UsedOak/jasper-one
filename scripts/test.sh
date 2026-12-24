@@ -7,5 +7,5 @@ export JASPER_SECRET JASPER_HOSTS=localhost JASPER_MODE=development
 createdb jasperone
 python backend/manage.py check
 python backend/manage.py makemigrations --check --dry-run
-python backend/manage.py test core customers files equipment foundation projects workflows service --noinput
+python backend/manage.py test core customers files equipment foundation projects workflows service configuration --noinput
 bash -n install.sh

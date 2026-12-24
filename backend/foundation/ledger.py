@@ -62,7 +62,23 @@ def project(row):
     event = None
     entity = "session"
     safe = {}
-    if source=="workflows.log":
+    if source=="configuration.settingslog":
+        entity="settings"
+        subject=row.revision_id
+        revision=row.revision
+        safe["revision"]=str(row.revision_id)
+        safe["version"]=revision.version
+        safe["source"]=revision.source
+        safe["digest"]=row.digest
+        changes=row.changes if isinstance(row.changes,dict) else {}
+        sections=changes.get("sections")
+        keys=changes.get("keys")
+        if isinstance(sections,list):
+            safe["sections"]=[str(item)[:64] for item in sections[:20]]
+        if isinstance(keys,list):
+            safe["keys"]=[str(item)[:160] for item in keys[:200]]
+        event=action
+    elif source=="workflows.log":
         subject=row.subject
         entity="workflow"
         if row.changes.get("system"):

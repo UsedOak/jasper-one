@@ -124,6 +124,7 @@ from projects.api import projects
 
 from workflows.api import endpoint
 from service.api import endpoint as service_endpoint
+from configuration import api as configuration
 urlpatterns = [
     path("service", index),
     path("service/new", index),
@@ -142,6 +143,11 @@ urlpatterns = [
     path("api/profile", accounts.profile), path("api/password", accounts.password),
     path("api/photo/<uuid:key>", accounts.photo),
     path("business",index),path("api/workflows",endpoint),
+    path("business/settings", index),
+    path("api/business/settings", configuration.settings_endpoint),
+    path("api/business/settings/history", configuration.history),
+    path("api/business/settings/export", configuration.export),
+    path("api/brand", configuration.brand),
     path("api/projects",projects),
     path("projects",index),
     path("projects/<uuid:project_id>",lambda request,project_id:index(request)),

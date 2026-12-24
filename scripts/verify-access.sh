@@ -28,6 +28,7 @@ PY
 psql -Xq -v ON_ERROR_STOP=1 -d jasperone -c 'CREATE ROLE jasperone' -f scripts/runtime.sql
 export PGOPTIONS="-c role=jasperone"
 "${manage[@]}" shell <<'PY'
+import json
 import secrets
 from django.test import Client
 from django.contrib.auth.models import User
@@ -49,6 +50,14 @@ assert employee.post("/api/password",dict(current=initial,password=secrets.token
 for path in ("/admin","/system","/api/admin/accounts","/api/files/storage","/admin/integrations","/api/admin/integrations"):
     assert employee.get(path,secure=True).status_code == 403
 assert employee.post("/api/admin/integrations",{},secure=True).status_code==403
+assert employee.get("/api/business/settings",secure=True).status_code==200
+assert admin.get("/api/business/settings",secure=True).status_code==200
+settings=employee.get("/api/business/settings",secure=True).json()
+assert settings["document"]["business"]["display_name"]=="Jasper IT Solutions"
+preview=employee.post("/api/business/settings",json.dumps(dict(action="preview",document=settings["document"],base_version=settings["version"])),secure=True,content_type="application/json")
+assert preview.status_code==200, preview.content
+assert employee.get("/api/business/settings/history",secure=True).status_code==200
+assert employee.get("/api/admin/accounts",secure=True).status_code==403
 profiles=admin.get("/api/admin/integrations",secure=True).json()
 assert {x["provider"] for x in profiles}=={"gmail","inkvoice","docuseal"}
 assert not any(x["saved"] for x in profiles)

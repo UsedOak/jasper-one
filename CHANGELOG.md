@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0-dev.1 · Business settings foundation · 2026-12-23
+
+- Add the `configuration` app with immutable `SettingsRevision` rows, append-only settings history, definition identity tables and a seeded compatibility revision (`Jasper IT Solutions`, `America/New_York`, always-open hours, current prefixes at width 6, empty defaults and no definitions).
+- Add server schema validation for every settings section, canonical digests, structured preview diffs, signed 15-minute preview tokens, stale-write 409 conflicts, confirmed saves, restore-as-new and portable JSON export/import with allowlisted portable sections only.
+- Enforce `BusinessAccess` / `BusinessConfiguration`, session CSRF, account status checks, a 256 KiB request limit, immutable revision/log/definition triggers and metadata-only audit replay entries for settings changes.
+- Add the **Business settings** screen at `/business/settings` with navigation entry next to **Workflows**, section tabs for identity, branding accent, hours and holidays, USD/service defaults, numbering, categories and tags, typed fields, portable files and history, plus preview review, reason, confirmation and restore flows.
+- Add focused schema and API tests for validation, permissions, CSRF, preview tokens, stale conflicts, restore, archives, typed-field values, import rejection and unchanged records/sequences. Logo upload, branding effects, record references and workflow actions remain for the next slices.
+
 ## 0.7.0-dev.23 · Manage Cancel focus return · 2026-12-23
 
 - Return focus to the project action's `Manage` button after `Cancel` closes the edit form, including at tablet width.
