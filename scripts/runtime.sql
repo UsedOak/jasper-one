@@ -1,5 +1,8 @@
 GRANT SELECT, INSERT ON foundation_audit, foundation_business TO jasperone;
 GRANT SELECT, INSERT ON notifications_alertoverride, notifications_notificationlog TO jasperone;
+GRANT SELECT, INSERT ON notifications_notification TO jasperone;
+GRANT UPDATE (read_at, dismissed_at, resolved_at, resolution, version) ON notifications_notification TO jasperone;
+GRANT SELECT ON notifications_pushsubscription, notifications_pushdelivery TO jasperone;
 GRANT USAGE ON SEQUENCE equipment_number_seq TO jasperone;
 GRANT SELECT, INSERT ON equipment_attachment, equipment_event, equipment_backup TO jasperone;
 GRANT SELECT, INSERT, UPDATE ON equipment_warranty, equipment_label TO jasperone;

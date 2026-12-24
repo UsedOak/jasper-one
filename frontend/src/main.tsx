@@ -22,11 +22,12 @@ import {Customers} from './Customers'
 import {Equipment} from './Equipment'
 import {Target,Server} from 'lucide-react'
 import {Files} from './files/Files'
-import {Users,Menu,X,FolderOpen,Files as Forms} from 'lucide-react'
+import {Users,Menu,X,FolderOpen,Files as Forms,Bell} from 'lucide-react'
 
 import {Admin,Profile,Portrait,accountRequest,type Session,type Account} from './Accounts'
 import {Command, Dashboard, type Data} from './Overview'
 import {AlertBanner, type AlertSummary} from './Alerts'
+import {Notifications} from './Notifications'
 import './accessibility.css'
 const authChannel=new BroadcastChannel('jasper-auth')
 const cache = new QueryClient({defaultOptions:{queries:{retry:false, staleTime:0}}})
@@ -123,12 +124,15 @@ function System({data}:{data:Data}){
 function Workspace({session}:{session:Session}){
   const info=useQuery({queryKey:['overview'],queryFn:()=>request<Data>('overview'),refetchInterval:60000})
   const alerts=useQuery({queryKey:['alerts'],queryFn:()=>request<AlertSummary>('alerts'),refetchInterval:()=>document.visibilityState==='visible'?60000:false})
+  const noticeSummary=useQuery({queryKey:['notificationSummary'],queryFn:()=>request<{unread:number;open:number;urgent:number}>('notifications/summary'),refetchInterval:()=>document.visibilityState==='visible'?60000:false})
   const alertCount=alerts.data?.count??info.data?.alertCount??0
+  const unreadCount=noticeSummary.data?.unread??0
   const [failed,setFailed]=useState(false)
   const [open,setOpen]=useState(false)
   const locationKey=useLocation().key
-  useEffect(()=>{setOpen(false); if(location.pathname==='/')void cache.invalidateQueries({queryKey:['overview']}); void cache.invalidateQueries({queryKey:['alerts']})},[locationKey])
+  useEffect(()=>{setOpen(false); if(location.pathname==='/')void cache.invalidateQueries({queryKey:['overview']}); void cache.invalidateQueries({queryKey:['alerts']}); void cache.invalidateQueries({queryKey:['notificationSummary']})},[locationKey])
   function alertsChanged(){void cache.invalidateQueries({queryKey:['alerts']}); void cache.invalidateQueries({queryKey:['overview']})}
+  function notificationsChanged(){void cache.invalidateQueries({queryKey:['notificationSummary']})}
   useEffect(()=>{
     if(!open)return
     const close=(event:KeyboardEvent)=>{
@@ -163,6 +167,7 @@ function Workspace({session}:{session:Session}){
       <NavLink to="/forms"><Forms/>Forms</NavLink>
       <NavLink end to="/business"><Workflow/>Workflows</NavLink>
       <NavLink to="/business/settings"><SlidersHorizontal/>Business settings</NavLink>
+      <NavLink to="/notifications"><Bell/>Notifications{unreadCount>0&&<span className="unreadCount" aria-label={`${unreadCount} unread notification${unreadCount===1?'':'s'}`}>{unreadCount}</span>}</NavLink>
       {session.account.administrator&&<NavLink className="adminLink" to="/admin"><ShieldCheck/>Admin</NavLink>}
     </nav><Button onClick={leave} aria-label="Sign out"><LogOut/><span>Sign out</span></Button></aside>
     <main className="content" id="main-content" tabIndex={-1}>
@@ -182,6 +187,7 @@ function Workspace({session}:{session:Session}){
         <Route path="/forms" element={<Files key="forms" forms csrf={session.csrf}/>}/>
         <Route path="/business" element={<Business csrf={session.csrf}/>}/>
         <Route path="/business/settings" element={<BusinessSettings csrf={session.csrf}/>}/>
+        <Route path="/notifications" element={<Notifications csrf={session.csrf} onChanged={notificationsChanged}/>}/>
         <Route path="/profile" element={<Profile session={session}/>}/>
         {session.account.administrator&&<Route path="/admin" element={<Admin session={session}/>}/>}
         {session.account.administrator&&<Route path="/admin/integrations" element={<Integrations csrf={session.csrf}/>}/>}

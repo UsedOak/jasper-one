@@ -214,6 +214,9 @@ def update(t, actor, before, reason, action="workflow.changed"):
         ]
     )
     log(actor, action, t.pk, t.project, reason, before=before, after=state(t))
+    from notifications.center import task_changed
+
+    task_changed(t, actor, before)
 
 
 def generate(signal, recipe, row, actor, slot=None):

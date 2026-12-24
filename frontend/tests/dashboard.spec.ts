@@ -138,11 +138,12 @@ test('profile shows expanded landing choices and saves dashboard preference', as
     const landing = page.getByLabel('Start after sign-in')
     const options = await landing.locator('option').allTextContents()
     expect(options).toEqual(
-      expect.arrayContaining(['Overview', 'Service', 'Forms', 'Business settings']),
+      expect.arrayContaining(['Overview', 'Service', 'Forms', 'Business settings', 'Notifications']),
     )
     await landing.selectOption('/service')
     await page.getByLabel('Dashboard density').selectOption('compact')
     await page.getByLabel('Favorite Service').check()
+    await page.getByLabel('Favorite Notifications').check()
     await page.getByLabel('Show Relationships').uncheck()
     await page.getByRole('button', {name: 'Save profile'}).click()
     await expect(page.getByText('Profile saved.')).toBeVisible()
@@ -151,6 +152,7 @@ test('profile shows expanded landing choices and saves dashboard preference', as
     await expect(page.getByLabel('Start after sign-in')).toHaveValue('/service')
     await expect(page.getByLabel('Dashboard density')).toHaveValue('compact')
     await expect(page.getByLabel('Favorite Service')).toBeChecked()
+    await expect(page.getByLabel('Favorite Notifications')).toBeChecked()
     await expect(page.getByLabel('Show Relationships')).not.toBeChecked()
     await expect(page.getByLabel('Show Action required')).toBeDisabled()
     if (process.env.CAPTURE)

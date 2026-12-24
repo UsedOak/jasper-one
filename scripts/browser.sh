@@ -16,13 +16,51 @@ from customers.models import Customer, Location
 from service.tests import synthetic
 from service.intake import receive
 from django.contrib.auth.models import User
+from django.utils.timezone import now
+from core.models import Account
+from notifications.models import Notification
 from uuid import uuid4
 actor = User.objects.get(username="operator")
+account = Account.objects.get(user=actor)
 c = Customer.objects.create(name="Service Fixture",kind="Business",status="Client")
 Location.objects.create(customer=c,name="Service studio",address="Synthetic location")
 receive(synthetic(uuid4()), actor)
-receive(synthetic(uuid4(),"Synthetic site project",channel="Project",business="Website Fixture",
+linked = receive(synthetic(uuid4(),"Synthetic site project",channel="Project",business="Website Fixture",
                   email="studio@fixture.test"), actor, verified=True)
+base = dict(
+    account=account, source_type="service", source_id=linked.pk,
+    reference=linked.code, source_version=linked.version,
+    target=f"/service/{linked.pk}",
+)
+Notification.objects.create(
+    **base, kind="task_ready", priority="High",
+    subject="Synthetic unread alpha", dedupe_key="browser:unread-alpha",
+)
+Notification.objects.create(
+    **base, kind="overdue", priority="Critical",
+    subject="Synthetic unread beta", dedupe_key="browser:unread-beta",
+)
+for index in range(1, 25):
+    item = Notification.objects.create(
+        **base, kind="reminder", priority="Standard",
+        subject=f"Synthetic queue item {index:02d}",
+        dedupe_key=f"browser:queue-{index:02d}",
+    )
+    Notification.objects.filter(pk=item.pk).update(read_at=now())
+resolved = Notification.objects.create(
+    **base, kind="reminder", priority="Standard",
+    subject="Synthetic resolved record", dedupe_key="browser:resolved",
+)
+Notification.objects.filter(pk=resolved.pk).update(
+    read_at=now(), resolved_at=now(), resolution="source_closed", version=2,
+)
+dismissed = Notification.objects.create(
+    **base, kind="reminder", priority="Standard",
+    subject="Synthetic dismissed note", dedupe_key="browser:dismissed",
+)
+Notification.objects.filter(pk=dismissed.pk).update(
+    read_at=now(), dismissed_at=now(), version=2,
+)
 PY
 psql -X -v ON_ERROR_STOP=1 -d jasperone -c "CREATE ROLE jasperone" -f scripts/runtime.sql
 export PGOPTIONS="-c role=jasperone"

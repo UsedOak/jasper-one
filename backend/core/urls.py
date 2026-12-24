@@ -101,6 +101,7 @@ from foundation.search import search as universal
 from foundation.overview import dashboard
 from foundation.policy import BusinessAccess, personal, is_owner
 from notifications.alerts import alerts_endpoint
+from notifications.center import notifications_endpoint, notifications_summary
 from . import accounts, integrations, connections
 from .inbox import inbox
 from .provider_sync import links
@@ -137,7 +138,7 @@ urlpatterns = [
     path("api/customer-agreements/<uuid:key>", agreements),
     path("api/provider-links/<str:name>/<uuid:key>", links),
     path("oauth/google", connections.callback),
-    path("admin", index), path("profile", index),
+    path("admin", index), path("profile", index), path("notifications", index),
     path("admin/integrations", index), path("api/admin/integrations", integrations.setup),
     path("api/admin/accounts", accounts.directory),
     path("api/admin/manage", accounts.manage),
@@ -179,4 +180,6 @@ urlpatterns = [
     path("api/session", session), path("api/login", sign_in),
     path("api/logout", sign_out), path("api/overview", overview),
     path("api/alerts", alerts_endpoint),
+    path("api/notifications", notifications_endpoint),
+    path("api/notifications/summary", notifications_summary),
 ]

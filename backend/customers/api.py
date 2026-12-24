@@ -372,6 +372,10 @@ def customers(request, customer_id=None, group=None, child_id=None):
         changes = delta(before, Profile(customer).data)
         label = "Relationship changed" if "status" in changes else "Customer updated"
         subject = customer.id
+        if restricted_change:
+            from notifications.center import restrict_customer
+
+            restrict_customer(customer, actor=request.user)
     else:
         model, serializer, label = CHILDREN[group]
         if model is Opportunity and not child_id:

@@ -94,6 +94,44 @@ stale = employee.post("/api/alerts", json.dumps(dict(action="override", key=aler
     fingerprint=alert["fingerprint"], reason="Again")), secure=True, content_type="application/json")
 assert stale.status_code == 409, stale.content
 assert employee.get("/api/service", {"id": critical["id"]}, secure=True).json()["status"] == "New"
+from notifications.center import emit
+account = Account.objects.get(user__username="SyntheticWorker")
+admin_account = Account.objects.get(user__is_superuser=True)
+created = emit(kind="task_ready", priority="High", source_type="service",
+    source_id=critical["id"], subject="Synthetic worker notice",
+    reference=critical["code"], target="/service/" + critical["id"],
+    source_version=critical["version"], dedupe_key="verify:" + critical["id"],
+    accounts=[account])
+assert len(created) == 1
+worker_notice = created[0]
+admin_created = emit(kind="task_ready", priority="High", source_type="service",
+    source_id=critical["id"], subject="Synthetic owner notice",
+    reference=critical["code"], target="/service/" + critical["id"],
+    source_version=critical["version"], dedupe_key="verify:" + critical["id"],
+    accounts=[admin_account])
+assert len(admin_created) == 1
+admin_notice = admin_created[0]
+assert employee.get("/api/notifications/summary", secure=True).json() == {
+    "unread": 1, "open": 1, "urgent": 0}
+listed = employee.get("/api/notifications", secure=True)
+assert listed.status_code == 200, listed.content
+items = listed.json()["items"]
+assert [item["id"] for item in items] == [str(worker_notice.id)]
+assert items[0]["subject"] == "Synthetic worker notice"
+assert items[0]["nextAction"]["url"] == "/service/" + critical["id"]
+admin_items = admin.get("/api/notifications", secure=True).json()["items"]
+assert [item["id"] for item in admin_items] == [str(admin_notice.id)]
+assert all(item["id"] != str(worker_notice.id) for item in admin_items)
+read = employee.post("/api/notifications", json.dumps(dict(action="read", id=str(worker_notice.id), version=1)), secure=True, content_type="application/json")
+assert read.status_code == 200 and read.json()["read"] and not read.json()["resolved"]
+dismiss = employee.post("/api/notifications", json.dumps(dict(action="dismiss", id=str(worker_notice.id), version=2)), secure=True, content_type="application/json")
+assert dismiss.status_code == 200 and dismiss.json()["dismissed"] and not dismiss.json()["resolved"]
+restore = employee.post("/api/notifications", json.dumps(dict(action="restore", id=str(worker_notice.id), version=3)), secure=True, content_type="application/json")
+assert restore.status_code == 200 and not restore.json()["dismissed"] and restore.json()["version"] == 4
+assert employee.get("/api/notifications", {"view": "resolved"}, secure=True).json()["total"] == 0
+assert employee.get("/api/service", {"id": critical["id"]}, secure=True).json()["status"] == "New"
+assert employee.get("/api/service", {"id": critical["id"]}, secure=True).json()["version"] == critical["version"]
+assert admin_notice.pk != worker_notice.pk
 from service.models import Event, Record
 
 request = Record.objects.get(kind="intake")

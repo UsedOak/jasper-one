@@ -186,7 +186,11 @@ def change(row, actor, action, reason="", **extra):
             "priority",
         ]
     )
-    return record(row, actor, action, reason, **extra)
+    event = record(row, actor, action, reason, **extra)
+    from notifications.center import service_changed
+
+    service_changed(row, actor)
+    return event
 
 
 def followup(row):

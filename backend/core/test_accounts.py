@@ -124,7 +124,8 @@ class Accounts(TestCase):
         self.assertEqual(
             [item["url"] for item in session["destinations"]],
             ["/", "/customers", "/opportunities", "/projects", "/service",
-             "/equipment", "/files", "/forms", "/business", "/business/settings"],
+             "/equipment", "/files", "/forms", "/business", "/business/settings",
+             "/notifications"],
         )
         base = dict(version=1, display="Test operator", email="", theme="light", landing="/service")
         widgets = [
@@ -135,7 +136,7 @@ class Accounts(TestCase):
             {"key": "relationships", "visible": False},
             {"key": "activity", "visible": False},
         ]
-        saved = {"widgets": widgets, "density": "compact", "favorites": ["customers", "projects"]}
+        saved = {"widgets": widgets, "density": "compact", "favorites": ["customers", "projects", "notifications"]}
         response = self.other.post(
             "/api/profile", dict(base, dashboard=json.dumps(saved)), secure=True
         )
@@ -152,6 +153,11 @@ class Accounts(TestCase):
             [
                 {"key": "customers", "label": "Customers", "url": "/customers"},
                 {"key": "projects", "label": "Projects", "url": "/projects"},
+                {
+                    "key": "notifications",
+                    "label": "Notifications",
+                    "url": "/notifications",
+                },
             ],
         )
         self.assertFalse(data["activity"])
@@ -192,6 +198,13 @@ class Accounts(TestCase):
         self.assertEqual(legacy.status_code, 200)
         a.refresh_from_db()
         self.assertEqual((a.landing, a.dashboard), ("/business/settings", saved))
+        notified = self.other.post(
+            "/api/profile", dict(base, version=3, landing="/notifications"), secure=True
+        )
+        self.assertEqual(notified.status_code, 200)
+        self.assertEqual(notified.json()["landing"], "/notifications")
+        a.refresh_from_db()
+        self.assertEqual(a.landing, "/notifications")
         self.assertTrue(Audit.objects.filter(actor=u, subject=a.pk, action="profile.updated").exists())
         self.assertFalse(
             Audit.objects.filter(source="core.event", subject=a.pk).exclude(metadata={}).exists()
