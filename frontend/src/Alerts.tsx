@@ -27,7 +27,11 @@ export type CenterRow = Omit<AlertRow, 'fingerprint'> & {fingerprint?: string}
 export type ActionCenter = {actionable: CenterRow[]; waiting: CenterRow[]; blocked: CenterRow[]}
 
 function alertFacts(alert: AlertRow | CenterRow) {
-  return [alert.reference, `${alert.priority} priority`, alert.urgency, alert.reason]
+  const extra = alert.urgency
+    .replace(`${alert.priority} priority`, '')
+    .replace(/^ · | · $/g, '')
+    .replace(/ ·  · /g, ' · ')
+  return [alert.reference, `${alert.priority} priority`, extra, alert.reason]
     .filter(Boolean)
     .join(' · ')
 }

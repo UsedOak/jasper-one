@@ -298,11 +298,17 @@ function FollowRows({ rows, today }: { rows: Follow[]; today: string }) {
     </>
   )
 }
+function actionFacts(row: CenterRow) {
+  const extra = row.urgency
+    .replace(`${row.priority} priority`, '')
+    .replace(/^ · | · $/g, '')
+    .replace(/ ·  · /g, ' · ')
+  return [row.reference, `${row.priority} priority`, extra, row.reason].filter(Boolean).join(' · ')
+}
+
 function ActionRow({ row }: { row: CenterRow }) {
   const next = row.nextAction
-  const facts = [row.reference, `${row.priority} priority`, row.urgency, row.reason]
-    .filter(Boolean)
-    .join(' · ')
+  const facts = actionFacts(row)
   const body = (
     <>
       <span>

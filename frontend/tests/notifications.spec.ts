@@ -225,6 +225,13 @@ test('action center separates actionable, waiting and blocked work across widths
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({width, height: width <= 390 ? 844 : 900})
     await expect(page.getByRole('region', {name: 'Required alerts'})).toBeVisible()
+    if (width === 1440) {
+      const headingColor = await primary
+        .getByRole('heading', {name: 'Action required', exact: true})
+        .evaluate((el) => getComputedStyle(el).color)
+      expect(headingColor, 'dark heading contrast').toBe('rgb(242, 246, 255)')
+      await expect(primary.getByText('Critical priority · Critical priority')).toHaveCount(0)
+    }
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
     ).toBeLessThanOrEqual(1)
