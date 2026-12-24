@@ -180,7 +180,12 @@
   color: var(--accent);
   margin-top: 18px;
 }
-.actionBoard > .panel > a {\n  min-height: var(--touch-target);\n  display: inline-flex;\n  align-items: center;\n}\n.actionBoard .opRow:first-of-type {
+.actionBoard > .panel > a {
+  min-height: var(--touch-target);
+  display: inline-flex;
+  align-items: center;
+}
+.actionBoard .opRow:first-of-type {
   margin-top: 8px;
 }
 .actionRow .nextStep {
