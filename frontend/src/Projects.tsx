@@ -9,6 +9,7 @@ import { Suggest } from './Suggest'
 import { Button } from './Button'
 import { RelationshipPicker, customerLabel, customerSearch, Select, type CustomerOption } from './Selection'
 import { RecordHeader, RecordTabs } from './Overview'
+import { ShareButton } from './Share'
 import { RecordExtras } from './RecordExtras'
 import { RepeatRows } from './RepeatRows'
 import { Files } from './files/Files'
@@ -1218,6 +1219,7 @@ function Workspace({ csrf, p, save, reload }: { p: Detail; save: (p: Detail) => 
         {p.origin && (
           <Link to={'/customers/' + p.customer.id + '?tab=opportunities#' + p.origin}>{p.opportunity}</Link>
         )}
+        <ShareButton path={'/projects/' + p.id} reference={p.code}/>
       </div>
       <RecordHeader
         style="projectHero"

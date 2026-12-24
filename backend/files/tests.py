@@ -72,6 +72,24 @@ class Files(TestCase):
         self.assertEqual(self.action(doc, "edit", name="evil.pdf").status_code, 400)
         self.assertEqual(Event.objects.filter(node=doc, action="move").count(), 1)
 
+    def test_upload_returns_revision_and_generation_for_field_links(self):
+        token = str(uuid.uuid4())
+        response = self.upload(
+            "photo.png", data=picture(), scope="?customer=" + str(self.a.pk),
+            nonce=token,
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        body = response.json()
+        self.assertTrue(uuid.UUID(body["revision"]))
+        self.assertEqual(body["generation"], 1)
+        replay = self.upload(
+            "photo.png", data=picture(), scope="?customer=" + str(self.a.pk),
+            nonce=token,
+        )
+        self.assertEqual(replay.status_code, 200, replay.content)
+        self.assertEqual(replay.json()["revision"], body["revision"])
+        self.assertEqual(replay.json()["generation"], body["generation"])
+
     def test_retry_and_interruption(self):
         token = str(uuid.uuid4())
         self.assertEqual(self.upload(nonce=token, digest=sha(b"truncated")).status_code, 400)

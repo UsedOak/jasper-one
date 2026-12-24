@@ -912,7 +912,7 @@ def _view_queryset(rows, view):
 
 
 def _parse_query(params):
-    allowed = {"q", "view", "priority", "kind", "page"}
+    allowed = {"q", "view", "priority", "kind", "page", "focus"}
     _check(set(params) <= allowed, "Unknown notification filter.")
     for key in params:
         _check(len(params.getlist(key)) == 1, "Send each filter once.")
@@ -938,7 +938,13 @@ def _parse_query(params):
         and int(page) > 0,
         "Invalid page.",
     )
-    return q, view, priority, kind, int(page)
+    focus = params.get("focus", "") or ""
+    if focus:
+        try:
+            focus = str(UUID(focus))
+        except (ValueError, TypeError, AttributeError):
+            raise ValidationError({"detail": "Choose a current notification."})
+    return q, view, priority, kind, int(page), focus
 
 
 def _search_filter(rows, q):
@@ -956,9 +962,24 @@ def _search_filter(rows, q):
 
 
 def listing(account, params):
-    q, view, priority, kind, page = _parse_query(params)
+    q, view, priority, kind, page, focus = _parse_query(params)
     rows = _account_notifications(account)
     counts = _counts(account)
+    if focus:
+        row = rows.filter(pk=UUID(focus)).first()
+        items = [row] if row else []
+        delivery_map = _delivery_rows([row.pk for row in items if row])
+        return {
+            "items": [
+                serialize(item, delivery_map.get(item.pk, [])) for item in items
+            ],
+            "page": 1,
+            "pages": 1,
+            "total": len(items),
+            "more": False,
+            "counts": counts,
+            "view": view,
+        }
     rows = _view_queryset(rows, view)
     if priority:
         rows = rows.filter(priority=priority)

@@ -26,7 +26,7 @@ from workflows.rules import PRIORITIES, local, timing
 
 from . import context, execution, routing
 from . import operations as op
-from .models import Context, Record
+from .models import Context, Event, Record
 
 
 class Line(serializers.Serializer):
@@ -327,6 +327,20 @@ def write(data, actor):
             assigned=actor,
         )
     row = get_object_or_404(Record.objects.select_for_update(), pk=data.get("id"))
+    if action == "note" and data.get("key"):
+        if row.customer_id:
+            require_new_business(row.customer)
+        prior = Event.objects.filter(
+            record=row,
+            actor=actor,
+            action="note_added",
+            request_key=data["key"],
+        ).first()
+        if prior:
+            op.check(not row.archived, "Restore this record first.")
+            if prior.reason != reason:
+                raise Conflict("This note retry does not match the saved note.")
+            return row
     expect_version(row.version, data.get("version"))
     if row.customer_id:
         require_new_business(row.customer)
@@ -452,7 +466,9 @@ def write(data, actor):
         op.transition(row, actor, data.get("status"), reason)
     elif action == "note":
         op.check(reason, "Enter a note.")
-        op.change(row, actor, "note_added", reason)
+        op.change(
+            row, actor, "note_added", reason, request_key=data.get("key")
+        )
     elif action == "revise" and row.kind == "order":
         op.check(
             row.status in ("Draft", "Awaiting Authorization", *execution.ACTIVE)

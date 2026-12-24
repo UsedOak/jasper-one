@@ -171,7 +171,7 @@ async function inspectBrowserPush(): Promise<BrowserState> {
   if (!registration || !manager) {
     return {
       kind: 'needs-sw',
-      message: 'Push setup needs the app service worker, which arrives with the next app shell update. No permission prompt was shown.',
+      message: 'Push setup needs the app service worker. Reload this page or check that the app shell is up to date. No permission prompt was shown.',
     }
   }
   let existing: PushSubscription | null = null
@@ -335,6 +335,18 @@ export function NotificationSettings({csrf}: {csrf: string}) {
       active = false
     }
   }, [subData?.available])
+
+  useEffect(() => {
+    if (typeof navigator.serviceWorker?.addEventListener !== 'function') return
+    const changed = (event: MessageEvent) => {
+      if (event.data?.type !== 'PUSH_SUBSCRIPTION_CHANGED') return
+      setDeviceError('')
+      setDeviceNotice('This browser push subscription changed. Register this browser again to restore delivery.')
+      void inspectBrowserPush().then(setBrowser)
+    }
+    navigator.serviceWorker.addEventListener('message', changed)
+    return () => navigator.serviceWorker?.removeEventListener?.('message', changed)
+  }, [])
 
   function update(mutator: (value: Preferences) => Preferences) {
     setPrefs((current) => (current ? mutator(current) : current))

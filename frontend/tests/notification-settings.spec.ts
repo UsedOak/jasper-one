@@ -168,7 +168,7 @@ test('push device states, registration, rename, remove and test push are guarded
       secureContext: true,
       userGesture: true,
       serviceWorker: true,
-      note: 'Browser push needs a trusted HTTPS origin, permission after a button click and the app service worker, which arrives with the next app shell update.',
+      note: 'Browser push needs a trusted HTTPS origin, permission after a button click and the app service worker.',
     },
   }
   let devices = [

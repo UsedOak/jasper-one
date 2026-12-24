@@ -70,6 +70,11 @@ export function Codes({
       timer: number
     async function scan() {
       try {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          fail('Camera is not available in this browser. Choose an image or enter the QR value.')
+          start(false)
+          return
+        }
         const { default: jsQR } = await import('jsqr')
         if (stopped) return
         const media = await navigator.mediaDevices.getUserMedia({
@@ -93,9 +98,16 @@ export function Codes({
             start(false)
           }
         }, 350)
-      } catch {
+      } catch (error) {
         if (!stopped) {
-          fail('Camera unavailable. Choose an image or enter the value.')
+          const name = error instanceof DOMException ? error.name : ''
+          fail(
+            name === 'NotAllowedError' || name === 'SecurityError'
+              ? 'Camera permission was denied. Allow camera access in your browser, or choose an image or enter the QR value.'
+              : name === 'NotFoundError' || name === 'OverconstrainedError'
+                ? 'No camera was found. Choose an image or enter the QR value.'
+                : 'Camera unavailable. Choose an image or enter the QR value.',
+          )
           start(false)
         }
       }
@@ -126,12 +138,13 @@ export function Codes({
     })
   }
   return (
-    <div className="panel eqForm">
+    <div className="panel eqForm qrField">
       <div className="eqRow">
         <h2>QR identification</h2>
         <Button onClick={close}>Done</Button>
       </div>
       <p>External labels only. Scanned text stays here. Links never open automatically.</p>
+      <p>Lookup needs a connection. This screen does not save offline field drafts.</p>
       {camera && <video ref={video} muted playsInline />}
       <div className="eqRow">
         <Button onClick={() => start(!camera)}>{camera ? 'Stop camera' : 'Use camera'}</Button>

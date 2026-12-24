@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0-dev.4 · Stage 8.2 PWA shell and field work · 2026-12-24
+
+- Add an installable PWA shell: local manifest, PNG icons (192, 512, maskable and Apple touch), theme metadata, a versioned root service worker with update notice and safe reload, app Badging API updates, iOS/browser install guidance and CSP `worker-src 'self'`. The service worker precaches only the static shell and icons and never caches APIs, credentials, vault data, downloads, previews or brand/logo responses; explicit cache/content headers cover the worker, manifest and static assets.
+- Add account- and device-scoped IndexedDB field drafts with a maximum of three photos and 10 MiB per photo, explicit pending/syncing/saved/conflict/discarded/needs-retry states, retry/discard/clear actions, storage-full guidance and logout/account-switch cleanup after confirmation for pending drafts.
+- Add the Service quick-note sheet with append-only `note_added` request-key idempotency (`service.0005_event_request_key` unique key constraint), conflict review options to keep, discard or add to the latest version, archived/restricted fail-closed handling, and camera or file-chooser photo drafts uploaded through the existing Files nonce flow then linked to Service records. Active work orders accept field revision links without resetting their scope.
+- Add the field QR deep link/shortcut and permission-denied camera fallback, internal Share controls on Service and project records, a print stylesheet that hides navigation/actions/vaults/field drafts, notification focus deep links (`/notifications?focus=`) with signed-out target preservation, and service worker push/notificationclick/pushsubscriptionchange handlers.
+- Add focused backend and browser tests for keyed notes, upload link metadata, active-order revision links, notification focus ownership, CSP headers, manifest/icons/cache contents and headers, offline shell reload and reconnect sync, conflict choices, QR/share/print, pending-draft sign-out cleanup and signed-out notification focus. Physical install, real OS push, trusted HTTPS and WebKit remain unverified carryovers to Stage 10.
+
 ## 0.8.0-dev.3 · Stage 8.1 settings effects, workflow actions and Service proof · 2026-12-24
 
 - Business settings now drive the signed-out brand and safe logo: PNG, JPEG and WebP uploads up to 2 MiB are metadata-stripped, downscaled and retained by version under `JASPER_STORAGE/branding`; light and dark accents and the business display name follow the saved revision. The public brand endpoint keeps only display name, accent and logo; the immutable logo response keeps its cache headers.

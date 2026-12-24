@@ -100,13 +100,27 @@ def update(row, actor, data, reason):
         "Choose a record and explain the link change.",
     )
     if row.kind == "order":
-        check(
-            row.status in ("Draft", "Awaiting Authorization"),
-            "Revise the scope before changing links.",
+        revision_attach = (
+            row.status in (
+                "Draft",
+                "Awaiting Authorization",
+                "Approved",
+                "Scheduled",
+                "In Progress",
+                "On Hold",
+                "Work Completed",
+            )
+            and data["action"] == "attach"
+            and data.get("relation") == "revision"
         )
-        row.status = "Draft"
-        row.revision += 1
-        row.details.pop("lines", None)
+        if not revision_attach:
+            check(
+                row.status in ("Draft", "Awaiting Authorization"),
+                "Revise the scope before changing links.",
+            )
+            row.status = "Draft"
+            row.revision += 1
+            row.details.pop("lines", None)
     if data["action"] == "detach":
         ref = get_object_or_404(active(row), pk=data["target"])
         row.details.setdefault("detached", []).append(str(ref.pk))

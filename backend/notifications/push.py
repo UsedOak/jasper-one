@@ -1330,8 +1330,7 @@ def subscription_payload(account):
             "serviceWorker": True,
             "note": (
                 "Browser push needs a trusted HTTPS origin, permission after a "
-                "button click and the app service worker, which arrives with the "
-                "next app shell update."
+                "button click and the app service worker."
             ),
         },
     }

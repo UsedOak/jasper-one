@@ -174,6 +174,86 @@ class ServiceTests(TestCase):
         self.client.logout()
         self.assertEqual(self.client.get("/api/service", secure=True).status_code, 403)
 
+    def test_field_note_request_key_and_fail_closed(self):
+        ticket = self.ticket(customer=str(self.c.pk))
+        key = str(uuid4())
+        first = self.post("note", ticket, reason="Field note", key=key)
+        replay = self.post("note", ticket, reason="Field note", key=key)
+        self.assertEqual(replay["version"], first["version"])
+        self.assertEqual(replay["history"][0]["reason"], "Field note")
+        self.post("note", first, 409, reason="Changed text", key=key)
+        self.assertEqual(
+            Event.objects.filter(action="note_added").count(), 1
+        )
+        self.c.status = "Do Not Engage"
+        self.c.save()
+        self.post("note", replay, 403, reason="Blocked", key=str(uuid4()))
+        other = self.ticket()
+        cancelled = self.post(
+            "status", other, status="Cancelled", reason="Duplicate"
+        )
+        archived = self.post("archive", cancelled, reason="Confirmed")
+        self.post("note", archived, 400, reason="Blocked", key=str(uuid4()))
+        self.assertEqual(
+            Event.objects.filter(action="note_added").count(), 1
+        )
+
+    def test_field_photo_links_to_active_order_without_scope_reset(self):
+        from datetime import timedelta
+        from unittest.mock import patch
+
+        from django.utils.timezone import now
+        from files.models import Blob, Link, Node, Revision
+
+        ticket = self.ticket(customer=str(self.c.pk))
+        order = self.post("order", ticket, key=str(uuid4()), description="Inspect")
+        draft = self.post(
+            "coverage",
+            order,
+            lines=[dict(item="Inspect", billing="Non-billable", basis="Courtesy")],
+            reason="Review",
+        )
+        pending = self.post(
+            "status", draft, status="Awaiting Authorization", reason="Verify"
+        )
+        proof = dict(
+            verified=True,
+            order=order["id"],
+            customer=str(self.c.pk),
+            revision=draft["revision"],
+            signature="fixture",
+            expires=now() + timedelta(days=1),
+        )
+        node = Node.objects.create(name="field-photo.jpg", current=1)
+        blob = Blob.objects.create(
+            digest=uuid4().hex * 2, size=10, kind="JPEG", pages=0
+        )
+        revision = Revision.objects.create(
+            node=node, blob=blob, number=1, original="field-photo.jpg",
+            actor=self.staff,
+        )
+        Link.objects.create(node=node, customer=self.c)
+        with patch("service.execution.authority", return_value=proof):
+            approved = self.post("approve", pending, reason="Verified")
+            scheduled = self.post(
+                "schedule", approved, deadline="2099-01-01T10:00", reason="Agreed"
+            )
+            running = self.post("start", scheduled, reason="Begin")
+            attached = self.post(
+                "attach",
+                running,
+                relation="revision",
+                target=str(revision.identity),
+                targetVersion=node.generation,
+                reason="Field photo from quick note.",
+            )
+        self.assertEqual(attached["status"], "In Progress")
+        self.assertEqual(attached["revision"], running["revision"])
+        self.assertIn(
+            str(revision.identity),
+            [item["id"] for item in attached["references"]],
+        )
+
     def test_ticket_cancellation_and_history(self):
         ticket = self.ticket()
         self.post("status", ticket, 400, status="Cancelled", reason="")

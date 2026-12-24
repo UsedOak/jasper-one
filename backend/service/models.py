@@ -128,10 +128,16 @@ class Event(Identity):
     reason = m.CharField(max_length=1000, blank=True)
     version = m.PositiveBigIntegerField()
     snapshot = m.JSONField()
+    request_key = m.UUIDField(null=True, blank=True, editable=False)
 
     class Meta:
         constraints = [
-            m.UniqueConstraint(fields=["record", "version"], name="service_version")
+            m.UniqueConstraint(fields=["record", "version"], name="service_version"),
+            m.UniqueConstraint(
+                fields=["record", "actor", "action", "request_key"],
+                condition=m.Q(request_key__isnull=False),
+                name="service_event_key",
+            ),
         ]
 
 

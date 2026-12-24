@@ -29,7 +29,12 @@ import {Command, Dashboard, type Data} from './Overview'
 import {AlertBanner, type AlertSummary} from './Alerts'
 import {Notifications} from './Notifications'
 import {NotificationSettings} from './NotificationSettings'
+import {PwaUpdateNotice, usePwaUpdate, setAppBadge, clearAppBadge} from './Pwa'
+import {OfflineShell} from './field/FieldWork'
+import {clearAccountDrafts, clearFieldCaches, getActiveAccount, pendingDraftCount, setActiveAccount} from './field/db'
+import {syncAccountDrafts} from './field/sync'
 import './accessibility.css'
+import './field.css'
 const authChannel=new BroadcastChannel('jasper-auth')
 const cache = new QueryClient({defaultOptions:{queries:{retry:false, staleTime:0}}})
 async function request<T>(path:string, csrf?:string, body?:URLSearchParams):Promise<T> {
@@ -112,7 +117,7 @@ function System({data}:{data:Data}){
         Integrations:'Disabled','Backup monitoring':'Not configured'}).map(([key,value])=>
         <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
     </section>
-    <section className="panel sectionTitle"><h2>0.8.0-dev.1 · Business settings foundation</h2><p>Versioned business settings with preview, reason, confirmed save, restore, portable export and import, immutable history, metadata-only audit entries and a Business settings screen. Existing records and workflows stay unchanged.</p><h2>0.7.0-dev.23 · Manage Cancel focus return</h2><p>Closing a project action edit form with Cancel returns focus to its Manage button, including on tablets.</p><h2>0.7.0-dev.22 · Stage 7.5 closeout</h2><p>Regression review, publication checks and the owner walkthrough for the interface refinement. No new runtime behavior.</p><h2>0.7.0-dev.21 · Shared accessibility and responsive checks</h2><p>Skip to main content, visible focus, larger touch targets, keyboard menu close and return links from System details and Integrations. Readable status wording and long-content wrapping across widths and themes.</p><h2>0.7.0-dev.20 · Workflow workspace and project next steps</h2><p>Separate configured workflows, active work and synthetic testing. Project workspaces lead with ready and blocked work, distinct holds and separate final payment and signed acceptance closeout.</p><h2>0.7.0-dev.19 · Workflow builder and deadline editor</h2><p>Edit workflows in Basics, Trigger, Actions and Review. Change one outcome in a side panel or full-screen view, use sentence-based deadline choices and review dependencies, warnings and simulation before saving.</p><h2>0.7.0-dev.18 · Project readiness on opportunities</h2><p>See missing links, review warnings and deposit balances directly under the selected opportunity. Open Billing, Agreements or one requirement for verified details.</p><h2>0.7.0-dev.17 · Synthetic project execution</h2><p>Enable automatic stages on a planning project from a test kickoff template. Review holds, deadlines and final payment and acceptance in Workflows.</p><h2>0.7.0-dev.16 · Test project workflows</h2><p>Build a kickoff template in Workflows and enroll a synthetic opportunity under Billing &amp; agreements. Review blocked projects and resume held tasks after the original evidence returns.</p><h2>0.7.0-dev.9 · Customer agreements</h2><p>Browse DocuSeal titles by type and project. Set a document type in Billing &amp; agreements. Discovery rechecks failed Inkvoice IDs and verifies UTC on supported servers.</p><h2>0.7.0-dev.8 · Provider-specific review</h2><p>Inkvoice shows quotes, invoices and payments. Review DocuSeal agreements and service coverage separately.</p><h2>0.7.0-dev.7 · Integration review</h2><p>Review reasons now appear with the full document title. Inkvoice administrators can confirm verified UTC storage without pausing discovery.</p><h2>0.7.0-dev.6 · Automatic document discovery</h2><p>Start discovery in Integrations for each synthetic account. Review uncertain matches by document name in Billing &amp; agreements. No provider IDs are needed.</p><h2>0.7.0-dev.5 · Billing and agreements</h2><p>Enable read-only development checks in Admin. Link fictional Inkvoice and DocuSeal records from opportunities, projects, tickets and work orders. Source status alone cannot release work.</p><h2>0.7.0-dev.4 · Mail sync</h2><p>Enable scheduled Gmail checks in Admin. Review conversations and linked mail in customer records. Website release checks use isolated fixtures only. Provider account checks do not verify payments or signatures.</p><h2>0.7.0-dev.3 · Gmail and customer activity</h2><p>Open linked mail from customer activity. Renew Gmail consent or switch Google clients without resetting your import position.</p><h2>0.7.0-dev.2 · Development connections</h2><p>Administrator-controlled account checks and manual Gmail intake. Review correspondence in Service. Automatic authorization and financial actions stay off.</p><h2>0.6.0-dev.2 · Service</h2>
+    <section className="panel sectionTitle"><h2>0.8.0-dev.4 · PWA shell and field work</h2><p>Installable manifest, local icons, versioned static-shell service worker with update notice and push handlers, offline IndexedDB field drafts, quick Service notes and photos, conflict review, QR field shortcut, internal Share and print styles, and sign-out cleanup. Real OS push, trusted HTTPS, physical devices and installation remain owner/Stage 10 items.</p><h2>0.8.0-dev.1 · Business settings foundation</h2><p>Versioned business settings with preview, reason, confirmed save, restore, portable export and import, immutable history, metadata-only audit entries and a Business settings screen. Existing records and workflows stay unchanged.</p><h2>0.7.0-dev.23 · Manage Cancel focus return</h2><p>Closing a project action edit form with Cancel returns focus to its Manage button, including on tablets.</p><h2>0.7.0-dev.22 · Stage 7.5 closeout</h2><p>Regression review, publication checks and the owner walkthrough for the interface refinement. No new runtime behavior.</p><h2>0.7.0-dev.21 · Shared accessibility and responsive checks</h2><p>Skip to main content, visible focus, larger touch targets, keyboard menu close and return links from System details and Integrations. Readable status wording and long-content wrapping across widths and themes.</p><h2>0.7.0-dev.20 · Workflow workspace and project next steps</h2><p>Separate configured workflows, active work and synthetic testing. Project workspaces lead with ready and blocked work, distinct holds and separate final payment and signed acceptance closeout.</p><h2>0.7.0-dev.19 · Workflow builder and deadline editor</h2><p>Edit workflows in Basics, Trigger, Actions and Review. Change one outcome in a side panel or full-screen view, use sentence-based deadline choices and review dependencies, warnings and simulation before saving.</p><h2>0.7.0-dev.18 · Project readiness on opportunities</h2><p>See missing links, review warnings and deposit balances directly under the selected opportunity. Open Billing, Agreements or one requirement for verified details.</p><h2>0.7.0-dev.17 · Synthetic project execution</h2><p>Enable automatic stages on a planning project from a test kickoff template. Review holds, deadlines and final payment and acceptance in Workflows.</p><h2>0.7.0-dev.16 · Test project workflows</h2><p>Build a kickoff template in Workflows and enroll a synthetic opportunity under Billing &amp; agreements. Review blocked projects and resume held tasks after the original evidence returns.</p><h2>0.7.0-dev.9 · Customer agreements</h2><p>Browse DocuSeal titles by type and project. Set a document type in Billing &amp; agreements. Discovery rechecks failed Inkvoice IDs and verifies UTC on supported servers.</p><h2>0.7.0-dev.8 · Provider-specific review</h2><p>Inkvoice shows quotes, invoices and payments. Review DocuSeal agreements and service coverage separately.</p><h2>0.7.0-dev.7 · Integration review</h2><p>Review reasons now appear with the full document title. Inkvoice administrators can confirm verified UTC storage without pausing discovery.</p><h2>0.7.0-dev.6 · Automatic document discovery</h2><p>Start discovery in Integrations for each synthetic account. Review uncertain matches by document name in Billing &amp; agreements. No provider IDs are needed.</p><h2>0.7.0-dev.5 · Billing and agreements</h2><p>Enable read-only development checks in Admin. Link fictional Inkvoice and DocuSeal records from opportunities, projects, tickets and work orders. Source status alone cannot release work.</p><h2>0.7.0-dev.4 · Mail sync</h2><p>Enable scheduled Gmail checks in Admin. Review conversations and linked mail in customer records. Website release checks use isolated fixtures only. Provider account checks do not verify payments or signatures.</p><h2>0.7.0-dev.3 · Gmail and customer activity</h2><p>Open linked mail from customer activity. Renew Gmail consent or switch Google clients without resetting your import position.</p><h2>0.7.0-dev.2 · Development connections</h2><p>Administrator-controlled account checks and manual Gmail intake. Review correspondence in Service. Automatic authorization and financial actions stay off.</p><h2>0.6.0-dev.2 · Service</h2>
       <p>Customer-scoped links, itemized coverage review and synthetic Prospect and opportunity routing. Email intake is provisional and limited to isolated tests. External approvals, execution and billing remain unavailable.</p>
       <h2>0.5.5-dev.2</h2>
       <p>Only current frontend assets are served. Rejected hostnames are omitted from logs. The unused Gunicorn control socket is disabled.</p>
@@ -123,6 +128,7 @@ function System({data}:{data:Data}){
 }
 
 function Workspace({session}:{session:Session}){
+  const accountId=session.account.id
   const info=useQuery({queryKey:['overview'],queryFn:()=>request<Data>('overview'),refetchInterval:60000})
   const alerts=useQuery({queryKey:['alerts'],queryFn:()=>request<AlertSummary>('alerts'),refetchInterval:()=>document.visibilityState==='visible'?60000:false})
   const noticeSummary=useQuery({queryKey:['notificationSummary'],queryFn:()=>request<{unread:number;open:number;urgent:number}>('notifications/summary'),refetchInterval:()=>document.visibilityState==='visible'?60000:false})
@@ -131,6 +137,26 @@ function Workspace({session}:{session:Session}){
   const [failed,setFailed]=useState(false)
   const [open,setOpen]=useState(false)
   const locationKey=useLocation().key
+  useEffect(()=>{setAppBadge(unreadCount)},[unreadCount])
+  useEffect(()=>{
+    const previous=getActiveAccount()
+    if(previous && previous!==accountId){
+      void (async()=>{await clearAccountDrafts(previous); await clearFieldCaches(); setActiveAccount(accountId)})()
+    } else setActiveAccount(accountId)
+  },[accountId])
+  useEffect(()=>{
+    const run=()=>{
+      if(!navigator.onLine)return
+      void syncAccountDrafts(accountId,session.csrf).then(()=>{
+        void cache.invalidateQueries({predicate:query=>query.queryKey[0]!=='session'})
+      })
+    }
+    run()
+    const visible=()=>{if(document.visibilityState==='visible')run()}
+    window.addEventListener('online',run)
+    document.addEventListener('visibilitychange',visible)
+    return()=>{window.removeEventListener('online',run);document.removeEventListener('visibilitychange',visible)}
+  },[accountId])
   useEffect(()=>{setOpen(false); if(location.pathname==='/')void cache.invalidateQueries({queryKey:['overview']}); void cache.invalidateQueries({queryKey:['alerts']}); void cache.invalidateQueries({queryKey:['notificationSummary']})},[locationKey])
   function alertsChanged(){void cache.invalidateQueries({queryKey:['alerts']}); void cache.invalidateQueries({queryKey:['overview']})}
   function notificationsChanged(){void cache.invalidateQueries({queryKey:['notificationSummary']})}
@@ -147,6 +173,8 @@ function Workspace({session}:{session:Session}){
   },[open])
   async function leave(){
     try {
+      const pending=await pendingDraftCount(accountId).catch(()=>0)
+      if(pending>0 && !window.confirm(`You have ${pending} unsynced field draft${pending===1?'':'s'} on this device. Signing out removes these drafts and cached app storage. Continue?`))return
       let subscriptionId=''
       try{subscriptionId=localStorage.getItem('jasper.pushSubscriptionId')||''}catch{}
       try{
@@ -161,6 +189,10 @@ function Workspace({session}:{session:Session}){
         body,cache:'no-store',signal:AbortSignal.timeout(12000)})
       if(!response.ok)throw Error('Sign-out failed')
       await response.json()
+      await clearAccountDrafts(accountId).catch(()=>{})
+      await clearFieldCaches()
+      setActiveAccount('')
+      clearAppBadge()
       try{localStorage.removeItem('jasper.pushSubscriptionId')}catch{}
       cache.clear()
       authChannel.postMessage('changed')
@@ -195,7 +227,7 @@ function Workspace({session}:{session:Session}){
         <Route path="/customers" element={<Customers csrf={session.csrf}/>}/>
         <Route path="/customers/:id" element={<Customers csrf={session.csrf}/>}/>
         <Route path="/projects/:id?" element={<Projects csrf={session.csrf}/>}/>
-        <Route path="/service/:id?" element={<Service csrf={session.csrf} user={session.user!}/>}/>
+        <Route path="/service/:id?" element={<Service csrf={session.csrf} user={session.user!} accountId={accountId}/>}/>
         <Route path="/equipment" element={<Equipment csrf={session.csrf}/>}/>
         <Route path="/equipment/:id" element={<Equipment csrf={session.csrf}/>}/>
         <Route path="/files" element={<Files administrator={session.account.administrator} key="files" csrf={session.csrf}/>}/>
@@ -218,6 +250,7 @@ function Retry(){
 }
 function App(){
   const {brand}=useBusiness()
+  const pwa=usePwaUpdate()
   const [systemDark,detect]=useState(()=>matchMedia('(prefers-color-scheme: dark)').matches)
   const [guest,preview]=useState('system')
   const [saving,save]=useState(false),[themeError,report]=useState(false)
@@ -245,7 +278,11 @@ function App(){
   }
   const [offline,setOffline]=useState(!navigator.onLine)
   useEffect(()=>{
-    const update=()=>setOffline(!navigator.onLine)
+    const update=()=>{
+      const online=navigator.onLine
+      setOffline(!online)
+      if(online) void session.refetch()
+    }
     window.addEventListener('offline',update)
     window.addEventListener('online',update)
     return ()=>{window.removeEventListener('offline',update);window.removeEventListener('online',update)}
@@ -255,7 +292,8 @@ function App(){
     {!session.data?.account?.required&&<div className="theme"><Button disabled={saving} aria-label={dark?'Use light theme':'Use dark theme'} onClick={toggleTheme}>{dark?<Sun/>:<Moon/>}</Button></div>}
     {themeError&&<p role="alert">Theme could not be saved.</p>}
     {offline && <div className="offline" role="status">Offline · Reconnect to continue</div>}
-    {session.isError?<Retry/>:!session.data?<p role="status" className="p-10">Connecting…</p>:
+    <PwaUpdateNotice waiting={pwa.waiting} apply={pwa.apply} reloading={pwa.reloading}/>
+    {offline && session.isError?<OfflineShell accountId={getActiveAccount()}/>:session.isError?<Retry/>:!session.data?<p role="status" className="p-10">Connecting…</p>:
       session.data.account?.required?<Profile session={session.data}/>:session.data.user?<Workspace key={session.data.account.id} session={session.data}/>:<Login session={session.data}/>}
   </div>
 }

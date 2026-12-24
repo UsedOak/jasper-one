@@ -2,7 +2,8 @@ import {useEffect, useRef, useState, type FormEvent} from 'react'
 import {Link} from 'react-router-dom'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {ShieldCheck, UserPlus, ChevronRight, UserRound} from 'lucide-react'
-import {Button} from './Button'
+import { Button } from './Button'
+import { InstallPanel } from './Pwa'
 import {LayoutEditor, storedDashboard, type DashboardPreference, type Destination} from './DashboardSettings'
 import './accounts.css'
 
@@ -88,6 +89,7 @@ export function Profile({session}:{session:Session}){
       <Button disabled={busy} variant="primary">Save profile</Button>
     </form>}
     {!a.required&&<p className="profileNoticeLink"><Link className="noticeSettingsLink" to="/notifications/settings">Notification settings</Link></p>}
+    {!a.required&&<InstallPanel/>}
     {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
     <form className="panel" onSubmit={e=>save(e,'password')}>
       <h2>{a.required?'Choose a personal password to continue':'Change password'}</h2>

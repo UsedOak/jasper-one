@@ -75,7 +75,9 @@ class AccessTests(TestCase):
         self.assertEqual(Event.objects.filter(action="login.denied").count(), 5)
 
     def test_health(self):
-        self.assertTrue(self.client.get("/healthz", secure=True).json()["ready"])
+        response = self.client.get("/healthz", secure=True)
+        self.assertTrue(response.json()["ready"])
+        self.assertIn("worker-src 'self'", response["Content-Security-Policy"])
         with patch.object(Event.objects, "exists", side_effect=DatabaseError):
             self.assertEqual(self.client.get("/healthz", secure=True).status_code, 503)
         self.assertEqual(self.client.get("/").status_code, 301)

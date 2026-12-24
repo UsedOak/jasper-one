@@ -15,6 +15,8 @@ import { Button } from './Button'
 import { RepeatRows } from './RepeatRows'
 import { useBusiness } from './business'
 import { RecordExtras } from './RecordExtras'
+import { ShareButton } from './Share'
+import { FieldDraftsPanel, QuickNoteSheet, type QuickRecord } from './field/FieldWork'
 import './service.css'
 let zone = 'America/New_York'
 let shortLabel = 'Eastern'
@@ -227,9 +229,10 @@ function Cards({ rows, query }: { rows: Row[]; query: string }) {
   )
 }
 type Position = { query: string; y: number }
-function Directory({ query, position }: { query: string; position: RefObject<Position | null> }) {
+function Directory({ query, position, csrf, accountId }: { query: string; position: RefObject<Position | null>; csrf: string; accountId: string }) {
   const business = useBusiness()
   setZone(business.calendar?.timezone, business.calendar?.label)
+  const cache = useQueryClient()
   const [params, setParams] = useSearchParams()
   const queue = params.get('queue') || 'All',
     page = Number(params.get('page') || 1)
@@ -255,6 +258,7 @@ function Directory({ query, position }: { query: string; position: RefObject<Pos
       <div className="svcLine">
         <h1>Service</h1>
         <Button asChild><Link to="/service?inbox=open">Correspondence</Link></Button>
+        <Button asChild><Link to="/equipment?scan=1">Scan equipment QR</Link></Button>
         <Button variant="primary" asChild>
           <Link to={'/service/new' + query}>
             <Plus />
@@ -322,6 +326,12 @@ function Directory({ query, position }: { query: string; position: RefObject<Pos
           )}
         </>
       )}
+      <FieldDraftsPanel
+        csrf={csrf}
+        accountId={accountId}
+        allowNew
+        onChanged={() => { void cache.invalidateQueries({ queryKey: ['service'] }) }}
+      />
     </>
   )
 }
@@ -761,15 +771,19 @@ function Workspace({
   query,
   csrf,
   user,
+  accountId,
 }: {
   id: string
   query: string
   csrf: string
   user: string
+  accountId: string
 }) {
   const business = useBusiness()
   setZone(business.calendar?.timezone, business.calendar?.label)
+  const cache = useQueryClient()
   const [action, set] = useState('')
+  const [quickOpen, setQuickOpen] = useState(false)
   const result = useQuery({
     queryKey: ['service', id],
     queryFn: ({ signal }) => load<Detail>('id=' + encodeURIComponent(id), signal),
@@ -784,6 +798,13 @@ function Workspace({
   if (!r) return <p role="status">Loading record…</p>
   const ticket = r.kind === 'ticket',
     order = r.kind === 'order'
+  const quickRecord: QuickRecord = {
+    id: r.id,
+    code: r.code,
+    title: r.title,
+    version: r.version,
+    customerId: r.customerId,
+  }
   const active = !['Cancelled', 'Closed', 'Resolved'].includes(r.status)
   const actions = r.archived
     ? ['restore']
@@ -830,7 +851,10 @@ function Workspace({
       <p className="eyebrow">
         {r.code} · {r.archived ? 'Archived' : r.status}
       </p>
-      <h1>{r.title}</h1>
+      <div className="svcLine svcTitleLine">
+        <h1>{r.title}</h1>
+        <ShareButton path={'/service/' + r.id} reference={r.code}/>
+      </div>
       <div className="svcGrid">
         <div className="svcStack">
           <section className="panel svcStack">
@@ -992,6 +1016,9 @@ function Workspace({
             ) : (
               !action && (
                 <div className="svcButtons">
+                  {!r.archived && (ticket || order) && (
+                    <Button onClick={() => setQuickOpen(true)}>Quick note</Button>
+                  )}
                   {r.commitments.some((x) => x.state === 'Ready') && !r.archived && (
                     <Button onClick={() => set('finish')}>Complete action</Button>
                   )}
@@ -1004,6 +1031,14 @@ function Workspace({
               )
             )}
           </section>
+          {(ticket || order) && (
+            <FieldDraftsPanel
+              csrf={csrf}
+              accountId={accountId}
+              recordId={r.id}
+              onChanged={() => { void cache.invalidateQueries({ queryKey: ['service', id] }) }}
+            />
+          )}
           {(ticket || order) && (
             <RecordExtras
               scope={order ? 'service_order' : 'service_ticket'}
@@ -1059,10 +1094,21 @@ function Workspace({
           ))}
         </section>
       </div>
+      {(ticket || order) && (
+        <QuickNoteSheet
+          open={quickOpen}
+          onClose={() => setQuickOpen(false)}
+          csrf={csrf}
+          accountId={accountId}
+          record={quickRecord}
+          onSaved={() => { void cache.invalidateQueries({ queryKey: ['service', id] }) }}
+          onSynced={() => { void cache.invalidateQueries({ queryKey: ['service', id] }) }}
+        />
+      )}
     </>
   )
 }
-export function Service({ csrf, user }: { csrf: string; user: string }) {
+export function Service({ csrf, user, accountId }: { csrf: string; user: string; accountId: string }) {
   const business = useBusiness()
   setZone(business.calendar?.timezone, business.calendar?.label)
   const position = useRef<Position | null>(null)
@@ -1077,18 +1123,21 @@ export function Service({ csrf, user }: { csrf: string; user: string }) {
     <div className="svc">
       {id ? (
         <>
-          <Link className="svcBack" to={'/service' + query}>
-            <ArrowLeft />
-            Service queues
-          </Link>
+          <div className="svcBackRow">
+            <Link className="svcBack" to={'/service' + query}>
+              <ArrowLeft />
+              Service queues
+            </Link>
+            <Link className="svcBack" to="/equipment?scan=1">Scan equipment QR</Link>
+          </div>
           {id === 'new' ? (
             <Editor action="new" csrf={csrf} query={query} close={() => navigate('/service' + query)} />
           ) : (
-            <Workspace user={user} key={id} id={id} query={query} csrf={csrf} />
+            <Workspace user={user} key={id} id={id} query={query} csrf={csrf} accountId={accountId}/>
           )}
         </>
       ) : (
-        params.has("inbox") ? <Inbox csrf={csrf} /> : <Directory query={query} position={position} />
+        params.has("inbox") ? <Inbox csrf={csrf} /> : <Directory query={query} position={position} csrf={csrf} accountId={accountId}/>
       )}
     </div>
   )

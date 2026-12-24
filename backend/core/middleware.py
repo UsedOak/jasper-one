@@ -38,9 +38,19 @@ class Headers:
         response = self.get_response(request)
         response["Content-Security-Policy"] = (
             "default-src 'self'; frame-ancestors 'none'; object-src 'none'; "
-            "base-uri 'none'; form-action 'self'"
+            "worker-src 'self'; base-uri 'none'; form-action 'self'"
         )
-        if not (
+        if request.path == "/sw.js":
+            response["Content-Type"] = "text/javascript; charset=utf-8"
+            response["Cache-Control"] = "no-cache"
+        elif request.path == "/manifest.webmanifest":
+            response["Content-Type"] = "application/manifest+json"
+            response["Cache-Control"] = "no-cache"
+        elif request.path.startswith("/assets/") and response.status_code == 200:
+            response["Cache-Control"] = "public, max-age=31536000, immutable"
+        elif request.path.startswith("/icons/") and response.status_code == 200:
+            response["Cache-Control"] = "public, max-age=86400"
+        elif not (
             request.path == "/api/brand/logo"
             and response.get("Cache-Control") == "public, max-age=31536000, immutable"
         ):

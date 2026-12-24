@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react'
-import {Link} from 'react-router-dom'
+import {Link, useSearchParams} from 'react-router-dom'
 import {X} from 'lucide-react'
 import {Button} from './Button'
 import './notifications.css'
@@ -109,6 +109,9 @@ export function Notifications({
   csrf: string
   onChanged?: () => void
 }) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const focusParam = searchParams.get('focus') || ''
+  const focusId = /^[0-9a-f-]{36}$/i.test(focusParam) ? focusParam : ''
   const [term, setTerm] = useState('')
   const [q, setQ] = useState('')
   const [view, setView] = useState('open')
@@ -125,6 +128,7 @@ export function Notifications({
   const dialog = useRef<HTMLDialogElement>(null)
   const opener = useRef<HTMLElement | null>(null)
   const reading = useRef<string | null>(null)
+  const openedFocus = useRef<string | null>(null)
 
   useEffect(() => {
     const timer = setTimeout(() => setQ(term.trim()), 180)
@@ -143,6 +147,7 @@ export function Notifications({
     if (priority) params.set('priority', priority)
     if (kind) params.set('kind', kind)
     params.set('page', String(page))
+    if (focusId) params.set('focus', focusId)
     setLoading(true)
     setError('')
     fetch('/api/notifications?' + params.toString(), {
@@ -171,7 +176,23 @@ export function Notifications({
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [q, view, priority, kind, page, refresh])
+  }, [q, view, priority, kind, page, refresh, focusId])
+
+  useEffect(() => {
+    if (!focusId) {
+      openedFocus.current = null
+      return
+    }
+    if (!data) return
+    const focused = data.items.find(item => item.id === focusId)
+    if (focused && openedFocus.current !== focusId) {
+      openedFocus.current = focusId
+      opener.current = null
+      setActionError('')
+      setSelected(focused)
+      if (!dialog.current?.open) dialog.current?.showModal()
+    }
+  }, [focusId, data])
 
   async function act(body: object): Promise<Notice> {
     const res = await fetch('/api/notifications', {
@@ -256,7 +277,7 @@ export function Notifications({
     }
   }
 
-  function openDetail(notice: Notice, trigger: HTMLElement) {
+  function openDetail(notice: Notice, trigger: HTMLElement | null) {
     opener.current = trigger
     setActionError('')
     setSelected(notice)
@@ -268,6 +289,13 @@ export function Notifications({
     setSelected(null)
     setActionError('')
     setBusy(false)
+    if (focusId) {
+      setSearchParams((current) => {
+        const next = new URLSearchParams(current)
+        next.delete('focus')
+        return next
+      }, {replace: true})
+    }
     if (trigger?.isConnected) {
       trigger.focus()
     } else {
@@ -376,7 +404,7 @@ export function Notifications({
             dismissed
           </p>
           {data.items.length === 0 ? (
-            <p className="noticeEmpty">{emptyText(view, filtered)}</p>
+            <p className="noticeEmpty">{focusId ? 'Notification unavailable for this account.' : emptyText(view, filtered)}</p>
           ) : (
             <div className="noticeList">
               {data.items.map((notice) => (

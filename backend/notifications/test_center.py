@@ -257,6 +257,24 @@ class NotificationCenter(TestCase):
         self.assertIn("Critical priority", critical_item["urgency"])
         self.assertNotIn("body", json.dumps(data).lower())
 
+        focused = self.client.get(
+            "/api/notifications", {"focus": str(overdue.pk)}, secure=True
+        )
+        self.assertEqual(focused.status_code, 200, focused.content[:240])
+        self.assertEqual(focused.json()["total"], 1)
+        self.assertEqual(focused.json()["items"][0]["id"], str(overdue.pk))
+        foreign_focus = self.staff_client.get(
+            "/api/notifications", {"focus": str(overdue.pk)}, secure=True
+        ).json()
+        self.assertEqual(foreign_focus["total"], 0)
+        self.assertEqual(foreign_focus["items"], [])
+        self.assertEqual(
+            self.client.get(
+                "/api/notifications", {"focus": "not-a-key"}, secure=True
+            ).status_code,
+            400,
+        )
+
         staff_list = self.staff_client.get("/api/notifications", secure=True).json()
         self.assertEqual(staff_list["total"], 1)
         self.assertEqual(staff_list["items"][0]["subject"], "Synthetic staff only")

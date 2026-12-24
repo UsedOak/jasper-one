@@ -76,7 +76,7 @@ def create(kind, actor, intent, data, **values):
     return row
 
 
-def record(row, actor, action, reason="", **extra):
+def record(row, actor, action, reason="", request_key=None, **extra):
     snapshot = engine.snapshot(
         dict(
             title=row.title,
@@ -103,6 +103,7 @@ def record(row, actor, action, reason="", **extra):
         action=action,
         reason=reason,
         snapshot=snapshot,
+        request_key=request_key,
     )
 
     dispatch(row, event)
@@ -168,7 +169,7 @@ def commitments(row):
     )
 
 
-def change(row, actor, action, reason="", **extra):
+def change(row, actor, action, reason="", request_key=None, **extra):
     row.version += 1
     row.save(
         update_fields=[
@@ -186,7 +187,7 @@ def change(row, actor, action, reason="", **extra):
             "priority",
         ]
     )
-    event = record(row, actor, action, reason, **extra)
+    event = record(row, actor, action, reason, request_key=request_key, **extra)
     from notifications.center import service_changed
 
     service_changed(row, actor)

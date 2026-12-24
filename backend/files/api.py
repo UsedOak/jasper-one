@@ -173,10 +173,12 @@ def revision(node, blob, actor, original, notes="", expires=None, **kwargs):
         raise ValidationError("Keep the same file type for revisions.")
     node.current += 1
     node.save()
-    Revision.objects.create(node=node, number=node.current, blob=blob, actor=actor,
-                            original=original, notes=notes, expires=expires, **kwargs)
+    created = Revision.objects.create(
+        node=node, number=node.current, blob=blob, actor=actor,
+        original=original, notes=notes, expires=expires, **kwargs)
     log(node, actor, "revision.restore" if kwargs.get("restored") else "revision",
         restored=kwargs.get("restored"))
+    return created
 
 
 @api_view(["POST"])
@@ -208,7 +210,11 @@ def upload(request):
             if prior:
                 if prior.binding != binding:
                     raise Conflict("This upload ID was already used.")
-                return Response({"id": prior.node_id, "number": prior.number})
+                return Response({
+                    "id": prior.node_id, "number": prior.number,
+                    "revision": str(prior.identity),
+                    "generation": prior.node.generation,
+                })
             if d.get("id"):
                 node = get_object_or_404(records(customer), pk=identifier(d["id"]),
                                          folder=False, state="active")
@@ -240,9 +246,14 @@ def upload(request):
             if storage.kind_of(node.name) != inspected[2] or (node.form and inspected[2] != "PDF"):
                 raise ValidationError("Keep the correct extension. Forms require PDF.")
             blob = storage.publish(*inspected)
-            revision(node, blob, request.user, original, label(d.get("notes", ""), 800),
-                     expires, nonce=nonce, binding=binding)
-            return Response({"id": node.pk, "number": node.current}, status=201)
+            created = revision(
+                node, blob, request.user, original, label(d.get("notes", ""), 800),
+                expires, nonce=nonce, binding=binding)
+            return Response({
+                "id": node.pk, "number": node.current,
+                "revision": str(created.identity),
+                "generation": node.generation,
+            }, status=201)
     except IntegrityError:
         raise Conflict("Storage conflict. Refresh and retry.")
     except OSError:
