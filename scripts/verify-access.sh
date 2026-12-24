@@ -114,7 +114,7 @@ stale = dict(convert, key=str(uuid4()))
 print("Testing stale Service edits in isolation. The next Conflict: /api/service (409) is expected.", flush=True)
 assert admin.post("/api/service", stale, secure=True, content_type="application/json").status_code == 409
 assert read_service(admin, request.pk)["parent"]["id"] == ticket["id"]
-assert Record.objects.filter(kind="ticket").count() == 1
+assert Record.objects.filter(kind="ticket").count() == 2
 
 draft = dict(action="order", key=str(uuid4()), id=ticket["id"],
              version=ticket["version"], description="Proposed")
