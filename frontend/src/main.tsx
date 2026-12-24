@@ -28,6 +28,7 @@ import {Admin,Profile,Portrait,accountRequest,type Session,type Account} from '.
 import {Command, Dashboard, type Data} from './Overview'
 import {AlertBanner, type AlertSummary} from './Alerts'
 import {Notifications} from './Notifications'
+import {NotificationSettings} from './NotificationSettings'
 import './accessibility.css'
 const authChannel=new BroadcastChannel('jasper-auth')
 const cache = new QueryClient({defaultOptions:{queries:{retry:false, staleTime:0}}})
@@ -188,6 +189,7 @@ function Workspace({session}:{session:Session}){
         <Route path="/business" element={<Business csrf={session.csrf}/>}/>
         <Route path="/business/settings" element={<BusinessSettings csrf={session.csrf}/>}/>
         <Route path="/notifications" element={<Notifications csrf={session.csrf} onChanged={notificationsChanged}/>}/>
+        <Route path="/notifications/settings" element={<NotificationSettings csrf={session.csrf}/>}/>
         <Route path="/profile" element={<Profile session={session}/>}/>
         {session.account.administrator&&<Route path="/admin" element={<Admin session={session}/>}/>}
         {session.account.administrator&&<Route path="/admin/integrations" element={<Integrations csrf={session.csrf}/>}/>}

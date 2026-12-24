@@ -367,7 +367,7 @@ function ActionCard({r,index,count,rows,internal,onEdit,onMove,onDuplicate,onRem
         {r.type === 'Action' && <span>Responsible: {internal ? 'Operator' : r.party}</span>}
         {r.type === 'Action' && !internal && <span>Completion: {r.criteria}</span>}
         {r.escalation && <span>{escalationText(r.escalation)}</span>}
-        {r.notify && <span>Notify requested · not delivered yet</span>}
+        {r.notify && <span>Notify when ready</span>}
       </div>
     </div>
     <div className="actionControls">
@@ -528,8 +528,8 @@ function ActionEditor({row:initialRow,index,rows,c,internal,websiteRelease,isNew
           {draft.type === 'Action' && websiteRelease && <p className="hint">Completion criteria: Manual. Website release workflows create operator tasks only.</p>}
           {draft.type === 'Event' && <p className="hint">Internal events schedule a registered signal with manual completion. Action-only settings are hidden.</p>}
           {internal && draft.type === 'Action' && <p className="hint">Internal operator action with manual completion. Completing an action never authorizes work or replaces verified evidence.</p>}
-          {draft.type === 'Action' && <label className="toggle"><input type="checkbox" checked={draft.notify} onChange={() => change({notify:!draft.notify})}/>Request a notification · not delivered yet</label>}
-          {draft.type === 'Action' && draft.notify && <p className="hint">Not delivered yet. Stage 8.2 adds message and push delivery. Saving this preference sends nothing today.</p>}
+          {draft.type === 'Action' && <label className="toggle"><input type="checkbox" checked={draft.notify} onChange={() => change({notify:!draft.notify})}/>Notify when this action is ready</label>}
+          {draft.type === 'Action' && draft.notify && <p className="hint">Creates one in-app task-ready notice when this action becomes ready for an operator. Reminders and overdue notices use each account's saved offsets. Escalation notices do not depend on this setting. Push devices arrive later.</p>}
         </div>
       </div>
 

@@ -294,13 +294,18 @@ export function Notifications({
             comes from the source record closing or the condition ending.
           </p>
         </div>
-        <Button
-          type="button"
-          onClick={() => void readAll()}
-          disabled={busy || !data || data.counts.unread === 0}
-        >
-          Read all
-        </Button>
+        <div className="noticeHeadActions">
+          <Link className="noticeSettingsLink" to="/notifications/settings">
+            Notification settings
+          </Link>
+          <Button
+            type="button"
+            onClick={() => void readAll()}
+            disabled={busy || !data || data.counts.unread === 0}
+          >
+            Read all
+          </Button>
+        </div>
       </div>
 
       <div className="noticeFilters">

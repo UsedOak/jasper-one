@@ -290,6 +290,11 @@ def history(p, actor, action, reason="", **changes):
         reason=reason,
         changes=json.loads(json.dumps(changes, cls=DjangoJSONEncoder)),
     )
+    from notifications.center import project_changed
+
+    project_changed(
+        p, actor, before=changes.get("before"), after=changes.get("after")
+    )
 
 
 def changed(p, actor, action, reason="", **changes):

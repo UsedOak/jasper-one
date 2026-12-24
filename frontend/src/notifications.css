@@ -26,6 +26,142 @@
   line-height: 1.5;
   max-inline-size: 46rem;
 }
+.noticeHeadActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  flex: 0 1 auto;
+}
+.noticeBack,
+.noticeSettingsLink,
+.profileNoticeLink a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--accent);
+  font-weight: 620;
+  text-decoration: underline;
+}
+.profileNoticeLink {
+  margin: 0 0 12px;
+}
+.noticeSaved {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  line-height: 1.5;
+}
+.noticePrefsForm {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.noticePrefsGroup {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+.noticePrefsGroup legend {
+  padding: 0 6px;
+  font-weight: 680;
+  font-size: 0.96rem;
+}
+.noticeCheck {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 0;
+  font-weight: 560;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.noticeCheck input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+}
+.noticeCheck span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.noticeCheck small {
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.noticeChoiceGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 2px 14px;
+}
+.noticeOffsets {
+  display: grid;
+  gap: 10px;
+}
+.noticeOffset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 10px;
+}
+.noticeOffset label,
+.quietTimes label {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 13rem;
+  min-width: 0;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.noticeOffset input,
+.quietTimes input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 16px;
+}
+.quietTimes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 12px;
+}
+.noticePrefsActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.content .noticePrefsActions button,
+.content .noticeOffset button,
+.content .noticeBack,
+.content .noticeSettingsLink {
+  width: auto;
+  max-width: 100%;
+  min-height: 44px;
+  white-space: normal;
+}
+.content .noticeOffset button {
+  flex: none;
+}
 .content .noticeHead > button,
 .content .noticePager button,
 .content .noticeActions button,
@@ -336,5 +472,14 @@
   }
   .noticeFilters {
     grid-template-columns: 1fr;
+  }
+  .noticeOffset {
+    align-items: stretch;
+  }
+  .noticeOffset button {
+    width: auto;
+  }
+  .noticeHeadActions {
+    width: 100%;
   }
 }

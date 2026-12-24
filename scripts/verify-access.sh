@@ -14,12 +14,22 @@ createdb jasperone
 manage=("$python" "$root/backend/manage.py")
 "${manage[@]}" migrate --noinput >/dev/null
 "${manage[@]}" shell <<'PY' >/dev/null
+import hashlib
 from uuid import uuid4
+from core.models import Account
 from django.contrib.auth.models import User
+from notifications.models import PushSubscription
 from service.intake import receive
 from service.tests import synthetic
 
 owner = User.objects.create_superuser("SyntheticOwner")
+account = Account.objects.get(user=owner)
+PushSubscription.objects.create(
+    account=account, label="Synthetic runtime device",
+    endpoint=b"https://push.example.test/runtime",
+    endpoint_hash=hashlib.sha256(b"synthetic-runtime-endpoint").hexdigest(),
+    p256dh=b"p256dh", auth=b"auth",
+)
 # Only the isolated fixture loader can inspect the PostgreSQL data directory.
 message = synthetic(uuid4())
 request = receive(message, owner)
@@ -132,6 +142,47 @@ assert employee.get("/api/notifications", {"view": "resolved"}, secure=True).jso
 assert employee.get("/api/service", {"id": critical["id"]}, secure=True).json()["status"] == "New"
 assert employee.get("/api/service", {"id": critical["id"]}, secure=True).json()["version"] == critical["version"]
 assert admin_notice.pk != worker_notice.pk
+pref_read = employee.get("/api/notifications/preferences", secure=True)
+assert pref_read.status_code == 200, pref_read.content
+pref = pref_read.json()
+assert pref["version"] == account.version and pref["preferences"]["push_enabled"] is False
+assert pref["preferences"]["reminders"] == [1440, 60]
+assert pref["timezone"] and pref["timezoneLabel"]
+invalid = json.loads(json.dumps(pref["preferences"]))
+invalid["quiet_bypass"] = True
+bad_pref = employee.post("/api/notifications/preferences", json.dumps(
+    dict(version=pref["version"], preferences=invalid)), secure=True, content_type="application/json")
+assert bad_pref.status_code == 400, bad_pref.content
+admin_pref = admin.get("/api/notifications/preferences", secure=True).json()
+changed_pref = json.loads(json.dumps(admin_pref["preferences"]))
+changed_pref["push_enabled"] = True
+changed_pref["categories"] = {key: True for key in changed_pref["categories"]}
+changed_pref["priorities"] = {key: True for key in changed_pref["priorities"]}
+changed_pref["reminders"] = [60]
+saved_pref = admin.post("/api/notifications/preferences", json.dumps(
+    dict(version=admin_pref["version"], preferences=changed_pref)), secure=True, content_type="application/json")
+assert saved_pref.status_code == 200, saved_pref.content
+assert saved_pref.json()["version"] == admin_pref["version"] + 1
+stale_pref = admin.post("/api/notifications/preferences", json.dumps(
+    dict(version=admin_pref["version"], preferences=changed_pref)), secure=True, content_type="application/json")
+assert stale_pref.status_code == 409, stale_pref.content
+assert employee.get("/api/notifications/preferences", secure=True).json()["preferences"]["push_enabled"] is False
+from notifications.models import PushDelivery
+assert PushSubscription.objects.filter(account=admin_account, disabled_at__isnull=True).count() == 1
+queued_notice = emit(kind="reminder", priority="Standard", source_type="service",
+    source_id=critical["id"], subject="Synthetic runtime delivery",
+    reference=critical["code"], target="/service/" + critical["id"],
+    source_version=critical["version"], dedupe_key="verify:delivery:" + critical["id"],
+    accounts=[admin_account])
+assert len(queued_notice) == 1
+queued_row = queued_notice[0]
+delivery = PushDelivery.objects.get(notification=queued_row)
+assert delivery.status == "queued" and delivery.not_before is not None
+cancelled = admin.post("/api/notifications", json.dumps(dict(
+    action="dismiss", id=str(queued_row.id), version=1)), secure=True, content_type="application/json")
+assert cancelled.status_code == 200, cancelled.content
+delivery.refresh_from_db()
+assert delivery.status == "cancelled" and delivery.next_attempt is None
 from service.models import Event, Record
 
 request = Record.objects.get(kind="intake")

@@ -220,6 +220,9 @@ def emit(
             made = False
         if made:
             _log(actor, "notification.created", row, "created")
+            from .preferences import queue_deliveries
+
+            queue_deliveries(row)
             created.append(row)
     return created
 
@@ -279,23 +282,70 @@ def task_changed(task, actor, before):
             "deadline_changed",
             actor,
         )
+    from .schedule import task_ready
+
+    task_ready(task, actor)
 
 
 def service_changed(record, actor):
     """Resolve linked notifications after a Service record change."""
-    rows = Notification.objects.filter(source_type="service", source_id=record.pk)
+    from workflows.models import Task
+
+    tasks = Task.objects.filter(service_id=record.pk).values_list("pk", flat=True)
+    rows = Notification.objects.filter(
+        Q(source_type="service", source_id=record.pk)
+        | Q(source_type="task", source_id__in=list(tasks))
+    )
     if record.archived:
         _resolve_rows(rows, "condition_cleared", actor)
     elif record.status in ("Resolved", "Closed"):
         _resolve_rows(rows, "source_closed", actor)
     elif record.status == "Cancelled":
         _resolve_rows(rows, "source_cancelled", actor)
+    elif record.kind == "intake" and record.status == "Dismissed":
+        _resolve_rows(rows, "condition_cleared", actor)
     elif record.customer_id:
         from customers.models import Customer
 
         customer = Customer.objects.filter(pk=record.customer_id).first()
         if customer is not None and customer_restriction(customer):
             _resolve_rows(rows, "restricted", actor)
+
+
+def project_changed(project, actor=None, before=None, after=None):
+    """Resolve task notifications when the project closes, archives or resumes."""
+    from workflows.models import Task
+
+    task_ids = list(
+        Task.objects.filter(project_id=project.pk).values_list("pk", flat=True)
+    )
+    if not task_ids:
+        return 0
+    rows = Notification.objects.filter(source_type="task", source_id__in=task_ids)
+    if project.status == "Cancelled":
+        return _resolve_rows(rows, "source_cancelled", actor)
+    if project.archived or project.status == "Completed":
+        return _resolve_rows(rows, "source_closed", actor)
+    if project.customer_id:
+        from customers.models import Customer
+
+        customer = Customer.objects.filter(pk=project.customer_id).first()
+        if customer is not None and customer_restriction(customer):
+            return _resolve_rows(rows, "restricted", actor)
+    if (
+        isinstance(before, dict)
+        and isinstance(after, dict)
+        and before.get("status") == "On hold"
+        and after.get("status") not in ("On hold", "Completed", "Cancelled")
+    ):
+        from .schedule import task_ready
+
+        tasks = Task.objects.select_related(
+            "project__customer", "service__customer", "signal__actor", "recipe"
+        ).filter(project_id=project.pk, state__in=("Ready", "In progress"))
+        for task in tasks:
+            task_ready(task, actor)
+    return 0
 
 
 def restrict_customer(customer, actor=None):

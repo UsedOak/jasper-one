@@ -87,6 +87,7 @@ export function Profile({session}:{session:Session}){
       <LayoutEditor value={layout} destinations={a.destinations||[]} onChange={setLayout}/>
       <Button disabled={busy} variant="primary">Save profile</Button>
     </form>}
+    {!a.required&&<p className="profileNoticeLink"><Link className="noticeSettingsLink" to="/notifications/settings">Notification settings</Link></p>}
     {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
     <form className="panel" onSubmit={e=>save(e,'password')}>
       <h2>{a.required?'Choose a personal password to continue':'Change password'}</h2>

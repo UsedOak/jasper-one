@@ -241,6 +241,9 @@ def generate(signal, recipe, row, actor, slot=None):
         config=t.config,
         signal=signal.pk,
     )
+    from notifications.schedule import task_ready
+
+    task_ready(t, actor)
     return t
 
 
@@ -340,6 +343,9 @@ def drain():
     token = system_run.set(True)
     try:
         drain_batch()
+        from notifications.schedule import run_notification_pass
+
+        run_notification_pass()
     finally:
         system_run.reset(token)
 
@@ -409,6 +415,9 @@ def escalate_tasks():
             escalation=t.config.get("escalation"),
             threshold=threshold,
         )
+        from notifications.schedule import task_escalated
+
+        task_escalated(t, t.signal.actor)
 
 
 def edit(t, actor, d, reason):

@@ -2,7 +2,9 @@ GRANT SELECT, INSERT ON foundation_audit, foundation_business TO jasperone;
 GRANT SELECT, INSERT ON notifications_alertoverride, notifications_notificationlog TO jasperone;
 GRANT SELECT, INSERT ON notifications_notification TO jasperone;
 GRANT UPDATE (read_at, dismissed_at, resolved_at, resolution, version) ON notifications_notification TO jasperone;
-GRANT SELECT ON notifications_pushsubscription, notifications_pushdelivery TO jasperone;
+GRANT SELECT ON notifications_pushsubscription TO jasperone;
+GRANT SELECT, INSERT ON notifications_pushdelivery TO jasperone;
+GRANT UPDATE (status, next_attempt, lease_owner, lease_expires) ON notifications_pushdelivery TO jasperone;
 GRANT USAGE ON SEQUENCE equipment_number_seq TO jasperone;
 GRANT SELECT, INSERT ON equipment_attachment, equipment_event, equipment_backup TO jasperone;
 GRANT SELECT, INSERT, UPDATE ON equipment_warranty, equipment_label TO jasperone;
@@ -31,7 +33,7 @@ GRANT UPDATE (removed) ON workflows_wire TO jasperone;
 GRANT USAGE ON SEQUENCE auth_user_id_seq TO jasperone;
 GRANT INSERT (password,last_login,is_superuser,username,first_name,last_name,email,is_staff,is_active,date_joined),
       UPDATE (password,email,is_active) ON auth_user TO jasperone;
-GRANT SELECT, INSERT, UPDATE (display,photo,retired,required,generation,version,theme,landing,activity,dashboard)
+GRANT SELECT, INSERT, UPDATE (display,photo,retired,required,generation,version,theme,landing,activity,dashboard,notifications)
     ON core_account TO jasperone;
 GRANT USAGE ON SEQUENCE service_ticket_seq, service_order_seq, service_intake_seq TO jasperone;
 GRANT SELECT, INSERT ON service_event TO jasperone;
