@@ -4,7 +4,6 @@ import json
 from datetime import timedelta
 from uuid import uuid4
 
-from core.kickoff import SYNTHETIC
 from core.models import WebsiteGate
 from core.test_accounts import operator
 from customers.models import Customer, Opportunity
@@ -39,7 +38,7 @@ class ActionCenter(TestCase):
                     title="Critical action",
                     priority="Critical",
                     unit="Hours",
-                    amount=48,
+                    amount=240,
                     anchor="Event",
                 ),
                 outcome(
@@ -55,7 +54,7 @@ class ActionCenter(TestCase):
                     title="Held action",
                     priority="Critical",
                     unit="Hours",
-                    amount=48,
+                    amount=240,
                     anchor="Event",
                 ),
                 outcome(
@@ -64,7 +63,7 @@ class ActionCenter(TestCase):
                     priority="High",
                     party="Customer",
                     unit="Hours",
-                    amount=48,
+                    amount=240,
                     anchor="Event",
                 ),
             ),
@@ -104,15 +103,15 @@ class ActionCenter(TestCase):
 
     def _edit(self, task, **data):
         task.refresh_from_db()
-        body = dict(
-            action="edit",
-            project=str(self.project.id),
-            id=str(task.id),
-            version=task.version,
-            reason="Synthetic edit",
-            confirmed=True,
-            **data,
-        )
+        body = {
+            "action": "edit",
+            "project": str(self.project.id),
+            "id": str(task.id),
+            "version": task.version,
+            "reason": "Synthetic edit",
+            "confirmed": True,
+        }
+        body.update(data)
         response = self.client.post(
             "/api/workflows",
             body,
@@ -408,7 +407,8 @@ class ActionCenter(TestCase):
             website["nextAction"]["url"],
         )
 
-        WebsiteGate.objects.filter(opportunity=opportunity).update(state=SYNTHETIC)
+        opportunity.archived = True
+        opportunity.save(update_fields=["archived"])
         alerts = self.client.get("/api/alerts", secure=True).json()["alerts"]
         self.assertNotIn(
             str(opportunity.pk),
