@@ -35,28 +35,32 @@ class ActionCenter(TestCase):
             version=1,
             spec=spec(
                 outcome(
-                    "Critical action",
+                    "critical",
+                    title="Critical action",
                     priority="Critical",
                     unit="Hours",
                     amount=48,
                     anchor="Event",
                 ),
                 outcome(
-                    "Overdue action",
+                    "overdue",
+                    title="Overdue action",
                     priority="Standard",
                     unit="Hours",
                     amount=1,
                     anchor="Event",
                 ),
                 outcome(
-                    "Held action",
+                    "held",
+                    title="Held action",
                     priority="Critical",
                     unit="Hours",
                     amount=48,
                     anchor="Event",
                 ),
                 outcome(
-                    "Waiting action",
+                    "waiting",
+                    title="Waiting action",
                     priority="High",
                     party="Customer",
                     unit="Hours",
@@ -78,16 +82,16 @@ class ActionCenter(TestCase):
         )
 
     def _record(self, occurred=None):
-        body = dict(
-            action="record",
-            project=str(self.project.id),
-            reason="Fixture",
-            confirmed=True,
-            event="Work requested",
-            domain=False,
-            hosting=False,
-            key=str(uuid4()),
-        )
+        body = {
+            "action": "record",
+            "project": str(self.project.id),
+            "reason": "Fixture",
+            "confirmed": True,
+            "event": "Work requested",
+            "domain": False,
+            "hosting": False,
+            "key": str(uuid4()),
+        }
         if occurred is not None:
             body["occurred"] = occurred.isoformat()
         response = self.client.post(
@@ -120,14 +124,14 @@ class ActionCenter(TestCase):
         return task
 
     def _ticket(self, **data):
-        body = dict(
-            action="new",
-            key=str(uuid4()),
-            title="Synthetic critical ticket",
-            description="Synthetic only",
-            priority="Critical",
-            customer=str(self.customer.pk),
-        )
+        body = {
+            "action": "new",
+            "key": str(uuid4()),
+            "title": "Synthetic critical ticket",
+            "description": "Synthetic only",
+            "priority": "Critical",
+            "customer": str(self.customer.pk),
+        }
         body.update(data)
         response = self.client.post(
             "/api/service",
@@ -138,7 +142,9 @@ class ActionCenter(TestCase):
         self.assertEqual(response.status_code, 200, response.content[:300])
         return response.json()
 
-    def _override(self, alert, reason="Synthetic override reason", client=None, **extra):
+    def _override(
+        self, alert, reason="Synthetic override reason", client=None, **extra
+    ):
         body = dict(
             action="override",
             key=alert["key"],
@@ -220,9 +226,7 @@ class ActionCenter(TestCase):
         alert = data["alerts"][0]
         response = self._override(alert, client=client)
         self.assertEqual(response.status_code, 200, response.content[:300])
-        self.assertEqual(
-            AlertOverride.objects.get(alert_key=alert["key"]).actor, staff
-        )
+        self.assertEqual(AlertOverride.objects.get(alert_key=alert["key"]).actor, staff)
 
     def test_override_validation_audit_and_source_safety(self):
         task = Task.objects.get(config__title="Overdue action")
@@ -233,18 +237,43 @@ class ActionCenter(TestCase):
         )
         self.assertEqual(AlertOverride.objects.count(), 0)
         for body in (
-            dict(action="override", key=alert["key"], fingerprint=alert["fingerprint"], reason="   "),
-            dict(action="override", key=alert["key"], fingerprint=alert["fingerprint"], reason="x" * 501),
-            dict(action="override", key=alert["key"], fingerprint=alert["fingerprint"], reason=123),
-            dict(action="override", key="not-a-key", fingerprint=alert["fingerprint"], reason="Valid"),
-            dict(action="complete", key=alert["key"], fingerprint=alert["fingerprint"], reason="Valid"),
-            dict(
-                action="override",
-                key=alert["key"],
-                fingerprint=alert["fingerprint"],
-                reason="Valid",
-                extra="no",
-            ),
+            {
+                "action": "override",
+                "key": alert["key"],
+                "fingerprint": alert["fingerprint"],
+                "reason": "   ",
+            },
+            {
+                "action": "override",
+                "key": alert["key"],
+                "fingerprint": alert["fingerprint"],
+                "reason": "x" * 501,
+            },
+            {
+                "action": "override",
+                "key": alert["key"],
+                "fingerprint": alert["fingerprint"],
+                "reason": 123,
+            },
+            {
+                "action": "override",
+                "key": "not-a-key",
+                "fingerprint": alert["fingerprint"],
+                "reason": "Valid",
+            },
+            {
+                "action": "complete",
+                "key": alert["key"],
+                "fingerprint": alert["fingerprint"],
+                "reason": "Valid",
+            },
+            {
+                "action": "override",
+                "key": alert["key"],
+                "fingerprint": alert["fingerprint"],
+                "reason": "Valid",
+                "extra": "no",
+            },
         ):
             response = self.client.post(
                 "/api/alerts", body, secure=True, content_type="application/json"
@@ -267,7 +296,8 @@ class ActionCenter(TestCase):
         self.assertEqual(override.source_type, "task")
         self.assertEqual(override.source_id, task.id)
         self.assertEqual(
-            self.client.get("/api/overview", secure=True).json()["alertCount"], len(rows)
+            self.client.get("/api/overview", secure=True).json()["alertCount"],
+            len(rows),
         )
 
         duplicate = self._override(alert, reason="Another reason")
@@ -281,12 +311,8 @@ class ActionCenter(TestCase):
         self.assertEqual(audit.metadata["source_type"], "task")
         self.assertEqual(audit.metadata["fingerprint"], alert["fingerprint"])
         self.assertNotIn(reason, json.dumps(audit.metadata))
-        self.assertFalse(
-            Business.objects.filter(metadata__has_key="reason").exists()
-        )
-        self.assertFalse(
-            Business.objects.filter(action__icontains="alert").exists()
-        )
+        self.assertFalse(Business.objects.filter(metadata__has_key="reason").exists())
+        self.assertFalse(Business.objects.filter(action__icontains="alert").exists())
 
         task.refresh_from_db()
         logs = Log.objects.count()
@@ -321,17 +347,19 @@ class ActionCenter(TestCase):
         )
         self.assertEqual(service_alert["reference"], critical["code"])
         self.assertEqual(service_alert["lane"], "actionable")
-        self.assertEqual(service_alert["nextAction"]["url"], "/service/" + critical["id"])
+        self.assertEqual(
+            service_alert["nextAction"]["url"], "/service/" + critical["id"]
+        )
 
         regular = self._ticket(priority="Standard", title="Synthetic due follow-up")
         response = self.client.post(
             "/api/service",
-            dict(
-                action="follow",
-                id=regular["id"],
-                version=regular["version"],
-                deadline=(now() - timedelta(hours=2)).isoformat(),
-            ),
+            {
+                "action": "follow",
+                "id": regular["id"],
+                "version": regular["version"],
+                "deadline": (now() - timedelta(hours=2)).isoformat(),
+            },
             secure=True,
             content_type="application/json",
         )
@@ -411,7 +439,9 @@ class ActionCenter(TestCase):
         override = AlertOverride.objects.get()
         log = NotificationLog.objects.get()
         for action in (
-            lambda: AlertOverride.objects.filter(pk=override.pk).update(reason="Changed"),
+            lambda: AlertOverride.objects.filter(pk=override.pk).update(
+                reason="Changed"
+            ),
             lambda: AlertOverride.objects.filter(pk=override.pk).delete(),
             lambda: NotificationLog.objects.filter(pk=log.pk).update(action="Changed"),
             lambda: NotificationLog.objects.filter(pk=log.pk).delete(),

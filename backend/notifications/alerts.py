@@ -8,17 +8,16 @@ never change the source record or act as completion.
 import json
 from uuid import NAMESPACE_URL, UUID, uuid5
 
+from core.kickoff import FRESH, READY, RELEASED, SYNTHETIC
+from core.models import WebsiteGate
 from django.db import IntegrityError, transaction
 from django.utils.crypto import salted_hmac
 from django.utils.timezone import now
+from foundation.ledger import record_history
+from foundation.policy import BusinessAccess, Conflict
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
-
-from core.kickoff import FRESH, READY, RELEASED, SYNTHETIC
-from core.models import WebsiteGate
-from foundation.ledger import record_history
-from foundation.policy import BusinessAccess, Conflict
 from service.models import Record as ServiceRecord
 from service.operations import ACTIVE as SERVICE_ACTIVE
 from workflows import rules as R
@@ -83,7 +82,12 @@ def _task_lane(task):
         return "waiting", "Waiting for prerequisites.", False, ""
     if task.state == "Waiting":
         party = task.config.get("party", "Operator")
-        return "waiting", f"Waiting on {party}." if party != "Operator" else "Waiting.", False, ""
+        return (
+            "waiting",
+            f"Waiting on {party}." if party != "Operator" else "Waiting.",
+            False,
+            "",
+        )
     if task.config.get("party") != "Operator":
         return "waiting", f"Waiting on {task.config['party']}.", False, ""
     if task.state in ("Ready", "In progress"):
@@ -121,7 +125,11 @@ def _open_tasks(at):
                 continue
         elif task.service_id:
             service = task.service
-            if service.archived or service.status in ("Resolved", "Closed", "Cancelled"):
+            if service.archived or service.status in (
+                "Resolved",
+                "Closed",
+                "Cancelled",
+            ):
                 continue
         else:
             continue
@@ -151,24 +159,24 @@ def _task_row(task, at):
     project = task.project if task.project_id else None
     service = task.service if task.service_id else None
     reference = project.code if project is not None else service.code
-    return dict(
-        key=str(key_for("task", task.id, TASK_CONDITION)),
-        sourceType="task",
-        sourceId=str(task.id),
-        condition=TASK_CONDITION,
-        summary=task.config["title"],
-        reference=reference,
-        priority=task.config.get("priority", "Standard"),
-        urgency=_urgency(task, at, timing),
-        timing=timing,
-        deadline=task.deadline,
-        state=task.state,
-        lane=lane,
-        reason=reason,
-        nextAction=action,
-        version=task.version,
-        escalated=task.escalated,
-        fingerprint=fingerprint_for(
+    return {
+        "key": str(key_for("task", task.id, TASK_CONDITION)),
+        "sourceType": "task",
+        "sourceId": str(task.id),
+        "condition": TASK_CONDITION,
+        "summary": task.config["title"],
+        "reference": reference,
+        "priority": task.config.get("priority", "Standard"),
+        "urgency": _urgency(task, at, timing),
+        "timing": timing,
+        "deadline": task.deadline,
+        "state": task.state,
+        "lane": lane,
+        "reason": reason,
+        "nextAction": action,
+        "version": task.version,
+        "escalated": task.escalated,
+        "fingerprint": fingerprint_for(
             source_type="task",
             source_id=str(task.id),
             condition=TASK_CONDITION,
@@ -181,7 +189,7 @@ def _task_row(task, at):
             hold=hold_reason,
             project_hold=project.status == "On hold" if project is not None else False,
         ),
-    )
+    }
 
 
 def _task_alerts(at):
@@ -239,24 +247,24 @@ def _website_alerts():
                 "reason": "",
             }
         alerts.append(
-            dict(
-                key=str(key_for("website", opportunity.pk, WEBSITE_CONDITION)),
-                sourceType="website",
-                sourceId=str(opportunity.pk),
-                condition=WEBSITE_CONDITION,
-                summary=opportunity.name,
-                reference="Website verification",
-                priority="Standard",
-                urgency=state,
-                timing=state,
-                deadline=None,
-                state=gate.state,
-                lane=lane,
-                reason=restricted,
-                nextAction=action,
-                version=gate.version,
-                escalated=None,
-                fingerprint=fingerprint_for(
+            {
+                "key": str(key_for("website", opportunity.pk, WEBSITE_CONDITION)),
+                "sourceType": "website",
+                "sourceId": str(opportunity.pk),
+                "condition": WEBSITE_CONDITION,
+                "summary": opportunity.name,
+                "reference": "Website verification",
+                "priority": "Standard",
+                "urgency": state,
+                "timing": state,
+                "deadline": None,
+                "state": gate.state,
+                "lane": lane,
+                "reason": restricted,
+                "nextAction": action,
+                "version": gate.version,
+                "escalated": None,
+                "fingerprint": fingerprint_for(
                     source_type="website",
                     source_id=str(opportunity.pk),
                     condition=WEBSITE_CONDITION,
@@ -265,7 +273,7 @@ def _website_alerts():
                     observed=gate.observed,
                     restricted=bool(restricted),
                 ),
-            )
+            }
         )
     return alerts
 
@@ -301,24 +309,24 @@ def _service_alerts():
                 "reason": "",
             }
         alerts.append(
-            dict(
-                key=str(key_for("service", record.pk, SERVICE_CONDITION)),
-                sourceType="service",
-                sourceId=str(record.pk),
-                condition=SERVICE_CONDITION,
-                summary=record.title,
-                reference=record.code,
-                priority=record.priority,
-                urgency="Critical priority",
-                timing=record.status,
-                deadline=None,
-                state=record.status,
-                lane=lane,
-                reason=restricted,
-                nextAction=action,
-                version=record.version,
-                escalated=None,
-                fingerprint=fingerprint_for(
+            {
+                "key": str(key_for("service", record.pk, SERVICE_CONDITION)),
+                "sourceType": "service",
+                "sourceId": str(record.pk),
+                "condition": SERVICE_CONDITION,
+                "summary": record.title,
+                "reference": record.code,
+                "priority": record.priority,
+                "urgency": "Critical priority",
+                "timing": record.status,
+                "deadline": None,
+                "state": record.status,
+                "lane": lane,
+                "reason": restricted,
+                "nextAction": action,
+                "version": record.version,
+                "escalated": None,
+                "fingerprint": fingerprint_for(
                     source_type="service",
                     source_id=str(record.pk),
                     condition=SERVICE_CONDITION,
@@ -327,7 +335,7 @@ def _service_alerts():
                     status=record.status,
                     restricted=bool(restricted),
                 ),
-            )
+            }
         )
     return alerts
 
@@ -395,21 +403,21 @@ def action_center(at=None, alerts=None):
         project = task.project if task.project_id else None
         service = task.service if task.service_id else None
         rows[lane].append(
-            dict(
-                key=str(key_for("task", task.id, "task_open")),
-                sourceType="task",
-                sourceId=str(task.id),
-                summary=task.config["title"],
-                reference=project.code if project is not None else service.code,
-                priority=task.config.get("priority", "Standard"),
-                urgency=_urgency(task, at, data["timing"]),
-                timing=data["timing"],
-                deadline=task.deadline,
-                state=task.state,
-                lane=lane,
-                reason=reason,
-                nextAction=action,
-            )
+            {
+                "key": str(key_for("task", task.id, "task_open")),
+                "sourceType": "task",
+                "sourceId": str(task.id),
+                "summary": task.config["title"],
+                "reference": project.code if project is not None else service.code,
+                "priority": task.config.get("priority", "Standard"),
+                "urgency": _urgency(task, at, data["timing"]),
+                "timing": data["timing"],
+                "deadline": task.deadline,
+                "state": task.state,
+                "lane": lane,
+                "reason": reason,
+                "nextAction": action,
+            }
         )
     return rows
 
@@ -436,7 +444,10 @@ def alerts_endpoint(request):
     reason = data.get("reason")
     _check(isinstance(reason, str), "Enter a reason to override this alert.")
     reason = reason.strip()
-    _check(0 < len(reason) <= 500 and "\0" not in reason, "Enter a reason up to 500 characters.")
+    _check(
+        0 < len(reason) <= 500 and "\0" not in reason,
+        "Enter a reason up to 500 characters.",
+    )
     try:
         key = UUID(str(data.get("key")))
     except (ValueError, AttributeError):
@@ -453,7 +464,9 @@ def alerts_endpoint(request):
         if alert is None or alert["fingerprint"] != fingerprint:
             raise Conflict("This alert changed. Reload and review it again.")
         if alert["overridden"]:
-            raise Conflict("This alert already has an override. Reload to see current work.")
+            raise Conflict(
+                "This alert already has an override. Reload to see current work."
+            )
         try:
             with transaction.atomic():
                 override = AlertOverride.objects.create(
