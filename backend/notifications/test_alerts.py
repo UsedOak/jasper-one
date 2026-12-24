@@ -421,9 +421,11 @@ class ActionCenter(TestCase):
         restricted = [
             row
             for row in alerts
-            if row["sourceId"] in {critical["id"], str(self.project.id)}
+            if row["sourceId"] == critical["id"] or row["sourceType"] == "task"
         ]
         self.assertGreaterEqual(len(restricted), 2)
+        self.assertIn(critical["id"], {row["sourceId"] for row in restricted})
+        self.assertIn("task", {row["sourceType"] for row in restricted})
         for row in restricted:
             self.assertEqual(row["lane"], "blocked")
             self.assertIn("Do Not Engage", row["reason"])
