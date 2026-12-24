@@ -1,16 +1,24 @@
 """Settings revisions, preview tokens, imports, restore and definition identity."""
 
 import copy
-from uuid import UUID
+import hashlib
+import io
+import os
+import stat
+from pathlib import Path
+from uuid import UUID, uuid4
 
+from django.conf import settings
 from django.core import signing
 from django.db import transaction
 from files.storage import lock
 from foundation.ledger import record_history
 from foundation.policy import Conflict
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from . import schema as S
 from .models import (
+    BrandLogo,
     CategoryDefinition,
     FieldDefinition,
     SettingsLog,
@@ -22,6 +30,199 @@ from .models import (
 PREVIEW_MAX_AGE = 900
 PREVIEW_SALT = "configuration.preview"
 MAX_DIFF_ENTRIES = 200
+MAX_LOGO_BYTES = 2 * 1024 * 1024
+MAX_LOGO_EDGE = 4096
+MAX_LOGO_PIXELS = 16 * 1024 * 1024
+TARGET_LOGO_EDGE = 2048
+LOGO_FORMATS = {"PNG", "JPEG", "WEBP"}
+
+
+def _accent_colors(accent):
+    preset = S.ACCENTS.get(accent, S.ACCENTS["default"])
+    return {"light": preset["light"], "dark": preset["dark"]}
+
+
+def active_logo():
+    return BrandLogo.objects.order_by("-version").first()
+
+
+def logo_for(key):
+    try:
+        wanted = key if isinstance(key, UUID) else UUID(str(key))
+    except (ValueError, TypeError, AttributeError):
+        return None
+    return BrandLogo.objects.filter(pk=wanted).first()
+
+
+def logo_data(logo):
+    if logo is None:
+        return None
+    return {
+        "id": str(logo.id),
+        "version": logo.version,
+        "digest": logo.digest,
+        "content_type": logo.content_type,
+        "width": logo.width,
+        "height": logo.height,
+        "created": logo.created,
+        "url": f"/api/business/settings/logo/{logo.id}",
+    }
+
+
+def brand_data():
+    try:
+        document = current().document
+        display_name = document["business"]["display_name"]
+        accent = document["branding"]["accent"]
+    except (ValueError, KeyError):
+        display_name = "Jasper IT Solutions"
+        accent = "default"
+    logo = active_logo()
+    return {
+        "display_name": display_name,
+        "accent": accent,
+        "accent_colors": _accent_colors(accent),
+        "logo": f"/api/brand/logo?v={logo.digest}" if logo else None,
+    }
+
+
+def logo_directory():
+    base = Path(settings.JASPER_STORAGE)
+    if not base.is_absolute() or ".." in base.parts:
+        raise OSError()
+    directory = base / "branding"
+    directory.mkdir(mode=0o700, exist_ok=True)
+    if directory.is_symlink() or not directory.is_dir():
+        raise OSError()
+    os.chmod(directory, 0o700)
+    return directory
+
+
+def _logo_path(logo):
+    suffix = ".png" if logo.content_type == "image/png" else ".jpg"
+    return logo_directory() / f"{logo.digest}{suffix}"
+
+
+def logo_bytes(logo):
+    path = _logo_path(logo)
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise OSError()
+        with os.fdopen(fd, "rb") as handle:
+            fd = -1
+            return handle.read()
+    finally:
+        if fd >= 0:
+            os.close(fd)
+
+
+def _write_logo(digest, data, content_type):
+    directory = logo_directory()
+    suffix = ".png" if content_type == "image/png" else ".jpg"
+    path = directory / f"{digest}{suffix}"
+    if path.exists():
+        if path.is_symlink() or not path.is_file():
+            raise OSError()
+        os.chmod(path, 0o600)
+        return
+    temp = directory / f".part-{uuid4().hex}"
+    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+        os.replace(temp, path)
+    except BaseException:
+        try:
+            os.unlink(temp)
+        except OSError:
+            pass
+        raise
+    os.chmod(path, 0o600)
+
+
+def _process_logo(data):
+    try:
+        image = Image.open(io.BytesIO(data))
+        if image.format not in LOGO_FORMATS:
+            raise ValueError("Choose a PNG, JPEG or WebP logo.")
+        if getattr(image, "is_animated", False) or getattr(image, "n_frames", 1) != 1:
+            raise ValueError("Animated images cannot be used as a logo.")
+        width, height = image.size
+        if (
+            width < 1
+            or height < 1
+            or width > MAX_LOGO_EDGE
+            or height > MAX_LOGO_EDGE
+            or width * height > MAX_LOGO_PIXELS
+        ):
+            raise ValueError("Choose a logo with bounded image dimensions.")
+        image.load()
+        image = ImageOps.exif_transpose(image)
+        alpha = image.mode in ("RGBA", "LA") or (
+            image.mode == "P" and "transparency" in image.info
+        )
+        if alpha:
+            output = image.convert("RGBA")
+            content_type = "image/png"
+            output_format = "PNG"
+        else:
+            output = image.convert("RGB")
+            content_type = "image/jpeg"
+            output_format = "JPEG"
+        if max(output.size) > TARGET_LOGO_EDGE:
+            output.thumbnail(
+                (TARGET_LOGO_EDGE, TARGET_LOGO_EDGE), Image.Resampling.LANCZOS
+            )
+        buffer = io.BytesIO()
+        if output_format == "PNG":
+            output.save(buffer, format="PNG", optimize=True)
+        else:
+            output.save(buffer, format="JPEG", quality=88, optimize=True)
+        encoded = buffer.getvalue()
+        if len(encoded) > MAX_LOGO_BYTES:
+            raise ValueError("The processed logo is larger than 2 MiB.")
+        return encoded, content_type, output.width, output.height
+    except ValueError:
+        raise
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError, SyntaxError):
+        raise ValueError(
+            "Choose a valid PNG, JPEG or WebP logo. SVG, animated images and malformed files are rejected."
+        ) from None
+
+
+@transaction.atomic
+def store_logo(upload, actor, reason):
+    """Validate, strip metadata, re-encode and keep every previous logo version."""
+    try:
+        reason = _reason(reason)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from None
+    if upload is None or not 0 < upload.size <= MAX_LOGO_BYTES:
+        raise ValueError("Choose a PNG, JPEG or WebP logo up to 2 MiB.")
+    data = upload.read(MAX_LOGO_BYTES + 1)
+    if len(data) != upload.size:
+        raise ValueError("The logo upload did not finish.")
+    encoded, content_type, width, height = _process_logo(data)
+    digest = hashlib.sha256(encoded).hexdigest()
+    lock()
+    version = (
+        BrandLogo.objects.order_by("-version")
+        .values_list("version", flat=True)
+        .first()
+        or 0
+    ) + 1
+    _write_logo(digest, encoded, content_type)
+    return BrandLogo.objects.create(
+        version=version,
+        digest=digest,
+        content_type=content_type,
+        width=width,
+        height=height,
+        actor=actor,
+        reason=reason,
+    )
 
 
 def current():

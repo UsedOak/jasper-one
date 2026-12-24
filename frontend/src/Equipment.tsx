@@ -1,4 +1,5 @@
 import { RecordHeader, RecordTabs } from './Overview'
+import { RecordExtras } from './RecordExtras'
 import { useLocation } from 'react-router-dom'
 import { useEffect, useState, useMemo, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -601,6 +602,7 @@ function Registry({ csrf, customer, id }: Props & { id?: string }) {
                     </div>
                   ))}
               </dl>
+              <RecordExtras scope="equipment" id={a.id} version={a.version} csrf={csrf} disabled={!active} onSaved={refresh} />
               {!!a.inventory.length && a.category !== types[0] && (
                 <>
                   <h3>Hardware inventory</h3>

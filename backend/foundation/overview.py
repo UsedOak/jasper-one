@@ -1,8 +1,7 @@
-from zoneinfo import ZoneInfo
+from configuration.calendar import today as business_today
 from django.db import connection
 from django.db.models import Count, Sum
 from django.db.models.expressions import RawSQL
-from django.utils import timezone
 from customers.models import Customer, Opportunity, STAGES
 from equipment.models import Asset, Warranty
 from files.models import Blob, Node
@@ -24,7 +23,7 @@ def dashboard():
         r["status"]: r["n"] for r in customers.values("status").annotate(n=Count("pk"))
     }
     assets = Asset.objects.filter(retired=None).exclude(customer__status="Archived")
-    today = timezone.localdate(timezone=ZoneInfo("America/New_York"))
+    today = business_today()
     due = (
         Warranty.objects.filter(
             asset__in=assets,

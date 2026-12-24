@@ -56,6 +56,7 @@ for (const [name, width, height, scheme] of [
         await expect(page.getByRole('heading', {name: heading, exact: true})).toBeVisible()
       }
       await fits()
+      if (tab === 'Branding') await expect(page.getByRole('heading', {name: 'Business logo', exact: true})).toBeVisible()
       if (tab === 'Categories & tags') await shot('settings-definitions')
       if (tab === 'Portable configuration') await shot('settings-portable')
       if (tab === 'History') await shot('settings-history')

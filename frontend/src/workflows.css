@@ -123,10 +123,11 @@
 .hint{font-size:.86rem;color:var(--muted);margin:0;max-width:72ch}
 .wfChoices{border:0;padding:0;margin:0;display:grid;gap:8px;min-width:0}
 .wfChoices legend{font-size:.9rem;font-weight:600;padding:0;margin-bottom:2px}
-.choiceGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:8px}
-.choice{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 10px;border:1px solid var(--edge);border-radius:11px;background:var(--bg);font-weight:560;font-size:.9rem;cursor:pointer}
+.choiceGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
+.choice{display:flex;align-items:center;gap:8px;min-height:44px;min-width:0;padding:8px 10px;border:1px solid var(--edge);border-radius:11px;background:var(--bg);font-weight:560;font-size:.9rem;cursor:pointer}
 .choice:has(input:checked){border-color:var(--accent);background:var(--soft);color:var(--accent)}
-.choice input{width:18px;height:18px;flex:none;accent-color:var(--accent)}
+.actionEditor .choiceGrid .choice input[type=radio]{width:18px;height:18px;min-width:18px;min-height:0;padding:0;margin:0;flex:0 0 18px;border:0;background:none;accent-color:var(--accent)}
+@media (max-width:420px){.choiceGrid{grid-template-columns:1fr}}
 .choice small{display:block;font-weight:450;font-size:.78rem;color:var(--muted)}
 .choice:has(input:disabled){opacity:.5;cursor:not-allowed}
 .choice .cue{flex:none}
@@ -268,6 +269,13 @@
 .flow .execution.executionTest{border-inline-start:2px dashed var(--edge);background:var(--bg);margin-top:12px}
 .failureLine{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:10px 12px;border:1px solid var(--edge);border-radius:10px;background:var(--bg);overflow-wrap:anywhere}
 .flow .workLine .workActions{display:flex;flex-wrap:wrap;gap:6px}
+.modeTag{color:var(--ink);font-weight:600;white-space:nowrap}
+.escalationTag{border-color:#b86a00;color:#7a4700;background:#fff7e6}
+.dark .escalationTag{color:#ffd28a;border-color:#b98a3c;background:#2d2415}
+.activeNext{margin:4px 0 0;font-size:.9rem;line-height:1.45;overflow-wrap:anywhere}
+.activeNext a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-weight:600}
+.nextActionLine{margin:4px 0 0;font-size:.9rem;line-height:1.45;overflow-wrap:anywhere}
+.nextActionLine a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-weight:600}
 
 @media (max-width:640px){
  .flowNav a{flex:1 1 8rem}

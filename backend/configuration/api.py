@@ -7,7 +7,7 @@ from rest_framework.decorators import (
     permission_classes,
 )
 from rest_framework.exceptions import ValidationError
-from rest_framework.parsers import JSONParser
+from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
@@ -88,11 +88,72 @@ def export(request):
 @permission_classes([AllowAny])
 def brand(request):
     """Signed-out minimal brand projection: display name, accent and logo only."""
+    return Response(services.brand_data())
+
+
+@api_view(["POST"])
+@permission_classes([BusinessConfiguration])
+@parser_classes([MultiPartParser])
+def logo_upload(request):
+    """Dedicated multipart logo upload. JSON settings mutations never include image bytes."""
+    upload = request.FILES.get("logo")
+    if upload is None:
+        raise ValidationError({"detail": "Choose a logo image."})
     try:
-        document = services.current().document
-        display_name = document["business"]["display_name"]
-        accent = document["branding"]["accent"]
-    except (ValueError, KeyError):
-        display_name = "Jasper IT Solutions"
-        accent = "default"
-    return Response({"display_name": display_name, "accent": accent, "logo": None})
+        logo = services.store_logo(upload, request.user, request.data.get("reason"))
+    except (ValueError, OSError) as exc:
+        raise _failure(exc) from None
+    return Response({"brand": services.brand_data(), "logo": services.logo_data(logo)})
+
+
+@api_view(["GET"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def brand_logo(request):
+    logo = services.active_logo()
+    if logo is None:
+        return HttpResponse(status=404)
+    try:
+        data = services.logo_bytes(logo)
+    except OSError:
+        return HttpResponse(status=404)
+    response = HttpResponse(data, content_type=logo.content_type)
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "public, max-age=31536000, immutable"
+    response["ETag"] = '"' + logo.digest + '"'
+    return response
+
+
+@api_view(["GET"])
+@permission_classes([BusinessAccess])
+def logo_version(request, key):
+    logo = services.logo_for(key)
+    if logo is None:
+        return HttpResponse(status=404)
+    try:
+        data = services.logo_bytes(logo)
+    except OSError:
+        return HttpResponse(status=404)
+    response = HttpResponse(data, content_type=logo.content_type)
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, max-age=31536000, immutable"
+    response["ETag"] = '"' + logo.digest + '"'
+    return response
+
+
+@api_view(["GET"])
+@permission_classes([BusinessAccess])
+def calendar_info(request):
+    """Shared business timezone and label for authenticated screens."""
+    try:
+        from .calendar import current as business_calendar
+
+        calendar = business_calendar()
+        return Response(
+            {
+                "timezone": calendar["timezone"],
+                "label": calendar["label"],
+            }
+        )
+    except Exception:
+        return Response({"timezone": "America/New_York", "label": "Eastern time"})

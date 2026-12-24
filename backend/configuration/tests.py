@@ -101,6 +101,7 @@ class SettingsFoundation(TestCase):
             {
                 "display_name": "Jasper IT Solutions",
                 "accent": "default",
+                "accent_colors": {"light": "#155de0", "dark": "#86b6ff"},
                 "logo": None,
             },
         )

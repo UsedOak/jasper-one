@@ -14,9 +14,11 @@ LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 
 def domain(value):
     host = value.lower()
-    if not re.fullmatch(rf"(?:{LABEL}\.)+[a-z]{{2,63}}", host) or host.split(".")[
-        -1
-    ] in (
+    reserved_preview = host.endswith(".example.test")
+    if not re.fullmatch(rf"(?:{LABEL}\.)+[a-z]{{2,63}}", host) or (
+        not reserved_preview
+        and host.split(".")[-1]
+        in (
         "local",
         "localhost",
         "test",
@@ -27,6 +29,7 @@ def domain(value):
         "home",
         "arpa",
         "onion",
+        )
     ):
         raise ValidationError("Enter a public domain without a scheme, path or port.")
     return host

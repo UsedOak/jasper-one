@@ -76,8 +76,56 @@ def choices(base):
     ]
 
 
+def preview_policy():
+    """Local preview target policy. Only reserved development domains are accepted."""
+    from configuration.models import SettingsRevision
+
+    head = SettingsRevision.objects.order_by("-version").first()
+    policy = head.document.get("preview_policy", {}) if head else {}
+    base = policy.get("base_domain", "")
+    pattern = policy.get("target_pattern", "")
+    if (
+        isinstance(base, str)
+        and isinstance(pattern, str)
+        and base.endswith((".example.org", ".example.test"))
+        and "{slug}" in pattern
+        and pattern.endswith("." + base)
+    ):
+        return {"base_domain": base, "target_pattern": pattern}
+    return {
+        "base_domain": "projects.example.test",
+        "target_pattern": "{slug}.projects.example.test",
+    }
+
+
 def domain(record):
-    return DOMAIN if trial.legacy(record) else f"test-{record.pk.hex}.example.org"
+    """Deterministic reserved preview target, independent of domain/hosting facts."""
+    if trial.legacy(record):
+        return DOMAIN
+    policy = preview_policy()
+    from projects.models import Project, Website
+
+    own_sites = Project.objects.filter(origin_id=record.pk, site__isnull=False).values(
+        "site_id"
+    )
+    customer_domains = set(
+        record.customer.sites.exclude(pk__in=own_sites).values_list("domain", flat=True)
+    )
+    taken = (
+        set(Website.objects.exclude(pk__in=own_sites).values_list("domain", flat=True))
+        | customer_domains
+    )
+    slug = f"test-{record.pk.hex}"
+    candidate = policy["target_pattern"].replace("{slug}", slug)
+    counter = 1
+    while candidate in taken or candidate in customer_domains:
+        counter += 1
+        if counter > 100:
+            break
+        candidate = policy["target_pattern"].replace(
+                "{slug}", f"{slug}-{counter}"
+            )
+    return candidate
 
 
 def token(record, proof):
@@ -180,6 +228,8 @@ def emit(project, actor, gate, definition):
         occurred=signal.occurred,
     )
     for row in rules.plan(definition, context, signal.occurred, now()):
+        if definition.get("calendar"):
+            row["config"] = {**row["config"], "calendar": definition["calendar"]}
         engine.generate(signal, None, row, actor, "synthetic:" + row["config"]["key"])
     return signal
 

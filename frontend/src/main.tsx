@@ -4,7 +4,8 @@ import {Wrench} from "lucide-react"
 import {Business} from './Workflows'
 import {BusinessSettings} from './BusinessSettings'
 import {Workflow, SlidersHorizontal} from 'lucide-react'
-import {useState, useEffect, type FormEvent} from 'react'
+import {useState, useEffect, type FormEvent, type CSSProperties} from 'react'
+import {BusinessProvider, useBusiness} from './business'
 import {createRoot} from 'react-dom/client'
 import {BrowserRouter, Routes, Route, NavLink, Link, useLocation} from 'react-router-dom'
 import {QueryClient, QueryClientProvider, useQuery} from '@tanstack/react-query'
@@ -56,6 +57,7 @@ function Waves(){
 }
 
 function Login({session}:{session:Session}){
+  const {brand}=useBusiness()
   const [show,toggle]=useState(false)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
@@ -78,7 +80,7 @@ function Login({session}:{session:Session}){
   }
   return <main className="login">
     <section className="art"><Brand/><Waves/>
-      <div className="intro"><p className="eyebrow">Jasper IT Solutions</p>
+      <div className="intro"><p className="eyebrow signInBusiness">{brand.logo && <img className="signInLogo" src={brand.logo} alt=""/>}{brand.display_name}</p>
         <h1>One place for<br/>your work<span>.</span></h1></div>
       <small>Business &amp; IT management</small>
     </section>
@@ -188,6 +190,7 @@ function Retry(){
   return <div className="p-10" role="alert">Workspace unavailable. <Button onClick={()=>location.reload()}>Retry</Button></div>
 }
 function App(){
+  const {brand}=useBusiness()
   const [systemDark,detect]=useState(()=>matchMedia('(prefers-color-scheme: dark)').matches)
   const [guest,preview]=useState('system')
   const [saving,save]=useState(false),[themeError,report]=useState(false)
@@ -201,6 +204,8 @@ function App(){
   const session=useQuery({queryKey:['session'],queryFn:()=>request<Session>('session')})
   const theme=session.data?.account?.theme||guest
   const dark=theme==='dark'||theme==='system'&&systemDark
+  useEffect(()=>{document.title='Jasper One · '+brand.display_name},[brand.display_name])
+  const accentStyle={'--accent':dark ? brand.accent_colors.dark : brand.accent_colors.light} as CSSProperties
   async function toggleTheme(){
     const value=dark?'light':'dark'
     if(!session.data?.user){preview(value);return}
@@ -218,7 +223,7 @@ function App(){
     window.addEventListener('online',update)
     return ()=>{window.removeEventListener('offline',update);window.removeEventListener('online',update)}
   },[])
-  return <div className={dark?'dark app':'app'}>
+  return <div className={dark?'dark app':'app'} style={accentStyle}>
     {session.data?.user&&<a className="skipLink" href="#main-content">Skip to main content</a>}
     {!session.data?.account?.required&&<div className="theme"><Button disabled={saving} aria-label={dark?'Use light theme':'Use dark theme'} onClick={toggleTheme}>{dark?<Sun/>:<Moon/>}</Button></div>}
     {themeError&&<p role="alert">Theme could not be saved.</p>}
@@ -227,4 +232,4 @@ function App(){
       session.data.account?.required?<Profile session={session.data}/>:session.data.user?<Workspace key={session.data.account.id} session={session.data}/>:<Login session={session.data}/>}
   </div>
 }
-createRoot(document.getElementById('root')!).render(<QueryClientProvider client={cache}><BrowserRouter><App/></BrowserRouter></QueryClientProvider>)
+createRoot(document.getElementById('root')!).render(<QueryClientProvider client={cache}><BrowserRouter><BusinessProvider><App/></BusinessProvider></BrowserRouter></QueryClientProvider>)

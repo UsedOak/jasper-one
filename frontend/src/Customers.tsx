@@ -4,6 +4,7 @@ import {ProviderLinks,Agreements} from './ProviderLinks'
 import {useMemo} from 'react'
 import {RelationshipPicker,customerLabel,customerSearch,type CustomerOption} from './Selection'
 import {RecordHeader,RecordTabs} from './Overview'
+import {RecordExtras} from './RecordExtras'
 import {useEffect, useLayoutEffect, useRef, useState, type FormEvent} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {Link, useLocation, useNavigate, useParams, useSearchParams} from 'react-router-dom'
@@ -283,13 +284,15 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
         {c.status!==DNE && c.status!=='Archived' && <CustomerSync key={c.id} id={c.id} csrf={csrf} version={c.version} status={c.status}/>}
         <section className="panel"><h2>Recent activity</h2><Timeline c={c} limit={3}/>
           <Button onClick={()=>changeTab('activity')}>All activity <ArrowRight/></Button></section>
-      </div></div></>:tab==='agreements'?<Agreements key={c.id} customer={c.id}/>:tab==='correspondence'?<Inbox csrf={csrf} customer={c.id}/>:tab==='projects'?<ProjectList csrf={csrf} customer={c.id}/>:tab==='equipment'?<Equipment key={c.id} csrf={csrf} customer={c}/>:tab==='files'?<Files key={c.id} csrf={csrf} customer={c}/>:tab==='activity'?<section className="panel"><h2>Activity timeline</h2><Timeline c={c}/></section>:
-      <Related csrf={csrf} version={c.version} customer={c.id} restricted={c.status===DNE||c.status==='Archived'} key={tab} group={tab} rows={c[tab]} edit={edit}/>}
+      </div></div>
+      <RecordExtras scope="customer" id={c.id} version={c.version} csrf={csrf} disabled={c.status===DNE||c.status==='Archived'} onSaved={()=>{void record.refetch()}}/>
+      </>:tab==='agreements'?<Agreements key={c.id} customer={c.id}/>:tab==='correspondence'?<Inbox csrf={csrf} customer={c.id}/>:tab==='projects'?<ProjectList csrf={csrf} customer={c.id}/>:tab==='equipment'?<Equipment key={c.id} csrf={csrf} customer={c}/>:tab==='files'?<Files key={c.id} csrf={csrf} customer={c}/>:tab==='activity'?<section className="panel"><h2>Activity timeline</h2><Timeline c={c}/></section>:
+      <Related csrf={csrf} version={c.version} customer={c.id} restricted={c.status===DNE||c.status==='Archived'} key={tab} group={tab} rows={c[tab]} edit={edit} reload={()=>{void record.refetch()}}/>}
     {editor&&<EditDialog options={c} csrf={csrf} customer={c} editor={editor} close={()=>edit(undefined)}/>}
   </>
 }
 
-function Related({csrf,version,customer,group,rows,edit,restricted}:{csrf:string,version:number,customer:string,restricted:boolean,group:Group,rows:Child[],edit:(e:Editor)=>void}){
+function Related({csrf,version,customer,group,rows,edit,restricted,reload}:{csrf:string,version:number,customer:string,restricted:boolean,group:Group,rows:Child[],edit:(e:Editor)=>void,reload:()=>void}){
   const {hash}=useLocation()
   const [archived,show]=useState(false)
   useEffect(()=>{if(hash)show(!!rows.find(r=>'#'+r.id===hash)?.archived)},[hash,rows])
@@ -315,6 +318,7 @@ function Related({csrf,version,customer,group,rows,edit,restricted}:{csrf:string
       {row.value&&<p>Estimate · {currency.format(Number(row.value))}</p>}
       {row.next_step&&<p>{row.next_step}</p>}{row.follow_up&&<small><CalendarDays/><time>{dateOnly(row.follow_up)}</time></small>}
       {row.notes&&<p>{row.notes}</p>}
+      {group==='opportunities'&&!archived&&<RecordExtras scope="opportunity" id={row.id} version={version} csrf={csrf} disabled={restricted} onSaved={reload}/>}
       {group==='opportunities'&&<ProviderLinks subject="opportunity" csrf={csrf} id={row.id} version={version} restricted={restricted||archived}/>}
       <footer>{!archived&&<Button onClick={()=>edit({group,row})}><Pencil/>Edit</Button>}
         <Button onClick={()=>edit({group,row,archive:true})}>{archived?<RotateCcw/>:<Archive/>}{archived?'Restore':'Archive'}</Button></footer>

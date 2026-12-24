@@ -1,27 +1,55 @@
 import {useEffect,useMemo,useState,type MouseEvent} from 'react'
 import {useQuery,useQueryClient} from '@tanstack/react-query'
 import {Link,useSearchParams} from 'react-router-dom'
-import {Button} from './Button'
+import { Button } from './Button'
 import {useTask} from './equipmentApi'
+import {useBusiness} from './business'
 import {Builder} from './WorkflowBuilder'
 import './workflows.css'
 
-type Row={key:string,title:string,type:string,condition:string,unit:string,amount:number,priority:string,party:string,criteria:string,anchor:string,deps:string[],base:string,fixed:string,notify:boolean}
-type Spec={kickoff?:{percent:number,platform:string},name:string,description:string,trigger:string,module:string,category:string,classification:string,completedName:string,condition:string,enabled:boolean,holidays:string[],rows:Row[]}
+type Escalation={unit:string,amount:number,anchor:string,due?:string|null,active?:boolean}
+type EscalationConfig={unit:string,amount:number,anchor:string}
+type NextAction={label?:string,url?:string,blocked?:boolean,reason?:string}
+type TaskSource={origin?:string,actor?:string,workflow?:string,revision?:number|null}
+type Row={key:string,title:string,type:string,condition:string,unit:string,amount:number,priority:string,party:string,criteria:string,anchor:string,deps:string[],base:string,fixed:string,notify:boolean,escalation?:EscalationConfig|null}
+type Spec={kickoff?:{percent:number,platform:string},name:string,description:string,trigger:string,module:string,category:string,classification:string,completedName:string,condition:string,enabled:boolean,holidays:string[],rows:Row[],calendar?:unknown}
 type Definition={id:string,series:string,version:number,spec:Spec,actor:string,at:string}
-type Catalog={serviceTriggers:string[],recipes:Definition[],manual:string[],events:string[],triggers:string[],criteria:string[],conditions:string[],units:string[],priorities:string[],parties:string[],states:string[],timezone:string}
-export type Work={id:string,title:string,project:string,projectName:string,priority:string,party:string,state:string,timing:string,deadline:string,original:string,completed:string,activated:string,occurred:string,event:string,origin:string,series:string,revision:number,version:number,criteria:string,type:string,signal:string,waitingFor?:string[],dependents?:string[],hold?:{kind:string,reason:string}|null}
+type Catalog={serviceTriggers:string[],recipes:Definition[],manual:string[],events:string[],triggers:string[],criteria:string[],conditions:string[],units:string[],priorities:string[],parties:string[],states:string[],timezone:string,timezoneLabel?:string,escalationUnits?:string[],escalationAnchors?:string[],depositPercent?:number|null}
+export type Work={id:string,title:string,project:string,projectName:string,priority:string,party:string,state:string,timing:string,deadline:string,original:string,completed:string,activated:string,occurred:string,event:string,origin:string,series:string,revision:number,version:number,criteria:string,type:string,signal:string,waitingFor?:string[],dependents?:string[],hold?:{kind:string,reason:string}|null,mode?:string,manual?:boolean,source?:TaskSource|null,nextAction?:NextAction|null,escalated?:string|null,escalation?:Escalation|null}
 type History={id:string,subject:string,actor:string,action:string,reason:string,event:string,origin:string,at:string,before?:Work,after?:Work}
 type Execution={status:string,version:number,enabled:boolean,paused:boolean,held:boolean,issues:string[],change:boolean,approval:boolean}
 type Board={execution?:Execution|null,test?:boolean,projectStatus?:string,editable:boolean,tasks:Work[],history:History[],failures:{id:string,name:string,failures:number,retry:string}[]}
 type Review={changes:{title:string,change:string,before:string,after:string,state:string,priority:string}[],token:string}
 type ActiveHold={kind:string,reason:string}
-type ActiveItem={id:string,title:string,type:string,state:string,party:string,priority:string,deadline:string|null,original:string|null,timing:string,project:string,projectName:string,customerId:string,customerName:string,projectStatus:string,opportunityId?:string|null,opportunityName?:string,series?:string|null,revision?:number|null,workflow?:string,event:string,origin:string,criteria?:string,test:boolean,overdue:boolean,hold?:ActiveHold|null,waitingFor?:string[],dependents?:string[],evidence?:string[],waitingReason?:string,lane?:string}
+type ActiveItem={id:string,title:string,type:string,state:string,party:string,priority:string,deadline:string|null,original:string|null,timing:string,project:string,projectName:string,customerId:string,customerName:string,projectStatus:string,opportunityId?:string|null,opportunityName?:string,series?:string|null,revision?:number|null,workflow?:string,event:string,origin:string,criteria?:string,test:boolean,overdue:boolean,hold?:ActiveHold|null,waitingFor?:string[],dependents?:string[],evidence?:string[],waitingReason?:string,lane?:string,mode?:string,manual?:boolean,source?:TaskSource|null,nextAction?:NextAction|null,escalated?:string|null,escalation?:Escalation|null}
 type ActiveFailure={id:string,name:string,project:string,projectName:string,customerId:string,customerName:string,failures:number,retry:string|null,origin:string,series?:string,test:boolean,evidence?:string[]}
 type ActiveSummary={at:string,lanes:Record<'overdue'|'ready'|'waiting'|'hold'|'upcoming',ActiveItem[]>,failed:ActiveFailure[],workflows:Record<string,{active:number,projects:number,completed:number}>,summary:Record<string,number>}
 type Update=(patch:Record<string,string|undefined>)=>void
-const zone='America/New_York'
+let zone='America/New_York'
+let zoneName='Eastern time'
+const shortZone=()=>zoneName.replace(/\s*time$/i,'')||'Eastern'
+const setZone=(timezone?:string,label?:string)=>{
+ if(timezone)zone=timezone
+ zoneName=label||(timezone&&timezone!=='America/New_York'?timezone.replaceAll('_',' '):'Eastern time')
+}
 export const clock=(s?:string|null)=>s?new Date(s).toLocaleString('en-US',{timeZone:zone,dateStyle:'medium',timeStyle:'short'}):'No deadline'
+const escalationConfigText=(value?:Escalation|EscalationConfig|null)=>value?`${value.amount} ${value.unit.toLowerCase()} from ${value.anchor==='Deadline'?'the deadline':'activation'}`:''
+const taskMode=(item:{mode?:string,manual?:boolean,type?:string,criteria?:string})=>{
+ if(item.mode==='Manual'||item.mode==='Automatic')return item.mode
+ const manual=item.manual??(item.type==='Action'&&item.criteria==='Manual')
+ return manual?'Manual':'Automatic'
+}
+const taskSource=(item:{source?:TaskSource|null,origin?:string,event?:string,workflow?:string,revision?:number|null,series?:string|null})=>{
+ const source=item.source
+ if(source)return [source.origin||item.origin,source.actor,source.workflow?`${source.workflow}${source.revision?' v'+source.revision:''}`:''].filter(Boolean).join(' · ')
+ return [item.event,item.origin,item.workflow&&item.revision?`${item.workflow} v${item.revision}`:item.series?'Workflow':''].filter(Boolean).join(' · ')
+}
+const escalationFact=(escalation?:Escalation|null,escalated?:string|null)=>{
+ if(!escalation&&!escalated)return ''
+ const config=escalation?escalationConfigText(escalation):''
+ const parts=[config&&`After ${config}`,escalation?.due&&`Threshold ${clock(escalation.due)}`,escalated&&`Escalated ${clock(escalated)}`].filter(Boolean)
+ return parts.join(' · ')
+}
 function row(title='',unit='Immediately',priority='Standard'):Row{
  return {key:crypto.randomUUID(),title,type:'Action',condition:'Always',unit,amount:1,priority,party:'Operator',criteria:'Manual',anchor:'Activation',deps:[],base:'',fixed:'',notify:false}
 }
@@ -49,7 +77,7 @@ function Timing({r,update,c}:{r:Row,update:(v:Partial<Row>)=>void,c:Catalog}){
  return <>
  {select('Due',c.units,r.unit,unit=>update({unit,anchor:unit==='Immediately'?'Activation':r.anchor}))}
  {!['Immediately','None','Fixed'].includes(r.unit)&&<label>Interval<input type="number" min="0" max="3660" required value={r.amount} onChange={e=>update({amount:Number(e.target.value)})}/></label>}
- {r.unit==='Fixed'?<label>Deadline · Eastern<input type="datetime-local" value={r.fixed} required onChange={e=>update({fixed:e.target.value})}/></label>:r.unit!=='None'&&select('Count from',['Activation','Event',...(r.deps.length?['Prerequisite']:[])],r.anchor,anchor=>update({anchor}))}
+ {r.unit==='Fixed'?<label>Deadline · {shortZone()}<input type="datetime-local" value={r.fixed} required onChange={e=>update({fixed:e.target.value})}/></label>:r.unit!=='None'&&select('Count from',['Activation','Event',...(r.deps.length?['Prerequisite']:[])],r.anchor,anchor=>update({anchor}))}
  {select('Priority',c.priorities,r.priority,priority=>update({priority}))}
  {select('Responsible',c.parties,r.party,party=>update({party}))}
  </>
@@ -59,6 +87,7 @@ function Preview({s}:{s:Spec}){
  {s.kickoff&&<p>{s.kickoff.platform} · {s.kickoff.percent}% deposit · Synthetic only</p>}
  <p>{s.category} · {s.classification||'All services'} · {s.condition} · {s.enabled?'Enabled on save':'Disabled'}</p>
  {s.rows.map((r,i)=><p key={r.key}><b>{i+1}. {r.type} · {r.title}</b> · {r.condition} · {r.unit==='Fixed'?r.fixed:r.unit==='None'?'No deadline':(r.unit==='Immediately'?'Immediately':r.amount+' '+r.unit)+' from '+r.anchor} · {r.priority} · {r.party} · {r.criteria}
+ {r.escalation?` · Escalates after ${escalationConfigText(r.escalation)}`:''}
  {r.deps.length?' · After '+r.deps.map(k=>s.rows.find(a=>a.key===k)?.title).join(', '):' · Independent'}</p>)}
  </div>
 }
@@ -211,31 +240,40 @@ function resumeText(item:ActiveItem){
 }
 function ActiveCard({item}:{item:ActiveItem}){
  const kind=item.hold?`${item.hold.kind==='automatic'?'Automatic':'Manual'} hold`:''
+ const mode=taskMode(item)
+ const next=item.nextAction
+ const escalation=escalationFact(item.escalation,item.escalated)
  return <article className={`activeItem ${item.overdue?'isOverdue':''}`}>
   <div className="activeHead">
    <div>
     <h4><Link to={'/projects/'+item.project}>{item.title}</Link></h4>
     <p className="activeLead">{activeLead(item)}</p>
-    <p className="activeMeta">{item.projectName} · {item.customerName} · {item.priority} · Responsible: {item.party}</p>
+    <p className="activeMeta">{item.projectName} · {item.customerName} · {item.priority} · Responsible: {item.party}{next?.label?` · Next: ${next.label}`:''}</p>
+    {next?.url?<p className="activeNext"><Link to={next.url}>{next.label||'Open next action'}</Link></p>:next?.blocked&&next.reason?<p className="activeNext">{next.reason}</p>:null}
    </div>
    <div className="activeTags">
     {item.overdue&&<span className="lateTag">Overdue</span>}
     <span className="typeTag">{item.state}</span>
+    <span className="typeTag modeTag">{mode}</span>
+    {item.escalated&&<span className="typeTag escalationTag">Escalated</span>}
     {item.hold&&<span className="typeTag">{kind}</span>}
     {item.test&&<span className="testTag">Test only · Synthetic</span>}
    </div>
   </div>
   <details className="activeDetails"><summary>Details &amp; evidence</summary>
    <dl className="activeFacts">
-    <div><dt>Workflow</dt><dd>{workflowLabel(item)} · {item.origin} · {item.type==='Event'?'Internal event':item.criteria}</dd></div>
+    <div><dt>Workflow</dt><dd>{workflowLabel(item)} · {item.origin} · {item.type==='Event'?'Internal event':item.criteria} · {mode}</dd></div>
+    <div><dt>Source</dt><dd>{taskSource(item)||'Workflow'}</dd></div>
     <div><dt>Deadline</dt><dd>{item.timing} · {item.deadline?clock(item.deadline):'No deadline'} · Original due {clock(item.original)}</dd></div>
+    {item.hold&&<div><dt>Waiting party and reason</dt><dd>Responsible: {item.party} · {item.hold.reason}</dd></div>}
+    {escalation&&<div><dt>Escalation</dt><dd>{escalation}</dd></div>}
     <div><dt>Linked project</dt><dd><Link to={'/projects/'+item.project}>{item.projectName} · {item.projectStatus}</Link></dd></div>
     {item.opportunityId&&<div><dt>Linked opportunity</dt><dd><Link to={`/customers/${item.customerId}?tab=opportunities#${item.opportunityId}`}>{item.opportunityName||'Opportunity'}</Link></dd></div>}
     {!!item.waitingFor?.length&&<div><dt>Waiting for</dt><dd>{item.waitingFor.join(', ')}</dd></div>}
-    {item.hold&&<div><dt>Hold</dt><dd><strong>{kind}</strong> · {item.hold.reason}</dd></div>}
+    {item.hold&&!item.waitingFor?.length&&<div><dt>Hold</dt><dd><strong>{kind}</strong> · {item.hold.reason}</dd></div>}
     {!!item.dependents?.length&&<div><dt>Dependent outcomes</dt><dd>{item.dependents.join(', ')}</dd></div>}
     {!!item.evidence?.length&&<div><dt>Outstanding evidence</dt><dd><ul className="evidenceList">{item.evidence.map((line,index)=><li key={index}>{line}</li>)}</ul></dd></div>}
-    <div><dt>Resume or next step</dt><dd>{resumeText(item)}</dd></div>
+    <div><dt>Next action</dt><dd>{next?.url?<Link to={next.url}>{next.label||'Open next action'}</Link>:next?.reason||next?.label||resumeText(item)}</dd></div>
    </dl>
   </details>
  </article>
@@ -263,7 +301,7 @@ function ActiveView({c,active,params,update}:{c:Catalog;active:ActiveResult;para
  return <>
   <div className="activeSummary panel">
    <p className="workHeadline"><strong>{!!visibleFailures.length&&testFailures.length?`${testFailures.length} failed test event${testFailures.length===1?' needs':'s need'} review`:counts.overdue?`${counts.overdue} overdue item${counts.overdue===1?' needs':'s need'} attention`:counts.ready?`${counts.ready} ready item${counts.ready===1?'':'s'}`:counts.hold?`${counts.hold} item${counts.hold===1?'':'s'} on hold`:counts.waiting?`${counts.waiting} waiting item${counts.waiting===1?'':'s'}`:counts.upcoming?`${counts.upcoming} upcoming deadline${counts.upcoming===1?'':'s'}`:'No active work'}</strong></p>
-   <p className="wfMeta">{data.summary.overdue} overdue · {data.summary.ready} ready · {data.summary.waiting} waiting · {data.summary.hold} on hold · {data.summary.upcoming} upcoming · {data.summary.failed} failed · Eastern time</p>
+   <p className="wfMeta">{data.summary.overdue} overdue · {data.summary.ready} ready · {data.summary.waiting} waiting · {data.summary.hold} on hold · {data.summary.upcoming} upcoming · {data.summary.failed} failed · {zoneName}</p>
    {!!testFailures.length&&<p className="testFailureNotice" role="status"><span className="testTag">Test only · Synthetic</span> {testFailures.map((f,index)=><span key={f.id}>{index>0&&' · '}<Link to={'/projects/'+f.project}>{f.name} · {f.projectName} · {f.failures} failed attempt{f.failures===1?'':'s'}</Link></span>)}</p>}
    {series&&<p className="filterNote">Workflow filter · <strong>{selectedWorkflowName}</strong> <Button onClick={()=>update({series:undefined})}>Clear workflow filter</Button></p>}
   </div>
@@ -310,7 +348,7 @@ function ActiveView({c,active,params,update}:{c:Catalog;active:ActiveResult;para
 
 function ScenarioSimulator({csrf,definition}:{csrf:string;definition:Definition}){
  const [facts,setFacts]=useState({domain:false,hosting:false,platform:'Static'})
- const [sim,setSim]=useState<{state:string,deadline:string|null,config:{key:string,title:string}}[]>()
+ const [sim,setSim]=useState<{state:string,deadline:string|null,local?:string,localDeadline?:string,escalation?:string,escalationDue?:string,skippedReason?:string,reason?:string,config:{key:string,title:string}}[]>()
  const [busy,setBusy]=useState(false)
  const [error,setError]=useState('')
  const internal=definition.spec.module==='Service'||!!definition.spec.kickoff
@@ -338,7 +376,7 @@ function ScenarioSimulator({csrf,definition}:{csrf:string;definition:Definition}
   {sim&&<div className="simResult" role="status">
    <p><strong>Simulation · No actions saved</strong></p>
    {!sim.length&&<p>Trigger condition unmet.</p>}
-   {sim.map(item=><p key={item.config.key}><strong>{item.config.title||'Untitled'}</strong> · {item.state}{item.state==='Skipped'?' · Condition not met':''} · {item.deadline?clock(item.deadline):item.state==='Pending prerequisites'?'Calculated on activation':'No deadline'}</p>)}
+   {sim.map(item=><p key={item.config.key}><strong>{item.config.title||'Untitled'}</strong> · {item.state}{item.state==='Skipped'?` · ${item.skippedReason||item.reason||'Condition not met'}`:''} · {item.deadline?`${clock(item.deadline)}${item.local||item.localDeadline?` (${item.local||item.localDeadline})`:''}`:item.state==='Pending prerequisites'?'Calculated on activation':'No deadline'}{item.escalation||item.escalationDue?` · Escalates ${item.escalation||item.escalationDue}`:''}</p>)}
   </div>}
   {error&&<p className="fieldError" role="alert">{error}</p>}
  </div>
@@ -386,6 +424,7 @@ function TestingView({csrf,c,active,params,update}:{csrf:string;c:Catalog;active
 }
 
 export function Business({csrf}:{csrf:string}){
+ const business=useBusiness()
  const [params,setParams]=useSearchParams()
  const [builder,openBuilder]=useState<{template:boolean,initial?:Definition}|null>(null)
  const catalog=useCatalog(csrf)
@@ -403,6 +442,7 @@ export function Business({csrf}:{csrf:string}){
  }
  if(!catalog.data)return <p>{catalog.isError?'Configuration unavailable':'Loading workflows…'}</p>
  const c=catalog.data
+ setZone(c.timezone||business.calendar?.timezone,c.timezoneLabel||business.calendar?.label)
  const heading=view==='workflows'?'Workflows':view==='active'?'Active work':'Testing'
  function navSearch(target:'workflows'|'active'|'testing'){
   const next=new URLSearchParams(params)
@@ -472,6 +512,8 @@ export function WorkPanel({csrf,project,version}:{csrf:string,project:string,ver
  const [mode,set]=useState(''),[w,pick]=useState<Work>(),[draft,change]=useState(()=>row('','None'))
  const [review,show]=useState<Review>(),[key,id]=useState(()=>crypto.randomUUID()),[state,status]=useState(''),[adjust,toggle]=useState(false)
  const [returnTo,setReturnTo]=useState('')
+ const business=useBusiness()
+ setZone(c?.timezone||business.calendar?.timezone,c?.timezoneLabel||business.calendar?.label)
  useEffect(()=>{
   if(version&&b?.execution&&b.execution.version>version)void cache.invalidateQueries({queryKey:['project',project]})
  },[cache,project,version,b?.execution?.version])
@@ -530,9 +572,10 @@ export function WorkPanel({csrf,project,version}:{csrf:string,project:string,ver
  }
  function group(title:string,items:Work[],reason=false){
  return items.length?<section className="workGroup" aria-label={title}><h3>{title}</h3>{items.map(x=><div className={`workLine ${x.timing==='Overdue'?'isOverdue':''}`} key={x.id}>
- <div><strong>{x.title}</strong> · {x.state} · {x.party}<p>{x.priority} · <b className={x.timing==='Overdue'?'late':''}>{x.timing}</b> {x.deadline&&clock(x.deadline)} {x.completed&&'Completed '+clock(x.completed)}</p>
+ <div><strong>{x.title}</strong> <span className="typeTag modeTag">{taskMode(x)}</span> · {x.state} · {x.party}<p>{x.priority} · <b className={x.timing==='Overdue'?'late':''}>{x.timing}</b> {x.deadline&&clock(x.deadline)} {x.completed&&'Completed '+clock(x.completed)}{x.escalated&&' · Escalated '+clock(x.escalated)}</p>
  {(reason||x.timing==='Overdue'&&(holdFor(x)||blocked.includes(x)))&&<p className="reasonLine">{reasonText(x)} · Responsible: {x.party}</p>}
- <small>{x.event} · {x.origin} {x.revision&&' · v'+x.revision} · {x.type==='Event'?'Internal event':x.criteria} · Original due {clock(x.original)}{x.waitingFor?.length?` · Waiting for ${x.waitingFor.join(', ')}`:''}</small></div>
+ {x.nextAction&&<p className="nextActionLine">{x.nextAction.url?<Link to={x.nextAction.url}>{x.nextAction.label||'Open next action'}</Link>:x.nextAction.reason||x.nextAction.label}</p>}
+ <small>{x.event} · {x.origin} {x.revision&&' · v'+x.revision} · {x.type==='Event'?'Internal event':x.criteria} · {taskSource(x)} · Original due {clock(x.original)}{x.waitingFor?.length?` · Waiting for ${x.waitingFor.join(', ')}`:''}{x.escalation&&!x.escalated?` · ${escalationFact(x.escalation,x.escalated)}`:''}</small></div>
  {editable&&!closed(x)&&<Button id={'work-manage-'+x.id} onClick={()=>open('edit',x)}>Manage</Button>}
  </div>)}</section>:null
  }
@@ -541,7 +584,7 @@ export function WorkPanel({csrf,project,version}:{csrf:string,project:string,ver
  <div className="workSummary" aria-label="Work summary">
   <p className="workHeadline"><strong>{headline}</strong></p>
   {showHoldReason&&<p className="reasonLine">{showHoldReason}</p>}
-  <p>{done.filter(x=>x.state==='Completed'&&x.type==='Action').length} of {actionTotal} actions completed · Overdue {late} · Ready {readyNow.length} · Upcoming {upcoming.length} · Blocked {blockedOrHeld.length} · Failed {b.failures.length} · Eastern time</p>
+  <p>{done.filter(x=>x.state==='Completed'&&x.type==='Action').length} of {actionTotal} actions completed · Overdue {late} · Ready {readyNow.length} · Upcoming {upcoming.length} · Blocked {blockedOrHeld.length} · Failed {b.failures.length} · {zoneName}</p>
   {!!urgentBlocked.length&&<div className="urgentBlocked"><strong>Urgent blocked work</strong><ul>{urgentBlocked.slice(0,5).map(x=><li key={x.id}>{x.title} · {reasonText(x)} · Responsible: {x.party}</li>)}</ul>{urgentBlocked.length>5&&<small>and {urgentBlocked.length-5} more</small>}</div>}
  </div>
  {editable&&!mode&&<div className="projectLine workActionsBar"><Button variant="primary" onClick={()=>open('add')}>Add action</Button>{!b.execution?.enabled&&<Button onClick={()=>open('record')}>Record event</Button>}<Link to="/business?view=workflows">Configure workflows</Link>
@@ -574,7 +617,7 @@ export function WorkPanel({csrf,project,version}:{csrf:string,project:string,ver
  {state!=='Completed'&&<><label>Priority<select name="priority" defaultValue={w.priority}>{c.priorities.map(x=><option key={x}>{x}</option>)}</select></label>
  {w.activated&&<label>Responsible<select name="party" defaultValue={w.party}>{c.parties.map(x=><option key={x}>{x}</option>)}</select></label>}
  {w.activated&&<label className="toggle"><input type="checkbox" checked={adjust} onChange={()=>toggle(!adjust)}/>Change deadline</label>}
- {adjust&&<><p>Only this deadline changes. Dependent actions still wait for actual completion.</p><label>New deadline · Eastern · blank removes<input type="datetime-local" name="deadline"/></label></>}</>}</>}
+ {adjust&&<><p>Only this deadline changes. Dependent actions still wait for actual completion.</p><label>New deadline · {shortZone()} · blank removes<input type="datetime-local" name="deadline"/></label></>}</>}</>}
  <label>Reason or evidence<input name="reason" required maxLength={500}/></label>
  {['apply','record'].includes(mode)&&<label className="toggle"><input name="confirmed" type="checkbox" required/>I confirm this {mode==='apply'?'revision plan':'manual event'}</label>}
  </div><div className="projectLine"><Button type="button" onClick={closeForm}>Cancel</Button><Button type="submit" variant="primary" disabled={task.busy||mode==='apply'&&!review}>Save changes</Button></div></form>}
@@ -621,7 +664,7 @@ function Kickoffs({csrf,page,update}:{csrf:string,page:number;update:Update}){
      {r.execution?.issues.map(issue=><p key={issue}>{issue}</p>)}
      {!!r.overdue&&<p className="late">{r.overdue} overdue</p>}
      {!!r.waiting&&<p>{r.waiting} waiting or blocked</p>}
-     {r.upcoming?.map((t,i)=><p key={i}>{t.title} · {clock(t.due)} ET</p>)}{r.issue&&<p>{r.issue}</p>}
+     {r.upcoming?.map((t,i)=><p key={i}>{t.title} · {clock(t.due)}</p>)}{r.issue&&<p>{r.issue}</p>}
      {r.token&&<form key={r.token} className="projectForm" onSubmit={e=>{
       e.preventDefault()
       const reason=new FormData(e.currentTarget).get('reason')

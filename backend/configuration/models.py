@@ -142,6 +142,33 @@ class TypedFieldValue(m.Model):
         ]
 
 
+class BrandLogo(m.Model):
+    """Immutable uploaded business logo. The highest version is the active logo."""
+
+    id = m.UUIDField(
+        primary_key=True, default=uuid.uuid4, editable=False, serialize=False
+    )
+    version = m.PositiveIntegerField(unique=True)
+    digest = m.CharField(max_length=64)
+    content_type = m.CharField(max_length=20)
+    width = m.PositiveIntegerField()
+    height = m.PositiveIntegerField()
+    created = m.DateTimeField(auto_now_add=True)
+    actor = m.ForeignKey(
+        "auth.User", null=True, blank=True, related_name="+", on_delete=m.PROTECT
+    )
+    reason = m.CharField(max_length=500, blank=True)
+
+    class Meta:
+        constraints = [
+            m.CheckConstraint(condition=m.Q(version__gte=1), name="brand_logo_version"),
+            m.CheckConstraint(
+                condition=m.Q(content_type__in=("image/png", "image/jpeg")),
+                name="brand_logo_type",
+            ),
+        ]
+
+
 class SettingsLog(m.Model):
     """Protected append-only source row for the audit ledger. Metadata only in projections."""
 

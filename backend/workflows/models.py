@@ -45,6 +45,7 @@ class Task(m.Model):
     original = m.DateTimeField(null=True)
     deadline = m.DateTimeField(null=True,db_index=True)
     completed = m.DateTimeField(null=True)
+    escalated = m.DateTimeField(null=True, db_index=True)
     version = m.PositiveIntegerField(default=1)
     class Meta:
         constraints = [m.CheckConstraint(condition=m.Q(project__isnull=True,service__isnull=False)|m.Q(project__isnull=False,service__isnull=True),name="task_one_subject"),m.UniqueConstraint(fields=['signal', 'slot'],name="unique_flow_task")]

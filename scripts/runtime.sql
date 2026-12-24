@@ -22,7 +22,7 @@ GRANT SELECT, INSERT ON projects_event, projects_configuration, projects_materia
 GRANT SELECT, INSERT, UPDATE ON projects_website, projects_project, projects_milestone TO jasperone;
 GRANT SELECT, INSERT ON workflows_recipe, workflows_log, workflows_signal, workflows_task, workflows_wire TO jasperone;
 GRANT UPDATE (processed, retry, failures) ON workflows_signal TO jasperone;
-GRANT UPDATE (recipe_id, config, state, activated, original, deadline, completed, version) ON workflows_task TO jasperone;
+GRANT UPDATE (recipe_id, config, state, activated, original, deadline, completed, version, escalated) ON workflows_task TO jasperone;
 GRANT UPDATE (removed) ON workflows_wire TO jasperone;
 GRANT USAGE ON SEQUENCE auth_user_id_seq TO jasperone;
 GRANT INSERT (password,last_login,is_superuser,username,first_name,last_name,email,is_staff,is_active,date_joined),
@@ -56,3 +56,4 @@ GRANT SELECT, INSERT ON configuration_settingsrevision, configuration_settingslo
 GRANT SELECT, INSERT ON configuration_categorydefinition, configuration_tagdefinition TO jasperone;
 GRANT SELECT, INSERT, UPDATE (type) ON configuration_fielddefinition TO jasperone;
 GRANT SELECT, INSERT, UPDATE, DELETE ON configuration_recordclassification, configuration_typedfieldvalue TO jasperone;
+GRANT SELECT, INSERT ON configuration_brandlogo TO jasperone;

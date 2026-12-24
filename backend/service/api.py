@@ -19,6 +19,9 @@ from rest_framework.decorators import api_view, parser_classes, permission_class
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
+from configuration import calendar as business_calendar
+from workflows import engine as workflow_engine
+from workflows.models import Task
 from workflows.rules import PRIORITIES, local, timing
 
 from . import context, execution, routing
@@ -91,21 +94,34 @@ def summary(r):
     )
 
 
+def task_calendar(task):
+    if task.recipe_id:
+        pinned = task.recipe.spec.get("calendar")
+        if pinned:
+            return pinned
+    return business_calendar.current()
+
+
 def detail(r):
+    from workflows.api import task_notes
+
     info = summary(r)
     task = op.followup(r)
+    at = now()
+    commitments = list(
+        op.commitments(r)
+        .select_related("recipe", "service", "signal")
+        .order_by("created")
+    )
+    peers = list(
+        Task.objects.filter(signal_id__in={t.signal_id for t in commitments})
+        .select_related("recipe", "service", "signal")
+        .order_by("created")
+    )
+    notes = task_notes(peers)
     info.update(
         commitments=[
-            dict(
-                id=t.pk,
-                title=t.config["title"],
-                priority=t.config["priority"],
-                deadline=t.deadline,
-                state=t.state,
-                version=t.version,
-                revision=t.recipe.version,
-            )
-            for t in op.commitments(r).select_related("recipe").order_by("created")
+            {**workflow_engine.task_data(t, at), **notes[t.pk]} for t in commitments
         ],
         filesHeld=bool(r.details.get("heldFiles")),
         references=context.links(r),
@@ -122,7 +138,7 @@ def detail(r):
             not in ("completionKey", "completionFingerprint", "detached", "heldFiles")
         },
         deadline=task.deadline if task else None,
-        timing=timing(task.deadline, now()) if task else None,
+        timing=timing(task.deadline, now(), task_calendar(task)) if task else None,
         parent=summary(r.ticket) if r.ticket_id else None,
         linked=[
             summary(x)
@@ -331,8 +347,22 @@ def write(data, actor):
         return row
     op.check(not row.archived, "Restore this record first.")
     if action == "done" and row.kind == "order":
+        billing = row.details.get("billing")
+        if billing == "Pending invoice":
+            op.check(
+                reason and op.followup(row),
+                "Only a non-billable follow-up may be completed here.",
+            )
+            op.check(
+                execution.payment_verified(row),
+                "Verified provider payment is required to clear billing.",
+            )
+            op.finish_followup(row, actor, reason)
+            row.details["billing"] = "Billing complete"
+            op.change(row, actor, "followed_up", reason)
+            return row
         op.check(
-            row.details.get("billing") == "Follow-up" and op.followup(row) and reason,
+            billing == "Follow-up" and op.followup(row) and reason,
             "Only a non-billable follow-up may be completed here.",
         )
         op.finish_followup(row, actor, reason)

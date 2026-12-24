@@ -13,7 +13,52 @@ import {
 } from './Selection'
 import { Button } from './Button'
 import { RepeatRows } from './RepeatRows'
+import { useBusiness } from './business'
+import { RecordExtras } from './RecordExtras'
 import './service.css'
+let zone = 'America/New_York'
+let shortLabel = 'Eastern'
+function setZone(timezone?: string, label?: string) {
+  if (timezone) zone = timezone
+  shortLabel = (label || 'Eastern time').replace(/\s*time$/i, '') || 'Eastern'
+}
+type ServiceDefaults = {
+  service: { priority: string | null; category: string | null; follow_up_days: number | null }
+  pricing: { labor_rate_cents: number | null; after_hours_rate_cents: number | null; service_call_fee_cents: number | null }
+  deposit_percent: number | null
+  quote_validity_days: number | null
+  terms: string
+}
+type SettingsDocument = {
+  defaults: ServiceDefaults
+  categories: { key: string; scope: string; label: string; archived: boolean }[]
+}
+function useServiceSettings() {
+  return useQuery({
+    queryKey: ['business-settings'],
+    queryFn: async () => {
+      const response = await fetch('/api/business/settings', { cache: 'no-store' })
+      if (!response.ok) throw Error('Settings unavailable')
+      return response.json() as Promise<{ document: SettingsDocument }>
+    },
+    retry: false,
+    staleTime: 30000,
+  })
+}
+function localDateTimeAfterDays(days: number) {
+  const date = new Date(Date.now() + days * 86400000)
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: zone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date)
+  const part = (kind: string) => parts.find((item) => item.type === kind)?.value || '00'
+  return `${part('year')}-${part('month')}-${part('day')}T${part('hour')}:${part('minute')}`
+}
 type Reference = {
   id: string
   name: string
@@ -80,10 +125,26 @@ type Detail = Row & {
     id: string
     version: number
     title: string
-    revision: number
+    revision: number | null
     priority: string
     state: string
-    deadline: string
+    deadline: string | null
+    original?: string | null
+    mode?: string
+    manual?: boolean
+    source?: { origin: string; actor?: string | null; workflow?: string }
+    nextAction?: { label: string; url: string; blocked: boolean; reason: string }
+    waitingFor?: string[]
+    dependents?: string[]
+    hold?: { kind: string; reason: string } | null
+    escalation?: {
+      unit: string
+      amount: number
+      anchor: string
+      fired: boolean
+      active?: boolean
+      due?: string | null
+    } | null
   }[]
   filesHeld: boolean
   references: Reference[]
@@ -117,10 +178,12 @@ type Detail = Row & {
 type Listing = { counts: Record<string, number>; rows: Row[] }
 const date = (s: string) =>
   new Date(s).toLocaleString('en-US', {
-    timeZone: 'America/New_York',
+    timeZone: zone,
     dateStyle: 'medium',
     timeStyle: 'short',
-  }) + ' ET'
+  }) +
+  ' ' +
+  shortLabel
 async function load<T>(query: string, signal: AbortSignal): Promise<T> {
   const response = await fetch('/api/service?' + query, { signal, cache: 'no-store' })
   if (!response.ok)
@@ -165,6 +228,8 @@ function Cards({ rows, query }: { rows: Row[]; query: string }) {
 }
 type Position = { query: string; y: number }
 function Directory({ query, position }: { query: string; position: RefObject<Position | null> }) {
+  const business = useBusiness()
+  setZone(business.calendar?.timezone, business.calendar?.label)
   const [params, setParams] = useSearchParams()
   const queue = params.get('queue') || 'All',
     page = Number(params.get('page') || 1)
@@ -301,6 +366,28 @@ function Editor({
   query: string
   close: () => void
 }) {
+  const business = useBusiness()
+  setZone(business.calendar?.timezone, business.calendar?.label)
+  const settings = useServiceSettings()
+  const document = settings.data?.document
+  const defaults = document?.defaults
+  const categories = document?.categories || []
+  const priorityDefault = defaults?.service.priority || 'Standard'
+  const categoryKey = defaults?.service.category
+  const categoryDefault =
+    categories.find((item) => item.scope === 'service_ticket' && item.key === categoryKey && !item.archived)?.label || ''
+  const followDays = defaults?.service.follow_up_days
+  const followDefault = !row?.deadline && followDays != null ? localDateTimeAfterDays(followDays) : ''
+  const pricing = defaults?.pricing
+  const pricingSuggestions = [
+    pricing?.labor_rate_cents != null ? `Labor ${(pricing.labor_rate_cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' })}/hr` : '',
+    pricing?.after_hours_rate_cents != null ? `After-hours ${(pricing.after_hours_rate_cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' })}/hr` : '',
+    pricing?.service_call_fee_cents != null ? `Service call ${(pricing.service_call_fee_cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' })}` : '',
+  ].filter(Boolean)
+  const draftHint = [
+    pricingSuggestions.length ? `Draft pricing suggestions only: ${pricingSuggestions.join(' · ')}. No totals or provider amounts change.` : '',
+    defaults?.quote_validity_days != null ? `Suggested quote validity: ${defaults.quote_validity_days} days. The provider owns a quote's expiry.` : '',
+  ].filter(Boolean).join(' ')
   const [key] = useState(() => crypto.randomUUID())
   const [customer, select] = useState<CustomerOption | null>(null)
   const [relation, choose] = useState('asset')
@@ -403,7 +490,7 @@ function Editor({
           <div className="svcPair">
             <label>
               Category (optional)
-              <input name="category" maxLength={100} />
+              <input key={'category-' + categoryDefault} name="category" maxLength={100} defaultValue={categoryDefault} />
             </label>
             <label>
               Impact (optional)
@@ -417,7 +504,7 @@ function Editor({
             </label>
             <label>
               Priority
-              <Select name="priority" defaultValue="Standard">
+              <Select key={'priority-' + priorityDefault} name="priority" defaultValue={priorityDefault}>
                 {['Critical', 'High', 'Standard', 'Informational'].map((v) => (
                   <option key={v}>{v}</option>
                 ))}
@@ -602,7 +689,7 @@ function Editor({
       )}
       {action === 'schedule' && (
         <label>
-          Schedule (Eastern)
+          Schedule ({shortLabel})
           <input name="deadline" type="datetime-local" required />
         </label>
       )}
@@ -624,9 +711,12 @@ function Editor({
       )}
       {action === 'follow' && (
         <label>
-          Follow-up time (Eastern)
-          <input name="deadline" type="datetime-local" required />
+          Follow-up time ({shortLabel})
+          <input key={'follow-' + followDefault} name="deadline" type="datetime-local" required defaultValue={followDefault} />
         </label>
+      )}
+      {draftHint && ['order', 'revise', 'coverage'].includes(action) && (
+        <p className="svcNotice" role="note">{draftHint}</p>
       )}
       {!['new', 'order', 'convert', 'follow'].includes(action) && (
         <label>
@@ -677,6 +767,8 @@ function Workspace({
   csrf: string
   user: string
 }) {
+  const business = useBusiness()
+  setZone(business.calendar?.timezone, business.calendar?.label)
   const [action, set] = useState('')
   const result = useQuery({
     queryKey: ['service', id],
@@ -834,9 +926,30 @@ function Workspace({
                   {x.title} · {x.priority}
                 </strong>
                 <p>
-                  {x.state} · Workflow revision {x.revision}
+                  {x.state}
+                  {x.mode ? ` · ${x.mode}` : ''}
+                  {x.source?.origin ? ` · ${x.source.origin}` : ''}
+                  {x.revision ? ` · Workflow revision ${x.revision}` : ''}
                   {x.deadline && ' · ' + date(x.deadline)}
+                  {x.original && x.original !== x.deadline && ' · originally ' + date(x.original)}
                 </p>
+                {x.nextAction?.label && (
+                  <p>
+                    Next · {x.nextAction.label}
+                    {x.nextAction.blocked && x.nextAction.reason ? ` · ${x.nextAction.reason}` : ''}
+                  </p>
+                )}
+                {x.hold?.reason && <p>On hold · {x.hold.reason}</p>}
+                {!!x.waitingFor?.length && <p>Waiting for {x.waitingFor.join(', ')}</p>}
+                {!!x.dependents?.length && <p>Supports {x.dependents.join(', ')}</p>}
+                {x.escalation && (
+                  <p>
+                    Escalation ·{' '}
+                    {x.escalation.fired
+                      ? 'Fired'
+                      : `${x.escalation.unit} ${x.escalation.amount} after ${x.escalation.anchor.toLowerCase()}`}
+                  </p>
+                )}
               </div>
             ))}
             {r.references.map((x) => (
@@ -891,6 +1004,16 @@ function Workspace({
               )
             )}
           </section>
+          {(ticket || order) && (
+            <RecordExtras
+              scope={order ? 'service_order' : 'service_ticket'}
+              id={r.id}
+              version={r.version}
+              csrf={csrf}
+              disabled={r.archived || !!r.restriction}
+              onSaved={() => void result.refetch()}
+            />
+          )}
           {action && (
             <Editor
               key={action}
@@ -940,6 +1063,8 @@ function Workspace({
   )
 }
 export function Service({ csrf, user }: { csrf: string; user: string }) {
+  const business = useBusiness()
+  setZone(business.calendar?.timezone, business.calendar?.label)
   const position = useRef<Position | null>(null)
   const { id } = useParams(),
     [params] = useSearchParams(),

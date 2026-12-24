@@ -44,6 +44,7 @@ type Preview = {
   restore?:{id:string, version:number}
 }
 type Review = {preview:Preview, importData?:unknown}
+type BrandInfo = {display_name:string, accent:string, accent_colors:{light:string,dark:string}, logo:string|null}
 type SectionKey = 'business'|'branding'|'hours'|'defaults'|'numbering'|'categories'|'typed'|'portable'|'history'
 
 const SECTIONS:{key:SectionKey, label:string}[] = [
@@ -408,6 +409,13 @@ export function BusinessSettings({csrf}:{csrf:string}) {
   const [busy, setBusy] = useState(false)
   const [importData, setImportData] = useState<unknown>(null)
   const [importName, setImportName] = useState('')
+  const [brand, setBrand] = useState<BrandInfo|null>(null)
+  const [logoFile, setLogoFile] = useState<File|null>(null)
+  const [logoReason, setLogoReason] = useState('')
+  const [logoError, setLogoError] = useState('')
+  const [logoNotice, setLogoNotice] = useState('')
+  const [logoBusy, setLogoBusy] = useState(false)
+  const [logoKey, setLogoKey] = useState(0)
 
   async function loadHistory() {
     setHistoryError('')
@@ -426,6 +434,10 @@ export function BusinessSettings({csrf}:{csrf:string}) {
       setState(data)
       setDoc(clone(data.document))
       void loadHistory()
+      try {
+        const response = await fetch('/api/brand', {cache:'no-store', signal:AbortSignal.timeout(12000)})
+        if(response.ok) setBrand(await response.json() as BrandInfo)
+      } catch { setBrand(null) }
     } catch(ex) {
       setError((ex as Error).message)
     } finally {
@@ -508,6 +520,30 @@ export function BusinessSettings({csrf}:{csrf:string}) {
     } catch(ex) {
       setError((ex as Error).message)
     } finally { setBusy(false) }
+  }
+
+  async function uploadLogo() {
+    if(!logoFile) { setLogoError('Choose a logo image.'); return }
+    if(!logoReason.trim()) { setLogoError('Give a reason for logo change before uploading.'); return }
+    setLogoBusy(true); setLogoError(''); setLogoNotice('')
+    const body = new FormData()
+    body.set('logo', logoFile)
+    body.set('reason', logoReason.trim())
+    try {
+      const response = await fetch('/api/business/settings/logo', {
+        method:'POST', body, headers:{'X-CSRFToken':csrf}, cache:'no-store',
+        signal:AbortSignal.timeout(20000),
+      })
+      const result = await response.json().catch(()=>null)
+      if(!response.ok) throw Error(result?.detail || 'Logo upload failed. Try again.')
+      if(result?.brand) setBrand(result.brand as BrandInfo)
+      setLogoFile(null)
+      setLogoReason('')
+      setLogoKey(key=>key+1)
+      setLogoNotice('Logo updated. Previous logos stay available in history.')
+    } catch(ex) {
+      setLogoError((ex as Error).message)
+    } finally { setLogoBusy(false) }
   }
 
   async function applyReview() {
@@ -700,7 +736,31 @@ export function BusinessSettings({csrf}:{csrf:string}) {
           </label>
         )}
       </div>
-      <p className="settingsEmpty">Logo upload is not part of this foundation slice. The existing logo stays unchanged and the settings document never contains logo bytes.</p>
+      <div className="settingsStack">
+        <h3 className="settingsSubLabel">Business logo</h3>
+        <p className="settingsEmpty">Shown beside the business name on the sign-in context. The settings document and portable files never contain logo bytes.</p>
+        <div className="settingsBrandPreview">
+          {brand?.logo ? <img className="settingsBrandLogo" src={brand.logo} alt="Current business logo"/> :
+            <span className="settingsBrandFallback">No logo uploaded yet.</span>}
+        </div>
+        <label className="settingsField">Logo image (PNG, JPEG or WebP, up to 2 MiB)
+          <input key={logoKey} type="file" accept="image/png,image/jpeg,image/webp"
+            onChange={event=>setLogoFile(event.target.files?.[0] ?? null)}/>
+          <small>Metadata is removed and the image is re-encoded. SVG, animated images and malformed files are rejected. The previous logo stays until a new one saves.</small>
+        </label>
+        <label className="settingsField">Reason for logo change
+          <input value={logoReason} maxLength={500} required placeholder="Explain why the logo changes"
+            onChange={event=>setLogoReason(event.target.value)}/>
+          <small>Required, up to 500 characters. Kept with the logo version, not in the settings document.</small>
+        </label>
+        {logoError && <p role="alert">{logoError}</p>}
+        {logoNotice && <p className="settingsNotice" role="status">{logoNotice}</p>}
+        <div className="settingsActions">
+          <Button type="button" variant="primary" disabled={logoBusy || !logoFile || !logoReason.trim()} onClick={()=>void uploadLogo()}>
+            {logoBusy ? 'Uploading…' : 'Upload logo'}
+          </Button>
+        </div>
+      </div>
     </section>}
 
     {section === 'hours' && <section className="panel settingsPanel" aria-labelledby="settings-hours">

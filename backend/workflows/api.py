@@ -8,6 +8,7 @@ from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError
 from foundation.policy import BusinessConfiguration,expect_version,require_new_business,Conflict
+from configuration import calendar as BC
 from files.storage import lock
 from equipment.api import uid
 from projects.models import Project
@@ -45,10 +46,11 @@ def task_notes(tasks):
 def details(p):
     from core.execution import summary
     at=now()
-    tasks=list(Task.objects.filter(project=p).select_related("project","signal","recipe").order_by("deadline","created"))
+    cal=BC.current()
+    tasks=list(Task.objects.filter(project=p).select_related("project","signal__actor","recipe","service").order_by("deadline","created"))
     notes=task_notes(tasks)
     info=summary(p)
-    return dict(execution=info,test=bool(info),projectStatus=p.status,editable=E.allowed(p),tasks=[{**E.task_data(t,at),**notes[t.pk]} for t in tasks],
+    return dict(execution=info,test=bool(info),projectStatus=p.status,editable=E.allowed(p),timezone=cal["timezone"],timezoneLabel=cal["label"],tasks=[{**E.task_data(t,at),**notes[t.pk]} for t in tasks],
         failures=list(Signal.objects.filter(project=p,processed=None,failures__gt=0).values("id","name","failures","retry")),
         history=[dict(id=h.id,actor=("System · initiated by " if h.changes.get("system") else "")+h.actor.username,at=h.created,action=h.action,reason=h.reason,subject=h.subject,
           before=h.changes.get("before"),after=h.changes.get("after"),event=h.changes.get("event"),origin=h.changes.get("origin"))
@@ -64,7 +66,7 @@ def active_work():
         .select_related("customer","origin")}
     ids=list(projects)
     open_tasks=list(Task.objects.filter(project_id__in=ids).exclude(state__in=R.FINAL)
-        .select_related("project__customer","project__origin","signal","recipe").order_by("deadline","created")) if ids else []
+        .select_related("project__customer","project__origin","signal__actor","recipe","service").order_by("deadline","created")) if ids else []
     all_tasks=list(Task.objects.filter(project_id__in=ids,recipe__isnull=False).values("recipe__series","state","project_id")) if ids else []
     failures=list(Signal.objects.filter(project_id__in=ids,processed=None,failures__gt=0)
         .select_related("project__customer").order_by("-failures","created")) if ids else []
@@ -96,7 +98,7 @@ def active_work():
         p=t.project
         note=notes[t.pk]
         info=project_info.get(p.id)
-        timing=R.timing(t.deadline,at)
+        timing=R.timing(t.deadline,at,E.task_calendar(t))
         overdue=timing=="Overdue"
         hold=note["hold"] or project_hold(p)
         evidence=list(info.get("issues",[])) if info else []
@@ -132,6 +134,7 @@ def active_work():
             customerId=p.customer_id,customerName=p.customer.name,projectStatus=p.status,
             opportunityId=p.origin_id,opportunityName=origin.name if origin else "",
             workflow=t.recipe.spec.get("name","") if t.recipe else "",
+            waitingFor=note["waitingFor"],dependents=note["dependents"],
             hold=hold,waitingReason=waiting_reason,evidence=evidence)
         lanes[lane].append(item)
     recipe_ids={str(item) for s in failures for item in (s.recipes or [])}
@@ -155,8 +158,10 @@ def active_work():
             entry["active"]+=1
             entry["projects"].add(row["project_id"])
     workflows={key:dict(active=value["active"],projects=len(value["projects"]),completed=value["completed"]) for key,value in stats.items()}
+    cal=BC.current()
     return dict(at=at,lanes=lanes,failed=failed,workflows=workflows,
-        summary=dict(**{key:len(value) for key,value in lanes.items()},failed=len(failed)))
+        summary=dict(**{key:len(value) for key,value in lanes.items()},failed=len(failed)),
+        timezone=cal["timezone"],timezoneLabel=cal["label"])
 
 def revision(p,d,actor):
     signal=get(Signal,project=p,pk=uid(d.get("signal")),processed__isnull=False)
@@ -196,9 +201,10 @@ def revision(p,d,actor):
             if ready:
                 row["state"]=t.state if t and t.activated else "Ready"
                 row["activated"]=t.activated if t and t.activated else anchor
-                row["deadline"]=R.due(cfg,signal.occurred,row["activated"],old[cfg["base"]].completed if cfg["base"] else None)
+                row["deadline"]=R.due(cfg,signal.occurred,row["activated"],old[cfg["base"]].completed if cfg["base"] else None,calendar=spec.get("calendar"))
         changes.append(dict(title=cfg["title"],change="Revise" if t else "Add",before=t.deadline if t else None,
-            after=row["deadline"],state=row["state"],priority=cfg["priority"],dependencies=cfg["deps"]))
+            after=row["deadline"],afterLocal=row.get("deadline_local"),state=row["state"],priority=cfg["priority"],dependencies=cfg["deps"],
+            escalation=row.get("escalation"),escalationLocal=row.get("escalation_local")))
         plan.append((t,row))
     removed=[t for k,t in old.items() if k not in keys and t.state not in R.FINAL]
     for t in removed:
@@ -216,7 +222,8 @@ def revision(p,d,actor):
             before=E.state(t)
             if t.original is None and t.activated is None:t.original=row["deadline"]
             t.recipe=recipe
-            for k,v in row.items():setattr(t,k,v)
+            for key in ("config","state","activated","deadline"):
+                setattr(t,key,row[key])
             E.update(t,actor,before,reason,"workflow.revised")
     for t in removed:
         before=E.state(t)
@@ -232,13 +239,17 @@ def handle(d,actor):
         from core.kickoff_board import handle as board
         return Response(board(d,actor))
     if action=="catalog":
+        cal=BC.current()
         return Response(dict(serviceTriggers=R.SERVICE_TRIGGERS,triggers=R.TRIGGERS,events=R.EMIT,manual=R.MANUAL,priorities=R.PRIORITIES,
-            parties=R.PARTIES,criteria=R.CRITERIA,conditions=R.CONDITIONS,units=R.UNITS,states=R.STATES,
-            timezone=R.ZONE.key,recipes=[spec_data(r) for r in Recipe.objects.select_related("actor").order_by("-created")]))
+            parties=R.PARTIES,criteria=R.CRITERIA,conditions=R.CONDITIONS,units=R.UNITS,escalationUnits=R.ESCALATION_UNITS,states=R.STATES,
+            timezone=cal["timezone"],timezoneLabel=cal["label"],recipes=[spec_data(r) for r in Recipe.objects.select_related("actor").order_by("-created")]))
     if action=="active":
         return Response(active_work())
     if action in ("save","simulate"):
-        spec=R.validate(d.get("spec"))
+        raw=d.get("spec")
+        R.require(isinstance(raw,dict),"Review the workflow form.")
+        pin=BC.snapshot()
+        spec=R.validate({**raw,"calendar":pin})
         series=uid(d["series"]) if d.get("series") else uuid4()
         prior=Recipe.objects.filter(series=series).order_by("-version").first()
         expect_version(prior.version if prior else 0,d.get("version"))
@@ -246,7 +257,8 @@ def handle(d,actor):
         R.cycles([r.spec for r in E.latest().exclude(series=series)]+[spec])
         if action=="simulate":
             at=now()
-            return Response(dict(simulation=R.plan(spec,d.get("facts",{}),at,at)))
+            cal=BC.current()
+            return Response(dict(simulation=R.plan(spec,d.get("facts",{}),at,at),timezone=cal["timezone"],timezoneLabel=cal["label"]))
         R.require(d.get("confirmed") is True,"Review and confirm the workflow.")
         r=Recipe.objects.create(series=series,version=d["version"]+1,actor=actor,spec=spec)
         E.log(actor,"workflow.configured",r.pk,reason=R.text(d.get("reason"),500),spec=spec,version=r.version)
@@ -266,21 +278,26 @@ def handle(d,actor):
         R.require(d.get("event") in R.MANUAL and d.get("confirmed") is True,"Confirm a manual attestation.")
         facts={k:d.get(k) for k in ["domain","hosting"]}
         R.require(all(type(v)is bool for v in facts.values()))
-        occurred=R.local(d["occurred"]) if d.get("occurred") else now()
+        occurred=R.local(d["occurred"],calendar=BC.current()) if d.get("occurred") else now()
         s=E.enqueue(p,actor,d["event"],"Manual attestation","manual:"+str(uid(d.get("key"))),occurred,facts)
         if not s.processed and not s.failures:
             E.log(actor,"workflow.attested",s.id,p,reason,event=s.name)
             E.attempt(s)
     elif action=="add":
         key="one:"+str(uid(d.get("key")))
-        cfg=R.validate(d["spec"])["rows"][0]
+        pin=BC.snapshot()
+        raw=d.get("spec")
+        R.require(isinstance(raw,dict),"Review the workflow form.")
+        parsed=R.validate({**raw,"calendar":pin})
+        cfg=dict(parsed["rows"][0])
+        cfg["calendar"]=pin
         R.require(cfg["type"]=="Action" and not cfg["deps"] and cfg["criteria"]=="Manual")
         s,created=Signal.objects.get_or_create(token=key,defaults=dict(project=p,actor=actor,origin="Manual action",name="Project action",
             occurred=now(),processed=now(),context=E.context(p),chain=[],recipes=[]))
         R.require(s.project==p)
         if created:
-            deadline=R.due(cfg,s.occurred,s.occurred)
-            E.generate(s,None,dict(config=cfg,state="Ready",deadline=deadline,activated=s.occurred),actor,key)
+            due=dict(config=cfg,state="Ready",deadline=R.due(cfg,s.occurred,s.occurred,calendar=pin),activated=s.occurred)
+            E.generate(s,None,due,actor,key)
             E.log(actor,"workflow.added",s.id,p,reason)
     elif action=="edit":
         t=get(Task,project=p,id=uid(d.get("id")))

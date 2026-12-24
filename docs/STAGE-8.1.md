@@ -1,6 +1,6 @@
 # Stage 8.1 · Business settings and workflow actions — technical plan
 
-**Status:** Plan only · 2026-12-23. This document is the technical plan requested for Stage 8.1. It starts no runtime change, schema migration, installation, provider write or production activation. Carry out implementation only as authorized.
+**Status:** Implemented and source-verified · 2026-12-24 · `0.8.0-dev.3`. Installation, provider writes and production activation are not authorized. See the [development handoff](DEVELOPMENT.md#current-development-handoff) for exact checks and remaining carryovers.
 
 **Read with:** [Roadmap](ROADMAP.md), [architecture](ARCHITECTURE.md), [accounts and permissions](modules/ACCOUNTS.md), [workflows](modules/WORKFLOWS.md), [business modules](modules/BUSINESS_MODULES.md), [decisions](DECISIONS.md), [security and recovery](SECURITY_RECOVERY.md) and the [development handoff](DEVELOPMENT.md#current-development-handoff).
 
@@ -328,31 +328,31 @@ All checks run in isolated synthetic databases. None sends mail, calls a real pr
 
 ## 11. Requirement checklist
 
-Status values: **Gap** means current code lacks it; **Plan** names the section; **Provisional** points to section 12.
+Status values: **Implemented** means code is on source and covered by isolated checks; **Verified** names the checks recorded in the handoff. Live providers, production installation, physical devices and owner acceptance remain carried to Stage 10, and notification delivery to Stage 8.2.
 
-| ID | Roadmap requirement | Current state and plan | Status |
+| ID | Roadmap requirement | Current state | Status |
 |---|---|---|---|
-| 8.1-01 | Separate Business Settings from platform Administration and personal preferences. | Section 4 and 8.7. New `/business/settings` for both roles; **Admin** and **Your profile** stay separate. | Gap · plan |
-| 8.1-02 | Business identity and branding. | Section 5.2, 6.1. Business name, safe logo, allowlisted accent. Platform name stays fixed. | Gap · U7 |
-| 8.1-03 | Timezone and hours. | Section 5.2, 6.2. IANA zone, weekly intervals and holidays; compatibility seed. | Gap · U1, U2 |
-| 8.1-04 | USD, service and pricing defaults, deposits, terms, quote expiry. | Section 6.3. USD-only, optional draft defaults, per-template deposit, owner-entered terms, validity suggestion. | Gap · U3–U5, U11 |
-| 8.1-05 | Display numbering. | Section 6.4. Stored immutable reference snapshots; prefix and width affect future records only. | Gap · plan |
-| 8.1-06 | Categories, tags and basic typed fields. | Section 5.1, 6.5. Managed additive definitions, snapshots, archive; fixed enums unchanged. | Gap · plan |
-| 8.1-07 | Preserve immutable IDs, existing references, accepted terms and external authority. | Sections 6.3–6.5, 8.4, 9.1. Backfilled references, no term rewrite, provider proof stays mandatory. | Protection extends existing behavior · plan |
-| 8.1-08 | Validate dependencies and uniqueness. | Sections 5.2, 7, 9.3. Prefixes, keys, labels, defaults, field types, holidays and timezones. | Gap · plan |
-| 8.1-09 | Version, preview, audit and restore settings as new revisions. | Sections 4, 5.3, 9.1. Append-only revisions, signed preview, reason, metadata-only ledger, restore-as-new. | Gap · plan |
-| 8.1-10 | Validated portable configuration without records, credentials, mappings, development identifiers or activation state. | Section 7. Allowlisted JSON; UUIDs, records, logo, secrets, mappings, preview domain, activation and workflows excluded. | Gap · U8 |
-| 8.1-11 | Test invalid imports, concurrent edits and unchanged historical records. | Sections 7, 9.3, 10.1. Explicit backend, migration and browser cases. | Gap · plan |
-| 8.1-12 | Numbered editable cards with trigger, conditions, outcomes, dependencies, priority, waiting party, deadlines and escalation. | Section 8.1. Existing builder extended with numbered cards and optional escalation. | Partial · gap · U9 |
-| 8.1-13 | Simulation and reviewed application of revisions. | Section 8.1, 8.2. Existing simulation and signed revision review extended to escalation and pinned calendar. | Partial · plan |
-| 8.1-14 | Manual and automatic tasks together with source, next action, original and current deadline, history and dependent effects. | Section 8.3. One server projection across project, Active work and Service. | Partial · gap · plan |
-| 8.1-15 | Require reasons for overrides; never let a reason substitute for provider authority. | Section 8.4. Reason on every override; provider proof and protected criteria stay mandatory. | Partial · gap · plan |
-| 8.1-16 | Prove parallel domain and hosting only when applicable, with an independent preview target under the selected policy. | Section 8.5. Four combinations, local-only preview policy, reserved test target, no publish. | Partial · gap · U8 |
-| 8.1-17 | Test a service request with multiple orders, mixed coverage, billing review and outstanding balance after ticket closure. | Section 8.6. One synthetic end-to-end scenario with provider proof and unchanged history. | Gap · plan |
-| 8.1-18 | Exercise business hours, daylight-saving changes, retries, competing workers, hold/resume and stale edits. | Sections 6.2, 8.2, 10.1. Pure DST tests plus transactional worker/escalation tests. | Partial · gap · U1, U9 |
-| 8.1-19 | Verify exactly one obligation per qualifying outcome. | Sections 8.2, 10.1. Existing single-slot unique constraint extended to escalation and retries. | Partial · verification plan |
-| 8.1-20 | Workflow options pass the UI safeguard: no stub controls, curated choices, plain help text and clean layout. | Section 8.8. Options table is complete; each control saves, reloads and changes real behavior. | Gap · plan |
-| 8.1-21 | Record the workflow options table and visual review before module closeout. | Section 8.8. Any missing row, dead control, crowded screen or untested option blocks closeout. | Gap · plan |
+| 8.1-01 | Separate Business Settings from platform Administration and personal preferences. | `/business/settings` available to both roles; **Admin** and **Your profile** stay separate. | Implemented · verified |
+| 8.1-02 | Business identity and branding. | Business name, safe re-encoded logo, allowlisted accent and signed-out public brand projection; platform name stays fixed. | Implemented · verified · U7 unresolved |
+| 8.1-03 | Timezone and hours. | IANA zone, weekly intervals, holidays, shared business calendar and compatibility seed. | Implemented · verified · U1, U2 owner values pending |
+| 8.1-04 | USD, service and pricing defaults, deposits, terms, quote expiry. | USD-only defaults, prefill for tickets and kickoff templates, owner-entered terms and validity suggestion; provider draft wiring remains later scope. | Implemented · verified · U3–U5, U11 unresolved |
+| 8.1-05 | Display numbering. | Stored immutable reference snapshots; prefix and width affect future records only. | Implemented · verified |
+| 8.1-06 | Categories, tags and basic typed fields. | Managed additive definitions, snapshots, archive and record form sections; fixed enums unchanged. | Implemented · verified |
+| 8.1-07 | Preserve immutable IDs, existing references, accepted terms and external authority. | Backfilled references, immutable history, no term rewrite, provider proof stays mandatory. | Implemented · verified |
+| 8.1-08 | Validate dependencies and uniqueness. | Prefixes, keys, labels, defaults, field types, holidays, timezones and cycles validated with field errors. | Implemented · verified |
+| 8.1-09 | Version, preview, audit and restore settings as new revisions. | Append-only revisions, signed preview, reason, metadata-only ledger and restore-as-new. | Implemented · verified |
+| 8.1-10 | Validated portable configuration without records, credentials, mappings, development identifiers or activation state. | Allowlisted JSON excludes UUIDs, records, logo, secrets, mappings, preview domain, activation and workflows. | Implemented · verified · U8 unresolved |
+| 8.1-11 | Test invalid imports, concurrent edits and unchanged historical records. | Backend, migration and browser cases cover invalid imports, stale conflicts and unchanged history. | Implemented · verified |
+| 8.1-12 | Numbered editable cards with trigger, conditions, outcomes, dependencies, priority, waiting party, deadlines and escalation. | Builder has numbered outcome cards and optional escalation; priority chooser reviewed for clean desktop and mobile layout. | Implemented · verified · U9 unresolved |
+| 8.1-13 | Simulation and reviewed application of revisions. | Simulation and signed revision review include escalation and pinned calendar. | Implemented · verified |
+| 8.1-14 | Manual and automatic tasks together with source, next action, original and current deadline, history and dependent effects. | Shared server projection used by project, Active work and Service views. | Implemented · verified |
+| 8.1-15 | Require reasons for overrides; never let a reason substitute for provider authority. | Reasons required on override paths; provider proof and protected criteria stay mandatory. | Implemented · verified |
+| 8.1-16 | Prove parallel domain and hosting only when applicable, with an independent preview target under the selected policy. | Four combinations covered; local-only preview policy and reserved test target verified; no publish. | Implemented · verified · U8 unresolved |
+| 8.1-17 | Test a service request with multiple orders, mixed coverage, billing review and outstanding balance after ticket closure. | `service.test_stage81` covers the scenario, provider payment, blocked closeout and unchanged history. | Implemented · verified |
+| 8.1-18 | Exercise business hours, daylight-saving changes, retries, competing workers, hold/resume and stale edits. | Isolated backend tests cover DST, business hours, retries, locks, holds and stale edits; WebKit and physical devices remain unverified. | Implemented · backend verified |
+| 8.1-19 | Verify exactly one obligation per qualifying outcome. | Single-slot constraint and escalation row lock cover retries and competing workers. | Implemented · verified |
+| 8.1-20 | Workflow options pass the UI safeguard: no stub controls, curated choices, plain help text and clean layout. | Options table complete; controls save, reload and change behavior; action-editor overflow fixed after visual review. | Implemented · Chromium verified |
+| 8.1-21 | Record the workflow options table and visual review before module closeout. | Table in [workflows](modules/WORKFLOWS.md#stage-81-options--0800-dev3); visual review recorded in the handoff. | Implemented · Chromium verified; WebKit blocked by host libraries |
 
 ## 12. Provisional choices and unresolved decisions
 
@@ -387,6 +387,6 @@ Implement in reviewable slices after this plan is accepted:
 - Existing records, references, accepted terms, completed tasks, JO7-02, JO7-16 and Stage 7 evidence are unchanged by tests.
 - Stage 7 and Stage 7.5 backend, workflow, access and browser checks pass with the new work.
 - New tests cover invalid imports, concurrent edits, DST/hours, retries, competing workers, hold/resume, stale edits, one obligation per outcome, override reasons without authority, and the Service and domain/hosting scenarios.
-- The workflows module passes the workflow settings UI safeguard in section 8.8: all shown options are real, the options table is complete, and the visual review is recorded.
+- The workflows module passes the workflow settings UI safeguard in section 8.8: all shown options are real, the options table is complete, and the visual review is recorded. Chromium visual review passed; WebKit remains blocked by missing host libraries.
 - Settings revisions, history and portable files contain no records, credentials, mappings, development identifiers or activation state.
 - The handoff records what was built, exact checks run, and that live-provider, mailbox, provider-write, production, physical-device and owner-acceptance checks remain carried to Stage 10 (and notification delivery to Stage 8.2).

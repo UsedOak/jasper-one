@@ -72,6 +72,9 @@
 .settingsExport:hover{background:var(--soft)}
 .settingsDivider{border:0;border-top:1px solid var(--edge);margin:0;width:100%}
 .settingsNotice{background:var(--soft);color:var(--accent);border-radius:12px;padding:.75rem 1rem;font-weight:560;margin:0;line-height:1.45}
+.settingsBrandPreview{display:flex;align-items:center;min-height:72px;padding:.85rem 1rem;border:1px dashed var(--edge);border-radius:14px;background:var(--bg);min-width:0;overflow-wrap:anywhere}
+.settingsBrandLogo{max-width:min(100%,16rem);max-height:64px;width:auto;height:auto;object-fit:contain;display:block}
+.settingsBrandFallback{color:var(--muted);font-size:.88rem}
 .settingsPage [role=alert]{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
 .settingsPage [role=alert] button{width:auto}
 .settingsField input:disabled,.settingsField select:disabled{opacity:.65}

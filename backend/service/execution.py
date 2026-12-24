@@ -3,7 +3,8 @@
 from django.utils.timezone import now
 from foundation.policy import can_operate, require_new_business
 from rest_framework.exceptions import PermissionDenied
-from workflows.rules import ZONE, local
+from configuration import calendar as business_calendar
+from workflows.rules import local
 
 from . import operations as op
 from .context import active, links
@@ -25,12 +26,32 @@ def authority(order):
     return None
 
 
+def payment(order):
+    # Until verified integrations exist, nothing can prove a payment.
+    return None
+
+
+def payment_verified(order):
+    proof = payment(order)
+    return bool(
+        order.kind == "order"
+        and proof
+        and proof.get("verified") is True
+        and proof.get("paid") is True
+        and proof.get("invoice")
+        and proof.get("order") == str(order.pk)
+        and proof.get("customer") == str(order.customer_id)
+        and proof.get("expires")
+        and proof["expires"] > now()
+    )
+
+
 def valid(row):
     return matches(row, authority(row))
 
 
 def coverage_current(row, line):
-    today = now().astimezone(ZONE).date()
+    today = business_calendar.today()
     ref = active(row).filter(pk=line["evidence"]).first()
     if not ref:
         return False
@@ -124,7 +145,7 @@ def execute(row, actor, data, reason):
         "Invalid order state.",
     )
     proof = authority(row)
-    if action not in ("pause", "close") and not matches(row, proof):
+    if action != "pause" and not matches(row, proof):
         raise PermissionDenied("Pending verification. Work remains blocked.")
     op.check(reason, "Record the decision.")
     if action == "approve":
@@ -133,7 +154,7 @@ def execute(row, actor, data, reason):
         }
     if action == "schedule":
         try:
-            date = local(data.get("deadline", ""))
+            date = local(data.get("deadline", ""), business_calendar.current())
         except (ValueError, OverflowError):
             op.check(False, "Enter a valid schedule.")
         op.check(date > now(), "Choose a future schedule.")

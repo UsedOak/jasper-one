@@ -1,7 +1,7 @@
 from foundation.ledger import record_history
 import re
 from uuid import UUID
-from zoneinfo import ZoneInfo
+from configuration import calendar as business_calendar
 
 from customers.api import Conflict, BusinessAccess, audit, checked
 from customers.models import Customer, Location
@@ -176,7 +176,7 @@ def history(rows):
 
 
 def describe(a, full=False):
-    today = timezone.localdate(timezone=ZoneInfo("America/New_York"))
+    today = business_calendar.today()
     cover = []
     for w in a.warranty_set_cached:
         state, days = period(w, today)
@@ -405,7 +405,7 @@ def equipment(request):
             if re.fullmatch("[a-fA-F0-9]{12}",compact): match |= Q(mac__iexact=":".join(re.findall("..",compact)))
             rows = rows.filter(match)
         from django.db.models.expressions import RawSQL
-        today=timezone.localdate(timezone=ZoneInfo("America/New_York"))
+        today=business_calendar.today()
         coverage=Warranty.objects.exclude(start__gt=today)
         sets={
             "Expiring":coverage.filter(expires__gte=today,expires__lte=RawSQL("(%s::date + coalesce(warning,30))",[today])),

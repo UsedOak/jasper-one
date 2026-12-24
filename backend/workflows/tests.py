@@ -20,7 +20,7 @@ class Workflow(TestCase):
         self.p=Project.objects.create(customer=self.c,name="Fixture",kind="Infrastructure",details={})
 
     def call(self,action,code=200,**data):
-        body=dict(project=str(self.p.id),reason="Fixture",confirmed=True,action=action,**data)
+        body={**dict(project=str(self.p.id),reason="Fixture",confirmed=True,action=action),**data}
         res=self.client.post("/api/workflows",body,secure=True,content_type="application/json")
         self.assertEqual(res.status_code,code,getattr(res,"data",None))
         return res.json()
@@ -151,6 +151,155 @@ class Workflow(TestCase):
         self.assertEqual(response.json()["summary"],
                          {"overdue": 0, "ready": 0, "waiting": 0, "hold": 0, "upcoming": 0, "failed": 0})
         verify()
+
+    def test_escalation_once_hold_and_projection(self):
+        raw = spec(
+            outcome(
+                "Escalate",
+                unit="Hours",
+                amount=1,
+                anchor="Event",
+                escalation={"unit": "Hours", "amount": 1, "anchor": "Deadline"},
+            )
+        )
+        self.call("save", spec=raw, version=0)
+        occurred = now() - timedelta(hours=3)
+        self.call(
+            "record",
+            event="Work requested",
+            domain=False,
+            hosting=False,
+            key=str(uuid4()),
+            occurred=occurred.isoformat(),
+        )
+        t = Task.objects.get(config__title="Escalate")
+        self.assertEqual(t.state, "Ready")
+        self.call("edit", id=str(t.id), version=1, state="On hold", reason="Wait")
+        e.drain()
+        t.refresh_from_db()
+        self.assertIsNone(t.escalated)
+        self.assertFalse(Log.objects.filter(action="workflow.escalated").exists())
+        self.call("edit", id=str(t.id), version=2, state="Ready", reason="Resume")
+        e.drain()
+        t.refresh_from_db()
+        self.assertIsNotNone(t.escalated)
+        first, version = t.escalated, t.version
+        self.assertEqual(
+            Log.objects.filter(action="workflow.escalated", subject=t.pk).count(), 1
+        )
+        e.drain()
+        t.refresh_from_db()
+        self.assertEqual((t.escalated, t.version), (first, version))
+        self.assertEqual(
+            Log.objects.filter(action="workflow.escalated", subject=t.pk).count(), 1
+        )
+        data = self.call("list")
+        item = next(x for x in data["tasks"] if x["title"] == "Escalate")
+        self.assertEqual((item["mode"], item["manual"]), ("Manual", True))
+        self.assertEqual(item["source"]["origin"], "Manual attestation")
+        self.assertEqual(item["source"]["workflow"], "Synthetic")
+        self.assertEqual(item["nextAction"]["label"], "Complete action")
+        self.assertFalse(item["nextAction"]["blocked"])
+        self.assertTrue(item["nextAction"]["url"].startswith("/projects/"))
+        self.assertTrue(item["escalation"]["fired"])
+        self.assertEqual(item["escalation"]["unit"], "Hours")
+        self.assertIsNotNone(item["escalated"])
+        self.assertIn("waitingFor", item)
+        self.assertIn("dependents", item)
+        verify()
+
+    def test_escalation_deadline_edit_and_revision_keep_single_record(self):
+        raw = spec(
+            outcome(
+                "Later",
+                unit="Hours",
+                amount=48,
+                anchor="Event",
+                escalation={"unit": "Hours", "amount": 1, "anchor": "Deadline"},
+            )
+        )
+        saved = self.call("save", spec=raw, version=0)
+        occurred = now()
+        self.call(
+            "record",
+            event="Work requested",
+            domain=False,
+            hosting=False,
+            key=str(uuid4()),
+            occurred=occurred.isoformat(),
+        )
+        t = Task.objects.get(config__title="Later")
+        original = t.original
+        e.drain()
+        t.refresh_from_db()
+        self.assertIsNone(t.escalated)
+        moved = (now() - timedelta(hours=2)).isoformat()
+        self.call("edit", id=str(t.id), version=1, deadline=moved, reason="Move sooner")
+        e.drain()
+        t.refresh_from_db()
+        self.assertIsNotNone(t.escalated)
+        self.assertEqual(t.original, original)
+        first = t.escalated
+        self.assertEqual(
+            Log.objects.filter(action="workflow.escalated", subject=t.pk).count(), 1
+        )
+        self.call("save", spec=raw, version=1, series=str(saved["series"]))
+        kwargs = dict(signal=str(t.signal_id), series=str(saved["series"]))
+        review = self.call("review", **kwargs)
+        self.call("apply", token=review["token"], **kwargs)
+        t.refresh_from_db()
+        self.assertEqual(t.recipe.version, 2)
+        self.assertEqual(t.escalated, first)
+        self.assertEqual(
+            Log.objects.filter(action="workflow.escalated", subject=t.pk).count(), 1
+        )
+        verify()
+
+    def test_automatic_projection_and_preview_target(self):
+        from customers.models import Opportunity
+        from projects.models import Website
+        from core.synthetic_kickoff import domain
+
+        self.call(
+            "save",
+            spec=spec(
+                outcome(
+                    "Auto",
+                    type="Event",
+                    title="Preview ready",
+                    unit="Hours",
+                    amount=2,
+                    anchor="Event",
+                )
+            ),
+            version=0,
+        )
+        self.call(
+            "record",
+            event="Work requested",
+            domain=False,
+            hosting=False,
+            key=str(uuid4()),
+            occurred=now().isoformat(),
+        )
+        data = self.call("list")
+        item = next(x for x in data["tasks"] if x["title"] == "Preview ready")
+        self.assertEqual((item["mode"], item["manual"]), ("Automatic", False))
+        self.assertTrue(item["nextAction"]["blocked"])
+        self.assertEqual(data["timezone"], "America/New_York")
+        self.assertEqual(data["timezoneLabel"], "Eastern time")
+        opportunity = Opportunity.objects.create(
+            customer=self.c, name="Synthetic preview", stage="Agreement Pending"
+        )
+        target = domain(opportunity)
+        self.assertTrue(target.startswith("test-"))
+        self.assertTrue(target.endswith(".projects.example.test"))
+        self.assertEqual(domain(opportunity), target)
+        Website.objects.create(
+            customer=self.c, name="Existing", domain=target, platform="Static"
+        )
+        self.assertNotEqual(domain(opportunity), target)
+        self.assertNotEqual(domain(opportunity), self.c.sites.first().domain)
 
     def test_directory_and_invalid_network(self):
         def post(**data):

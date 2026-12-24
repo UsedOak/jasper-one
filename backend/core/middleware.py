@@ -35,7 +35,11 @@ class Headers:
             "default-src 'self'; frame-ancestors 'none'; object-src 'none'; "
             "base-uri 'none'; form-action 'self'"
         )
-        response["Cache-Control"] = "no-store"
+        if not (
+            request.path == "/api/brand/logo"
+            and response.get("Cache-Control") == "public, max-age=31536000, immutable"
+        ):
+            response["Cache-Control"] = "no-store"
         return response
 
 

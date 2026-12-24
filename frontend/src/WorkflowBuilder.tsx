@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronUp, Copy, GripVertical, MoreVertical, Pencil, Plus, Trash2, TriangleAlert, X } from 'lucide-react'
 import { Button } from './Button'
+import { useBusiness } from './business'
 import './workflows.css'
 
-type Row = {key:string,title:string,type:string,condition:string,unit:string,amount:number,priority:string,party:string,criteria:string,anchor:string,deps:string[],base:string,fixed:string,notify:boolean}
-type Spec = {kickoff?:{percent:number,platform:string},name:string,description:string,trigger:string,module:string,category:string,classification:string,completedName:string,condition:string,enabled:boolean,holidays:string[],rows:Row[]}
+type Escalation = {unit:string,amount:number,anchor:string}
+type Row = {key:string,title:string,type:string,condition:string,unit:string,amount:number,priority:string,party:string,criteria:string,anchor:string,deps:string[],base:string,fixed:string,notify:boolean,escalation?:Escalation|null}
+type Spec = {kickoff?:{percent:number,platform:string},name:string,description:string,trigger:string,module:string,category:string,classification:string,completedName:string,condition:string,enabled:boolean,holidays:string[],rows:Row[],calendar?:unknown}
 type Definition = {id:string,series:string,version:number,spec:Spec,actor:string,at:string}
-type Catalog = {serviceTriggers:string[],recipes:Definition[],manual:string[],events:string[],triggers:string[],criteria:string[],conditions:string[],units:string[],priorities:string[],parties:string[],states:string[],timezone:string}
+type Catalog = {serviceTriggers:string[],recipes:Definition[],manual:string[],events:string[],triggers:string[],criteria:string[],conditions:string[],units:string[],priorities:string[],parties:string[],states:string[],timezone:string,timezoneLabel?:string,escalationUnits?:string[],escalationAnchors?:string[],depositPercent?:number|null}
 type Section = 'basics'|'trigger'|'actions'|'review'
 type DueMode = 'Immediately'|'Period'|'Fixed'|'None'
 type Issue = {section:Section,rowKey?:string,field?:string,message:string}
@@ -16,8 +18,10 @@ type RequestError = Error & {status?:number}
 const clone = <T,>(value:T):T => JSON.parse(JSON.stringify(value)) as T
 const sectionLabels:Record<Section,string> = {basics:'1 · Basics',trigger:'2 · Trigger',actions:'3 · Actions',review:'4 · Review'}
 const sectionNames:Record<Section,string> = {basics:'Basics',trigger:'Trigger',actions:'Actions',review:'Review'}
-const zone = 'America/New_York'
+let zone = 'America/New_York'
+let zoneLabel = 'Eastern'
 const clock = (value?:string) => value ? new Date(value).toLocaleString('en-US',{timeZone:zone,dateStyle:'medium',timeStyle:'short'}) : 'No deadline'
+const escalationText = (value?:Escalation|null) => value ? `Escalates ${value.amount} ${value.unit.toLowerCase()} from ${value.anchor === 'Deadline' ? 'the deadline' : 'activation'}` : ''
 const periodUnits = (units:string[]) => units.filter(unit => ['Hours','Calendar days','Business days','Weeks'].includes(unit))
 const isPeriod = (unit:string) => ['Hours','Calendar days','Business days','Weeks'].includes(unit)
 const priorityCue = (priority:string) => `priority-${priority.toLowerCase()}`
@@ -30,13 +34,13 @@ function example():Spec{
     rows:[{...row('Purchase domain','Immediately','High'),condition:'Needs domain'},{...row('Purchase hosting','Immediately','High'),condition:'Needs hosting'},
       {...row('Produce first customer design preview','Hours'),amount:72,anchor:'Event'}]}
 }
-function templateExample():Spec{
-  return {...example(),name:'Project kickoff',trigger:'Synthetic project kickoff',description:'Create a test project after acceptance, payment and signing.',kickoff:{platform:'Static',percent:50},rows:[row('Review project scope'),{...row('Prepare project plan','Hours'),amount:72,anchor:'Event'}]}
+const defaultDeposit = (c:Catalog) => c.depositPercent != null && c.depositPercent >= 1 && c.depositPercent <= 100 ? c.depositPercent : 50
+function templateExample(c:Catalog):Spec{
+  return {...example(),name:'Project kickoff',trigger:'Synthetic project kickoff',description:'Create a test project after acceptance, payment and signing.',kickoff:{platform:'Static',percent:defaultDeposit(c)},rows:[row('Review project scope'),{...row('Prepare project plan','Hours'),amount:72,anchor:'Event'}]}
 }
 function blankExample(c:Catalog,template:boolean):Spec{
-  const serviceTrigger = c.serviceTriggers[0] || 'Ticket created'
   const projectTrigger = c.triggers.find(trigger => trigger === 'Website release verified') || c.triggers[0] || 'project.created'
-  if(template) return {...example(),kickoff:{percent:50,platform:'Static'},name:'',description:'',trigger:'Synthetic project kickoff',rows:[row('')]}
+  if(template) return {...example(),kickoff:{percent:defaultDeposit(c),platform:'Static'},name:'',description:'',trigger:'Synthetic project kickoff',rows:[row('')]}
   return {...example(),kickoff:undefined,name:'',description:'',trigger:projectTrigger,module:'Projects',category:'Website',classification:'',condition:'Always',rows:[row('')]}
 }
 
@@ -87,7 +91,7 @@ function localText(value:string){
   const [hourValue,minuteValue] = (timePart || '00:00').split(':').map(Number)
   const hour = hourValue % 12 || 12
   const suffix = hourValue < 12 ? 'AM' : 'PM'
-  return `${monthNames[month-1] || month} ${day}, ${year} at ${hour}:${String(minuteValue || 0).padStart(2,'0')} ${suffix} Eastern`
+  return `${monthNames[month-1] || month} ${day}, ${year} at ${hour}:${String(minuteValue || 0).padStart(2,'0')} ${suffix} ${zoneLabel}`
 }
 function dateText(value:string){
   const parts = value.split('-').map(Number)
@@ -233,6 +237,13 @@ function validateRow(draft:Row,rows:Row[],index:number,c:Catalog,internal:boolea
   if(!c.conditions.includes(draft.condition)) issues.push({field:'condition',message:'Choose a supported condition.'})
   if(!c.units.includes(draft.unit)) issues.push({field:'unit',message:'Choose a supported timing mode.'})
   if(draft.type === 'Event' && draft.criteria !== 'Manual') issues.push({field:'criteria',message:'Internal events use manual completion only.'})
+  const units = c.escalationUnits || ['Hours','Business days']
+  const anchors = c.escalationAnchors || ['Deadline','Activation']
+  if(draft.escalation){
+    if(!units.includes(draft.escalation.unit)) issues.push({field:'escalation-unit',message:'Choose Hours or Business days for escalation.'})
+    if(!Number.isInteger(draft.escalation.amount) || draft.escalation.amount < 1 || draft.escalation.amount > 3660) issues.push({field:'escalation-amount',message:'Enter a whole escalation amount from 1 to 3660.'})
+    if(!anchors.includes(draft.escalation.anchor)) issues.push({field:'escalation-anchor',message:'Choose whether escalation counts from the deadline or activation.'})
+  }
   if(draft.type === 'Action' && !websiteRelease && !internal && !c.criteria.includes(draft.criteria)) issues.push({field:'criteria',message:'Choose supported completion criteria.'})
   if(internal && (draft.type !== 'Action' || draft.condition !== 'Always' || draft.party !== 'Operator' || draft.criteria !== 'Manual')) issues.push({field:'title',message:'Internal workflows support operator actions with manual completion only.'})
   if(websiteRelease && (draft.type !== 'Action' || draft.criteria !== 'Manual')) issues.push({field:'criteria',message:'Website release workflows create operator actions with manual completion only.'})
@@ -310,7 +321,10 @@ function describeChanges(oldSpec:Spec,newSpec:Spec){
     const beforeDeps = before.deps.map(key => oldSpec.rows.find(x => x.key === key)?.title || 'Removed prerequisite').join(', ')
     const afterDeps = item.deps.map(key => newSpec.rows.find(x => x.key === key)?.title || 'Removed prerequisite').join(', ')
     if(beforeDeps !== afterDeps) parts.push(`prerequisites ${beforeDeps || 'None'} → ${afterDeps || 'None'}`)
-    if(before.notify !== item.notify) parts.push(`notify ${before.notify ? 'Yes' : 'No'} → ${item.notify ? 'Yes' : 'No'}`)
+    if(before.notify !== item.notify) parts.push(`notify request ${before.notify ? 'Yes' : 'No'} → ${item.notify ? 'Yes' : 'No'}`)
+    const beforeEsc = before.escalation ? escalationText(before.escalation) : 'None'
+    const afterEsc = item.escalation ? escalationText(item.escalation) : 'None'
+    if(beforeEsc !== afterEsc) parts.push(`escalation ${beforeEsc} → ${afterEsc}`)
     if(parts.length) changes.push(`Changed “${before.title || title}”: ${parts.join('; ')}`)
   }
   const oldOrder = oldSpec.rows.map(item => item.key).filter(key => newRows.has(key)).join(',')
@@ -352,7 +366,8 @@ function ActionCard({r,index,count,rows,internal,onEdit,onMove,onDuplicate,onRem
         <span>{dependencyText(r,rows)}</span>
         {r.type === 'Action' && <span>Responsible: {internal ? 'Operator' : r.party}</span>}
         {r.type === 'Action' && !internal && <span>Completion: {r.criteria}</span>}
-        {r.notify && <span>Notify when available · preference only</span>}
+        {r.escalation && <span>{escalationText(r.escalation)}</span>}
+        {r.notify && <span>Notify requested · not delivered yet</span>}
       </div>
     </div>
     <div className="actionControls">
@@ -390,6 +405,7 @@ function ActionEditor({row:initialRow,index,rows,c,internal,websiteRelease,isNew
   const units = periodUnits(c.units)
   const startValue = draft.anchor === 'Prerequisite' ? (draft.deps.includes(draft.base) ? 'prereq:' + draft.base : '') : draft.anchor
   const invalidDeps = draft.deps.filter(key => !eligible.some(item => item.key === key))
+  const currentEscalation = draft.escalation
 
   function change(next:Partial<Row>){
     setDraft(current => ({...current,...next}))
@@ -446,6 +462,7 @@ function ActionEditor({row:initialRow,index,rows,c,internal,websiteRelease,isNew
       return
     }
     const clean:Row = {...draft,title:draft.title.trim(),deps:[...draft.deps],fixed:draft.unit === 'Fixed' ? draft.fixed : '',base:''}
+    if(!clean.escalation) delete clean.escalation
     if(clean.anchor === 'Prerequisite'){
       clean.base = clean.deps.includes(draft.base) ? draft.base : clean.deps[0] || ''
       if(!clean.base) clean.anchor = 'Activation'
@@ -511,8 +528,8 @@ function ActionEditor({row:initialRow,index,rows,c,internal,websiteRelease,isNew
           {draft.type === 'Action' && websiteRelease && <p className="hint">Completion criteria: Manual. Website release workflows create operator tasks only.</p>}
           {draft.type === 'Event' && <p className="hint">Internal events schedule a registered signal with manual completion. Action-only settings are hidden.</p>}
           {internal && draft.type === 'Action' && <p className="hint">Internal operator action with manual completion. Completing an action never authorizes work or replaces verified evidence.</p>}
-          {draft.type === 'Action' && <label className="toggle"><input type="checkbox" checked={draft.notify} onChange={() => change({notify:!draft.notify})}/>Notify when available · preference only</label>}
-          {draft.type === 'Action' && draft.notify && <p className="hint">Preference only. Jasper One stores this setting but does not send notifications yet.</p>}
+          {draft.type === 'Action' && <label className="toggle"><input type="checkbox" checked={draft.notify} onChange={() => change({notify:!draft.notify})}/>Request a notification · not delivered yet</label>}
+          {draft.type === 'Action' && draft.notify && <p className="hint">Not delivered yet. Stage 8.2 adds message and push delivery. Saving this preference sends nothing today.</p>}
         </div>
       </div>
 
@@ -524,7 +541,7 @@ function ActionEditor({row:initialRow,index,rows,c,internal,websiteRelease,isNew
             {([
               ['Immediately','Immediately','Starts as soon as the action becomes available.'],
               ['Period','After a period of time','Count hours, days, business days or weeks from a named starting point.'],
-              ['Fixed','On a specific date','Use a local date and time in Eastern business time.'],
+              ['Fixed','On a specific date',`Use a local date and time in ${zoneLabel} business time.`],
               ['None','No deadline','Never sets a due date. Prerequisites still apply.'],
             ] as [DueMode,string,string][]).map(([value,label,help]) => <label key={value} className="choice">
               <input type="radio" name="wf-due" value={value} checked={mode === value} disabled={value === 'None' && draft.type === 'Event'} onChange={() => setMode(value)}/>
@@ -543,16 +560,31 @@ function ActionEditor({row:initialRow,index,rows,c,internal,websiteRelease,isNew
               {draft.anchor === 'Prerequisite' && !draft.deps.includes(draft.base) && <option value="">Choose a prerequisite</option>}
             </select></label>
           </div>
-          <p className="hint">“Workflow trigger” counts from when the event starts the workflow. “Action becomes available” counts from when all prerequisites are complete. Hours are elapsed time; calendar days, business days and weeks keep Eastern wall time.</p>
+          <p className="hint">“Workflow trigger” counts from when the event starts the workflow. “Action becomes available” counts from when all prerequisites are complete. Hours are elapsed time; calendar days, business days and weeks keep {zoneLabel} wall time.</p>
         </>}
         {mode === 'Fixed' && <>
-          <label>Due date and time · Eastern<input type="datetime-local" required value={draft.fixed} data-field="fixed" onChange={event => change({fixed:event.target.value})}/></label>
-          <p className="hint">Enter local Eastern business time (America/New_York). Missing times or times that do not exist during a daylight-saving change are rejected.</p>
+          <label>Due date and time · {zoneLabel}<input type="datetime-local" required value={draft.fixed} data-field="fixed" onChange={event => change({fixed:event.target.value})}/></label>
+          <p className="hint">Enter local {zoneLabel} business time ({zone}). Missing times or times that do not exist during a daylight-saving change are rejected.</p>
         </>}
         {mode === 'Immediately' && <p className="hint">Immediately hides interval inputs. The action still waits for every prerequisite before it becomes available.</p>}
         {mode === 'None' && <p className="hint">No deadline hides timing inputs. The action still waits for its prerequisites and never starts earlier.</p>}
         <div className="deadlineSummary" aria-live="polite"><small>Deadline summary</small><p>{scheduleText(draft,currentRows)}</p></div>
         {warning && <p className="deadlineWarning" role="note"><TriangleAlert aria-hidden size={18}/><span>{warning}</span></p>}
+      </div>
+
+      <div className="editorGroup">
+        <h3>Escalation <small>optional</small></h3>
+        <p className="hint">Escalation marks this outcome once when it stays open past its threshold. It sends no message and changes no evidence. Holds pause it.</p>
+        <label className="toggle"><input type="checkbox" data-field="escalation" checked={!!currentEscalation} onChange={() => change({escalation:currentEscalation ? null : {unit:(c.escalationUnits || ['Hours'])[0],amount:24,anchor:'Deadline'}})}/>Escalate this outcome if still open</label>
+        {currentEscalation && <>
+          <div className="deadlineLine">
+            <label>Escalation amount<input type="number" min={1} max={3660} step={1} required value={currentEscalation.amount} data-field="escalation-amount" onChange={event => change({escalation:{...currentEscalation,amount:event.target.value === '' ? 0 : Number(event.target.value)}})}/></label>
+            <label>Escalation unit<select value={currentEscalation.unit} data-field="escalation-unit" onChange={event => change({escalation:{...currentEscalation,unit:event.target.value}})}>{(c.escalationUnits || ['Hours','Business days']).map(unit => <option key={unit}>{unit}</option>)}</select></label>
+            <label>Escalation starts from<select value={currentEscalation.anchor} data-field="escalation-anchor" onChange={event => change({escalation:{...currentEscalation,anchor:event.target.value}})}>{(c.escalationAnchors || ['Deadline','Activation']).map(anchor => <option key={anchor}>{anchor === 'Deadline' ? 'The deadline' : 'Activation'}</option>)}</select></label>
+          </div>
+          <p className="hint">Enter 1 to 3660. “The deadline” counts from the current deadline; “Activation” counts from when the outcome becomes available. Business days use the workflow calendar.</p>
+          <div className="deadlineSummary" aria-live="polite"><small>Escalation summary</small><p>{escalationText(currentEscalation)} while the outcome stays open.</p></div>
+        </>}
       </div>
 
       <div className="editorGroup">
@@ -588,13 +620,16 @@ function ActionEditor({row:initialRow,index,rows,c,internal,websiteRelease,isNew
 }
 
 export function Builder({c,csrf,initial,close,template}:{template:boolean,c:Catalog,csrf:string,initial?:Definition,close:()=>void}){
-  const [startSpec] = useState<Spec>(() => clone(initial?.spec || (template ? templateExample() : example())))
+  const business = useBusiness()
+  zone = c.timezone || business.calendar?.timezone || 'America/New_York'
+  zoneLabel = (c.timezoneLabel || business.calendar?.label || 'Eastern time').replace(/\s*time$/i,'') || 'Eastern'
+  const [startSpec] = useState<Spec>(() => clone(initial?.spec || (template ? templateExample(c) : example())))
   const [s,set] = useState<Spec>(() => clone(startSpec))
   const [section,setSection] = useState<Section>('basics')
   const [reason,why] = useState('')
   const [confirmed,confirm] = useState(false)
   const [facts,fact] = useState({domain:false,hosting:false,platform:'Static'})
-  const [sim,result] = useState<{state:string,deadline:string,config:Row}[]>()
+  const [sim,result] = useState<{state:string,deadline:string|null,local?:string,localDeadline?:string,escalation?:string,escalationDue?:string,skippedReason?:string,reason?:string,config:Row}[]>()
   const [edit,setEdit] = useState<{row:Row,isNew:boolean}|null>(null)
   const [removing,setRemoving] = useState<{row:Row,dependents:Row[]}|null>(null)
   const [confirmState,setConfirm] = useState<{title:string,lines:string[],confirmLabel:string,action:()=>void}|null>(null)
@@ -683,7 +718,7 @@ export function Builder({c,csrf,initial,close,template}:{template:boolean,c:Cata
       const loses = s.rows.some(item => item.condition !== 'Always' || item.type !== 'Action' || item.party !== 'Operator' || item.criteria !== 'Manual')
       const apply = () => patch({
         trigger:next,category:s.category === 'Infrastructure' ? 'Infrastructure' : 'Website',classification:'',condition:'Always',
-        kickoff:{percent:50,platform:s.category === 'Infrastructure' ? 'Infrastructure' : 'Static'},completedName:'',
+        kickoff:{percent:defaultDeposit(c),platform:s.category === 'Infrastructure' ? 'Infrastructure' : 'Static'},completedName:'',
         rows:s.rows.map(item => ({...item,condition:'Always',type:'Action',party:'Operator',criteria:'Manual',
           unit:item.unit === 'None' ? 'Immediately' : item.unit,anchor:item.unit === 'None' ? 'Activation' : item.anchor,
           fixed:item.unit === 'None' ? '' : item.fixed})),
@@ -705,7 +740,7 @@ export function Builder({c,csrf,initial,close,template}:{template:boolean,c:Cata
     else apply()
   }
   function startDraft(kind:'blank'|'example'){
-    const next = kind === 'blank' ? blankExample(c,template) : (template ? templateExample() : example())
+    const next = kind === 'blank' ? blankExample(c,template) : (template ? templateExample(c) : example())
     const run = () => {
       set(current => ({...current,...next}))
       result(undefined); confirm(false); setSaveErrors([]); setSaveError(null); setSimError(''); setMoveError('')
@@ -880,7 +915,7 @@ export function Builder({c,csrf,initial,close,template}:{template:boolean,c:Cata
           <Button type="button" onClick={requestClose}>Cancel</Button>
         </div>
       </div>
-      <p className="builderHint">{initial ? `Revising ${initial.spec.name} · v${initial.version}. ` : template ? 'Editable kickoff template example. ' : 'Editable example. '}{s.module} · Eastern time. Each outcome is independent unless it has prerequisites. This creates internal work only.</p>
+      <p className="builderHint">{initial ? `Revising ${initial.spec.name} · v${initial.version}. ` : template ? 'Editable kickoff template example. ' : 'Editable example. '}{s.module} · {zoneLabel} time. Each outcome is independent unless it has prerequisites. This creates internal work only.</p>
       <nav className="builderSections" aria-label="Workflow sections">
         {(['basics','trigger','actions','review'] as Section[]).map(name => <button key={name} type="button" aria-current={section === name ? 'step' : undefined} onClick={() => setSection(name)}>{sectionLabels[name]}</button>)}
       </nav>
@@ -993,7 +1028,7 @@ export function Builder({c,csrf,initial,close,template}:{template:boolean,c:Cata
             <ol className="reviewOutcomes">{s.rows.map((item,index) => <li key={item.key}>
               <strong>{item.title.trim() || `Untitled ${item.type.toLowerCase()} ${index + 1}`}</strong>
               <p>{scheduleText(item,s.rows)}</p>
-              <small>{[conditionText(item.condition),dependencyText(item,s.rows),item.type === 'Action' ? item.priority : ''].filter(Boolean).join(' · ')}</small>
+              <small>{[conditionText(item.condition),dependencyText(item,s.rows),item.type === 'Action' ? item.priority : '',item.escalation ? escalationText(item.escalation) : ''].filter(Boolean).join(' · ')}</small>
             </li>)}</ol>
             <button type="button" className="reviewEdit" onClick={() => setSection('actions')}>Edit actions</button>
           </section>
@@ -1016,7 +1051,7 @@ export function Builder({c,csrf,initial,close,template}:{template:boolean,c:Cata
           {sim && <div className="simResult" role="status">
             <p><strong>Simulation · No actions saved</strong></p>
             {!sim.length && <p>Trigger condition unmet.</p>}
-            {sim.map(item => <p key={item.config.key}><strong>{item.config.title || 'Untitled'}</strong> · {item.state}{item.state === 'Skipped' ? ' · Condition not met' : ''} · {item.deadline ? clock(item.deadline) : item.state === 'Pending prerequisites' ? 'Calculated on activation' : 'No deadline'}</p>)}
+            {sim.map(item => <p key={item.config.key}><strong>{item.config.title || 'Untitled'}</strong> · {item.state}{item.state === 'Skipped' ? ` · ${item.skippedReason || item.reason || 'Condition not met'}` : ''} · {item.deadline ? `${clock(item.deadline)}${item.local || item.localDeadline ? ` (${item.local || item.localDeadline})` : ''}` : item.state === 'Pending prerequisites' ? 'Calculated on activation' : 'No deadline'}{item.escalation || item.escalationDue ? ` · Escalates ${item.escalation || item.escalationDue}` : ''}</p>)}
           </div>}
           {simError && <p className="fieldError" role="alert">{simError}</p>}
         </section>

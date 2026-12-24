@@ -9,6 +9,7 @@ import { Suggest } from './Suggest'
 import { Button } from './Button'
 import { RelationshipPicker, customerLabel, customerSearch, Select, type CustomerOption } from './Selection'
 import { RecordHeader, RecordTabs } from './Overview'
+import { RecordExtras } from './RecordExtras'
 import { RepeatRows } from './RepeatRows'
 import { Files } from './files/Files'
 import { Editor } from './Equipment'
@@ -1139,7 +1140,7 @@ function ProjectCloseout({ csrf, p, restricted, test }: { csrf: string; p: Detai
     <ProviderLinks subject="project" csrf={csrf} id={p.id} version={p.version} restricted={restricted} />
   </section>
 }
-function Workspace({ csrf, p, save }: { p: Detail; save: (p: Detail) => void } & Props) {
+function Workspace({ csrf, p, save, reload }: { p: Detail; save: (p: Detail) => void; reload: () => void } & Props) {
   const tabs = {
     summary: 'Overview',
     website: 'Website',
@@ -1248,7 +1249,7 @@ function Workspace({ csrf, p, save }: { p: Detail; save: (p: Detail) => void } &
       />
       {task.error && <p role="alert">{task.error}</p>}
       {task.busy && <p role="status">Working…</p>}
-      {tab==='summary'&&<WorkPanel key={p.id} version={p.version} project={p.id} csrf={csrf}/>}
+      {tab==='summary'&&<><WorkPanel key={p.id} version={p.version} project={p.id} csrf={csrf}/><RecordExtras scope="project" id={p.id} version={p.version} csrf={csrf} disabled={!write} onSaved={reload}/></>}
       {tab === 'summary' && (
         <div className="projectGrid rich">
           <ProjectCloseout csrf={csrf} p={p} restricted={!write} test={test}/>
@@ -1396,7 +1397,7 @@ export function Projects({ csrf }: Props) {
         <p role="alert">Project unavailable. Check access and reload.</p>
       ) : id ? (
         record.data ? (
-          <Workspace csrf={csrf} p={record.data} save={save} />
+          <Workspace csrf={csrf} p={record.data} save={save} reload={()=>{void record.refetch()}} />
         ) : (
           <p>Loading project…</p>
         )
