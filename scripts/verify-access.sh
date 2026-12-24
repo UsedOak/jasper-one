@@ -80,6 +80,20 @@ post("projects",action="create",customer=c["id"],name="Fixture",kind="Infrastruc
 drain()
 assert Task.objects.get().state == "Ready"
 from uuid import uuid4
+critical = post("service", action="new", key=str(uuid4()), title="Synthetic critical alert",
+                description="Synthetic", priority="Critical", customer=c["id"])
+listed = employee.get("/api/alerts", secure=True)
+assert listed.status_code == 200, listed.content
+alert = next(x for x in listed.json()["alerts"] if x["sourceType"] == "service" and x["sourceId"] == critical["id"])
+assert alert["lane"] == "actionable" and alert["nextAction"]["url"] == "/service/" + critical["id"]
+override = employee.post("/api/alerts", json.dumps(dict(action="override", key=alert["key"],
+    fingerprint=alert["fingerprint"], reason="Synthetic access check")), secure=True, content_type="application/json")
+assert override.status_code == 200, override.content
+assert all(x["key"] != alert["key"] for x in override.json()["alerts"])
+stale = employee.post("/api/alerts", json.dumps(dict(action="override", key=alert["key"],
+    fingerprint=alert["fingerprint"], reason="Again")), secure=True, content_type="application/json")
+assert stale.status_code == 409, stale.content
+assert employee.get("/api/service", {"id": critical["id"]}, secure=True).json()["status"] == "New"
 from service.models import Event, Record
 
 request = Record.objects.get(kind="intake")

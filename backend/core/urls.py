@@ -100,6 +100,7 @@ from foundation.suggestions import suggest
 from foundation.search import search as universal
 from foundation.overview import dashboard
 from foundation.policy import BusinessAccess, personal, is_owner
+from notifications.alerts import alerts_endpoint
 from . import accounts, integrations, connections
 from .inbox import inbox
 from .provider_sync import links
@@ -115,7 +116,7 @@ def overview(request):
     if not is_owner(request.user):
         # New diagnostic fields stay private unless explicitly projected.
         business = ("service", "actions", "projects", "sales", "customers", "equipment", "today",
-                    "fileCount", "dueCount", "due", "recent")
+                    "fileCount", "dueCount", "due", "recent", "alerts", "alertCount", "actionCenter")
         data = {field: data[field] for field in business}
     return Response(data)
 
@@ -177,4 +178,5 @@ urlpatterns = [
     path("", index), path("system", index), path("healthz", health),
     path("api/session", session), path("api/login", sign_in),
     path("api/logout", sign_out), path("api/overview", overview),
+    path("api/alerts", alerts_endpoint),
 ]

@@ -117,6 +117,22 @@ def project(row):
         safe["reason_mac"] = salted_hmac(
             "jo.setup.reason", bytes(row.protected_reason), algorithm="sha256"
         ).hexdigest()
+    elif source == "notifications.notificationlog":
+        entity = "notification"
+        subject = row.subject or row.pk
+        meta = row.metadata if isinstance(row.metadata, dict) else {}
+        for key in (
+            "alert",
+            "source_type",
+            "source_id",
+            "fingerprint",
+            "kind",
+            "priority",
+            "status",
+        ):
+            value = meta.get(key)
+            if isinstance(value, (str, int, bool)) and 0 < len(str(value)) <= 64:
+                safe[key] = value
     elif source == "core.event":
         actor = row.actor
         subject = row.target or row.pk
