@@ -477,9 +477,13 @@ def listing(d):
             | Q(site__domain__icontains=q)
             | Q(location__name__icontains=q)
             | Q(details__discipline__icontains=q)
+            | Q(reference__icontains=q)
         )
-        if re.fullmatch(r"(?:PRJ-)?[0-9]{1,18}", q.upper()):
-            match |= Q(number=int(q.upper().removeprefix("PRJ-")))
+        upper = q.strip().upper()
+        if re.fullmatch(r"(?:[A-Z0-9]{2,8}-)?[0-9]{1,18}", upper):
+            match |= Q(reference__iexact=upper) | Q(
+                number=int(upper.rsplit("-", 1)[-1])
+            )
         rows = rows.filter(match)
     cover = Material.objects.filter(
         project_id=OuterRef("pk"),

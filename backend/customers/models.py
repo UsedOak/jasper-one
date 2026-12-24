@@ -26,6 +26,8 @@ class Identity(models.Model):
 class Customer(Identity):
     serial = models.BigIntegerField(unique=True, editable=False,
         db_default=RawSQL("nextval('customers_number_seq')", ()))
+    reference = models.CharField(max_length=32, unique=True, editable=False)
+    numbering_revision = models.UUIDField(null=True, blank=True, editable=False)
     version = models.PositiveBigIntegerField(default=1, editable=False)
     updated = models.DateTimeField(auto_now=True)
     name = models.CharField(max_length=180, db_index=True)
@@ -46,7 +48,20 @@ class Customer(Identity):
 
     @property
     def number(self):
-        return f"CUS-{self.serial:06d}"
+        return self.reference or f"CUS-{self.serial:06d}"
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and not self.reference:
+            if not isinstance(self.serial, int):
+                from django.db import connection
+
+                with connection.cursor() as cur:
+                    cur.execute("SELECT nextval('customers_number_seq')")
+                    self.serial = cur.fetchone()[0]
+            from configuration.numbering import assign
+
+            self.reference, self.numbering_revision = assign("customer", self.serial)
+        super().save(*args, **kwargs)
 
     class Meta:
         constraints = [

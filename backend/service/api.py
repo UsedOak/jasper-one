@@ -1,3 +1,4 @@
+import re
 from uuid import UUID
 
 from customers.models import Customer
@@ -196,11 +197,17 @@ def listing(params):
         base = base.filter(customer_id=uuid(params["customer"]))
     q = params.get("q", "").strip()[:160]
     if q:
-        filt = Q(title__icontains=q) | Q(customer__name__icontains=q)
-        for kind, prefix in op.PREFIX.items():
-            num = q.upper().removeprefix(prefix + "-")
-            if num.isascii() and num.isdigit() and len(num) <= 18:
-                filt |= Q(kind=kind, number=int(num))
+        filt = (
+            Q(title__icontains=q)
+            | Q(customer__name__icontains=q)
+            | Q(reference__icontains=q)
+        )
+        upper = q.strip().upper()
+        if re.fullmatch(r"(?:[A-Z0-9]{2,8}-)?[0-9]{1,18}", upper):
+            if "-" in upper:
+                filt |= Q(reference__iexact=upper)
+            else:
+                filt |= Q(number=int(upper))
         base = base.filter(filt)
     from django.db.models import OuterRef, Subquery
     from workflows.models import Task

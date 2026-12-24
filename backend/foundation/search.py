@@ -89,7 +89,7 @@ class Provider:
                 "WHEN (" + " OR ".join(matches[start:]) + ") THEN " + display
             )
         if self.number:
-            ref = re.fullmatch(f"(?:{self.prefix}[- ]?)?([0-9]{{1,18}})", term)
+            ref = re.fullmatch(r"(?:[a-z0-9]{2,8}[- ])?([0-9]{1,18})", term)
             if ref:
                 args["n"] = int(ref[1])
                 exact.append(self.number + " = %(n)s")
@@ -123,8 +123,8 @@ def register(provider):
     providers[provider.category] = provider
 
 
-C = "'CUS-'||lpad(c.serial::text,greatest(length(c.serial::text),6),'0')"
-E = "'EQ-'||lpad(a.number::text,greatest(length(a.number::text),6),'0')"
+C = "c.reference"
+E = "a.reference"
 register(
     Provider(
         "Customers",
@@ -141,6 +141,7 @@ register(
             "r.name",
             "c.phone",
             "c.email",
+            "c.reference",
         ),
         "NOT EXISTS (SELECT FROM customers_merge m WHERE m.source_id=c.id)",
         "c.serial",
@@ -179,6 +180,7 @@ register(
             "s.postal",
             "c.name",
             "(jsonb_path_query_array(a.inventory, '$[*].*')::text)",
+            "a.reference",
         ),
         number="a.number",
         prefix="eq",
@@ -241,9 +243,9 @@ for category, table, tab, details in [
 
 register(Provider("Projects",
     "projects_project p JOIN customers_customer c ON c.id=p.customer_id LEFT JOIN projects_website s ON s.id=p.site_id LEFT JOIN customers_location l ON l.id=p.location_id",
-    """p.name, concat_ws(' · ','PRJ-'||lpad(p.number::text,greatest(length(p.number::text),6),'0'),p.kind,c.name),
+    """p.name, concat_ws(' · ',p.reference,p.kind,c.name),
     concat_ws(' · ',CASE WHEN p.archived THEN 'Archived' ELSE p.status END,c.status),'/projects/'||p.id,p.id""",
-    ("p.name","c.name","s.domain","s.name","l.name","p.kind","p.status"),number="p.number",prefix="prj"))
+    ("p.name","c.name","s.domain","s.name","l.name","p.kind","p.status","p.reference"),number="p.number",prefix="prj"))
 register(Provider("Websites","projects_website s JOIN customers_customer c ON c.id=s.customer_id",
     "s.name,concat_ws(' · ',s.domain,c.name),c.status,'/projects?site='||s.id,s.id",
     ("s.name","s.domain","s.platform","c.name")))
@@ -251,9 +253,9 @@ register(Provider("Websites","projects_website s JOIN customers_customer c ON c.
 for category, kind, prefix in (("Tickets", "ticket", "TKT"), ("Work orders", "order", "WO")):
     register(Provider(
         category, "service_record t LEFT JOIN customers_customer c ON c.id=t.customer_id",
-        f"""t.title, concat_ws(' · ','{prefix}-'||lpad(t.number::text,greatest(length(t.number::text),6),'0'),c.name),
+        """t.title, concat_ws(' · ',t.reference,c.name),
         concat_ws(' · ',CASE WHEN t.archived THEN 'Archived' ELSE t.status END,c.status),'/service/'||t.id,t.id""",
-        ("t.title", "c.name"), f"t.kind='{kind}'", "t.number", prefix.lower()
+        ("t.title", "c.name", "t.reference"), f"t.kind='{kind}'", "t.number", prefix.lower()
     ))
 
 

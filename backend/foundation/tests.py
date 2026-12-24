@@ -175,12 +175,8 @@ class FoundationTests(TestCase):
         self.assertEqual(verify()[0], 1)
 
     def test_bounded(self):
-        Customer.objects.bulk_create(
-            [
-                Customer(name=f"Tideglass {i}", kind="Business", status="Client")
-                for i in range(30)
-            ]
-        )
+        for i in range(30):
+            Customer.objects.create(name=f"Tideglass {i}", kind="Business", status="Client")
         self.assertTrue({"Projects","Websites"}.issubset(providers))
         for category in providers:
             with self.subTest(category=category), self.assertNumQueries(1):

@@ -86,12 +86,8 @@ class Acceptance(TestCase):
         self.assertEqual(self.post("customers/search", {"q": "3525551234"})["count"], 1)
 
     def test_all_pages(self):
-        Customer.objects.bulk_create(
-            [
-                Customer(name=f"Market {i}", kind="Business", status="Lead")
-                for i in range(27)
-            ]
-        )
+        for i in range(27):
+            Customer.objects.create(name=f"Market {i}", kind="Business", status="Lead")
         seen = set()
         for start in (0, 8, 16, 24):
             group = self.post(

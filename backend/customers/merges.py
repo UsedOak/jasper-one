@@ -86,14 +86,14 @@ def merge(request, customer_id):
     data = request.data
     if not isinstance(data, dict):
         raise ValidationError("Invalid merge request.")
-    match = re.fullmatch(r"CUS-([0-9]{6,19})", str(data.get("source", "")).strip().upper())
-    if not match or int(match[1]) > 9223372036854775807:
+    reference = str(data.get("source", "")).strip().upper()
+    if not re.fullmatch(r"[A-Z0-9]{2,8}-[0-9]{1,18}", reference):
         raise ValidationError("Select a duplicate customer.")
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_advisory_xact_lock(7102, 1)")
     active = Customer.objects.select_for_update()
     target = get_object_or_404(active, pk=customer_id)
-    source = get_object_or_404(active, serial=int(match[1]))
+    source = get_object_or_404(active, reference__iexact=reference)
     mergeable(source,target,data.get("version"))
     binding = [request.user.pk, str(target.pk), target.version, str(source.pk), source.version]
     from projects.models import Project

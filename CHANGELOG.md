@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0-dev.2 · Stored numbering references · 2026-12-24
+
+- Persist immutable display references and numbering revision markers for customers, assets, projects and service records. Additive migrations backfill existing rows with their current codes and keep serials, sequences, numbers and versions unchanged.
+- Format each new record once from the active numbering settings. Later settings revisions never rewrite existing references. API `number` and `code` values return the stored reference.
+- Match stored references and configured prefixes in the customer directory, equipment and project lists, Service list, universal search and customer merge lookup. Old and new references both remain usable.
+- Add focused tests for seed references, prefix changes, search and merge lookup, unwritable references and migration backfill.
+
 ## 0.8.0-dev.1 · Business settings foundation · 2026-12-23
 
 - Add the `configuration` app with immutable `SettingsRevision` rows, append-only settings history, definition identity tables and a seeded compatibility revision (`Jasper IT Solutions`, `America/New_York`, always-open hours, current prefixes at width 6, empty defaults and no definitions).

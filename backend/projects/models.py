@@ -35,6 +35,8 @@ class Project(Identity):
         editable=False,
         db_default=RawSQL("nextval('projects_number_seq')", ()),
     )
+    reference = m.CharField(max_length=32, unique=True, editable=False)
+    numbering_revision = m.UUIDField(null=True, blank=True, editable=False)
     customer = ref(Customer)
     location = ref(Location, True)
     origin = ref(Opportunity, True)
@@ -62,7 +64,20 @@ class Project(Identity):
 
     @property
     def code(self):
-        return f"PRJ-{self.number:06d}"
+        return self.reference or f"PRJ-{self.number:06d}"
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and not self.reference:
+            if not isinstance(self.number, int):
+                from django.db import connection
+
+                with connection.cursor() as cur:
+                    cur.execute("SELECT nextval('projects_number_seq')")
+                    self.number = cur.fetchone()[0]
+            from configuration.numbering import assign
+
+            self.reference, self.numbering_revision = assign("project", self.number)
+        super().save(*args, **kwargs)
 
 
 class Milestone(Identity):

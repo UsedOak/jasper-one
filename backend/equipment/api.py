@@ -393,10 +393,14 @@ def equipment(request):
                 | Q(mac__icontains=q)
                 | Q(location__name__icontains=q) | Q(location__address__icontains=q) | Q(location__city__icontains=q) | Q(location__postal__icontains=q)
                 | Q(placement__icontains=q) | Q(firmware__icontains=q) | Q(category__icontains=q)
-                | Q(inventory__icontains=q) | Q(pk__in=Label.objects.filter(retired=False,payload__icontains=q).values("asset_id"))
+                | Q(inventory__icontains=q) | Q(reference__icontains=q)
+                | Q(pk__in=Label.objects.filter(retired=False,payload__icontains=q).values("asset_id"))
             )
-            if re.fullmatch(r"EQ-\d{1,18}", q.upper()):
-                match |= Q(number=int(q[3:]))
+            upper = q.strip().upper()
+            if re.fullmatch(r"(?:[A-Z0-9]{2,8}-)?[0-9]{1,18}", upper):
+                match |= Q(reference__iexact=upper) | Q(
+                    number=int(upper.rsplit("-", 1)[-1])
+                )
             compact=re.sub("[:. -]","",q)
             if re.fullmatch("[a-fA-F0-9]{12}",compact): match |= Q(mac__iexact=":".join(re.findall("..",compact)))
             rows = rows.filter(match)

@@ -124,6 +124,7 @@ def directory(request):
                     "contacts__email", "contacts__phone", "location__city", "location__address",
                     "location__name","location__postal","location__region","industry","acquisition","source","referrer__name","website","contact__role"):
             match |= Q(**{key + "__icontains": q})
+        match |= Q(reference__icontains=q)
         if re.fullmatch(r"[0-9 ()+.-]+",q) and re.search("[0-9]",q):
             from django.db.models import Func,F,Value,CharField
             def phones(model):
@@ -133,9 +134,11 @@ def directory(request):
         match |= Q(pk__in=Label.objects.filter(retired=False,payload__icontains=q).values("customer_id"))
         if not pipeline:
             match |= Q(opportunity__name__icontains=q)|Q(opportunity__stage__icontains=q)|Q(opportunity__next_step__icontains=q)
-        code = q.upper().removeprefix("CUS-")
-        if code.isdecimal() and len(code) <= 18:
-            match |= Q(serial=int(code))
+        code = q.strip().upper()
+        if re.fullmatch(r"(?:[A-Z0-9]{2,8}-)?[0-9]{1,18}", code):
+            match |= Q(reference__iexact=code) | Q(
+                serial=int(code.rsplit("-", 1)[-1])
+            )
         retired = Customer.objects.filter(match, retirement__isnull=False).distinct()
         # Walk merge chains in batches, one query per generation instead of per match.
         pending=set(retired.values_list("pk",flat=True))

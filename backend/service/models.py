@@ -26,11 +26,14 @@ ORDERS = (
 )
 INTAKE = ("Needs review", "Linked", "Routed", "Dismissed")
 PREFIX = {"ticket": "TKT", "order": "WO", "intake": "REQ"}
+NUMBERING = {"ticket": "service_ticket", "order": "service_order", "intake": "service_intake"}
 
 
 class Record(Identity):
     kind = m.CharField(max_length=10)
     number = m.PositiveBigIntegerField()
+    reference = m.CharField(max_length=32, unique=True, editable=False)
+    numbering_revision = m.UUIDField(null=True, blank=True, editable=False)
     version = m.PositiveBigIntegerField(default=1)
     title = m.CharField(max_length=160)
     description = m.TextField(blank=True)
@@ -54,7 +57,26 @@ class Record(Identity):
 
     @property
     def code(self):
-        return f"{PREFIX[self.kind]}-{self.number:06d}"
+        return self.reference or f"{PREFIX[self.kind]}-{self.number:06d}"
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and not self.reference:
+            from django.db import connection
+
+            if not isinstance(self.number, int):
+                from configuration.numbering import SEQUENCES
+
+                with connection.cursor() as cur:
+                    cur.execute(
+                        "SELECT nextval(%s::regclass)", [SEQUENCES[NUMBERING[self.kind]]]
+                    )
+                    self.number = cur.fetchone()[0]
+            from configuration.numbering import assign
+
+            self.reference, self.numbering_revision = assign(
+                NUMBERING[self.kind], self.number
+            )
+        super().save(*args, **kwargs)
 
     class Meta:
         constraints = [
