@@ -1,6 +1,6 @@
 # Stage 8.1 · Business settings and workflow actions — technical plan
 
-**Status:** Implemented and source-verified · 2026-12-24 · `0.8.0-dev.3`. Installation, provider writes and production activation are not authorized. See the [development handoff](DEVELOPMENT.md#current-development-handoff) for exact checks and remaining carryovers.
+**Status:** Implemented, source-verified and installed · 2026-12-24 · `0.8.0-dev.3` from source `cc845b9`. The owner installed it on the VM and bounded checks passed. Provider writes and production activation remain not authorized. See the [development handoff](DEVELOPMENT.md#current-development-handoff) for exact checks and remaining carryovers.
 
 **Read with:** [Roadmap](ROADMAP.md), [architecture](ARCHITECTURE.md), [accounts and permissions](modules/ACCOUNTS.md), [workflows](modules/WORKFLOWS.md), [business modules](modules/BUSINESS_MODULES.md), [decisions](DECISIONS.md), [security and recovery](SECURITY_RECOVERY.md) and the [development handoff](DEVELOPMENT.md#current-development-handoff).
 
