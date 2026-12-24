@@ -1,7 +1,16 @@
 import { useState, useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { Search, X, Users, Server, CloudUpload, Files, ScanLine, Target, ArrowUpRight } from 'lucide-react'
 import { Button } from './Button'
+import { accountRequest, type Account, type Session } from './Accounts'
+import {
+  LayoutEditor,
+  storedDashboard,
+  defaultDashboard,
+  type DashboardPreference,
+  type WidgetKey,
+} from './DashboardSettings'
 import type { ActionCenter, AlertRow, CenterRow } from './Alerts'
 import './overview.css'
 
@@ -339,194 +348,304 @@ function ActionRow({ row }: { row: CenterRow }) {
   )
 }
 
-export function Dashboard({ data: d, activity=true }: { data: Data, activity?:boolean }) {
+export function Dashboard({ data: d, session }: { data: Data; session: Session }) {
   const s = d.sales
   const alerts = d.alerts || []
   const center = d.actionCenter
+  const account = session.account
+  const view = account.dashboard
+  const cache = useQueryClient()
+  const [editing, setEditing] = useState(false)
+  const [layout, setLayout] = useState<DashboardPreference>(account.dashboard)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  useEffect(() => {
+    setLayout(account.dashboard)
+  }, [account.dashboard])
+
+  function toggleEditor() {
+    if (editing) setLayout(account.dashboard)
+    setError('')
+    setNotice('')
+    setEditing(!editing)
+  }
+
+  async function saveLayout() {
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const body = new FormData()
+      body.set('version', String(account.version))
+      body.set('display', account.display)
+      body.set('email', account.email)
+      body.set('theme', account.theme)
+      body.set('landing', account.landing)
+      body.set('dashboard', JSON.stringify(storedDashboard(layout)))
+      const updated = await accountRequest<Account>('profile', session.csrf, body)
+      cache.setQueryData(['session'], {...session, account: updated})
+      setNotice('Layout saved.')
+    } catch (ex) {
+      setError((ex as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const actionPanel = (
+    <section key="actions" className="panel actionPrimary">
+      <h2>Action required</h2>
+      <h3>Required alerts</h3>
+      {alerts.length ? (
+        alerts.map((alert) => <ActionRow key={alert.key} row={alert} />)
+      ) : (
+        <small>No required alerts. Anything urgent or overdue appears here.</small>
+      )}
+      {center ? (
+        <>
+          <h3>Actionable now · {center.actionable.length}</h3>
+          {center.actionable.length ? (
+            center.actionable.map((row) => <ActionRow key={row.key} row={row} />)
+          ) : (
+            <small>No urgent work can be actioned now.</small>
+          )}
+          <h3>Waiting · {center.waiting.length}</h3>
+          {center.waiting.length ? (
+            center.waiting.map((row) => <ActionRow key={row.key} row={row} />)
+          ) : (
+            <small>Nothing waiting on a customer, provider or prerequisite.</small>
+          )}
+          <h3>Blocked or held · {center.blocked.length}</h3>
+          {center.blocked.length ? (
+            center.blocked.map((row) => <ActionRow key={row.key} row={row} />)
+          ) : (
+            <small>No blocked, held or restricted urgent work.</small>
+          )}
+        </>
+      ) : (
+        <WorkLinks items={d.actions?.urgent} label="Priority work" />
+      )}
+    </section>
+  )
+  const salesPanel = (
+    <section key="opportunities" className="panel sales">
+      <h2>Active sales pipeline</h2>
+      <h3>Follow-ups due through today</h3>
+      <FollowRows rows={s.actions} today={d.today} />
+      {!s.due && <small>No overdue or current follow-ups.</small>}
+      {s.due > 6 && (
+        <Link className="opRow" to="/opportunities">
+          View pipeline by follow-up date <ArrowUpRight />
+        </Link>
+      )}
+      <div className="figures">
+        <div>
+          Open opportunities<b>{s.count}</b>
+        </div>
+        <div>
+          Estimated value · USD
+          <b>
+            {s.value === null
+              ? 'No estimates'
+              : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(
+                  Number(s.value),
+                )}
+          </b>
+        </div>
+      </div>
+      <small>
+        Potential business based on {s.estimated} estimates. Excludes converted, lost and deferred
+        opportunities.
+      </small>
+      {Object.entries(s.stages).map(([stage, n]) => (
+        <Link className="opRow" key={stage} to={'/opportunities?stage=' + encodeURIComponent(stage)}>
+          {stage}
+          <b>{n}</b>
+        </Link>
+      ))}
+      <Button asChild>
+        <Link to="/opportunities">
+          Full pipeline <ArrowUpRight />
+        </Link>
+      </Button>
+    </section>
+  )
+  const projectPanel = (
+    <section key="projects" className="panel">
+      <h2>Active project work</h2>
+      <p>
+        {d.projects.late} overdue milestones · {d.projects.attention} projects due for review
+      </p>
+      {d.projects.due.map((m) => (
+        <Link className="opRow" key={m.id} to={'/projects/' + m.project_id}>
+          <span>
+            <b>{m.name}</b>
+            <small>
+              {m.project__name} · {m.project__customer__status}
+            </small>
+          </span>
+          <strong className="dangerText">
+            {m.expected < d.today ? 'Overdue' : 'Today'}
+            <small>{m.expected}</small>
+          </strong>
+        </Link>
+      ))}
+      <WorkLinks items={d.actions?.ready} label="Next project actions" />
+      <h3>Active projects · {d.projects.count}</h3>
+      {d.projects.active.map((p) => (
+        <Link className="opRow" key={p.id} to={'/projects/' + p.id}>
+          <span>
+            {p.name}
+            <small>{p.customer__name}</small>
+          </span>
+          <strong>{p.status}</strong>
+        </Link>
+      ))}
+      <Link className="opRow" to="/projects">
+        All projects <ArrowUpRight />
+      </Link>
+    </section>
+  )
+  const upcomingPanel = (
+    <section key="upcoming" className="panel">
+      <h2>Upcoming commitments</h2>
+      <h3>Upcoming milestones</h3>
+      {d.projects.next.map((m) => (
+        <Link className="opRow" key={m.id} to={'/projects/' + m.project_id}>
+          <span>
+            {m.name}
+            <small>{m.project__name}</small>
+          </span>
+          <strong>{m.expected}</strong>
+        </Link>
+      ))}
+      {!d.projects.next.length && <small>No scheduled milestones.</small>}
+      <h3>Upcoming follow-ups</h3>
+      <FollowRows rows={s.upcoming} today={d.today} />
+      {!s.upcoming.length && <small>No future follow-ups scheduled.</small>}
+      <Link className="opRow" to="/opportunities">
+        All opportunities <ArrowUpRight />
+      </Link>
+    </section>
+  )
+  const relationshipsPanel = (
+    <section key="relationships" className="panel">
+      <h2>Relationships</h2>
+      {Object.entries(d.customers).map(([key, n]) => (
+        <Link key={key} className="opRow" to={'/customers?status=' + encodeURIComponent(key)}>
+          <span className={key === 'Do Not Engage' ? 'dangerText' : ''}>{key}</span>
+          <b>{n}</b>
+        </Link>
+      ))}
+      {!Object.keys(d.customers).length && <p>No customers yet.</p>}
+    </section>
+  )
+  const equipmentPanel = (
+    <section key="equipment" className="panel">
+      <h2>Equipment and warranty</h2>
+      <p>
+        {d.equipment} active equipment · {d.dueCount} warranties due
+      </p>
+      {d.due.slice(0, 5).map((w) => (
+        <Link className="opRow" key={w.id} to={'/equipment/' + w.id}>
+          <span>
+            <b>{w.name}</b>
+            <small>
+              {w.customer} · {w.kind} warranty
+            </small>
+          </span>
+          <strong className={w.days <= 7 ? 'dangerText' : ''}>
+            {w.days} days
+            <small>{w.expires}</small>
+          </strong>
+        </Link>
+      ))}
+      {!d.dueCount && <small>No warranties due soon.</small>}
+      <Link className="opRow" to="/equipment">
+        All equipment <ArrowUpRight />
+      </Link>
+    </section>
+  )
+  const activityPanel = (
+    <section key="activity" className="panel">
+      <h2>Recent activity</h2>
+      {d.recent.map((r) => (
+        <Link key={r.id} className="opRow" to={r.url}>
+          <span>
+            <b>{r.action[0].toUpperCase() + r.action.slice(1).replace(/[._]/g, ' ')}</b>
+            <small>{r.customer}</small>
+          </span>
+          <small>
+            {new Date(r.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+          </small>
+        </Link>
+      ))}
+      {!d.recent.length && <p>No business events recorded yet.</p>}
+    </section>
+  )
+
+  const visibleWidgets = view.widgets.filter((w) => w.visible || w.key === 'actions')
+  const showActivity = visibleWidgets.some((w) => w.key === 'activity')
+  const panels: ReactNode[] = []
+  const panelFor: Record<WidgetKey, ReactNode> = {
+    actions: actionPanel,
+    opportunities: salesPanel,
+    projects: projectPanel,
+    upcoming: upcomingPanel,
+    relationships: relationshipsPanel,
+    activity: activityPanel,
+  }
+  for (const widget of visibleWidgets) {
+    if (widget.key === 'activity' && showActivity) panels.push(equipmentPanel)
+    panels.push(panelFor[widget.key])
+  }
+  if (!showActivity) panels.push(equipmentPanel)
+
   return (
-    <div className="overview">
+    <div className={'overview density-' + view.density}>
       <p className="eyebrow">Workspace</p>
       <h1>Overview</h1>
       <Actions />
-      <div className="actionBoard">
-        <section className="panel actionPrimary">
-          <h2>Action required</h2>
-          <h3>Required alerts</h3>
-          {alerts.length ? (
-            alerts.map((alert) => <ActionRow key={alert.key} row={alert} />)
-          ) : (
-            <small>No required alerts. Anything urgent or overdue appears here.</small>
-          )}
-          {center ? (
-            <>
-              <h3>Actionable now · {center.actionable.length}</h3>
-              {center.actionable.length ? (
-                center.actionable.map((row) => <ActionRow key={row.key} row={row} />)
-              ) : (
-                <small>No urgent work can be actioned now.</small>
-              )}
-              <h3>Waiting · {center.waiting.length}</h3>
-              {center.waiting.length ? (
-                center.waiting.map((row) => <ActionRow key={row.key} row={row} />)
-              ) : (
-                <small>Nothing waiting on a customer, provider or prerequisite.</small>
-              )}
-              <h3>Blocked or held · {center.blocked.length}</h3>
-              {center.blocked.length ? (
-                center.blocked.map((row) => <ActionRow key={row.key} row={row} />)
-              ) : (
-                <small>No blocked, held or restricted urgent work.</small>
-              )}
-            </>
-          ) : (
-            <WorkLinks items={d.actions?.urgent} label="Priority work" />
-          )}
-        </section>
-        <section className="panel sales">
-          <h2>Active sales pipeline</h2>
-          <h3>Follow-ups due through today</h3>
-          <FollowRows rows={s.actions} today={d.today} />
-          {!s.due && <small>No overdue or current follow-ups.</small>}
-          {s.due > 6 && (
-            <Link className="opRow" to="/opportunities">
-              View pipeline by follow-up date <ArrowUpRight />
-            </Link>
-          )}
-          <div className="figures">
-            <div>
-              Open opportunities<b>{s.count}</b>
-            </div>
-            <div>
-              Estimated value · USD
-              <b>
-                {s.value === null
-                  ? 'No estimates'
-                  : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(
-                      Number(s.value),
-                    )}
-              </b>
-            </div>
-          </div>
-          <small>
-            Potential business based on {s.estimated} estimates. Excludes converted, lost and deferred
-            opportunities.
-          </small>
-          {Object.entries(s.stages).map(([stage, n]) => (
-            <Link className="opRow" key={stage} to={'/opportunities?stage=' + encodeURIComponent(stage)}>
-              {stage}
-              <b>{n}</b>
-            </Link>
+      {view.favorites.length > 0 && (
+        <nav className="favorites" aria-label="Favorite destinations">
+          {view.favorites.map((favorite) => (
+            <Button key={favorite.key} asChild>
+              <Link to={favorite.url}>{favorite.label}</Link>
+            </Button>
           ))}
-          <Button asChild>
-            <Link to="/opportunities">
-              Full pipeline <ArrowUpRight />
-            </Link>
-          </Button>
-        </section>
-        <section className="panel">
-          <h2>Active project work</h2>
-          <p>
-            {d.projects.late} overdue milestones · {d.projects.attention} projects due for review
-          </p>
-          {d.projects.due.map((m) => (
-            <Link className="opRow" key={m.id} to={'/projects/' + m.project_id}>
-              <span>
-                <b>{m.name}</b>
-                <small>
-                  {m.project__name} · {m.project__customer__status}
-                </small>
-              </span>
-              <strong className="dangerText">
-                {m.expected < d.today ? 'Overdue' : 'Today'}
-                <small>{m.expected}</small>
-              </strong>
-            </Link>
-          ))}
-          <WorkLinks items={d.actions?.ready} label="Next project actions" />
-          <h3>Active projects · {d.projects.count}</h3>
-          {d.projects.active.map((p) => (
-            <Link className="opRow" key={p.id} to={'/projects/' + p.id}>
-              <span>
-                {p.name}
-                <small>{p.customer__name}</small>
-              </span>
-              <strong>{p.status}</strong>
-            </Link>
-          ))}
-          <Link className="opRow" to="/projects">
-            All projects <ArrowUpRight />
-          </Link>
-        </section>
-        <section className="panel">
-          <h2>Upcoming commitments</h2>
-          <h3>Upcoming milestones</h3>
-          {d.projects.next.map((m) => (
-            <Link className="opRow" key={m.id} to={'/projects/' + m.project_id}>
-              <span>
-                {m.name}
-                <small>{m.project__name}</small>
-              </span>
-              <strong>{m.expected}</strong>
-            </Link>
-          ))}
-          {!d.projects.next.length && <small>No scheduled milestones.</small>}
-          <h3>Upcoming follow-ups</h3>
-          <FollowRows rows={s.upcoming} today={d.today} />
-          {!s.upcoming.length && <small>No future follow-ups scheduled.</small>}
-          <Link className="opRow" to="/opportunities">
-            All opportunities <ArrowUpRight />
-          </Link>
-        </section>
-        <section className="panel">
-          <h2>Relationships</h2>
-          {Object.entries(d.customers).map(([key, n]) => (
-            <Link key={key} className="opRow" to={'/customers?status=' + encodeURIComponent(key)}>
-              <span className={key === 'Do Not Engage' ? 'dangerText' : ''}>{key}</span>
-              <b>{n}</b>
-            </Link>
-          ))}
-          {!Object.keys(d.customers).length && <p>No customers yet.</p>}
-        </section>
-        <section className="panel">
-          <h2>Equipment and warranty</h2>
-          <p>
-            {d.equipment} active equipment · {d.dueCount} warranties due
-          </p>
-          {d.due.slice(0, 5).map((w) => (
-            <Link className="opRow" key={w.id} to={'/equipment/' + w.id}>
-              <span>
-                <b>{w.name}</b>
-                <small>
-                  {w.customer} · {w.kind} warranty
-                </small>
-              </span>
-              <strong className={w.days <= 7 ? 'dangerText' : ''}>
-                {w.days} days
-                <small>{w.expires}</small>
-              </strong>
-            </Link>
-          ))}
-          {!d.dueCount && <small>No warranties due soon.</small>}
-          <Link className="opRow" to="/equipment">
-            All equipment <ArrowUpRight />
-          </Link>
-        </section>
-        {activity&&<section className="panel">
-          <h2>Recent activity</h2>
-          {d.recent.map((r) => (
-            <Link key={r.id} className="opRow" to={r.url}>
-              <span>
-                <b>{r.action[0].toUpperCase() + r.action.slice(1).replace(/[._]/g, ' ')}</b>
-                <small>{r.customer}</small>
-              </span>
-              <small>
-                {new Date(r.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
-              </small>
-            </Link>
-          ))}
-          {!d.recent.length && <p>No business events recorded yet.</p>}
-        </section>}
+        </nav>
+      )}
+      <div className="layoutBar">
+        <Button type="button" aria-expanded={editing} aria-controls="layout-panel" onClick={toggleEditor}>
+          {editing ? 'Close layout editor' : 'Customize layout'}
+        </Button>
       </div>
+      {editing && (
+        <section id="layout-panel" className="panel layoutPanel" aria-label="Customize layout">
+          <h2>Customize layout</h2>
+          <p>Changes apply to your account only. Required alerts stay outside this layout.</p>
+          <LayoutEditor value={layout} destinations={account.destinations || []} onChange={setLayout} />
+          {error && <p role="alert">{error}</p>}
+          {notice && <p role="status">{notice}</p>}
+          <div className="layoutActions">
+            <Button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setLayout(defaultDashboard(account.dashboard))
+                setNotice('')
+              }}
+            >
+              Reset to defaults
+            </Button>
+            <Button type="button" variant="primary" disabled={busy} onClick={saveLayout}>
+              {busy ? 'Saving…' : 'Save layout'}
+            </Button>
+          </div>
+        </section>
+      )}
+      <div className="actionBoard">{panels}</div>
     </div>
   )
 }

@@ -3,12 +3,14 @@ import {Link} from 'react-router-dom'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {ShieldCheck, UserPlus, ChevronRight, UserRound} from 'lucide-react'
 import {Button} from './Button'
+import {LayoutEditor, storedDashboard, type DashboardPreference, type Destination} from './DashboardSettings'
 import './accounts.css'
 
 export type Account = {
   id:string, username:string, display:string, email:string, administrator:boolean, photo:boolean,
   status:string, created:string, last:string|null, version:number, required:boolean,
-  theme:string, landing:string, activity:boolean
+  theme:string, landing:string, activity:boolean,
+  dashboard:DashboardPreference, destinations:Destination[]
 }
 export type Session = {csrf:string, user:string|null, account:Account}
 type Entry = {at:string, actor:string, action:string}
@@ -56,12 +58,17 @@ export function Profile({session}:{session:Session}){
   const a=session.account
   const cache=useQueryClient()
   const [busy,setBusy]=useState(false),[error,fail]=useState(''),[notice,say]=useState('')
+  const [layout,setLayout]=useState<DashboardPreference>(a.dashboard)
+  useEffect(()=>{setLayout(a.dashboard)},[a.dashboard])
   async function save(e:FormEvent<HTMLFormElement>,path:string){
     const node=e.currentTarget
     setBusy(true);fail('');say('')
     try{
       const d=form(e)
-      if(path==='profile')d.set('version',String(a.version))
+      if(path==='profile'){
+        d.set('version',String(a.version))
+        d.set('dashboard',JSON.stringify(storedDashboard(layout)))
+      }
       const account=await accountRequest<Account>(path,session.csrf,d)
       if(a.required){location.replace(account.landing);return}
       cache.setQueryData(['session'],{...session,account})
@@ -75,9 +82,9 @@ export function Profile({session}:{session:Session}){
       <div className="idLine"><Portrait a={a}/><h2>{a.administrator?'Administrator':'Power User'}</h2></div>
       <div className="idFields"><Identity a={a}/>
         <label>Theme<select name="theme" defaultValue={a.theme}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
-        <label>Start after sign-in<select name="landing" defaultValue={a.landing}>{Object.entries({'/':'Overview','/customers':'Customers','/opportunities':'Opportunities','/projects':'Projects','/equipment':'Equipment','/files':'Files','/business':'Workflows'}).map(([url,title])=><option key={url} value={url}>{title}</option>)}</select></label>
-        <label className="tick"><input name="activity" type="checkbox" value="yes" defaultChecked={a.activity}/>Show recent activity on Overview</label>
+        <label>Start after sign-in<select name="landing" defaultValue={a.landing}>{(a.destinations||[]).map(d=><option key={d.url} value={d.url}>{d.label}</option>)}</select></label>
       </div>
+      <LayoutEditor value={layout} destinations={a.destinations||[]} onChange={setLayout}/>
       <Button disabled={busy} variant="primary">Save profile</Button>
     </form>}
     {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}

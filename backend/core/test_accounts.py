@@ -1,3 +1,4 @@
+import json
 import secrets
 from uuid import uuid4
 from django.contrib.auth.models import User
@@ -106,6 +107,95 @@ class Accounts(TestCase):
         for code in [403]*5+[429]:
             attempt=self.other.post("/api/password",dict(current=self.secret,password=new),secure=True)
             self.assertEqual(attempt.status_code,code)
+        verify()
+
+    def test_dashboard_layout_and_landing(self):
+        u = operator(password=self.secret)
+        self.other.force_login(u)
+        a = u.account
+        session = self.other.get("/api/session", secure=True).json()["account"]
+        self.assertEqual(
+            [w["key"] for w in session["dashboard"]["widgets"]],
+            ["actions", "opportunities", "projects", "upcoming", "relationships", "activity"],
+        )
+        self.assertTrue(all(w["visible"] for w in session["dashboard"]["widgets"]))
+        self.assertEqual(session["dashboard"]["density"], "comfortable")
+        self.assertEqual(session["dashboard"]["favorites"], [])
+        self.assertEqual(
+            [item["url"] for item in session["destinations"]],
+            ["/", "/customers", "/opportunities", "/projects", "/service",
+             "/equipment", "/files", "/forms", "/business", "/business/settings"],
+        )
+        base = dict(version=1, display="Test operator", email="", theme="light", landing="/service")
+        widgets = [
+            {"key": "actions", "visible": True},
+            {"key": "projects", "visible": True},
+            {"key": "opportunities", "visible": False},
+            {"key": "upcoming", "visible": True},
+            {"key": "relationships", "visible": False},
+            {"key": "activity", "visible": False},
+        ]
+        saved = {"widgets": widgets, "density": "compact", "favorites": ["customers", "projects"]}
+        response = self.other.post(
+            "/api/profile", dict(base, dashboard=json.dumps(saved)), secure=True
+        )
+        self.assertEqual(response.status_code, 200, getattr(response, "data", None))
+        data = response.json()
+        self.assertEqual(data["landing"], "/service")
+        self.assertEqual(data["dashboard"]["density"], "compact")
+        self.assertEqual(
+            [(w["key"], w["visible"]) for w in data["dashboard"]["widgets"]],
+            [(w["key"], w["visible"]) for w in widgets],
+        )
+        self.assertEqual(
+            data["dashboard"]["favorites"],
+            [
+                {"key": "customers", "label": "Customers", "url": "/customers"},
+                {"key": "projects", "label": "Projects", "url": "/projects"},
+            ],
+        )
+        self.assertFalse(data["activity"])
+        a.refresh_from_db()
+        self.assertEqual(a.dashboard, saved)
+        self.assertFalse(a.activity)
+        self.assertEqual(a.version, 2)
+        stale = self.other.post("/api/profile", dict(base, dashboard=json.dumps(saved)), secure=True)
+        self.assertEqual(stale.status_code, 409)
+        invalid = [
+            {"widgets": widgets[:-1], "density": "compact", "favorites": []},
+            {"widgets": widgets + [{"key": "actions", "visible": False}], "density": "compact", "favorites": []},
+            {"widgets": [{"key": "actions", "visible": False}] + widgets[1:], "density": "compact", "favorites": []},
+            {"widgets": [{"key": "actions", "visible": 1}] + widgets[1:], "density": "compact", "favorites": []},
+            {"widgets": widgets, "density": "tight", "favorites": []},
+            {"widgets": widgets, "density": "compact", "favorites": ["unknown"]},
+            {"widgets": widgets, "density": "compact", "favorites": ["customers", "customers"]},
+            {"widgets": widgets, "density": "compact", "favorites": ["customers"] * 9},
+            {"widgets": widgets, "density": "compact", "favorites": [], "extra": True},
+            {"widgets": widgets, "density": "compact"},
+        ]
+        for bad in invalid:
+            attempt = self.other.post(
+                "/api/profile", dict(base, version=2, dashboard=json.dumps(bad)), secure=True
+            )
+            self.assertEqual(attempt.status_code, 400, bad)
+        self.assertEqual(
+            self.other.post(
+                "/api/profile", dict(base, version=2, landing="/admin"), secure=True
+            ).status_code,
+            400,
+        )
+        a.refresh_from_db()
+        self.assertEqual((a.landing, a.version, a.dashboard), ("/service", 2, saved))
+        legacy = self.other.post(
+            "/api/profile", dict(base, version=2, landing="/business/settings"), secure=True
+        )
+        self.assertEqual(legacy.status_code, 200)
+        a.refresh_from_db()
+        self.assertEqual((a.landing, a.dashboard), ("/business/settings", saved))
+        self.assertTrue(Audit.objects.filter(actor=u, subject=a.pk, action="profile.updated").exists())
+        self.assertFalse(
+            Audit.objects.filter(source="core.event", subject=a.pk).exclude(metadata={}).exists()
+        )
         verify()
 
     def test_guards(self):

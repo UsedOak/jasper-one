@@ -29,6 +29,7 @@ class Account(models.Model):
     landing = models.CharField(max_length=24, default="/")
     activity = models.BooleanField(default=True)
     notifications = models.JSONField(default=dict)
+    dashboard = models.JSONField(default=dict)
 
 
 from django.contrib.auth.signals import user_logged_in

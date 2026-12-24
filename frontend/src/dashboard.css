@@ -1,0 +1,164 @@
+.favorites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 4px;
+}
+.favorites a {
+  min-height: 44px;
+  background: var(--soft);
+  color: var(--accent);
+  text-decoration: none;
+}
+.layoutBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 14px;
+}
+.layoutPanel {
+  margin-bottom: 18px;
+  max-inline-size: none;
+}
+.layoutPanel h2 {
+  margin: 0 0 6px;
+}
+.layoutPanel > p {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.layoutEditor {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.layoutEditor fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.layoutEditor legend {
+  font-weight: 650;
+  padding: 0;
+  margin-bottom: 4px;
+}
+.layoutEditor p {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.layoutPanel label {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+.layoutPanel label.tick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 44px;
+  font-weight: 500;
+}
+.layoutPanel input[type='checkbox'] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+}
+.layoutPanel select {
+  min-height: 44px;
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 16px;
+}
+.layoutPanel small {
+  display: block;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.layoutPanel button {
+  width: auto;
+  max-width: 100%;
+  white-space: normal;
+}
+.widgetOrder {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.widgetOrder li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  border-top: 1px solid var(--edge);
+  padding: 6px 0;
+}
+.widgetOrder li > label {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.widgetOrder .orderButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.widgetOrder .orderButtons button,
+.layoutActions button {
+  min-height: 44px;
+}
+.favoriteGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 2px 12px;
+}
+.layoutActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.layoutActions button {
+  width: auto;
+  max-width: 100%;
+  white-space: normal;
+}
+.overview.density-compact .actionBoard {
+  gap: 10px;
+}
+.overview.density-compact .actionBoard > .panel {
+  padding: 14px;
+}
+.overview.density-compact .actionBoard h2 {
+  margin-bottom: 8px;
+}
+.overview.density-compact .actionBoard h3 {
+  margin: 10px 0 4px;
+}
+.overview.density-compact .opRow {
+  padding-block: 8px;
+}
+.overview.density-compact .shortcuts,
+.overview.density-compact .favorites {
+  margin-block: 8px;
+}
+@media (max-width: 680px) {
+  .orderButtons {
+    width: 100%;
+  }
+  .orderButtons button {
+    flex: 1 1 auto;
+  }
+}

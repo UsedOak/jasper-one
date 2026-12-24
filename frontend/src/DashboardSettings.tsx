@@ -1,0 +1,158 @@
+import {Button} from './Button'
+import './dashboard.css'
+
+export type WidgetKey = 'actions' | 'opportunities' | 'projects' | 'upcoming' | 'relationships' | 'activity'
+export type DashboardWidget = {key: WidgetKey; label: string; visible: boolean}
+export type Destination = {key: string; label: string; url: string}
+export type DashboardPreference = {
+  widgets: DashboardWidget[]
+  density: 'comfortable' | 'compact'
+  favorites: Destination[]
+}
+
+export const WIDGET_ORDER: WidgetKey[] = [
+  'actions',
+  'opportunities',
+  'projects',
+  'upcoming',
+  'relationships',
+  'activity',
+]
+const LOCKED: WidgetKey = 'actions'
+
+export function storedDashboard(value: DashboardPreference) {
+  return {
+    widgets: value.widgets.map((w) => ({key: w.key, visible: w.visible})),
+    density: value.density,
+    favorites: value.favorites.map((f) => f.key),
+  }
+}
+
+export function defaultDashboard(current: DashboardPreference): DashboardPreference {
+  const labels = new Map(current.widgets.map((w) => [w.key, w.label]))
+  return {
+    widgets: WIDGET_ORDER.map((key) => ({key, label: labels.get(key) || key, visible: true})),
+    density: 'comfortable',
+    favorites: [],
+  }
+}
+
+export function LayoutEditor({
+  value,
+  destinations,
+  onChange,
+}: {
+  value: DashboardPreference
+  destinations: Destination[]
+  onChange: (next: DashboardPreference) => void
+}) {
+  function move(index: number, offset: number) {
+    const target = index + offset
+    if (target < 0 || target >= value.widgets.length) return
+    const widgets = [...value.widgets]
+    const [item] = widgets.splice(index, 1)
+    widgets.splice(target, 0, item)
+    onChange({...value, widgets})
+  }
+  function toggleWidget(key: WidgetKey, visible: boolean) {
+    if (key === LOCKED) return
+    onChange({
+      ...value,
+      widgets: value.widgets.map((w) => (w.key === key ? {...w, visible} : w)),
+    })
+  }
+  function toggleFavorite(dest: Destination, checked: boolean) {
+    const others = value.favorites.filter((f) => f.key !== dest.key)
+    const favorites = checked
+      ? value.favorites.length >= 8 && others.length === value.favorites.length
+        ? value.favorites
+        : [...others, dest]
+      : others
+    onChange({...value, favorites})
+  }
+  const chosen = new Set(value.favorites.map((f) => f.key))
+  return (
+    <div className="layoutEditor">
+      <label>
+        Dashboard density
+        <select
+          value={value.density}
+          onChange={(e) =>
+            onChange({...value, density: e.target.value as DashboardPreference['density']})
+          }
+        >
+          <option value="comfortable">Comfortable</option>
+          <option value="compact">Compact</option>
+        </select>
+        <small>Compact uses tighter spacing. Alerts and required actions stay visible.</small>
+      </label>
+      <fieldset>
+        <legend>Overview widgets</legend>
+        <p>
+          Choose what appears on your Overview and the order. Required alerts and Action required
+          always stay visible.
+        </p>
+        <ol className="widgetOrder">
+          {value.widgets.map((w, i) => (
+            <li key={w.key}>
+              <label className="tick">
+                <input
+                  type="checkbox"
+                  checked={w.key === LOCKED || w.visible}
+                  disabled={w.key === LOCKED}
+                  onChange={(e) => toggleWidget(w.key, e.target.checked)}
+                />
+                Show {w.label}
+                {w.key === LOCKED && (
+                  <small>Required alerts and Action required always stay visible.</small>
+                )}
+              </label>
+              <div className="orderButtons">
+                <Button
+                  type="button"
+                  aria-label={`Move ${w.label} up`}
+                  disabled={i === 0}
+                  onClick={() => move(i, -1)}
+                >
+                  Move up
+                </Button>
+                <Button
+                  type="button"
+                  aria-label={`Move ${w.label} down`}
+                  disabled={i === value.widgets.length - 1}
+                  onClick={() => move(i, 1)}
+                >
+                  Move down
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </fieldset>
+      <fieldset>
+        <legend>Favorites on Overview</legend>
+        <p>Choose up to eight pages to show as shortcuts on Overview.</p>
+        <div className="favoriteGrid">
+          {destinations.map((dest) => {
+            const active = chosen.has(dest.key)
+            const full = value.favorites.length >= 8 && !active
+            return (
+              <label className="tick" key={dest.key}>
+                <input
+                  type="checkbox"
+                  checked={active}
+                  disabled={full}
+                  onChange={(e) => toggleFavorite(dest, e.target.checked)}
+                />
+                Favorite {dest.label}
+              </label>
+            )
+          })}
+        </div>
+        {value.favorites.length >= 8 && (
+          <small>Eight favorites selected. Remove one before adding another.</small>
+        )}
+      </fieldset>
+    </div>
+  )
+}

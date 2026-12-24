@@ -1,6 +1,6 @@
 # Stage 8.2 · Action center, notifications and field work — technical plan
 
-**Status:** Chunk 1 implemented on source · 2026-12-24 · after installed `0.8.0-dev.3` from source `cc845b9`. Chunk 1 adds the action center, required alerts, urgent banner and reasoned override. Chunks 2–7 are not started. No provider call, key generation or installation has been made for Stage 8.2. The next increment is a proposed `0.8.0-dev.4`.
+**Status:** Chunks 1–2 implemented on source · 2026-12-24 · after installed `0.8.0-dev.3` from source `cc845b9`. Chunk 1 adds the action center, required alerts, urgent banner and reasoned override. Chunk 2 adds the validated personal dashboard layout, widget order and visibility, density, favorites and expanded landing choices. Chunks 3–7 are not started. No provider call, key generation or installation has been made for Stage 8.2. The notifications destination waits for the `/notifications` route in chunk 3. The next increment is a proposed `0.8.0-dev.4`.
 
 **Read with:** [Roadmap](ROADMAP.md), [architecture](ARCHITECTURE.md), [accounts and permissions](modules/ACCOUNTS.md), [workflows](modules/WORKFLOWS.md), [Service](modules/SERVICE.md), [Equipment](modules/EQUIPMENT.md), [design system](DESIGN_SYSTEM.md), [decisions](DECISIONS.md), [security and recovery](SECURITY_RECOVERY.md) and the [development handoff](DEVELOPMENT.md#current-development-handoff).
 
@@ -416,7 +416,7 @@ Status values: **Planned** means specified in this plan and not implemented. Do 
 | 8.2-02 | Separate actionable work from waiting and blocked items. | Grouped projection with server reasons and no active link for blocked work. | Implemented on source · chunk 1 |
 | 8.2-03 | Deep-link to next permitted action. | Server-issued `nextAction` rechecked on read/open; restriction explanation. | Implemented on source · chunk 1 |
 | 8.2-04 | Keep urgent banners until verified resolution or permitted reasoned override. | App-wide required banner, fingerprint, append-only reasoned override, source projection. | Implemented on source · chunk 1 |
-| 8.2-05 | Support widget position, visibility, density, landing page and favorites without hiding required alerts. | Validated `Account.dashboard` layout, profile landing allowlist, fixed required alerts. | Planned |
+| 8.2-05 | Support widget position, visibility, density, landing page and favorites without hiding required alerts. | Validated `Account.dashboard` layout, profile landing allowlist, fixed required alerts. | Implemented on source · chunk 2 |
 | 8.2-06 | Searchable notification center. | `/notifications`, own-inbox search/filter/pagination, permission-checked safe subjects. | Planned |
 | 8.2-07 | Per-user, multi-device Web Push management. | Subscription list/add/rename/remove/test, browser permission states, encrypted subscriptions. | Planned |
 | 8.2-08 | Apply Critical, High, Standard and Informational priorities. | Shared priorities copied from source, priority filter and preference. | Planned |

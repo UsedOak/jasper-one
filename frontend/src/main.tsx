@@ -170,7 +170,7 @@ function Workspace({session}:{session:Session}){
       {failed && <p role="alert">Sign-out failed. Reconnect and try again.</p>}
       <AlertBanner alerts={alerts.data?.alerts||[]} csrf={session.csrf} onChanged={alertsChanged}/>
       {info.isError?<Retry/>:info.data?<Routes>
-        <Route path="/" element={<Dashboard data={info.data} activity={session.account.activity}/>}/>
+        <Route path="/" element={<Dashboard data={info.data} session={session}/>}/>
         <Route path="/opportunities" element={<Customers key="pipeline" csrf={session.csrf}/>}/>
         <Route path="/customers" element={<Customers csrf={session.csrf}/>}/>
         <Route path="/customers/:id" element={<Customers csrf={session.csrf}/>}/>

@@ -1,3 +1,4 @@
+import json
 from datetime import timedelta
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
@@ -32,8 +33,114 @@ def summary(a):
                 status="Retired" if a.retired else "Active" if u.is_active else "Disabled")
 
 
+WIDGETS = (
+    ("actions", "Action required"),
+    ("opportunities", "Active sales pipeline"),
+    ("projects", "Active project work"),
+    ("upcoming", "Upcoming commitments"),
+    ("relationships", "Relationships"),
+    ("activity", "Recent activity"),
+)
+DESTINATIONS = (
+    ("overview", "Overview", "/"),
+    ("customers", "Customers", "/customers"),
+    ("opportunities", "Opportunities", "/opportunities"),
+    ("projects", "Projects", "/projects"),
+    ("service", "Service", "/service"),
+    ("equipment", "Equipment", "/equipment"),
+    ("files", "Files", "/files"),
+    ("forms", "Forms", "/forms"),
+    ("workflows", "Workflows", "/business"),
+    ("business-settings", "Business settings", "/business/settings"),
+)
+
+
+def dashboard_view(a):
+    stored = a.dashboard if isinstance(a.dashboard, dict) else {}
+    labels = dict(WIDGETS)
+    allowed = [key for key, _ in WIDGETS]
+    entries = []
+    seen = set()
+    raw_widgets = stored.get("widgets")
+    if isinstance(raw_widgets, list):
+        for item in raw_widgets:
+            if not isinstance(item, dict):
+                continue
+            key = item.get("key")
+            if key in allowed and key not in seen:
+                visible = True if key == "actions" else item.get("visible") is True
+                entries.append(dict(key=key, label=labels[key], visible=visible))
+                seen.add(key)
+    for key in allowed:
+        if key not in seen:
+            visible = a.activity if key == "activity" else True
+            entries.append(dict(key=key, label=labels[key], visible=visible))
+    density = (
+        stored.get("density")
+        if stored.get("density") in ("comfortable", "compact")
+        else "comfortable"
+    )
+    destinations = {key: (label, url) for key, label, url in DESTINATIONS}
+    raw_favorites = stored.get("favorites") if isinstance(stored.get("favorites"), list) else []
+    favorites = []
+    for key in raw_favorites:
+        if isinstance(key, str) and key in destinations and all(f["key"] != key for f in favorites):
+            label, url = destinations[key]
+            favorites.append(dict(key=key, label=label, url=url))
+        if len(favorites) == 8:
+            break
+    return {"widgets": entries, "density": density, "favorites": favorites}
+
+
+def parse_dashboard(raw):
+    def invalid(message="Choose a valid dashboard layout."):
+        raise ValidationError({"detail": message})
+
+    check(isinstance(raw, str) and len(raw) <= 4000)
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        invalid()
+    check(isinstance(data, dict) and set(data) == {"widgets", "density", "favorites"})
+    check(data.get("density") in ("comfortable", "compact"), "Choose a dashboard density.")
+    keys = [key for key, _ in WIDGETS]
+    widgets = data.get("widgets")
+    check(isinstance(widgets, list) and len(widgets) == len(keys), "Include every dashboard widget once.")
+    seen = []
+    stored = []
+    for item in widgets:
+        check(
+            isinstance(item, dict)
+            and set(item) == {"key", "visible"}
+            and isinstance(item.get("visible"), bool),
+            "Choose a valid dashboard layout.",
+        )
+        key = item.get("key")
+        check(
+            isinstance(key, str) and key in keys and key not in seen,
+            "Include every dashboard widget once.",
+        )
+        seen.append(key)
+        stored.append({"key": key, "visible": item["visible"]})
+    check(next(w["visible"] for w in stored if w["key"] == "actions"),
+          "Required alerts and Action required stay visible.")
+    favorites = data.get("favorites")
+    destinations = {key for key, _, _ in DESTINATIONS}
+    check(isinstance(favorites, list) and len(favorites) <= 8, "Choose up to eight favorite pages.")
+    check(all(isinstance(k, str) and k in destinations for k in favorites), "Choose valid favorite pages.")
+    check(len(set(favorites)) == len(favorites), "Choose each favorite page once.")
+    return {"widgets": stored, "density": data["density"], "favorites": favorites}
+
+
 def mine(a):
-    return dict(**summary(a), theme=a.theme, landing=a.landing, activity=a.activity)
+    return dict(
+        **summary(a),
+        theme=a.theme,
+        landing=a.landing,
+        activity=a.activity,
+        dashboard=dashboard_view(a),
+        destinations=[dict(key=key, label=label, url=url) for key, label, url in DESTINATIONS],
+    )
 
 
 def check(ok, message="Review the submitted fields."):
@@ -159,17 +266,22 @@ def profile(request):
     if set(d) == {"theme"}:
         fields(request, "theme")
     else:
-        fields(request, "version display email photo remove theme landing activity")
+        fields(request, "version display email photo remove theme landing activity dashboard")
         version(a, d)
         info(a, d)
         a.user.save(update_fields=["email"])
-        check(d.get("landing") in ("/", "/projects", "/customers", "/opportunities", "/equipment", "/files", "/business"))
+        check(d.get("landing") in {url for _, _, url in DESTINATIONS}, "Choose a valid start page.")
         a.landing = d["landing"]
-        a.activity = d.get("activity") == "yes"
+        if "dashboard" in d:
+            layout = parse_dashboard(d.get("dashboard"))
+            a.dashboard = layout
+            a.activity = next(w["visible"] for w in layout["widgets"] if w["key"] == "activity")
+        else:
+            a.activity = d.get("activity") == "yes"
     check(d.get("theme") in ("system", "light", "dark"))
     a.theme = d["theme"]
     a.version += 1
-    a.save(update_fields=["version", "display", "photo", "theme", "landing", "activity"])
+    a.save(update_fields=["version", "display", "photo", "theme", "landing", "activity", "dashboard"])
     event(request.user, a, "profile.updated")
     return Response(mine(a))
 
