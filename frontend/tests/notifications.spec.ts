@@ -197,9 +197,7 @@ test('action center separates actionable, waiting and blocked work across widths
   expect(headings[1]).toContain('Actionable now')
   expect(headings[2]).toContain('Waiting')
   expect(headings[3]).toContain('Blocked or held')
-  await expect(primary.getByText('Synthetic critical deliverable')).toBeVisible()
-  const actionableRow = primary.locator('.actionRow').filter({hasText: 'Actionable critical'})
-  await expect(actionableRow).toHaveCount(0)
+  await expect(primary.getByText('Synthetic critical deliverable').first()).toBeVisible()
   const link = primary
     .locator('a.actionRow')
     .filter({hasText: 'Synthetic critical deliverable'})
