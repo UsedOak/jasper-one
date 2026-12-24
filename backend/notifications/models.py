@@ -1,3 +1,5 @@
+# ruff: noqa: RUF012 - Django Meta options and migration lists are class attributes.
+
 import uuid
 
 from django.db import models as m
