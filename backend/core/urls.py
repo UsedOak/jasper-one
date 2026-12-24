@@ -87,10 +87,37 @@ def sign_in(request):
     return session_data(request)
 
 
+def _sign_out_device(request):
+    data = None
+    if request.content_type == "application/json":
+        try:
+            raw = request.body
+            if 0 < len(raw) <= 4096:
+                import json
+
+                data = json.loads(raw)
+        except (ValueError, UnicodeError):
+            data = None
+    if isinstance(data, dict) and set(data) <= {"subscription", "endpoint"}:
+        return data.get("subscription"), data.get("endpoint")
+    if data is None and request.method == "POST":
+        return request.POST.get("subscription"), request.POST.get("endpoint")
+    return None, None
+
+
 @require_POST
 @transaction.atomic
 def sign_out(request):
     if request.user.is_authenticated:
+        from notifications.push import sign_out_push
+
+        subscription, endpoint = _sign_out_device(request)
+        sign_out_push(
+            request.user.account,
+            subscription_id=subscription,
+            endpoint=endpoint,
+            actor=request.user,
+        )
         record_history(Event, action="logout", actor=request.user.pk, target=request.user.account.pk)
         logout(request)
     return session_data(request)
@@ -103,6 +130,7 @@ from foundation.policy import BusinessAccess, personal, is_owner
 from notifications.alerts import alerts_endpoint
 from notifications.center import notifications_endpoint, notifications_summary
 from notifications.preferences import notifications_preferences
+from notifications.push import notifications_subscriptions
 from . import accounts, integrations, connections
 from .inbox import inbox
 from .provider_sync import links
@@ -185,4 +213,5 @@ urlpatterns = [
     path("api/notifications", notifications_endpoint),
     path("api/notifications/summary", notifications_summary),
     path("api/notifications/preferences", notifications_preferences),
+    path("api/notifications/subscriptions", notifications_subscriptions),
 ]

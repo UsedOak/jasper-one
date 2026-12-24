@@ -5,6 +5,7 @@ from core.connections import HOSTS
 from django.core.management.base import BaseCommand
 from django.db import connection, connections
 
+from notifications.push import run_push_worker
 from workflows.engine import drain
 
 
@@ -26,6 +27,7 @@ class Command(BaseCommand):
                 provider_sync.run(provider)
             website_workflow.tick()
             mail_sync.tick()
+            run_push_worker()
             return
         with ThreadPoolExecutor(max_workers=len(HOSTS)) as pool:
             jobs = [pool.submit(check, provider) for provider in HOSTS]
@@ -33,3 +35,4 @@ class Command(BaseCommand):
             for job in jobs:
                 job.result()
         website_workflow.tick()
+        run_push_worker()

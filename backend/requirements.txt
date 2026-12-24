@@ -13,3 +13,26 @@ pypdfium2==5.15.2
 cryptography==51.0.1
 cffi==2.1.1
 pycparser==3.12
+
+# Web Push (Python 3.14 VM compatibility verified; licenses in parentheses).
+# pywebpush (MPL-2.0), py-vapid (MPL-2.0), http-ece (MIT), requests (Apache-2.0),
+# urllib3 (MIT), certifi (MPL-2.0), charset-normalizer (MIT), idna (BSD-3-Clause),
+# aiohttp (Apache-2.0 AND MIT), aiohappyeyeballs (PSF-2.0), aiosignal (Apache-2.0),
+# attrs (MIT), frozenlist (Apache-2.0), multidict (Apache-2.0),
+# propcache (Apache-2.0), yarl (Apache-2.0).
+pywebpush==2.5.0
+py-vapid==1.9.6
+http-ece==1.2.3
+requests==2.34.2
+urllib3==2.8.1
+certifi==2026.11.20
+charset-normalizer==3.5.3
+idna==3.22
+aiohttp==3.14.5
+aiohappyeyeballs==2.7.1
+aiosignal==1.4.0
+attrs==26.1.0
+frozenlist==1.8.0
+multidict==7.3.0
+propcache==0.5.4
+yarl==1.25.1

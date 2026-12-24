@@ -10,6 +10,7 @@ WorkingDirectory=/opt/jasper-one/backend
 EnvironmentFile=/etc/jasper-one/development.env
 Environment=PYTHONDONTWRITEBYTECODE=1
 LoadCredential=vault.key:/etc/jasper-one/vault.key
+LoadCredential=push.key:/etc/jasper-one/push.key
 LoadCredential=tls.key:/etc/jasper-one/tls.key
 ExecStart=/opt/jasper-one/venv/bin/gunicorn --no-control-socket --bind ${JASPER_BIND}:8443 --workers 2 --threads 3 --timeout 120 --keyfile %d/tls.key --certfile /etc/jasper-one/tls.crt --forwarded-allow-ips= core.wsgi:application
 Restart=on-failure

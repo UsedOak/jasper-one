@@ -54,6 +54,17 @@ if ! sudo test -e "$etc/vault.key"; then
     sudo bash -ec 'umask 077; set -C; openssl rand 32 > /etc/jasper-one/vault.key'
 fi
 [[ $(sudo stat -c '%u:%a:%s' "$etc/vault.key") == 0:600:32 ]]
+# Never silently replace a lost push signing key once subscriptions exist.
+if ! sudo test -e "$etc/push.key"; then
+    if [[ $(db -d jasperone -Atc "SELECT to_regclass('public.notifications_pushsubscription') IS NOT NULL") == t ]] && \
+       [[ $(db -d jasperone -Atc "SELECT count(*) FROM notifications_pushsubscription") != 0 ]]; then
+        echo 'Restore the existing push signing key before continuing.' >&2
+        exit 1
+    fi
+    sudo bash -ec 'umask 077; set -C; openssl rand 32 > /etc/jasper-one/push.key'
+fi
+[[ $(sudo stat -c '%u:%a' "$etc/push.key") == 0:600 ]]
+sudo test -s "$etc/push.key"
 sudo install -d -m 755 "$app" "$app/frontend" "$etc"
 sudo install -d -o jasperone -g jasperone -m 700 /var/lib/jasper-one /var/lib/jasper-one/objects
 sudo python3.14 -m venv "$app/venv"

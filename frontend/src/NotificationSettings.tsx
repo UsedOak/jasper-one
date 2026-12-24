@@ -25,6 +25,41 @@ type PrefPayload = {
   timezone: string
   timezoneLabel: string
 }
+type Device = {
+  id: string
+  label: string
+  created: string
+  lastSeen: string | null
+  lastSuccess: string | null
+  lastAttempt: string | null
+  failures: number
+  active: boolean
+  disabledAt: string | null
+  failure: string
+  failureLabel: string
+  guidance: string
+  version: number
+}
+type SubPayload = {
+  available: boolean
+  reason: string
+  publicKey: string
+  maxDevices: number
+  devices: Device[]
+  rateLimits: {testPerTenMinutes: number}
+  requirements: {
+    secureContext: boolean
+    userGesture: boolean
+    serviceWorker: boolean
+    note: string
+  }
+  subscriptionId?: string
+  queued?: number
+}
+type BrowserState = {
+  kind: 'checking' | 'insecure' | 'unsupported' | 'denied' | 'needs-sw' | 'default' | 'granted' | 'subscribed'
+  message: string
+}
 
 const categoryFields: [keyof Preferences['categories'], string, string][] = [
   ['task_ready', 'Task ready', 'The first notice when an action becomes ready for an operator.'],
@@ -40,6 +75,7 @@ const priorityFields: [string, string][] = [
   ['Informational', 'Informational priority'],
 ]
 const reminderCandidates = ['15', '30', '120', '1440', '60']
+const PUSH_ID_KEY = 'jasper.pushSubscriptionId'
 
 function messageFrom(result: unknown, fallback: string) {
   if (result && typeof result === 'object' && 'detail' in result) {
@@ -70,6 +106,164 @@ async function requestPreferences(csrf: string, body?: object): Promise<PrefPayl
   return result as PrefPayload
 }
 
+async function requestSubscriptions(csrf: string, body?: object): Promise<SubPayload> {
+  const response = await fetch('/api/notifications/subscriptions', {
+    method: body ? 'POST' : 'GET',
+    headers: body
+      ? {'Content-Type': 'application/json', 'X-CSRFToken': csrf}
+      : {},
+    body: body ? JSON.stringify(body) : undefined,
+    cache: 'no-store',
+    signal: AbortSignal.timeout(15000),
+  })
+  const result = await response.json().catch(() => null)
+  if (!response.ok) {
+    throw Error(
+      messageFrom(result, response.status === 429
+        ? 'Try again later.'
+        : response.status === 503
+          ? 'Push is unavailable. Ask the owner to restore the push key.'
+          : 'Push devices unavailable. Refresh and try again.'),
+    )
+  }
+  return result as SubPayload
+}
+
+function formatTime(value: string | null) {
+  return value ? new Date(value).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'}) : 'Never'
+}
+
+function urlBase64ToUint8Array(base64String: string) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/')
+  const raw = atob(base64)
+  const output = new Uint8Array(raw.length)
+  for (let index = 0; index < raw.length; index += 1) output[index] = raw.charCodeAt(index)
+  return output
+}
+
+async function inspectBrowserPush(): Promise<BrowserState> {
+  if (typeof window === 'undefined' || !window.isSecureContext) {
+    return {
+      kind: 'insecure',
+      message: 'Push needs a trusted HTTPS connection. Open Jasper One over trusted HTTPS to register this browser.',
+    }
+  }
+  if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) {
+    return {
+      kind: 'unsupported',
+      message: 'This browser does not support Web Push. The notification center still works in any browser.',
+    }
+  }
+  if (Notification.permission === 'denied') {
+    return {
+      kind: 'denied',
+      message: 'Notifications are blocked for this site. Allow notifications in your browser site settings, then reload this page. Jasper One will not ask again automatically.',
+    }
+  }
+  let registration: ServiceWorkerRegistration | undefined
+  try {
+    registration = await navigator.serviceWorker.getRegistration('/')
+  } catch {
+    registration = undefined
+  }
+  const manager = (registration as (ServiceWorkerRegistration & {pushManager?: PushManager}) | undefined)?.pushManager
+  if (!registration || !manager) {
+    return {
+      kind: 'needs-sw',
+      message: 'Push setup needs the app service worker, which arrives with the next app shell update. No permission prompt was shown.',
+    }
+  }
+  let existing: PushSubscription | null = null
+  try {
+    existing = await manager.getSubscription()
+  } catch {
+    existing = null
+  }
+  if (existing) {
+    return {
+      kind: 'subscribed',
+      message: 'This browser already has a push subscription. Registering it again reconciles this device.',
+    }
+  }
+  if (Notification.permission === 'default') {
+    return {
+      kind: 'default',
+      message: 'Enable push notifications to ask this browser for permission. Nothing is requested until you choose the button.',
+    }
+  }
+  return {
+    kind: 'granted',
+    message: 'This browser allows push notifications. Register this browser to link it to your account.',
+  }
+}
+
+function DeviceRow({
+  device,
+  busy,
+  onRename,
+  onRemove,
+}: {
+  device: Device
+  busy: boolean
+  onRename: (id: string, label: string) => Promise<void>
+  onRemove: (id: string) => Promise<void>
+}) {
+  const [label, setLabel] = useState(device.label)
+  useEffect(() => {
+    setLabel(device.label)
+  }, [device.label])
+  const status = device.active ? 'Active' : device.failure === '' ? 'Removed' : 'Needs setup'
+  return (
+    <li className="pushDevice">
+      <div className="pushDeviceHead">
+        <b>{device.label}</b>
+        <span className={`pushState ${device.active ? 'isActive' : 'isInactive'}`}>{status}</span>
+      </div>
+      <p className="pushFacts">
+        <span>Created {formatTime(device.created)}</span>
+        <span>Last success {formatTime(device.lastSuccess)}</span>
+        <span>Last attempt {formatTime(device.lastAttempt)}</span>
+        <span>Failures {device.failures}</span>
+      </p>
+      {device.failureLabel && (
+        <p className="noticeNote">
+          {device.failureLabel}{device.guidance ? `: ${device.guidance}` : ''}
+        </p>
+      )}
+      {!device.active && !device.failureLabel && device.guidance && (
+        <p className="noticeNote">{device.guidance}</p>
+      )}
+      <form
+        className="pushDeviceForm"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void onRename(device.id, label)
+        }}
+      >
+        <label>
+          Label for {device.label}
+          <input
+            type="text"
+            maxLength={80}
+            value={label}
+            onChange={(event) => setLabel(event.target.value)}
+            aria-label={`Device label for ${device.label}`}
+          />
+        </label>
+        <Button type="submit" disabled={busy || label.trim() === device.label} aria-label={`Save label for ${device.label}`}>
+          Save label
+        </Button>
+        {device.active && (
+          <Button type="button" disabled={busy} onClick={() => void onRemove(device.id)} aria-label={`Remove ${device.label}`}>
+            Remove
+          </Button>
+        )}
+      </form>
+    </li>
+  )
+}
+
 export function NotificationSettings({csrf}: {csrf: string}) {
   const cache = useQueryClient()
   const [loadKey, setLoadKey] = useState(0)
@@ -80,6 +274,16 @@ export function NotificationSettings({csrf}: {csrf: string}) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [subData, setSubData] = useState<SubPayload | null>(null)
+  const [subLoadKey, setSubLoadKey] = useState(0)
+  const [subLoading, setSubLoading] = useState(true)
+  const [subError, setSubError] = useState('')
+  const [deviceBusy, setDeviceBusy] = useState('')
+  const [deviceError, setDeviceError] = useState('')
+  const [deviceNotice, setDeviceNotice] = useState('')
+  const [browser, setBrowser] = useState<BrowserState>({kind: 'checking', message: 'Checking browser push support…'})
+  const [registerLabel, setRegisterLabel] = useState('This browser')
+  const [confirmTest, setConfirmTest] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -102,6 +306,35 @@ export function NotificationSettings({csrf}: {csrf: string}) {
       active = false
     }
   }, [csrf, loadKey])
+
+  useEffect(() => {
+    let active = true
+    setSubLoading(true)
+    setSubError('')
+    requestSubscriptions(csrf)
+      .then((result) => {
+        if (active) setSubData(result)
+      })
+      .catch((err) => {
+        if (active) setSubError(err instanceof Error ? err.message : 'Push devices unavailable.')
+      })
+      .finally(() => {
+        if (active) setSubLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [csrf, subLoadKey])
+
+  useEffect(() => {
+    let active = true
+    void inspectBrowserPush().then((state) => {
+      if (active) setBrowser(state)
+    })
+    return () => {
+      active = false
+    }
+  }, [subData?.available])
 
   function update(mutator: (value: Preferences) => Preferences) {
     setPrefs((current) => (current ? mutator(current) : current))
@@ -132,6 +365,133 @@ export function NotificationSettings({csrf}: {csrf: string}) {
   function removeOffset(index: number) {
     setOffsets(offsets.filter((_, position) => position !== index))
     setNotice('')
+  }
+
+  async function refreshBrowserState() {
+    setBrowser(await inspectBrowserPush())
+  }
+
+  async function postDevice(body: {action: string; [key: string]: unknown}, success: string) {
+    if (deviceBusy) return null
+    setDeviceBusy(String(body.action))
+    setDeviceError('')
+    setDeviceNotice('')
+    try {
+      const result = await requestSubscriptions(csrf, body)
+      setSubData(result)
+      setDeviceNotice(success)
+      return result
+    } catch (err) {
+      setDeviceError(err instanceof Error ? err.message : 'Device changes were not saved.')
+      return null
+    } finally {
+      setDeviceBusy('')
+      await refreshBrowserState()
+    }
+  }
+
+  async function registerBrowser() {
+    if (!subData || !subData.available || !subData.publicKey) {
+      setDeviceError(subData?.reason || 'Push registration is unavailable. Ask the owner to restore the push key.')
+      return
+    }
+    if (deviceBusy) return
+    if (typeof window === 'undefined' || !window.isSecureContext || !('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) {
+      await refreshBrowserState()
+      return
+    }
+    if (Notification.permission === 'denied') {
+      await refreshBrowserState()
+      return
+    }
+    setDeviceBusy('register')
+    setDeviceError('')
+    setDeviceNotice('')
+    try {
+      if (Notification.permission === 'default') {
+        const permission = await Notification.requestPermission()
+        if (permission !== 'granted') {
+          setDeviceError(
+            permission === 'denied'
+              ? 'Notifications are blocked for this site. Allow notifications in browser site settings, then return here.'
+              : 'Browser permission was not granted. No device was registered.',
+          )
+          return
+        }
+      }
+      const registration = (await navigator.serviceWorker.ready) as ServiceWorkerRegistration & {pushManager?: PushManager}
+      if (!registration?.pushManager) throw Error('Push setup needs the app service worker. Try again after the app shell update.')
+      let subscription = await registration.pushManager.getSubscription()
+      if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(subData.publicKey) as BufferSource,
+        })
+      }
+      const json = subscription.toJSON()
+      const endpoint = json.endpoint
+      const keys = json.keys
+      if (!endpoint || !keys?.p256dh || !keys?.auth) {
+        throw Error('The browser did not return a complete push subscription.')
+      }
+      const saved = await requestSubscriptions(csrf, {
+        action: 'subscribe',
+        endpoint,
+        keys: {p256dh: keys.p256dh, auth: keys.auth},
+        label: registerLabel.trim() || 'This browser',
+      })
+      setSubData(saved)
+      if (saved.subscriptionId) {
+        try {
+          localStorage.setItem(PUSH_ID_KEY, saved.subscriptionId)
+        } catch {
+          // Local storage can be unavailable in private browsing.
+        }
+      }
+      setDeviceNotice('This browser is registered for push notifications.')
+    } catch (err) {
+      setDeviceError(err instanceof Error ? err.message : 'This browser could not be registered.')
+    } finally {
+      setDeviceBusy('')
+      await refreshBrowserState()
+    }
+  }
+
+  async function renameDevice(id: string, label: string) {
+    await postDevice({action: 'rename', id, label}, 'Device label saved.')
+  }
+
+  async function removeDevice(id: string) {
+    const result = await postDevice({action: 'remove', id}, 'Device removed. Server delivery is disabled for it.')
+    if (!result) return
+    try {
+      if (localStorage.getItem(PUSH_ID_KEY) === id) {
+        localStorage.removeItem(PUSH_ID_KEY)
+        const registration = await navigator.serviceWorker?.getRegistration?.('/')
+        const manager = (registration as (ServiceWorkerRegistration & {pushManager?: PushManager}) | undefined)?.pushManager
+        const existing = manager ? await manager.getSubscription() : null
+        if (existing) await existing.unsubscribe()
+      }
+    } catch {
+      // The server already disabled delivery for the device.
+    }
+  }
+
+  async function sendTest() {
+    if (!confirmTest) {
+      setDeviceError('Confirm the test notification first.')
+      return
+    }
+    const result = await postDevice(
+      {action: 'test', confirm: true},
+      'Test notification queued for your devices. It will appear in your notification center.',
+    )
+    if (result) {
+      setConfirmTest(false)
+      if (result.queued !== undefined) {
+        setDeviceNotice(`Test notification queued for ${result.queued} device${result.queued === 1 ? '' : 's'}. It will appear in your notification center.`)
+      }
+    }
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -174,6 +534,9 @@ export function NotificationSettings({csrf}: {csrf: string}) {
     }
   }
 
+  const activeDevices = (subData?.devices || []).filter((device) => device.active)
+  const canRegister = browser.kind === 'default' || browser.kind === 'granted' || browser.kind === 'subscribed'
+
   return (
     <section className="notificationsPage noticeSettings">
       <div className="noticeHead">
@@ -197,6 +560,115 @@ export function NotificationSettings({csrf}: {csrf: string}) {
         </p>
       )}
       {notice && <p role="status" className="noticeSaved">{notice}</p>}
+
+      <section className="panel pushPanel" aria-labelledby="push-devices-title">
+        <h2 id="push-devices-title">Push devices</h2>
+        <p className="noticeNote">
+          Register a browser to receive push for your notifications. Endpoints and browser keys are
+          encrypted at rest and never shown here. Sent means the push service accepted the message;
+          it does not prove the device displayed it.
+        </p>
+        {subError && (
+          <p role="alert" className="noticeError">
+            {subError}{' '}
+            <Button type="button" onClick={() => setSubLoadKey((value) => value + 1)}>
+              Reload devices
+            </Button>
+          </p>
+        )}
+        {subLoading && !subData && !subError ? (
+          <p aria-live="polite">Loading push devices…</p>
+        ) : subData ? (
+          <>
+            {!subData.available && (
+              <p className="noticeNote">
+                {subData.reason || 'Push signing key is unavailable. Ask the owner to restore the push key.'}
+                {' '}Existing subscriptions stay listed; delivery is paused until the key is restored.
+              </p>
+            )}
+            <div className="pushRegister">
+              <p className="noticeNote" aria-live="polite">{browser.message}</p>
+              {canRegister && subData.available && (
+                <>
+                  <label>
+                    Device label
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={registerLabel}
+                      onChange={(event) => setRegisterLabel(event.target.value)}
+                    />
+                  </label>
+                  <div className="pushDeviceActions">
+                    <Button
+                      type="button"
+                      variant="primary"
+                      disabled={deviceBusy !== ''}
+                      onClick={() => void registerBrowser()}
+                    >
+                      {deviceBusy === 'register'
+                        ? 'Registering…'
+                        : browser.kind === 'default'
+                          ? 'Enable push notifications'
+                          : 'Register this browser'}
+                    </Button>
+                  </div>
+                </>
+              )}
+            </div>
+            {subData.devices.length === 0 ? (
+              <p className="noticeNote">No devices are registered for this account.</p>
+            ) : (
+              <ul className="pushDeviceList">
+                {subData.devices.map((device) => (
+                  <DeviceRow
+                    key={device.id}
+                    device={device}
+                    busy={deviceBusy !== ''}
+                    onRename={renameDevice}
+                    onRemove={removeDevice}
+                  />
+                ))}
+              </ul>
+            )}
+            {deviceError && <p role="alert" className="noticeError">{deviceError}</p>}
+            {deviceNotice && <p role="status" className="noticeSaved">{deviceNotice}</p>}
+            <fieldset className="noticePrefsGroup">
+              <legend>Test notification</legend>
+              <p className="noticeNote">
+                A test is labelled Test notification and goes only to your own active devices. It
+                does not create business work or change any source record. Limit three per ten
+                minutes.
+              </p>
+              <label className="noticeCheck">
+                <input
+                  type="checkbox"
+                  checked={confirmTest}
+                  onChange={(event) => setConfirmTest(event.target.checked)}
+                />
+                <span>
+                  <strong>Confirm sending a test notification now</strong>
+                  <small>It sends now even during quiet hours. No prompt is sent automatically.</small>
+                </span>
+              </label>
+              <div className="pushDeviceActions">
+                <Button
+                  type="button"
+                  disabled={deviceBusy !== '' || !confirmTest || activeDevices.length === 0 || !subData.available}
+                  onClick={() => void sendTest()}
+                >
+                  {deviceBusy === 'test' ? 'Queueing…' : 'Send test notification'}
+                </Button>
+              </div>
+              {activeDevices.length === 0 && (
+                <p className="noticeNote">Register or restore an active device before sending a test notification.</p>
+              )}
+            </fieldset>
+            <p className="noticeNote">{subData.requirements.note}</p>
+          </>
+        ) : null}
+      </section>
+
       {loading && !data && !error ? (
         <p role="status">Loading notification settings…</p>
       ) : data && prefs ? (
@@ -221,9 +693,9 @@ export function NotificationSettings({csrf}: {csrf: string}) {
           <fieldset className="noticePrefsGroup">
             <legend>Push categories</legend>
             <p className="noticeNote">
-              Push delivery to devices is not available in this release yet. In-app task history
-              still records notices unless dismissed. Service follow-ups create in-app notices only
-              when Service follow-ups is enabled below.
+              Push delivery uses registered devices when push is enabled and the selected category
+              and priority are on. In-app task history still records notices unless dismissed.
+              Service follow-ups create in-app notices only when Service follow-ups is enabled below.
             </p>
             {categoryFields.map(([key, label, hint]) => (
               <label className="noticeCheck" key={key}>
@@ -268,7 +740,8 @@ export function NotificationSettings({csrf}: {csrf: string}) {
               Enable push delivery
             </label>
             <p className="noticeNote">
-              No push is sent until a browser device is registered for this account.
+              No push is sent until a browser device is registered for this account. The worker
+              checks the account, device and source again before each send.
             </p>
           </fieldset>
 

@@ -250,6 +250,8 @@ def password(request):
     a.version += 1
     a.generation += 1
     a.save(update_fields=["required", "version", "generation"])
+    from notifications.push import revoke_account_subscriptions
+    revoke_account_subscriptions(a, actor=u)
     request.session.pop("vault", None)
     update_session_auth_hash(request, u)
     request.session["generation"] = a.generation
@@ -365,5 +367,8 @@ def manage(request):
             a.generation += 1
         a.version += 1
         a.save(update_fields=["display", "photo", "retired", "required", "generation", "version"])
+        if op in ("reset", "require", "disable", "retire", "revoke"):
+            from notifications.push import revoke_account_subscriptions
+            revoke_account_subscriptions(a, actor=request.user)
     event(request.user, a, "account." + op)
     return Response(summary(a))

@@ -70,6 +70,7 @@ export JASPER_STORAGE="$temp/objects"
 mkdir -m 700 "$JASPER_STORAGE"
 export CREDENTIALS_DIRECTORY="$temp"
 openssl rand 32 > "$temp/vault.key"
+openssl rand 32 > "$temp/push.key"
 python backend/manage.py shell <<'PY'
 from core.inbox import mail_batch
 from core.models import InboxStream

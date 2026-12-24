@@ -10,6 +10,7 @@ WorkingDirectory=/opt/jasper-one/backend
 EnvironmentFile=/etc/jasper-one/development.env
 Environment=PYTHONDONTWRITEBYTECODE=1
 LoadCredential=vault.key:/etc/jasper-one/vault.key
+LoadCredential=push.key:/etc/jasper-one/push.key
 Type=oneshot
 ExecStart=/opt/jasper-one/venv/bin/python manage.py process_workflows
 NoNewPrivileges=true

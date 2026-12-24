@@ -444,6 +444,106 @@
   font-size: 0.82rem;
   line-height: 1.45;
 }
+.pushPanel {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.pushPanel h2 {
+  margin: 0;
+  font-size: 1.08rem;
+}
+.pushRegister {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.pushRegister label,
+.pushDeviceForm label {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 12rem;
+  min-width: 0;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.pushPanel input[type='text'] {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 16px;
+}
+.pushDeviceList {
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+}
+.pushDevice {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.pushDeviceHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+}
+.pushDeviceHead b {
+  overflow-wrap: anywhere;
+}
+.pushState {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 1px 8px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 660;
+}
+.pushState.isActive {
+  color: var(--accent);
+}
+.pushState.isInactive {
+  color: var(--muted);
+}
+.pushFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+.pushDeviceForm,
+.pushDeviceActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  min-width: 0;
+}
+.content .pushPanel button {
+  width: auto;
+  max-width: 100%;
+  min-height: 44px;
+  white-space: normal;
+}
 .unreadCount {
   margin-left: auto;
   min-width: 22px;

@@ -147,7 +147,21 @@ function Workspace({session}:{session:Session}){
   },[open])
   async function leave(){
     try {
-      await request<Session>('logout',session.csrf)
+      let subscriptionId=''
+      try{subscriptionId=localStorage.getItem('jasper.pushSubscriptionId')||''}catch{}
+      try{
+        const registration = await navigator.serviceWorker?.getRegistration?.('/')
+        const manager = (registration as (ServiceWorkerRegistration & {pushManager?: PushManager}) | undefined)?.pushManager
+        const existing = manager ? await manager.getSubscription() : null
+        if(existing) await existing.unsubscribe()
+      }catch{}
+      const body=subscriptionId?JSON.stringify({subscription:subscriptionId}):undefined
+      const response=await fetch('/api/logout',{method:'POST',
+        headers:{'X-CSRFToken':session.csrf,...(body?{'Content-Type':'application/json'}:{})},
+        body,cache:'no-store',signal:AbortSignal.timeout(12000)})
+      if(!response.ok)throw Error('Sign-out failed')
+      await response.json()
+      try{localStorage.removeItem('jasper.pushSubscriptionId')}catch{}
       cache.clear()
       authChannel.postMessage('changed')
       location.replace('/')

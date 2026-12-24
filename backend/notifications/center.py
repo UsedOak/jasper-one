@@ -37,6 +37,7 @@ KIND_LABELS = {
     "overdue": "Overdue",
     "work_escalated": "Work escalated",
     "service_followup": "Service follow-up",
+    "test": "Test notification",
 }
 RESOLUTION_LABELS = {
     "source_closed": "Source closed",
@@ -166,7 +167,10 @@ def emit(
         raise ValueError("Invalid source identifier.") from None
     subject = _safe_text(subject, 160, "subject", required=True)
     reference = _safe_text(reference, 32, "reference")
-    _require(_valid_target(target), "Invalid notification target.")
+    if source_type == "test":
+        _require(target == "", "Invalid notification target.")
+    else:
+        _require(_valid_target(target), "Invalid notification target.")
     target = target.strip()
     dedupe_key = _safe_text(dedupe_key, 240, "dedupe key", required=True)
     _require(
@@ -716,6 +720,16 @@ def _valid_path(value):
 def source_state(notification, at=None):
     """Current shared source projection for one notification. Never mutates."""
     at = at or now()
+    if notification.source_type == "test":
+        reason = "This is a test notification. It does not link to work."
+        return {
+            "resolution": "",
+            "reason": reason,
+            "nextAction": _blocked("Test notification", reason),
+            "state": "Test",
+            "timing": "",
+            "urgency": "",
+        }
     if notification.source_type == "task":
         return _task_state(notification.source_id, notification, at)
     if notification.source_type == "service":

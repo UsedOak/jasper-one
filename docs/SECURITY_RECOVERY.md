@@ -36,6 +36,16 @@ Keep an independent record of the verified chain head and time with each future 
 
 For routine disposable VM releases, the 2026-12-18 policy in AGENTS.md supersedes earlier backup and recovery gates. The recovery instructions above remain available on explicit request.
 
+## Stage 8.2 Web Push and recovery
+
+Web Push uses a server VAPID P-256 signing key at `/etc/jasper-one/push.key`, owned `root:root`, mode `600`, loaded only through systemd `LoadCredential=push.key` for `jasper-one.service` and `jasper-workflows.service`. The installer creates a raw 32-byte key only when no key exists and no subscription rows exist; otherwise a missing key stops installation with restore guidance. Never commit, log, export or display the key. Only the public VAPID key is returned to an authenticated session. `recovery-check.sh` captures `push.key`, verifies its presence, permissions and comparison, and checks synthetic subscription seal/unseal after restore without sending push. Restored subscription rows with an unreadable key are disabled as expired and require re-subscribe; never silently regenerate a key over existing subscriptions.
+
+Push subscription endpoints and browser `p256dh`/`auth` keys are encrypted at rest with AES-GCM through the existing `vault.key` cipher, bound to the subscription UUID, account, version and field. An HMAC-SHA256 salted hash of the normalized endpoint enforces uniqueness; no endpoint, browser key, ciphertext or private VAPID material appears in logs, audit metadata, errors, exports or the UI. Endpoints must be HTTPS on port 443, pass public-address-only resolution with a bounded three-second timeout, reject mixed/private/non-public answers, and are revalidated before every send. The workflow sender pins the resolved public IP in a custom adapter with SNI and hostname verification, disables redirects and proxy environment variables, and uses a five-second attempt timeout.
+
+Only `process_workflows` on `jasper-workflows.service` sends push in bounded batches (maximum 20 claims with a short committed lease; network work occurs outside the database transaction). Worker logs contain only safe notification IDs, kinds, priorities, status codes and bounded failure categories. Tests inject a synthetic transport and never contact a push service. Real OS push, trusted HTTPS, physical devices and outbound HTTPS to browser push services remain owner-managed Stage 10 prerequisites; no firewall, DNS or certificate change is made by Stage 8.2.
+
+On restore, pause the timer and application writes, restore PostgreSQL, objects, `/etc/jasper-one` including `secret`, `vault.key`, TLS and `push.key`, then cancel/expire queued deliveries before resuming so old alerts are not sent. Snapshot without `push.key` fails the recovery check. If `push.key` is lost, disable affected subscriptions, require devices to register again and keep the in-app center and action center usable.
+
 ## Stage 5 boundaries
 Project records contain internal business and technical details. Keep passwords, tokens and native configurations out of ordinary uploads, URL fields and notes. Only the existing protected vault can link vendor revisions to infrastructure deployments. Website exports select ordinary revisions explicitly. The operator must review their contents before release. No automatic export delivery or sensitive-content inspection.
 

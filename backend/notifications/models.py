@@ -11,8 +11,9 @@ NOTIFICATION_KINDS = (
     "overdue",
     "work_escalated",
     "service_followup",
+    "test",
 )
-NOTIFICATION_SOURCE_TYPES = ("task", "website", "service")
+NOTIFICATION_SOURCE_TYPES = ("task", "website", "service", "test")
 NOTIFICATION_RESOLUTIONS = (
     "source_closed",
     "source_cancelled",
@@ -168,6 +169,8 @@ class PushSubscription(m.Model):
     failures = m.PositiveSmallIntegerField(default=0)
     disabled_at = m.DateTimeField(null=True, blank=True)
     failure = m.CharField(max_length=24, blank=True)
+    version = m.PositiveBigIntegerField(default=1)
+    generation = m.PositiveBigIntegerField(default=1)
 
     class Meta:
         constraints = [
@@ -184,6 +187,10 @@ class PushSubscription(m.Model):
             m.CheckConstraint(
                 condition=m.Q(failure__in=DELIVERY_FAILURES),
                 name="push_subscription_failure",
+            ),
+            m.CheckConstraint(
+                condition=m.Q(version__gt=0) & m.Q(generation__gt=0),
+                name="push_subscription_values",
             ),
         ]
 

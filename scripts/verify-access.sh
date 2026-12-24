@@ -18,18 +18,11 @@ import hashlib
 from uuid import uuid4
 from core.models import Account
 from django.contrib.auth.models import User
-from notifications.models import PushSubscription
 from service.intake import receive
 from service.tests import synthetic
 
 owner = User.objects.create_superuser("SyntheticOwner")
 account = Account.objects.get(user=owner)
-PushSubscription.objects.create(
-    account=account, label="Synthetic runtime device",
-    endpoint=b"https://push.example.test/runtime",
-    endpoint_hash=hashlib.sha256(b"synthetic-runtime-endpoint").hexdigest(),
-    p256dh=b"p256dh", auth=b"auth",
-)
 # Only the isolated fixture loader can inspect the PostgreSQL data directory.
 message = synthetic(uuid4())
 request = receive(message, owner)
@@ -167,7 +160,52 @@ stale_pref = admin.post("/api/notifications/preferences", json.dumps(
     dict(version=admin_pref["version"], preferences=changed_pref)), secure=True, content_type="application/json")
 assert stale_pref.status_code == 409, stale_pref.content
 assert employee.get("/api/notifications/preferences", secure=True).json()["preferences"]["push_enabled"] is False
-from notifications.models import PushDelivery
+from notifications.models import PushDelivery, PushSubscription
+from notifications import push as push_module
+from notifications.push import PushReply, run_push_worker
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from django.utils.crypto import salted_hmac
+from django.utils.timezone import now as _now
+from datetime import timedelta as _td
+from base64 import urlsafe_b64encode as _b64
+import atexit, os as _os, shutil, tempfile
+
+creds = tempfile.mkdtemp()
+atexit.register(shutil.rmtree, creds, ignore_errors=True)
+with open(_os.path.join(creds, "vault.key"), "wb") as handle:
+    handle.write(_os.urandom(32))
+with open(_os.path.join(creds, "push.key"), "wb") as handle:
+    handle.write(_os.urandom(32))
+_os.environ["CREDENTIALS_DIRECTORY"] = creds
+push_module.DEFAULT_RESOLVER = lambda host, port: ["93.184.216.34"]
+def _b64url(value):
+    return _b64(value).rstrip(b"=").decode()
+_device_private = ec.generate_private_key(ec.SECP256R1())
+_device_public = _device_private.public_key().public_bytes(
+    serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
+)
+_device_keys = {"p256dh": _b64url(_device_public), "auth": _b64url(_os.urandom(16))}
+subs = admin.get("/api/notifications/subscriptions", secure=True)
+assert subs.status_code == 200, subs.content
+assert subs.json()["available"] and len(subs.json()["publicKey"]) > 40
+assert subs.json()["devices"] == []
+subscribed = admin.post("/api/notifications/subscriptions", json.dumps(dict(
+    action="subscribe", endpoint="https://push.example.test/runtime",
+    keys=_device_keys, label="Synthetic runtime device")), secure=True, content_type="application/json")
+assert subscribed.status_code == 200, subscribed.content
+assert "push.example.test" not in subscribed.content.decode()
+assert "p256dh" not in subscribed.content.decode().lower()
+sub_id = subscribed.json()["subscriptionId"]
+assert len(subscribed.json()["devices"]) == 1
+assert subscribed.json()["devices"][0]["label"] == "Synthetic runtime device"
+assert subscribed.json()["devices"][0]["version"] == 1
+raw_subscription = PushSubscription.objects.get(pk=sub_id)
+assert b"push.example.test" not in bytes(raw_subscription.endpoint)
+assert _device_public not in bytes(raw_subscription.p256dh)
+assert raw_subscription.generation == admin_account.generation
+assert raw_subscription.endpoint_hash == salted_hmac(
+    "push.endpoint", "https://push.example.test/runtime", algorithm="sha256").hexdigest()
 assert PushSubscription.objects.filter(account=admin_account, disabled_at__isnull=True).count() == 1
 queued_notice = emit(kind="reminder", priority="Standard", source_type="service",
     source_id=critical["id"], subject="Synthetic runtime delivery",
@@ -183,6 +221,37 @@ cancelled = admin.post("/api/notifications", json.dumps(dict(
 assert cancelled.status_code == 200, cancelled.content
 delivery.refresh_from_db()
 assert delivery.status == "cancelled" and delivery.next_attempt is None
+tested = admin.post("/api/notifications/subscriptions", json.dumps(dict(
+    action="test", confirm=True)), secure=True, content_type="application/json")
+assert tested.status_code == 200, tested.content
+assert tested.json()["queued"] >= 1
+from notifications.models import Notification as _Notification
+_test_notice = _Notification.objects.filter(account=admin_account, kind="test").latest("created")
+_sent_payloads = []
+def _synthetic_transport(**kwargs):
+    _sent_payloads.append(kwargs["payload"])
+    return PushReply(201)
+_summary = run_push_worker(transport=_synthetic_transport,
+    resolver=lambda host, port: ["93.184.216.34"], at=_now() + _td(seconds=1))
+assert _summary["sent"] >= 1, _summary
+assert len(_sent_payloads) == _summary["sent"]
+_payload = json.loads(_sent_payloads[-1])
+assert set(_payload) == {"v", "id", "kind", "priority"}
+assert _payload["kind"] == "test" and _payload["id"] == str(_test_notice.pk)
+assert "Synthetic" not in _sent_payloads[-1]
+_test_delivery = PushDelivery.objects.get(notification=_test_notice, subscription=raw_subscription)
+assert _test_delivery.status == "sent" and _test_delivery.attempts == 1
+assert _test_delivery.last_status == "2xx" and _test_delivery.sent_at is not None
+raw_subscription.refresh_from_db()
+assert raw_subscription.last_success is not None and raw_subscription.failures == 0
+renamed = admin.post("/api/notifications/subscriptions", json.dumps(dict(
+    action="rename", id=sub_id, label="Synthetic runtime renamed")), secure=True, content_type="application/json")
+assert renamed.status_code == 200, renamed.content
+assert PushSubscription.objects.get(pk=sub_id).label == "Synthetic runtime renamed"
+removed = admin.post("/api/notifications/subscriptions", json.dumps(dict(
+    action="remove", id=sub_id)), secure=True, content_type="application/json")
+assert removed.status_code == 200, removed.content
+assert PushSubscription.objects.get(pk=sub_id).disabled_at is not None
 from service.models import Event, Record
 
 request = Record.objects.get(kind="intake")
