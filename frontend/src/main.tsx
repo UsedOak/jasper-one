@@ -26,6 +26,7 @@ import {Users,Menu,X,FolderOpen,Files as Forms} from 'lucide-react'
 
 import {Admin,Profile,Portrait,accountRequest,type Session,type Account} from './Accounts'
 import {Command, Dashboard, type Data} from './Overview'
+import {AlertBanner, type AlertSummary} from './Alerts'
 import './accessibility.css'
 const authChannel=new BroadcastChannel('jasper-auth')
 const cache = new QueryClient({defaultOptions:{queries:{retry:false, staleTime:0}}})
@@ -121,10 +122,13 @@ function System({data}:{data:Data}){
 
 function Workspace({session}:{session:Session}){
   const info=useQuery({queryKey:['overview'],queryFn:()=>request<Data>('overview'),refetchInterval:60000})
+  const alerts=useQuery({queryKey:['alerts'],queryFn:()=>request<AlertSummary>('alerts'),refetchInterval:()=>document.visibilityState==='visible'?60000:false})
+  const alertCount=alerts.data?.count??info.data?.alertCount??0
   const [failed,setFailed]=useState(false)
   const [open,setOpen]=useState(false)
   const locationKey=useLocation().key
-  useEffect(()=>{setOpen(false); if(location.pathname==='/')void cache.invalidateQueries({queryKey:['overview']})},[locationKey])
+  useEffect(()=>{setOpen(false); if(location.pathname==='/')void cache.invalidateQueries({queryKey:['overview']}); void cache.invalidateQueries({queryKey:['alerts']})},[locationKey])
+  function alertsChanged(){void cache.invalidateQueries({queryKey:['alerts']}); void cache.invalidateQueries({queryKey:['overview']})}
   useEffect(()=>{
     if(!open)return
     const close=(event:KeyboardEvent)=>{
@@ -149,7 +153,7 @@ function Workspace({session}:{session:Session}){
       <div className="menuToggle"><Button aria-expanded={open} aria-controls="navigation" onClick={()=>setOpen(!open)}>
         {open?<X/>:<Menu/>} Menu</Button></div>
       <nav id="navigation">
-      <NavLink end to="/"><LayoutDashboard/>Overview</NavLink>
+      <NavLink end to="/"><LayoutDashboard/>Overview{alertCount>0&&<span className="navCount" aria-label={`${alertCount} required alert${alertCount===1?'':'s'}`}>{alertCount}</span>}</NavLink>
       <NavLink to="/customers"><Users/>Customers</NavLink>
       <NavLink to="/opportunities"><Target/>Opportunities</NavLink>
       <NavLink to="/projects"><FolderKanban/>Projects</NavLink>
@@ -164,6 +168,7 @@ function Workspace({session}:{session:Session}){
     <main className="content" id="main-content" tabIndex={-1}>
       <div className="account"><Command csrf={session.csrf}/><NavLink className="profileLink" to="/profile" aria-label="Your profile"><Portrait a={session.account}/>{session.account.display}</NavLink></div>
       {failed && <p role="alert">Sign-out failed. Reconnect and try again.</p>}
+      <AlertBanner alerts={alerts.data?.alerts||[]} csrf={session.csrf} onChanged={alertsChanged}/>
       {info.isError?<Retry/>:info.data?<Routes>
         <Route path="/" element={<Dashboard data={info.data} activity={session.account.activity}/>}/>
         <Route path="/opportunities" element={<Customers key="pipeline" csrf={session.csrf}/>}/>

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Search, X, Users, Server, CloudUpload, Files, ScanLine, Target, ArrowUpRight } from 'lucide-react'
 import { Button } from './Button'
+import type { ActionCenter, AlertRow, CenterRow } from './Alerts'
 import './overview.css'
 
 type Follow = {
@@ -31,6 +32,9 @@ import {WorkLinks,type Work} from './Workflows'
 export type Data = {
   verification?:{id:string,customer:string,name:string,state:string}[]
   service:{id:string,code:string,title:string}[]
+  alerts?: AlertRow[]
+  alertCount?: number
+  actionCenter?: ActionCenter
   actions:{urgent:Work[],ready:Work[],waiting:Work[]}
   projects: {
     count: number
@@ -294,36 +298,87 @@ function FollowRows({ rows, today }: { rows: Follow[]; today: string }) {
     </>
   )
 }
+function ActionRow({ row }: { row: CenterRow }) {
+  const next = row.nextAction
+  const facts = [row.reference, `${row.priority} priority`, row.urgency, row.reason]
+    .filter(Boolean)
+    .join(' · ')
+  const body = (
+    <>
+      <span>
+        <b>{row.summary}</b>
+        <small>{facts}</small>
+        {next?.url ? (
+          <small className="nextStep">Next: {next.label || 'Open next action'}</small>
+        ) : (
+          <small className="whyBlocked">
+            {next?.reason || row.reason || 'No permitted action is available.'}
+          </small>
+        )}
+      </span>
+      {row.deadline && (
+        <strong className={row.urgency.includes('Overdue') ? 'dangerText' : ''}>
+          {row.timing}
+          <small>{row.deadline.slice(0, 10)}</small>
+        </strong>
+      )}
+    </>
+  )
+  return next?.url ? (
+    <Link className="opRow actionRow" to={next.url}>
+      {body}
+    </Link>
+  ) : (
+    <div className="opRow actionRow">{body}</div>
+  )
+}
+
 export function Dashboard({ data: d, activity=true }: { data: Data, activity?:boolean }) {
   const s = d.sales
+  const alerts = d.alerts || []
+  const center = d.actionCenter
   return (
     <div className="overview">
       <p className="eyebrow">Workspace</p>
       <h1>Overview</h1>
       <Actions />
-      <div className="salesBoard">
-        <section className="panel attention">
-          <h2>Action required</h2><WorkLinks items={d.actions?.urgent} label="Priority work"/>
-          {d.verification?.map(g=><Link key={g.id} className="opRow" to={"/customers/"+g.customer+"?tab=opportunities#"+g.id}><span><b>{g.state}</b><small>{g.name} · Website</small></span><ArrowUpRight/></Link>)}
-          {d.service?.map(t=><Link key={t.id} className="opRow" to={"/service/"+t.id}><span><b>{t.title}</b><small>{t.code} · Service attention</small></span><ArrowUpRight/></Link>)}
-          <p>
-            {d.projects.late} overdue milestones · {d.projects.attention} projects due for review
-          </p>
-          {d.projects.due.map((m) => (
-            <Link className="opRow" key={m.id} to={'/projects/' + m.project_id}>
-              <span>
-                <b>{m.name}</b>
-                <small>
-                  {m.project__name} · {m.project__customer__status}
-                </small>
-              </span>
-              <strong className="dangerText">
-                {m.expected < d.today ? 'Overdue' : 'Today'}
-                <small>{m.expected}</small>
-              </strong>
-            </Link>
-          ))}
-          <p>{s.due} follow-ups due through today</p>
+      <div className="actionBoard">
+        <section className="panel actionPrimary">
+          <h2>Action required</h2>
+          <h3>Required alerts</h3>
+          {alerts.length ? (
+            alerts.map((alert) => <ActionRow key={alert.key} row={alert} />)
+          ) : (
+            <small>No required alerts. Anything urgent or overdue appears here.</small>
+          )}
+          {center ? (
+            <>
+              <h3>Actionable now · {center.actionable.length}</h3>
+              {center.actionable.length ? (
+                center.actionable.map((row) => <ActionRow key={row.key} row={row} />)
+              ) : (
+                <small>No urgent work can be actioned now.</small>
+              )}
+              <h3>Waiting · {center.waiting.length}</h3>
+              {center.waiting.length ? (
+                center.waiting.map((row) => <ActionRow key={row.key} row={row} />)
+              ) : (
+                <small>Nothing waiting on a customer, provider or prerequisite.</small>
+              )}
+              <h3>Blocked or held · {center.blocked.length}</h3>
+              {center.blocked.length ? (
+                center.blocked.map((row) => <ActionRow key={row.key} row={row} />)
+              ) : (
+                <small>No blocked, held or restricted urgent work.</small>
+              )}
+            </>
+          ) : (
+            <WorkLinks items={d.actions?.urgent} label="Priority work" />
+          )}
+        </section>
+        <section className="panel sales">
+          <h2>Active sales pipeline</h2>
+          <h3>Follow-ups due through today</h3>
           <FollowRows rows={s.actions} today={d.today} />
           {!s.due && <small>No overdue or current follow-ups.</small>}
           {s.due > 6 && (
@@ -331,9 +386,6 @@ export function Dashboard({ data: d, activity=true }: { data: Data, activity?:bo
               View pipeline by follow-up date <ArrowUpRight />
             </Link>
           )}
-        </section>
-        <section className="panel sales">
-          <h2>Active sales pipeline</h2>
           <div className="figures">
             <div>
               Open opportunities<b>{s.count}</b>
@@ -366,7 +418,26 @@ export function Dashboard({ data: d, activity=true }: { data: Data, activity?:bo
           </Button>
         </section>
         <section className="panel">
-          <WorkLinks items={d.actions?.ready} label="Next project actions"/><WorkLinks items={d.actions?.waiting} label="Waiting or blocked"/><h2>Active projects · {d.projects.count}</h2>
+          <h2>Active project work</h2>
+          <p>
+            {d.projects.late} overdue milestones · {d.projects.attention} projects due for review
+          </p>
+          {d.projects.due.map((m) => (
+            <Link className="opRow" key={m.id} to={'/projects/' + m.project_id}>
+              <span>
+                <b>{m.name}</b>
+                <small>
+                  {m.project__name} · {m.project__customer__status}
+                </small>
+              </span>
+              <strong className="dangerText">
+                {m.expected < d.today ? 'Overdue' : 'Today'}
+                <small>{m.expected}</small>
+              </strong>
+            </Link>
+          ))}
+          <WorkLinks items={d.actions?.ready} label="Next project actions" />
+          <h3>Active projects · {d.projects.count}</h3>
           {d.projects.active.map((p) => (
             <Link className="opRow" key={p.id} to={'/projects/' + p.id}>
               <span>
@@ -379,7 +450,10 @@ export function Dashboard({ data: d, activity=true }: { data: Data, activity?:bo
           <Link className="opRow" to="/projects">
             All projects <ArrowUpRight />
           </Link>
-          <h2>Upcoming milestones</h2>
+        </section>
+        <section className="panel">
+          <h2>Upcoming commitments</h2>
+          <h3>Upcoming milestones</h3>
           {d.projects.next.map((m) => (
             <Link className="opRow" key={m.id} to={'/projects/' + m.project_id}>
               <span>
@@ -390,7 +464,7 @@ export function Dashboard({ data: d, activity=true }: { data: Data, activity?:bo
             </Link>
           ))}
           {!d.projects.next.length && <small>No scheduled milestones.</small>}
-          <h2 className="mt-5">Upcoming follow-ups</h2>
+          <h3>Upcoming follow-ups</h3>
           <FollowRows rows={s.upcoming} today={d.today} />
           {!s.upcoming.length && <small>No future follow-ups scheduled.</small>}
           <Link className="opRow" to="/opportunities">
@@ -406,6 +480,30 @@ export function Dashboard({ data: d, activity=true }: { data: Data, activity?:bo
             </Link>
           ))}
           {!Object.keys(d.customers).length && <p>No customers yet.</p>}
+        </section>
+        <section className="panel">
+          <h2>Equipment and warranty</h2>
+          <p>
+            {d.equipment} active equipment · {d.dueCount} warranties due
+          </p>
+          {d.due.slice(0, 5).map((w) => (
+            <Link className="opRow" key={w.id} to={'/equipment/' + w.id}>
+              <span>
+                <b>{w.name}</b>
+                <small>
+                  {w.customer} · {w.kind} warranty
+                </small>
+              </span>
+              <strong className={w.days <= 7 ? 'dangerText' : ''}>
+                {w.days} days
+                <small>{w.expires}</small>
+              </strong>
+            </Link>
+          ))}
+          {!d.dueCount && <small>No warranties due soon.</small>}
+          <Link className="opRow" to="/equipment">
+            All equipment <ArrowUpRight />
+          </Link>
         </section>
         {activity&&<section className="panel">
           <h2>Recent activity</h2>
