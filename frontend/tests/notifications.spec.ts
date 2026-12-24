@@ -205,10 +205,10 @@ test('action center separates actionable, waiting and blocked work across widths
   await expect(link).toHaveAttribute('href', '/projects/')
   const waitingRow = primary.locator('.actionRow').filter({hasText: 'Waiting customer approval'})
   await expect(waitingRow.locator('a')).toHaveCount(0)
-  await expect(waitingRow.getByText('Waiting on Customer.')).toBeVisible()
+  await expect(waitingRow.getByText('Waiting on Customer.', {exact: true})).toBeVisible()
   const blockedRow = primary.locator('.actionRow').filter({hasText: 'Held critical action'})
   await expect(blockedRow.locator('a')).toHaveCount(0)
-  await expect(blockedRow.getByText('Action is on hold.')).toBeVisible()
+  await expect(blockedRow.getByText('Action is on hold.', {exact: true})).toBeVisible()
   const sections = await page.locator('.actionBoard > .panel > h2').allTextContents()
   expect(sections.slice(0, 5)).toEqual([
     'Action required',
