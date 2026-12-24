@@ -197,7 +197,6 @@ export function AlertBanner({
           <textarea
             id="alert-reason"
             ref={textarea}
-            name="reason"
             maxLength={500}
             value={reason}
             onChange={(event) => {
