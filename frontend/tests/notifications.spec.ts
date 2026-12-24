@@ -74,6 +74,7 @@ test('required alert banner persists across routes and override keeps source unc
     await expect(page.getByRole('heading', {name: 'Overview', exact: true})).toBeVisible()
     const banner = page.getByRole('region', {name: 'Required alerts'})
     await expect(banner).toBeVisible()
+    if (process.env.CAPTURE) await page.screenshot({path: 'test-results/alerts-banner-1440.png'})
     const row = banner.getByRole('listitem').filter({hasText: title})
     await expect(row).toBeVisible()
     await expect(row.getByRole('link', {name: /Open service record/})).toHaveAttribute(
@@ -96,6 +97,7 @@ test('required alert banner persists across routes and override keeps source unc
     const dialog = page.getByRole('dialog', {name: 'Override alert'})
     await trigger.click()
     await expect(dialog).toBeVisible()
+    if (process.env.CAPTURE) await page.screenshot({path: 'test-results/alerts-dialog-1440.png'})
     await expect(dialog.getByLabel('Reason')).toBeFocused()
     await dialog.getByRole('button', {name: 'Save override'}).click()
     await expect(dialog.getByRole('alert')).toContainText('Enter a reason')
@@ -235,6 +237,7 @@ test('action center separates actionable, waiting and blocked work across widths
         .map((el) => (el.textContent || '').trim().slice(0, 30)),
     )
     expect(small, 'touch targets at ' + width).toEqual([])
+    if (process.env.CAPTURE && width !== 320)
+      await page.screenshot({path: `test-results/overview-alerts-${width}.png`})
   }
-  if (process.env.CAPTURE) await page.screenshot({path: 'test-results/overview-alerts-390.png'})
 })
