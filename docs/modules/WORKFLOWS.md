@@ -52,6 +52,8 @@ Each option below saves, reloads and changes real behavior in the engine, its pr
 | Calendar snapshot | Read-only pin | New and revised recipes freeze the active timezone, hours and holidays. | Current settings snapshot | Recipe spec `calendar`; task config for manual actions | `rules.due`, `rules.local` and `engine.task_calendar` use the pin, never the mutable current head | `workflows.test_rules` pinned calendar tests; `workflows.tests` |
 | Service trigger and category | Select | Choose the service event that creates an internal operator action. | Ticket created / Any | Recipe spec `trigger`, `category` | Service events enqueue signals; `rules.validate` restricts outcomes to manual operator actions | `service.tests`; `workflows.test_rules` |
 
+Deadline and escalation business rules are owner-confirmed (O08, 2026-12-25). There is no business-wide default deadline and no default escalation. Each outcome may set one escalation threshold: 1–3660 Hours or Business days from Deadline or Activation. Escalation fires once per task only while open and past its threshold; holds pause it, closing or cancelling stops it, deadline edits recalculate it before firing, and new revisions or existing past-due tasks get no retroactive escalation. Escalation notices go to all eligible accounts and never reassign. A Business days deadline keeps local wall time inside open hours and otherwise moves to the next opening. Reminders follow U4.
+
 Visual review of the workflow builder and active work is recorded in the Stage 8.1 handoff in [DEVELOPMENT.md](../DEVELOPMENT.md#current-development-handoff) and the browser checks in `frontend/tests`.
 
 ## Service · 0.6.0-dev.2

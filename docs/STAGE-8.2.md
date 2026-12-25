@@ -51,7 +51,7 @@ Carryovers that stay unverified:
 | Trusted HTTPS origin for PWA install and service worker | Development uses self-signed LAN HTTPS. Browsers require a trusted secure context for service workers and push on devices. | Owner-managed routing/TLS before physical qualification | No DNS, Cloudflare or certificate change in Stage 8.2. Show the prerequisite in the UI and handoff. |
 | WebKit browser checks | Verified on the development VM after host libraries were installed. | No source carryover; physical devices remain Stage 10 | Record the actual WebKit result in the chunk 7 handoff. WebKit emulation is not physical iPhone/iPad evidence. |
 | Live provider operations, mailbox work and provider writes | Not built or not authorized. | Stage 10 or later explicit owner direction | Notifications never become provider evidence or authorization. |
-| Real owner reminder defaults, quiet hours, retention and escalation targets | Confirmed by the owner on 2026-12-25 (U1–U6 and Stage 8.2 O08). | Applied as confirmed defaults; broader O08 items remain open | Use the confirmed values; do not invent business policy. |
+| Real owner reminder defaults, quiet hours, retention and escalation targets | Confirmed by the owner on 2026-12-25 (U1–U6 and Stage 8.2 O08). | Applied as confirmed defaults; remaining O08 items were confirmed on 2026-12-25 (see decisions) | Use the confirmed values; do not invent business policy. |
 
 Preserve all Stage 7, 7.5 and 8.1 records and evidence, including JO7-02, JO7-16, the data and evidence from installed `0.8.0-dev.3`, existing workflow revisions, provider fixtures, Workflow `escalated` rows, settings revisions and audit entries. Do not backfill notifications for past events.
 
@@ -455,7 +455,7 @@ The owner confirmed U1–U13 and the Stage 8.2 parts of O08 on 2026-12-25. The r
 | U12 | Admin/platform notification scope. | Stage 8.2 covers business alerts/notifications only; both roles receive permitted business work. Admin-only platform diagnostics stay in Stage 9. No platform notification channel is added now. |
 | U13 | Live evidence boundary. | Real OS push receipt, physical iPhone/iPad/desktop checks, trusted certificate and owner acceptance remain Stage 10. No source or synthetic test claims them. |
 
-Stage 8.2 O08 confirmation (2026-12-25): notification defaults follow U1–U6; notifications and delivery status have no automatic purge for now, and append-only audit history is kept; existing push, vault and application keys are preserved during installs and included in the independent encrypted backup outside the VM with the recovery key held separately; keys rotate only on explicit owner authorization. O08 remains open for its broader workflow deadline, escalation business-rule, BI metric catalog and storage/backup retention parts.
+Stage 8.2 O08 confirmation (2026-12-25): notification defaults follow U1–U6; notifications and delivery status have no automatic purge for now, and append-only audit history is kept; existing push, vault and application keys are preserved during installs and included in the independent encrypted backup outside the VM with the recovery key held separately; keys rotate only on explicit owner authorization. O08 is fully confirmed: the remaining workflow deadline, escalation business-rule, initial BI metric catalog and storage/backup/log retention values were confirmed on 2026-12-25 (see [decisions](DECISIONS.md#o08-remaining-confirmations--2026-12-25)).
 
 ## 14. Implementation chunks and definition of done
 

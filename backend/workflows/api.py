@@ -215,6 +215,7 @@ def revision(p,d,actor):
     if not apply:return Response(dict(changes=changes,token=signing.dumps(review,salt="workflow.review")))
     R.require(binding==review and d.get("confirmed") is True,"Review the latest changes first.")
     reason=R.text(d.get("reason"),500)
+    applied_at=now()
     for t,row in plan:
         if not t:
             E.generate(signal,recipe,row,actor)
@@ -222,7 +223,14 @@ def revision(p,d,actor):
             before=E.state(t)
             if t.original is None and t.activated is None:t.original=row["deadline"]
             t.recipe=recipe
-            for key in ("config","state","activated","deadline"):
+            cfg=dict(row["config"])
+            threshold=R.escalation_due(cfg,row["deadline"],row["activated"],calendar=spec.get("calendar"),holidays=cfg.get("holidays",[]))
+            if cfg.get("escalation") and cfg.get("escalation")!=t.config.get("escalation") and threshold and threshold<=applied_at:
+                # Confirmed O08 rule: a revision must not backfill escalation time that
+                # already elapsed before it was applied to an existing task.
+                cfg["escalation_after"]=applied_at.isoformat()
+            t.config=cfg
+            for key in ("state","activated","deadline"):
                 setattr(t,key,row[key])
             E.update(t,actor,before,reason,"workflow.revised")
     for t in removed:

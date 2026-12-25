@@ -2,6 +2,7 @@
 
 import re
 
+from configuration import calendar as business_calendar
 from customers.api import audit, checked, delta, duplicate
 from customers.models import Customer, Person
 from customers.serializers import DealData, Profile
@@ -106,8 +107,11 @@ def route(row, actor, customer, reason):
     )
     require_new_business(customer)
     row.customer = customer
+    # Owner-confirmed O08 deadline rule (2026-12-25): one business day after receipt
+    # in the current business timezone, skipping weekends and business holidays.
+    cal = business_calendar.current()
     deadline = rules.due(
-        dict(unit="Business days", amount=1, anchor="Event"), row.created
+        dict(unit="Business days", amount=1, anchor="Event"), row.created, calendar=cal
     )
     if row.details["channel"] == "Service":
         ticket = op.create(
@@ -140,7 +144,7 @@ def route(row, actor, customer, reason):
                 name=row.title,
                 stage="New Inquiry",
                 next_step="Review website inquiry and follow up",
-                follow_up=deadline.astimezone(rules.ZONE).date(),
+                follow_up=deadline.astimezone(business_calendar.zone(cal)).date(),
                 notes=f"{row.code} · {row.source}\n" + row.description[:1900],
             )
         )

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0-dev.6 · O08 confirmation and Service deadline calendar · 2026-12-25
+
+- Owner confirmed the remaining O08 values: workflow deadline rules, escalation business rules, the initial BI metric catalog and storage/backup/log retention. Recorded them in DECISIONS, Stage 8.1/8.2, ROADMAP, security/recovery, Service, Workflows and business-module notes. O08 is fully confirmed.
+- Service request routing now computes the one-business-day follow-up from the current business calendar (timezone, open hours and holidays) instead of fixed Eastern time. Opportunity follow-up dates use the business timezone. Manual Service follow-up validation and its error text use the current business calendar. Workflow escalation no longer backfills a threshold that was already past when a revision is applied to an existing task; there is still no global default deadline or default escalation.
+- Installer adds a systemd journal default of 30-day retention and a 512 MiB cap (`scripts/journald-jasper-one.conf`); it applies on the next authorized installation. Backup schedule and retention values are confirmed policy for the Stage 9 backup implementation; no backup job was added.
+- Checks: focused `service workflows notifications` tests passed 87 tests (`OK`, 23.495 s), including new business-calendar follow-up and no-retroactive-escalation tests; `npm --prefix frontend run build` passed; `bash -n install.sh scripts/*.sh`, `shellcheck -S warning install.sh`, `python3 logs/stage7/scan.py` (`Verified local file links 0`) and `git diff --check` passed. `ruff check` on modified legacy Python files reports only pre-existing findings; no new findings remain in changed lines. `ruff format --check` reports pre-existing formatting differences in six legacy files.
+- Source `0.8.0-dev.6` is published on `main`; the VM remains on installed `0.8.0-dev.5` from `1c58b62`. No installation, migration, key change, provider call or push was made. Physical-device, real OS push, trusted HTTPS, owner acceptance and remaining Stage 8.3/8.4/9/10 work stay open as before.
+
 ## 0.8.0-dev.5 · Stage 8.2 hardening and closeout · 2026-12-25
 
 - Complete Stage 8.2 source hardening and closeout without a runtime feature change. Format `backend/notifications/center.py`; extend `scripts/test-service-upgrade.sh` to assert additive upgrades create no backfilled notification, delivery, subscription or override rows and keep existing Service event request keys null; update Service field-work/mobile, design-system, workflow options, recovery boundary and Stage 8.2 status/carryover/decision documentation; add the System page closeout card.

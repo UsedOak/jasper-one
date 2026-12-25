@@ -524,9 +524,11 @@ def write(data, actor):
                 "Choose a new follow-up time.",
             )
             try:
-                deadline = local(data["deadline"])
+                deadline = local(data["deadline"], business_calendar.current())
             except (ValueError, OverflowError):
-                raise ValidationError({"detail": "Choose a valid Eastern time."})
+                raise ValidationError(
+                    {"detail": "Choose a valid date and time in the business timezone."}
+                )
             event = op.change(row, actor, "follow_up", deadline=deadline)
             op.schedule(row, actor, event, deadline)
         elif action == "done":

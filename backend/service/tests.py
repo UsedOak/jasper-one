@@ -1,6 +1,8 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, date, datetime
 from email.message import EmailMessage
+from unittest.mock import patch
 from uuid import uuid4
 
 from core.test_accounts import operator
@@ -377,6 +379,55 @@ class ServiceTests(TestCase):
         self.assertNotIn(
             "example@fixture.test", str(list(Business.objects.values("metadata")))
         )
+
+    def test_intake_follow_up_uses_current_business_calendar(self):
+        from configuration.calendar import WEEKDAYS
+
+        from . import routing
+
+        week = {day: [{"start": "00:00", "end": "24:00"}] for day in WEEKDAYS}
+        base = {
+            "settings": None,
+            "timezone": "America/Los_Angeles",
+            "label": "Pacific time",
+            "week": week,
+            "holidays": [],
+        }
+        created = datetime(2026, 6, 18, 4, 0, tzinfo=UTC)
+        cases = (
+            ([], date(2026, 6, 18), datetime(2026, 6, 19, 4, 0, tzinfo=UTC)),
+            (
+                ["2026-06-18"],
+                date(2026, 6, 19),
+                datetime(2026, 6, 20, 4, 0, tzinfo=UTC),
+            ),
+        )
+        for holidays, expected_date, expected_deadline in cases:
+            cal = {**base, "holidays": holidays}
+            label = "Synthetic Calendar " + (holidays[0] if holidays else "open")
+            with patch("django.utils.timezone.now", return_value=created):
+                row = receive(
+                    synthetic(uuid4(), channel="Project", business=label), self.staff
+                )
+            self.assertEqual(row.created, created)
+            customer = Customer.objects.create(
+                name=label, kind="Business", status="Prospect"
+            )
+            with patch("configuration.calendar.current", return_value=cal):
+                routed = routing.route(row, self.staff, customer, "Reviewed inquiry")
+            self.assertEqual(routed.opportunity.follow_up, expected_date)
+
+            with patch("django.utils.timezone.now", return_value=created):
+                service = receive(
+                    synthetic(uuid4(), channel="Service"), self.staff
+                )
+            self.assertEqual(service.created, created)
+            with patch("configuration.calendar.current", return_value=cal):
+                ticket = routing.route(service, self.staff, self.c, "Reviewed request")
+            self.assertEqual(
+                Task.objects.get(service_id=ticket.pk).deadline, expected_deadline
+            )
+        self.assertGreater(verify()[0], 0)
 
     def test_ambiguous_or_unqualified_review(self):
         from customers.models import Opportunity

@@ -56,6 +56,8 @@ CONDITIONS = [
     "Static",
     "Other",
 ]
+# Owner-confirmed O08 deadline and escalation rules (2026-12-25): no business-wide
+# default deadline and no default escalation; each outcome may set its own.
 UNITS = ["Immediately", "Hours", "Calendar days", "Business days", "Weeks", "Fixed", "None"]
 ESCALATION_UNITS = ["Hours", "Business days"]
 SERVICE_TRIGGERS = [
@@ -206,6 +208,7 @@ def validate_escalation(value):
         value["unit"] in ESCALATION_UNITS,
         "Choose Hours or Business days for escalation.",
     )
+    # Confirmed O08 scale: 1-3660 hours or business days, from deadline or activation.
     require(
         type(value["amount"]) is int and 1 <= value["amount"] <= 3660,
         "Escalation amount must be a whole number from 1 to 3660.",
@@ -306,6 +309,8 @@ def _next_opening(calendar, zone, at_local, holidays):
 
 
 def _business_days_due(calendar, start, amount, holidays):
+    # Confirmed roll rule: keep wall time inside open hours; otherwise move to the
+    # next opening. Owner-confirmed as O08 and Stage 8.1 U1 on 2026-12-25.
     zone = ZoneInfo(calendar["timezone"])
     at_local = start.astimezone(zone)
     day = at_local.date()

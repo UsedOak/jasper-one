@@ -334,7 +334,7 @@ Status values: **Implemented** means code is on source and covered by isolated c
 |---|---|---|---|
 | 8.1-01 | Separate Business Settings from platform Administration and personal preferences. | `/business/settings` available to both roles; **Admin** and **Your profile** stay separate. | Implemented · verified |
 | 8.1-02 | Business identity and branding. | Business name, safe re-encoded logo, allowlisted accent and signed-out public brand projection; platform name stays fixed. | Implemented · verified · U7 unresolved |
-| 8.1-03 | Timezone and hours. | IANA zone, weekly intervals, holidays, shared business calendar and compatibility seed. | Implemented · verified · U1, U2 owner values pending |
+| 8.1-03 | Timezone and hours. | IANA zone, weekly intervals, holidays, shared business calendar and compatibility seed. | Implemented · verified · U1 confirmed via O08 (2026-12-25); U2 owner values pending |
 | 8.1-04 | USD, service and pricing defaults, deposits, terms, quote expiry. | USD-only defaults, prefill for tickets and kickoff templates, owner-entered terms and validity suggestion; provider draft wiring remains later scope. | Implemented · verified · U3–U5, U11 unresolved |
 | 8.1-05 | Display numbering. | Stored immutable reference snapshots; prefix and width affect future records only. | Implemented · verified |
 | 8.1-06 | Categories, tags and basic typed fields. | Managed additive definitions, snapshots, archive and record form sections; fixed enums unchanged. | Implemented · verified |
@@ -360,7 +360,7 @@ These are explicit decisions to confirm with the owner. Implementation may start
 
 | ID | Choice | Proposed handling |
 |---|---|---|
-| U1 | How `Business days` lands outside open hours. | Provisional rule in 6.2: keep local time when open, otherwise roll to next opening. Confirm before relying on it operationally. |
+| U1 | How `Business days` lands outside open hours. | Confirmed as O08 and Stage 8.1 U1 on 2026-12-25: keep local wall time when inside open hours, otherwise move to the next opening. |
 | U2 | Actual business timezone, weekly hours and holidays. | Seed compatibility values to avoid changing existing records. The owner supplies actual hours and zone in **Business settings**. |
 | U3 | Exact pricing default fields and values. | Proposed optional labor rate, after-hours rate and service-call fee. No rates seeded. Confirm names and whether more fields are needed. |
 | U4 | Business terms text. | Owner writes terms; seed empty; never invent legal wording. Confirm whether terms are notes, default quote terms or only provider draft input. |

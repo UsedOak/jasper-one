@@ -90,6 +90,10 @@ sudo install -m 750 scripts/manage "$app/manage"
 sudo -u jaspermigrate bash -c 'export JASPER_MODE=development JASPER_HOSTS=localhost JASPER_SECRET="$(openssl rand -hex 40)"; cd /opt/jasper-one; venv/bin/python backend/manage.py migrate --noinput'
 db -d jasperone < scripts/runtime.sql
 sudo install -m 644 scripts/jasper-workflows.service scripts/jasper-workflows.timer scripts/jasper-one.service /etc/systemd/system/
+# Owner-confirmed O08 operational retention (2026-12-25): keep redacted system logs 30 days with a size cap.
+sudo install -d -m 755 /etc/systemd/journald.conf.d
+sudo install -m 644 scripts/journald-jasper-one.conf /etc/systemd/journald.conf.d/jasper-one.conf
+sudo systemctl restart systemd-journald
 sudo "$app/manage" verifyledger
 sudo systemctl daemon-reload
 sudo systemctl enable jasper-one

@@ -244,7 +244,7 @@ class Workflow(TestCase):
             Log.objects.filter(action="workflow.escalated", subject=t.pk).count(), 1
         )
         self.call("save", spec=raw, version=1, series=str(saved["series"]))
-        kwargs = dict(signal=str(t.signal_id), series=str(saved["series"]))
+        kwargs = {"signal": str(t.signal_id), "series": str(saved["series"])}
         review = self.call("review", **kwargs)
         self.call("apply", token=review["token"], **kwargs)
         t.refresh_from_db()
@@ -253,6 +253,42 @@ class Workflow(TestCase):
         self.assertEqual(
             Log.objects.filter(action="workflow.escalated", subject=t.pk).count(), 1
         )
+        verify()
+
+    def test_revision_adding_escalation_does_not_backfill(self):
+        raw = spec(outcome("Check", unit="Hours", amount=1, anchor="Event"))
+        saved = self.call("save", spec=raw, version=0)
+        occurred = now() - timedelta(hours=3)
+        self.call(
+            "record",
+            event="Work requested",
+            domain=False,
+            hosting=False,
+            key=str(uuid4()),
+            occurred=occurred.isoformat(),
+        )
+        e.drain()
+        t = Task.objects.get(config__title="Check")
+        self.assertIsNone(t.escalated)
+        raw["rows"][0]["escalation"] = {
+            "unit": "Hours",
+            "amount": 1,
+            "anchor": "Deadline",
+        }
+        self.call("save", spec=raw, version=1, series=str(saved["series"]))
+        kwargs = {"signal": str(t.signal_id), "series": str(saved["series"])}
+        review = self.call("review", **kwargs)
+        self.call("apply", token=review["token"], **kwargs)
+        e.drain()
+        t.refresh_from_db()
+        self.assertIsNone(t.escalated)
+        self.assertFalse(
+            Log.objects.filter(action="workflow.escalated", subject=t.pk).exists()
+        )
+        item = next(
+            x for x in self.call("list")["tasks"] if x["title"] == "Check"
+        )
+        self.assertFalse(item["escalation"]["active"])
         verify()
 
     def test_automatic_projection_and_preview_target(self):

@@ -8,6 +8,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils.timezone import now
 from django.core.serializers.json import DjangoJSONEncoder
+from django.utils.dateparse import parse_datetime
 import json
 from foundation.policy import require_new_business, can_operate, expect_version, Conflict
 from foundation.ledger import record_history
@@ -367,7 +368,16 @@ def drain_batch():
     escalate_tasks()
 
 
+def _escalation_floor(config):
+    raw = (config or {}).get("escalation_after")
+    value = parse_datetime(raw) if isinstance(raw, str) else None
+    return value if value and value.tzinfo else None
+
+
 def escalate_tasks():
+    # Owner-confirmed O08 escalation rules (2026-12-25): no default escalation;
+    # fire once only while open (holds pause it), and do not backfill past thresholds
+    # after a recipe revision is applied to an existing task.
     at = now()
     latest_ids = {str(r.series): str(r.pk) for r in latest()}
     candidates = (
@@ -399,6 +409,9 @@ def escalate_tasks():
             holidays=t.config.get("holidays", []),
         )
         if threshold is None or threshold > at:
+            continue
+        floor = _escalation_floor(t.config)
+        if floor and threshold <= floor:
             continue
         before = {"escalated": t.escalated, "version": t.version}
         t.escalated = at
@@ -572,6 +585,7 @@ def task_data(t, at):
             calendar=calendar,
             holidays=t.config.get("holidays", []),
         )
+        floor = _escalation_floor(t.config)
         escalation = {
             "unit": policy.get("unit"),
             "amount": policy.get("amount"),
@@ -585,6 +599,7 @@ def task_data(t, at):
                 and t.escalated is None
                 and t.state not in R.FINAL
                 and t.state != "On hold"
+                and not (floor and threshold <= floor)
             ),
         }
     return dict(

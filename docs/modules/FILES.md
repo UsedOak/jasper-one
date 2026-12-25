@@ -31,7 +31,7 @@ Pinned wheels install Pillow 13.0.0 (MIT-CMU) and pypdfium2 5.15.2 (BSD-3-Clause
 
 ## Remaining gates
 
-Stage 4 owns isolated protected configuration history and comparison. Stage 5 adds project associations and curated handovers. Stages 6–7 add service and agreement links. Stage 8 adds authorized global search, notifications, audit exploration and comprehensive internal exports. Stage 9 adds backup orchestration, storage administration and recovery exercises. O08 and O10 remain open for retention, independent encrypted recovery and disclosure policy. No future stage is authorized by these notes.
+Stage 4 owns isolated protected configuration history and comparison. Stage 5 adds project associations and curated handovers. Stages 6–7 add service and agreement links. Stage 8 adds authorized global search, notifications, audit exploration and comprehensive internal exports. Stage 9 adds backup orchestration, storage administration and recovery exercises. O08 was fully confirmed on 2026-12-25 (see [decisions](../DECISIONS.md#o08-remaining-confirmations--2026-12-25)); O10 remains open for disclosure policy. No future stage is authorized by these notes.
 
 ## Stage 3 QA · 0.3.0-dev.3
 
