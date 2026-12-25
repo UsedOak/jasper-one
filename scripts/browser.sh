@@ -90,6 +90,17 @@ pid=$!
 trap 'kill "$pid" || true; rm -f "$temp/key" "$temp/crt"; rm -rf -- "$temp"' EXIT
 curl -kfsS --retry 5 --retry-connrefused https://localhost:18443/healthz
 kill -0 "$pid"
+for ((i=1; i<=$#; i++)); do
+    arg="${!i}"
+    case "$arg" in
+        --browser=webkit) export JASPER_TEST_BROWSER=webkit ;;
+        --browser=chromium) export JASPER_TEST_BROWSER=chromium ;;
+        --browser)
+            j=$((i + 1)); next="${!j:-}"
+            if [[ $next == webkit || $next == chromium ]]; then export JASPER_TEST_BROWSER=$next; fi
+            ;;
+    esac
+done
 cd frontend
 npm test -- --workers=1 "$@"
 cd ..

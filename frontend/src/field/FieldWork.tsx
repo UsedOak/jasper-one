@@ -492,7 +492,7 @@ export function FieldDraftsPanel({csrf, accountId, recordId, allowNew, onChanged
     }
   }
 
-  if (!allowNew && loaded && shown.length === 0) return null
+  if (!allowNew && (!loaded || shown.length === 0)) return null
 
   return <section className="panel fieldDrafts" aria-labelledby={recordId ? 'field-drafts-title-' + recordId : 'field-drafts-title'}>
     <div className="fieldDraftHead">

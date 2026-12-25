@@ -12,7 +12,8 @@ export type FieldPhoto = {
   name: string
   type: string
   size: number
-  blob: Blob
+  bytes?: ArrayBuffer
+  blob?: Blob
   nonce: string
   state: PhotoState
   error: string
@@ -190,6 +191,10 @@ export async function createDraft(
   if (existing.filter(d => d.state !== 'synced' && d.state !== 'discarded').length >= MAX_DRAFTS) {
     throw Error('Too many draft notes on this device. Clear an older draft and try again.')
   }
+  const prepared = []
+  for (const photo of photos) {
+    prepared.push({name: photo.name || 'photo.jpg', type: photo.type, size: photo.blob.size, bytes: await photo.blob.arrayBuffer()})
+  }
   const stamp = new Date().toISOString()
   const draft: FieldDraft = {
     id: id(),
@@ -204,12 +209,12 @@ export async function createDraft(
     noteKey: id(),
     noteState: 'pending',
     noteConflict: false,
-    photos: photos.map(photo => ({
+    photos: prepared.map(photo => ({
       id: id(),
-      name: photo.name || 'photo.jpg',
+      name: photo.name,
       type: photo.type,
-      size: photo.blob.size,
-      blob: photo.blob,
+      size: photo.size,
+      bytes: photo.bytes,
       nonce: id(),
       state: 'pending',
       error: '',

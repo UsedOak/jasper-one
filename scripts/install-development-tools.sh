@@ -33,6 +33,7 @@ if [[ $dry_run == false && $EUID != 0 ]]; then
     exec sudo -- bash "$repo/scripts/install-development-tools.sh" "$@"
 fi
 
+# shellcheck source=/dev/null
 source /etc/os-release
 if [[ ${ID:-} != ubuntu || ${VERSION_ID:-} != 26.04 || $(uname -m) != x86_64 || $(hostname -s) != jasper-one ]]; then
     echo 'Expected the dedicated Jasper One development VM: Ubuntu 26.04 x86_64 host jasper-one.' >&2
@@ -61,6 +62,8 @@ fi
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
+# Ubuntu 26.04 WebKit links libbacktrace; Playwright's package list omits it.
+apt-get install -qy --no-install-recommends libbacktrace0
 if [[ $optional == true ]]; then
     echo 'Installing optional development tools: shellcheck xvfb ripgrep'
     apt-get install -qy --no-install-recommends shellcheck xvfb ripgrep

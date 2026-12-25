@@ -177,12 +177,14 @@ function Workspace({session}:{session:Session}){
       if(pending>0 && !window.confirm(`You have ${pending} unsynced field draft${pending===1?'':'s'} on this device. Signing out removes these drafts and cached app storage. Continue?`))return
       let subscriptionId=''
       try{subscriptionId=localStorage.getItem('jasper.pushSubscriptionId')||''}catch{}
-      try{
-        const registration = await navigator.serviceWorker?.getRegistration?.('/')
-        const manager = (registration as (ServiceWorkerRegistration & {pushManager?: PushManager}) | undefined)?.pushManager
-        const existing = manager ? await manager.getSubscription() : null
-        if(existing) await existing.unsubscribe()
-      }catch{}
+      if(subscriptionId){
+        try{
+          const registration = await navigator.serviceWorker?.getRegistration?.('/')
+          const manager = (registration as (ServiceWorkerRegistration & {pushManager?: PushManager}) | undefined)?.pushManager
+          const existing = manager ? await manager.getSubscription() : null
+          if(existing) await existing.unsubscribe()
+        }catch{}
+      }
       const body=subscriptionId?JSON.stringify({subscription:subscriptionId}):undefined
       const response=await fetch('/api/logout',{method:'POST',
         headers:{'X-CSRFToken':session.csrf,...(body?{'Content-Type':'application/json'}:{})},

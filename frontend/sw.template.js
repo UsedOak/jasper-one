@@ -45,18 +45,7 @@ self.addEventListener('fetch', event => {
   }
   if (url.search || !allowedStatic(url.pathname)) return
   if (request.destination === 'document') return
-  event.respondWith(
-    caches.match(request).then(cached => {
-      if (cached) return cached
-      return fetch(request).then(response => {
-        if (response.ok && (PRECACHE.includes(url.pathname) || allowedStatic(url.pathname))) {
-          const copy = response.clone()
-          caches.open(SHELL).then(cache => cache.put(url.pathname, copy)).catch(() => {})
-        }
-        return response
-      })
-    })
-  )
+  event.respondWith(caches.match(request).then(cached => cached || fetch(request)))
 })
 
 self.addEventListener('message', event => {

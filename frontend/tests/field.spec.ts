@@ -4,7 +4,7 @@ import {join} from 'node:path'
 test.use({
   baseURL: 'https://localhost:18443',
   ignoreHTTPSErrors: true,
-  launchOptions: {args: ['--ignore-certificate-errors']},
+  serviceWorkers: 'allow',
 })
 
 const button = (page: Page, name: string) => page.getByRole('button', {name, exact: true})

@@ -121,6 +121,12 @@ function servicePost(body: Record<string, unknown>, csrf: string) {
   })
 }
 
+function photoBlob(photo: FieldPhoto): Blob {
+  if (photo.bytes) return new Blob([photo.bytes], {type: photo.type})
+  if (photo.blob instanceof Blob) return photo.blob
+  throw Error('The saved photo is missing its data.')
+}
+
 async function digest(blob: Blob) {
   const data = await blob.arrayBuffer()
   const hash = await crypto.subtle.digest('SHA-256', data)
@@ -141,8 +147,9 @@ async function uploadPhoto(draft: FieldDraft, photo: FieldPhoto, csrf: string) {
   form.set('original', photo.name)
   form.set('name', name)
   form.set('path', `Service/${draft.recordReference || 'Field notes'}`)
-  form.set('digest', await digest(photo.blob))
-  form.set('file', photo.blob, photo.name)
+  const file = photoBlob(photo)
+  form.set('digest', await digest(file))
+  form.set('file', file, photo.name)
   return fetch('/api/files/upload?customer=' + encodeURIComponent(draft.customerId || ''), {
     method: 'POST',
     credentials: 'same-origin',
