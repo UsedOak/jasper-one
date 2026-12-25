@@ -249,3 +249,7 @@ These are provisional implementation choices for chunk 4 (`0.8.0-dev.10`), not o
 - Recovery backups stay in the separate backup and recovery process. Reporting exports list recovery as unavailable and never create or download a recovery backup.
 - Previews are read-only and are not audited. Each successful download appends one metadata-only foundation Audit event with actor, optional customer FK, scope, format, range, counts and size. It writes no Business event and stores no customer names, file names, labels or secrets. Central Audit Explorer visibility remains Stage 9 work.
 - Exports are not encrypted and use no live provider calls. PDFs use built-in searchable Helvetica text with the current business display name and accent; logo bytes are not embedded. Owner acceptance of report metrics, export layouts and PDF output remains open. Physical printing and physical mobile sharing remain unverified.
+
+## Stage 8.3 closeout verification · 2026-12-25
+
+Chunk 5 adds no product policy or schema. It applies the existing no-store API and static-shell-only cache rules to reports, exports and search, keeps Content-Security-Policy and `no-store` on early request-size rejections, and adds secret-exclusion and accessibility regression checks. The provisional choices in the Stage 8.3 discovery, reporting history and export sections remain pending owner confirmation. Installation, physical-device checks, live provider qualification, real push, trusted HTTPS and owner acceptance remain Stage 10 or owner items.

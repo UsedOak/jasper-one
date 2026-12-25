@@ -1,55 +1,59 @@
+CSP = (
+    "default-src 'self'; frame-ancestors 'none'; object-src 'none'; "
+    "worker-src 'self'; base-uri 'none'; form-action 'self'"
+)
+
+
 class Headers:
     def __init__(self, get_response):
         self.get_response = get_response
+
+    @staticmethod
+    def _early(detail):
+        from django.http import JsonResponse
+
+        response = JsonResponse({"detail": detail}, status=413)
+        response["Content-Security-Policy"] = CSP
+        response["Cache-Control"] = "no-store"
+        return response
 
     def __call__(self, request):
         # Validate Host before static files or upload limits can short-circuit CommonMiddleware.
         request.get_host()
         if request.path in ("/api/profile", "/api/password", "/api/admin/manage"):
-            from django.http import JsonResponse
             size = request.META.get("CONTENT_LENGTH") or "0"
             if not size.isdigit() or len(size)>9 or int(size)>5*1024*1024:
-                return JsonResponse({"detail": "Maximum photo size is 4 MiB."}, status=413)
+                return self._early("Maximum photo size is 4 MiB.")
         if request.path == "/api/admin/integrations" and request.method == "POST":
-            from django.http import JsonResponse
             size = request.META.get("CONTENT_LENGTH") or ""
             if not size.isdigit() or len(size) > 6 or int(size) > 16384:
-                return JsonResponse({"detail": "Setup requires a body up to 16 KiB."}, status=413)
+                return self._early("Setup requires a body up to 16 KiB.")
         if request.path in ("/api/notifications", "/api/notifications/preferences", "/api/notifications/subscriptions") and request.method == "POST":
-            from django.http import JsonResponse
             size = request.META.get("CONTENT_LENGTH") or ""
             if not size.isdigit() or len(size) > 5 or int(size) > 8192:
-                return JsonResponse({"detail": "Notification requests are limited to 8 KiB."}, status=413)
+                return self._early("Notification requests are limited to 8 KiB.")
         if request.path in ("/api/search", "/api/search/library") and request.method == "POST":
-            from django.http import JsonResponse
             size = request.META.get("CONTENT_LENGTH") or ""
             if not size.isdigit() or len(size) > 5 or int(size) > 8192:
-                return JsonResponse({"detail": "Search requests are limited to 8 KiB."}, status=413)
+                return self._early("Search requests are limited to 8 KiB.")
         if request.path == "/api/equipment/vault":
-            from django.http import JsonResponse
             size = request.META.get("CONTENT_LENGTH") or ""
             if not size.isdigit() or len(size) > 9 or int(size) > 12 << 20:
-                return JsonResponse({"detail": "Maximum configuration size is 8 MiB."}, status=413)
+                return self._early("Maximum configuration size is 8 MiB.")
         if request.path == "/api/business/settings" and request.method == "POST":
-            from django.http import JsonResponse
             size = request.META.get("CONTENT_LENGTH") or ""
             if not size.isdigit() or len(size) > 7 or int(size) > 256 * 1024:
-                return JsonResponse({"detail": "Settings requests are limited to 256 KiB."}, status=413)
+                return self._early("Settings requests are limited to 256 KiB.")
         if request.path == "/api/exports/download" and request.method == "POST":
-            from django.http import JsonResponse
             size = request.META.get("CONTENT_LENGTH") or ""
             if not size.isdigit() or len(size) > 5 or int(size) > 8192:
-                return JsonResponse({"detail": "Export requests are limited to 8 KiB."}, status=413)
+                return self._early("Export requests are limited to 8 KiB.")
         if request.path == "/api/files/upload":
-            from django.http import JsonResponse
             size = request.META.get("CONTENT_LENGTH") or ""
             if not size.isdigit() or len(size) > 9 or int(size) > 65 << 20:
-                return JsonResponse({"detail": "Upload requires a length and a file up to 64 MiB."}, status=413)
+                return self._early("Upload requires a length and a file up to 64 MiB.")
         response = self.get_response(request)
-        response["Content-Security-Policy"] = (
-            "default-src 'self'; frame-ancestors 'none'; object-src 'none'; "
-            "worker-src 'self'; base-uri 'none'; form-action 'self'"
-        )
+        response["Content-Security-Policy"] = CSP
         if request.path == "/sw.js":
             response["Content-Type"] = "text/javascript; charset=utf-8"
             response["Cache-Control"] = "no-cache"

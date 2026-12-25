@@ -73,6 +73,14 @@ assert {x["provider"] for x in profiles}=={"gmail","inkvoice","docuseal"}
 assert not any(x["saved"] for x in profiles)
 assert employee.get("/api/inbox",secure=True).json()=={"items":[],"more":False}
 assert "database" not in employee.get("/api/overview",secure=True).json()
+for client in (employee, admin):
+    for path in ("/api/reports", "/api/reports/history", "/api/exports/preview?scope=internal&fileFormat=json", "/api/search/library"):
+        response = client.get(path, secure=True)
+        assert response.status_code == 200, path
+        assert response["Cache-Control"] == "no-store", path
+    search_response = client.post("/api/search", json.dumps({"q": "Synthetic"}), secure=True, content_type="application/json")
+    assert search_response.status_code == 200, search_response.content
+    assert search_response["Cache-Control"] == "no-store"
 def post(path,**data):
     response = employee.post("/api/"+path,data,secure=True,content_type="application/json")
     assert response.status_code in (200,201), path
