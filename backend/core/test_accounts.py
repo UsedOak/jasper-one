@@ -124,7 +124,7 @@ class Accounts(TestCase):
         self.assertEqual(
             [item["url"] for item in session["destinations"]],
             ["/", "/search", "/customers", "/opportunities", "/projects", "/service",
-             "/equipment", "/files", "/forms", "/business", "/business/settings",
+             "/equipment", "/vault", "/files", "/forms", "/business", "/business/settings",
              "/reports", "/notifications"],
         )
         base = dict(version=1, display="Test operator", email="", theme="light", landing="/service")

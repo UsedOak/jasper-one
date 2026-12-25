@@ -1,6 +1,6 @@
 # Stage 8.4 · Credential vault — technical plan
 
-**Status:** Chunk 1 (backend credential vault) implemented on source · 2026-12-25 · `0.8.0-dev.12`. Chunks 2–3 (vault screen and expiry reminders/closeout) are planned. The credential vault is an encrypted, customer-linked business records module for both operating roles. It stays separate from the Stage 4 equipment configuration vault and the Stage 7 provider setup. See the [development handoff](DEVELOPMENT.md#current-development-handoff) for checks and carryovers.
+**Status:** Chunks 1–2 (backend credential vault and vault screen) implemented on source · 2026-12-25 · `0.8.0-dev.13`. Chunk 3 (expiry reminders and closeout) is planned. The credential vault is an encrypted, customer-linked business records module for both operating roles. It stays separate from the Stage 4 equipment configuration vault and the Stage 7 provider setup. See the [development handoff](DEVELOPMENT.md#current-development-handoff) for checks and carryovers.
 
 **Read with:** [Roadmap](ROADMAP.md), [architecture](ARCHITECTURE.md), [decisions](DECISIONS.md), [security and recovery](SECURITY_RECOVERY.md), [business modules](modules/BUSINESS_MODULES.md) and the [development handoff](DEVELOPMENT.md#current-development-handoff).
 
@@ -40,12 +40,13 @@ Preserve all existing data, provider links, keys, workflow revisions, settings r
 - Add the `credentials` runtime grants, `credentials` test app registration, request body limit, migration, ledger projection, customer merge transfer, and focused backend tests covering access, rate limits, expiry, masking, reveal/copy audit, ownership, stale writes, merge, key recovery, fail-closed errors, search/export exclusion and options.
 - Add the module plan and provisional choices. Update architecture, security/recovery, roadmap, business module note, decisions, changelog, development handoff and version.
 
-### 3.2 Chunk 2 · Credential vault screen (planned · `0.8.0-dev.13`)
+### 3.2 Chunk 2 · Credential vault screen (implemented on source · `0.8.0-dev.13`)
 
 - Add the `/vault` route, **Vault** navigation entry, favorite and start-page destination. Locked state shows recent password confirmation, rate-limit or error messages and the three-minute grant. Unlocked state shows a countdown, explicit lock action and automatic lock with state clearing.
 - Show visual credential cards with customer, site, project and equipment links, category, expiry label and masked field rows. Provide controlled Reveal and Copy actions with short-lived inline state, masked billing-only rows, create and edit forms with flexible fields, archive and restore, show-archived toggle, loading, empty, error and retry states.
 - Use the shared customer relationship picker and customer-scoped options for site, project and equipment. Keep values in component memory only; clear password inputs and secret state after use and on lock or unmount. No vault values in URLs, local storage, session storage or service-worker caches. Hide vault content in print styles.
 - Keep controls keyboard accessible and at least 44 px, across 320, 390, 768 and 1440 px widths and light and dark themes. Add focused browser tests for unlock, create, mask, reveal, copy, lock, exclusion from storage/cache/URL and responsive/accessibility checks. Update the Development Center card and documentation.
+- Runtime browser checks exposed a missing `updated` grant on `credentials_entry`; edits, archive and restore now save explicit mutable fields and `scripts/runtime.sql` allows `updated`.
 
 ### 3.3 Chunk 3 · Expiry reminders and closeout (planned · `0.8.0-dev.14`)
 
@@ -63,10 +64,10 @@ Status values: **Planned** means specified and not implemented. Do not mark impl
 | 8.4-02 | Flexible fields and masked billing references only. | Allowlisted field kinds, bounded flexible fields, strict masked billing validation; full card or bank numbers rejected. | Implemented on source · chunk 1 |
 | 8.4-03 | Link to customer, site, project and asset with ownership checks. | Required customer, optional customer-owned site, project and equipment; ownership validation, cross-customer rejection and merge transfer. | Implemented on source · chunk 1 |
 | 8.4-04 | Established authenticated encryption and protected versioned keys. | AES-256-GCM with `v1` envelope, key version, authenticated context, fail-closed missing/corrupt key handling and synthetic key-recovery test. | Implemented on source · chunk 1 |
-| 8.4-05 | Recent reauthentication, auto-lock, masking and access tests. | 180-second password grant, five failures per ten minutes, explicit lock, password-change clearing, server expiry check and both roles. | Implemented on source · chunk 1 |
+| 8.4-05 | Recent reauthentication, auto-lock, masking and access tests. | 180-second password grant, five failures per ten minutes, explicit lock, password-change clearing, server expiry check and both roles; screen countdown, auto-lock and state clearing. | Implemented on source · chunks 1–2 |
 | 8.4-06 | Controlled reveal and copy, audit without values. | Per-field reveal and copy modes with audit rows containing only mode and kind; lifecycle business events contain version and field count only. | Implemented on source · chunk 1 |
 | 8.4-07 | Expiry reminders. | Entry expiry date and labels; shared notification pass emits bounded 30-day and expired notices with source resolution. | Planned · chunk 3 |
-| 8.4-08 | Test secret exclusion from logs, search, events, notifications, exports and browser caches. | Backend exclusion tests in chunk 1; notification and closeout exclusion checks plus browser storage/cache/accessibility tests in chunks 2–3. | Implemented on source · chunk 1 (browser checks chunk 2–3) |
+| 8.4-08 | Test secret exclusion from logs, search, events, notifications, exports and browser caches. | Backend exclusion tests in chunk 1; browser storage/cache/accessibility tests in chunk 2; notification and closeout exclusion checks in chunk 3. | Implemented on source · chunks 1–2 (closeout exclusion checks chunk 3) |
 
 ## 5. Definition of done
 

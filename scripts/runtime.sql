@@ -9,7 +9,7 @@ GRANT UPDATE (status, not_before, attempts, next_attempt, lease_owner, lease_exp
 GRANT USAGE ON SEQUENCE equipment_number_seq TO jasperone;
 GRANT SELECT, INSERT ON equipment_attachment, equipment_event, equipment_backup TO jasperone;
 GRANT SELECT, INSERT ON credentials_event TO jasperone;
-GRANT SELECT, INSERT, UPDATE (customer_id, location_id, project_id, asset_id, expiry, archived, actor_id, version, key_version, sealed)
+GRANT SELECT, INSERT, UPDATE (customer_id, location_id, project_id, asset_id, expiry, archived, actor_id, version, key_version, sealed, updated)
     ON credentials_entry TO jasperone;
 GRANT SELECT, INSERT, UPDATE ON equipment_warranty, equipment_label TO jasperone;
 GRANT SELECT, INSERT, UPDATE ON equipment_asset TO jasperone;

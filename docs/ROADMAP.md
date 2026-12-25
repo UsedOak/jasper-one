@@ -77,7 +77,7 @@ Produce branded searchable PDFs, usable spreadsheets, machine-readable exports a
 
 #### 8.4 Credential vault
 
-Technical plan: [Stage 8.4 plan](STAGE-8.4.md). Chunk 1 (backend encrypted credential vault with flexible fields, masked billing references, ownership checks, masked reads, audited reveal/copy and key-recovery tests) is implemented on source as `0.8.0-dev.12`. Chunks 2–3 (credential vault screen and expiry reminders/closeout) remain. Provisional choices await owner confirmation.
+Technical plan: [Stage 8.4 plan](STAGE-8.4.md). Chunks 1–2 (backend encrypted credential vault with flexible fields, masked billing references, ownership checks, masked reads, audited reveal/copy, key-recovery tests, and the `/vault` screen with unlock, auto-lock, masked cards, forms, reveal/copy, archive/restore and responsive/accessibility checks) are implemented on source as `0.8.0-dev.13`. Chunk 3 (expiry reminders and closeout) remains. Provisional choices await owner confirmation.
 
 Keep customer credentials separate from equipment configuration archives and provider setup. Link to customer, site, project and asset with ownership checks. Use established authenticated encryption, protected versioned keys, recent reauthentication, masking, auto-lock, controlled reveal/copy and expiry reminders. Permit masked billing references only. Apply existing secret access restrictions. Audit actions without values. Test denied access, session expiry, cross-customer links, key recovery and absence from logs, search, events, notifications, exports and browser caches using synthetic values.
 

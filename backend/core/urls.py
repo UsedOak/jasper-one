@@ -180,6 +180,7 @@ urlpatterns = [
     path("api/profile", accounts.profile), path("api/password", accounts.password),
     path("api/photo/<uuid:key>", accounts.photo),
     path("business",index),path("api/workflows",endpoint),
+    path("vault", index),
     path("search", index),
     path("api/search/library", search_library),
     path("reports", index),

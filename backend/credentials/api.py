@@ -177,6 +177,10 @@ def _describe(entry, payload, today):
             "name": entry.customer.name,
             "number": entry.customer.number,
             "status": entry.customer.status,
+            "kind": entry.customer.kind,
+            "legal_name": entry.customer.legal_name,
+            "email": entry.customer.email,
+            "phone": entry.customer.phone,
         },
         "location": (
             {"id": str(entry.location_id), "name": entry.location.name}
@@ -566,7 +570,19 @@ def credentials_endpoint(request):
         if error:
             return error
         entry.sealed = sealed
-        entry.save()
+        entry.save(
+            update_fields=[
+                "customer",
+                "location",
+                "project",
+                "asset",
+                "expiry",
+                "actor",
+                "version",
+                "sealed",
+                "updated",
+            ]
+        )
         _log(
             actor,
             "Credential updated",
@@ -601,7 +617,7 @@ def credentials_endpoint(request):
         if error:
             return error
         entry.sealed = sealed
-        entry.save()
+        entry.save(update_fields=["archived", "actor", "version", "sealed", "updated"])
         _log(
             actor,
             "Credential archived" if action == "archive" else "Credential restored",

@@ -49,6 +49,7 @@ DESTINATIONS = (
     ("projects", "Projects", "/projects"),
     ("service", "Service", "/service"),
     ("equipment", "Equipment", "/equipment"),
+    ("vault", "Vault", "/vault"),
     ("files", "Files", "/files"),
     ("forms", "Forms", "/forms"),
     ("workflows", "Workflows", "/business"),
