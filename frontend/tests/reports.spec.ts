@@ -162,6 +162,171 @@ test('reporting center shows metric metadata and unavailable provider data', asy
   }
 })
 
+const historyReport = {
+  generatedAt: stamp,
+  businessDate: '2026-12-25',
+  from: '2026-11-26',
+  to: '2026-12-25',
+  days: 30,
+  maxDays: 366,
+  timezone: 'America/New_York',
+  timezoneLabel: 'Eastern time',
+  sections: [
+    {
+      key: 'customers',
+      label: 'Customers',
+      source: 'Jasper One customers and safe business events',
+      dateBasis: 'Records and events within the selected business dates',
+      exclusions: 'Merged customer identifiers excluded.',
+      note: 'Recorded customer activity. This view does not reconstruct a point-in-time snapshot.',
+      status: 'available',
+      unavailableReason: '',
+      totalEvents: 1,
+      truncated: false,
+      metrics: [
+        {
+          key: 'history_new_customers',
+          label: 'Customers created in range',
+          source: 'Jasper One customers',
+          unit: 'count',
+          dateBasis: 'Customer creation time in business timezone',
+          timezone: 'America/New_York',
+          exclusions: 'Merged identifiers excluded.',
+          freshness: stamp,
+          status: 'available',
+          value: 2,
+          display: '2',
+          detail: '',
+          unavailableReason: '',
+        },
+      ],
+      events: [
+        {
+          id: 'ev-1',
+          at: stamp,
+          action: 'customer.created',
+          label: 'Customer created',
+          entity: 'customer',
+          customer: 'Synthetic Client',
+          url: '/customers/123',
+        },
+      ],
+    },
+    {
+      key: 'integrations',
+      label: 'Integration health',
+      source: 'Configured provider sync state and saved provider observations',
+      dateBasis: 'Recorded observations in range and current provider status',
+      exclusions: 'Only configured and verified providers.',
+      note: 'Current configuration and link health are shown separately.',
+      status: 'available',
+      unavailableReason: '',
+      totalEvents: 0,
+      truncated: false,
+      metrics: [
+        {
+          key: 'history_integration_observations',
+          label: 'Recorded provider activity in range',
+          source: 'Configured provider sync state',
+          unit: 'count',
+          dateBasis: 'Recorded observations in range',
+          timezone: 'America/New_York',
+          exclusions: 'Only configured and verified providers.',
+          freshness: stamp,
+          status: 'available',
+          value: 3,
+          display: '3',
+          detail: '1 configured integration.',
+          unavailableReason: '',
+        },
+      ],
+      events: [],
+      providers: [
+        {
+          name: 'Gmail',
+          configured: false,
+          currentStatus: 'unavailable',
+          lastSuccessfulSync: null,
+          openExceptions: null,
+          reason: 'Not configured.',
+          observationsInRange: null,
+          observationLabel: 'Mail items recorded',
+          lastObservationAt: null,
+        },
+        {
+          name: 'Inkvoice',
+          configured: true,
+          currentStatus: 'ok',
+          lastSuccessfulSync: stamp,
+          openExceptions: 0,
+          reason: '',
+          observationsInRange: 3,
+          observationLabel: 'Provider observations',
+          lastObservationAt: stamp,
+        },
+      ],
+    },
+  ],
+}
+
+test('reporting history shows range controls, events, providers and print layout', async ({page}) => {
+  test.setTimeout(90000)
+  await page.setViewportSize({width: 1440, height: 900})
+  const historyCalls: string[] = []
+  await page.route('**/api/reports', (route) => route.fulfill({json: report}))
+  await page.route('**/api/reports/history*', (route) => {
+    const url = new URL(route.request().url())
+    historyCalls.push(url.toString())
+    const from = url.searchParams.get('from') || historyReport.from
+    const to = url.searchParams.get('to') || historyReport.to
+    return route.fulfill({
+      json: {...historyReport, from, to, days: from === to ? 1 : 10},
+    })
+  })
+  await signIn(page)
+  await page.goto('/reports')
+  await expect(page.getByRole('heading', {name: 'Reporting history'})).toBeVisible()
+  const customers = page.locator('.historySection').filter({hasText: 'Customers'})
+  await expect(customers).toContainText('Customers created in range')
+  await expect(customers).toContainText('Customer created')
+  await expect(page.locator('.historySection').filter({hasText: 'Integration health'})).toContainText(
+    'Provider observations: 3',
+  )
+  await expect(page.locator('#reports-from')).toHaveValue('2026-11-26')
+  await page.locator('#reports-from').fill('2026-12-10')
+  await page.locator('#reports-to').fill('2026-12-01')
+  await page.getByRole('button', {name: 'Apply range', exact: true}).click()
+  await expect(page.getByRole('alert')).toContainText(
+    'The start date must not be after the end date.',
+  )
+  await page.locator('#reports-from').fill('2026-12-01')
+  await page.locator('#reports-to').fill('2026-12-10')
+  await page.getByRole('button', {name: 'Apply range', exact: true}).click()
+  await expect.poll(() => historyCalls.at(-1)).toContain('from=2026-12-01')
+  await expect.poll(() => historyCalls.at(-1)).toContain('to=2026-12-10')
+  await expect(page.locator('.reportRangeMeta')).toContainText(
+    'Showing 2026-12-01 through 2026-12-10',
+  )
+  await expect(page.getByRole('button', {name: 'Print', exact: true})).toBeVisible()
+  await page.emulateMedia({media: 'print'})
+  await expect(page.locator('.reportPrintMeta').first()).toBeVisible()
+  await expect(page.locator('.reportControls')).toBeHidden()
+  await expect(page.locator('.reportRange')).toBeHidden()
+  if (process.env.CAPTURE) {
+    await page.screenshot({path: 'test-results/reports-history-print.png', fullPage: true})
+  }
+  await page.emulateMedia({media: 'screen'})
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({width, height: 900})
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+    ).toBeLessThan(3)
+    if (process.env.CAPTURE) {
+      await page.screenshot({path: `test-results/reports-history-${width}.png`})
+    }
+  }
+})
+
 test('reporting center shows an error and retries', async ({page}) => {
   test.setTimeout(60000)
   await page.setViewportSize({width: 1440, height: 900})

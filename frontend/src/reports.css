@@ -154,9 +154,229 @@
   text-align: right;
   font-weight: 550;
 }
+.reportControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.reportPrintMeta {
+  display: none;
+}
+.historyView {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding-top: 6px;
+  border-top: 2px solid var(--edge);
+}
+.historyHead {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.historyHead h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.historyHead .reportIntro {
+  margin: 0;
+}
+.reportRange {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  min-width: 0;
+}
+.reportRange label {
+  display: grid;
+  flex: 1 1 9.5rem;
+  gap: 4px;
+  min-width: 0;
+  max-inline-size: 14rem;
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+.reportRange input {
+  flex: none;
+  width: 100%;
+  min-height: 44px;
+  min-width: 0;
+  max-inline-size: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.reportRangeMeta {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.historySections {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.historySection {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.historySection.isUnavailable {
+  border-style: dashed;
+}
+.historySectionHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+.historySectionHead > div {
+  min-width: 0;
+}
+.historySection h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+.historyExclusions {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+.historyEventsBlock {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--edge);
+}
+.historyEventsBlock h4 {
+  margin: 0;
+  font-size: 14px;
+}
+.historyEvents {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.historyEvents li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--bg);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+.historyEvents li > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.historyEvents small {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.historyEvents a {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.historyProviders {
+  margin-top: 2px;
+}
 @media (max-width: 640px) {
   .reportCard dd {
     max-inline-size: 100%;
     text-align: left;
+  }
+  .historySection {
+    padding: 12px;
+  }
+  .historyEvents li {
+    flex-wrap: wrap;
+  }
+}
+@media print {
+  .reportControls,
+  .reportRange,
+  .historyView form {
+    display: none !important;
+  }
+  .reportsPage {
+    max-inline-size: none;
+    gap: 14px;
+    color: #000;
+  }
+  .reportsPage .reportIntro,
+  .reportsPage .reportMeta,
+  .reportsPage .reportReason,
+  .reportsPage .reportDetail,
+  .reportsPage .historyExclusions,
+  .reportsPage .historyEvents small {
+    color: #000;
+  }
+  .reportCard,
+  .historySection {
+    break-inside: avoid;
+    border-color: #777;
+    background: #fff;
+    box-shadow: none;
+    color: #000;
+  }
+  .reportGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .reportCard details,
+  .historyEvents a {
+    display: none !important;
+  }
+  .reportPrintMeta {
+    display: grid;
+    gap: 3px;
+    margin: 8px 0 0;
+    padding-top: 8px;
+    border-top: 1px solid #bbb;
+    color: #000;
+    font-size: 10px;
+    line-height: 1.35;
+  }
+  .reportPrintMeta div {
+    display: grid;
+    grid-template-columns: 6.5rem 1fr;
+    gap: 6px;
+    padding: 1px 0;
+  }
+  .reportPrintMeta dt {
+    color: #333;
+  }
+  .reportPrintMeta dd {
+    max-inline-size: none;
+    margin: 0;
+    text-align: left;
+  }
+  .historyEvents li,
+  .historySection h3,
+  .reportGroup h2 {
+    break-inside: avoid;
   }
 }

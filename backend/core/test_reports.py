@@ -7,17 +7,24 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
+from configuration import calendar as business_calendar
 from cryptography.exceptions import InvalidTag
+from customers.api import audit as customer_audit
 from customers.models import Customer, Opportunity
 from django.contrib.auth.models import User
 from django.test import Client, TestCase, override_settings
 from django.utils.timezone import now
 from equipment.models import Asset, Warranty
+from equipment.models import Event as EquipmentEvent
 from equipment.vault import cipher
+from foundation.ledger import record_history
+from projects.models import Event as ProjectEvent
 from projects.models import Project
+from service.models import Event as ServiceEvent
 from service.models import Record as ServiceRecord
-from workflows.models import Signal, Task
+from workflows.models import Log, Signal, Task
 
 from core.inbox import digest, store
 from core.models import InboxStream, IntegrationSetting, ProviderLink
@@ -555,3 +562,417 @@ class Reports(TestCase):
         self.assertEqual(metric["display"], "1")
         self.assertEqual(metric["freshness"], completed.checked.isoformat())
         self.assertIn("service coverage", metric["exclusions"])
+
+    def history(self, client=None, **params):
+        response = (client or self.client).get(
+            "/api/reports/history", params, secure=True
+        )
+        self.assertEqual(response.status_code, 200, response.content[:300])
+        return response.json()
+
+    def history_section(self, key, data):
+        for section in data["sections"]:
+            if section["key"] == key:
+                return section
+        raise AssertionError(f"Missing history section {key}")
+
+    def history_metric(self, key, data):
+        for section in data["sections"]:
+            for metric in section["metrics"]:
+                if metric["key"] == key:
+                    return metric
+        raise AssertionError(f"Missing history metric {key}")
+
+    def business_date(self, value):
+        zone = business_calendar.current()["timezone"]
+        return value.astimezone(ZoneInfo(zone)).date().isoformat()
+
+    def test_history_access_range_validation_and_sections(self):
+        anonymous = Client()
+        self.assertEqual(
+            anonymous.get("/api/reports/history", secure=True).status_code, 403
+        )
+        for client in (self.client, self.staff_client):
+            data = self.history(client=client)
+            self.assertEqual(
+                [section["key"] for section in data["sections"]],
+                [
+                    "customers",
+                    "pipeline",
+                    "projects",
+                    "service",
+                    "warranties",
+                    "obligations",
+                    "financial",
+                    "integrations",
+                ],
+            )
+            self.assertEqual(data["days"], 30)
+            self.assertEqual(data["maxDays"], 366)
+            self.assertEqual(data["timezone"], "America/New_York")
+            self.assertTrue(data["from"] <= data["to"])
+            for section in data["sections"]:
+                for field in (
+                    "key",
+                    "label",
+                    "source",
+                    "dateBasis",
+                    "exclusions",
+                    "note",
+                    "status",
+                    "metrics",
+                    "events",
+                    "totalEvents",
+                ):
+                    self.assertIn(field, section, section["key"])
+                for metric in section["metrics"]:
+                    for field in (
+                        "key",
+                        "label",
+                        "source",
+                        "unit",
+                        "dateBasis",
+                        "timezone",
+                        "exclusions",
+                        "freshness",
+                        "status",
+                        "display",
+                    ):
+                        self.assertIn(field, metric, metric["key"])
+                    self.assertEqual(metric["timezone"], data["timezone"])
+                    if metric["status"] == "unavailable":
+                        self.assertIsNone(metric["value"])
+                        self.assertEqual(metric["display"], "Unavailable")
+            self.assertEqual(
+                self.history_metric("history_invoiced_usd", data)["status"],
+                "unavailable",
+            )
+            integrations = self.history_section("integrations", data)
+            self.assertEqual(integrations["status"], "unavailable")
+            self.assertEqual(
+                [row["currentStatus"] for row in integrations["providers"]],
+                ["unavailable", "unavailable", "unavailable"],
+            )
+        explicit = self.history(**{"from": "2026-12-01", "to": "2026-12-10"})
+        self.assertEqual(explicit["from"], "2026-12-01")
+        self.assertEqual(explicit["to"], "2026-12-10")
+        self.assertEqual(explicit["days"], 10)
+        for params in (
+            {"from": "2026/01/01"},
+            {"to": "not-a-date"},
+            {"from": "2026-02-02", "to": "2026-02-01"},
+            {"from": "2024-01-01", "to": "2025-01-01"},
+        ):
+            response = self.client.get("/api/reports/history", params, secure=True)
+            self.assertEqual(response.status_code, 400, params)
+            self.assertIn("detail", response.json())
+        same_day = self.history(**{"from": "2026-12-25", "to": "2026-12-25"})
+        self.assertEqual(same_day["days"], 1)
+
+    def test_history_internal_domains_and_range_filter(self):
+        customer_audit(
+            self.customer,
+            self.owner,
+            self.customer.id,
+            "Customer created",
+            {"status": [None, "Client"]},
+            initial=True,
+        )
+        old_time = now() - timedelta(days=60)
+        with patch("django.utils.timezone.now", return_value=old_time):
+            old_customer = Customer.objects.create(
+                name="Old customer", kind="Business", status="Client"
+            )
+            archived = Customer.objects.create(
+                name="Archived customer", kind="Business", status="Archived"
+            )
+            customer_audit(
+                old_customer,
+                self.owner,
+                old_customer.id,
+                "Customer updated",
+                {"phone": True},
+            )
+        deal = Opportunity.objects.create(
+            customer=self.customer, name="Deal", stage="Quote Sent", value="100.00"
+        )
+        customer_audit(
+            self.customer,
+            self.owner,
+            deal.id,
+            "Opportunity added",
+            {"stage": [None, "Quote Sent"]},
+        )
+        with patch("django.utils.timezone.now", return_value=old_time):
+            Opportunity.objects.create(
+                customer=self.customer, name="Old deal", stage="Quote Sent"
+            )
+        archived_deal = Opportunity.objects.create(
+            customer=archived, name="Archived deal", stage="Quote Sent"
+        )
+        self.assertTrue(archived_deal.pk)
+        project = Project.objects.create(
+            customer=self.customer, name="Project", kind="Infrastructure"
+        )
+        record_history(
+            ProjectEvent,
+            project=project,
+            actor=self.owner,
+            customer=self.customer,
+            version=1,
+            action="created",
+            changes={},
+        )
+        ticket = ServiceRecord.objects.create(
+            kind="ticket",
+            intent=f"ticket-{uuid4()}",
+            fingerprint="synthetic",
+            title="History ticket",
+            source="Phone",
+            status="Resolved",
+            customer=self.customer,
+        )
+        record_history(
+            ServiceEvent,
+            record=ticket,
+            customer=self.customer,
+            actor=self.owner,
+            action="ticket_created",
+            version=1,
+            snapshot={},
+        )
+        order = ServiceRecord.objects.create(
+            kind="order",
+            intent=f"order-{uuid4()}",
+            fingerprint="synthetic",
+            title="History order",
+            source="Phone",
+            status="Work Completed",
+            ticket=ticket,
+            customer=self.customer,
+            details={},
+        )
+        record_history(
+            ServiceEvent,
+            record=order,
+            customer=self.customer,
+            actor=self.owner,
+            action="order_created",
+            version=1,
+            snapshot={},
+        )
+        asset = Asset.objects.create(
+            customer=self.customer, name="Warranty asset", serial="HIST-1"
+        )
+        today = business_calendar.today()
+        Warranty.objects.create(
+            asset=asset,
+            kind="Manufacturer",
+            start=today - timedelta(days=10),
+            expires=today - timedelta(days=1),
+        )
+        record_history(
+            EquipmentEvent,
+            asset=asset,
+            customer=self.customer,
+            actor=self.owner,
+            action="Manufacturer warranty saved",
+            changes={},
+        )
+        task = self.task(project=project)
+        Task.objects.filter(pk=task.pk).update(
+            completed=now(), escalated=now() - timedelta(hours=1)
+        )
+        record_history(
+            Log,
+            project=project,
+            customer=self.customer,
+            subject=task.pk,
+            actor=self.owner,
+            action="workflow.generated",
+            reason="Synthetic",
+            changes={},
+        )
+        customer_audit(
+            self.customer,
+            self.owner,
+            self.customer.id,
+            "Customer updated",
+            {"phone": True},
+        )
+
+        data = self.history()
+        self.assertEqual(self.history_metric("history_new_customers", data)["value"], 1)
+        self.assertEqual(
+            self.history_metric("history_new_opportunities", data)["value"], 1
+        )
+        self.assertEqual(self.history_metric("history_new_projects", data)["value"], 1)
+        self.assertEqual(self.history_metric("history_new_tickets", data)["value"], 1)
+        self.assertEqual(self.history_metric("history_new_orders", data)["value"], 1)
+        self.assertEqual(
+            self.history_metric("history_warranties_expiring", data)["value"], 1
+        )
+        self.assertEqual(
+            self.history_metric("history_actions_created", data)["value"], 1
+        )
+        self.assertEqual(
+            self.history_metric("history_actions_completed", data)["value"], 1
+        )
+        self.assertEqual(
+            self.history_metric("history_actions_escalated", data)["value"], 1
+        )
+        customers = self.history_section("customers", data)
+        self.assertEqual(
+            [event["action"] for event in customers["events"]],
+            ["customer.updated", "customer.created"],
+        )
+        self.assertEqual(customers["totalEvents"], 2)
+        pipeline = self.history_section("pipeline", data)
+        self.assertEqual(
+            [event["action"] for event in pipeline["events"]],
+            ["opportunity.added"],
+        )
+        self.assertEqual(
+            pipeline["events"][0]["url"],
+            f"/customers/{self.customer.pk}?tab=opportunities",
+        )
+        self.assertEqual(
+            self.history_section("projects", data)["events"][0]["action"],
+            "project.created",
+        )
+        service = self.history_section("service", data)
+        self.assertEqual(
+            [event["action"] for event in service["events"]],
+            ["service.order_created", "service.ticket_created"],
+        )
+        self.assertEqual(
+            self.history_section("warranties", data)["events"][0]["action"],
+            "warranty.updated",
+        )
+        self.assertEqual(
+            self.history_section("obligations", data)["events"][0]["action"],
+            "workflow.generated",
+        )
+        self.assertNotIn("customer", [e["action"] for e in customers["events"]])
+        old_range = self.history(**{"from": "2026-01-01", "to": "2026-01-31"})
+        self.assertEqual(
+            self.history_metric("history_new_customers", old_range)["value"], 0
+        )
+        self.assertEqual(self.history_section("customers", old_range)["totalEvents"], 0)
+
+    def test_history_provider_snapshots_as_of_range_end(self):
+        invoice_stream = self.stream("inkvoice")
+        self.configure("inkvoice", invoice_stream)
+        agreement_stream = self.stream("docuseal")
+        self.configure("docuseal", agreement_stream)
+        target = Opportunity.objects.create(
+            customer=self.customer, name="Billing target", stage="Accepted"
+        )
+        old_at = now() - timedelta(days=10)
+        new_at = now() - timedelta(days=2)
+        old_date = self.business_date(old_at)
+        new_date = self.business_date(new_at)
+
+        with patch("django.utils.timezone.now", return_value=old_at):
+            job = self.link(
+                invoice_stream,
+                target,
+                "invoice",
+                self.facts("partially_paid", 20000, {"p1": 5000}),
+                checked=old_at,
+            )
+        with patch("django.utils.timezone.now", return_value=new_at):
+            second = store(
+                invoice_stream,
+                self.owner,
+                f"link:{job.pk}:second",
+                str(job.pk),
+                "Provider change",
+                {
+                    "summary": "sync.observed",
+                    "reason": "Scheduled provider read",
+                    "binding": str(job.binding_id),
+                    "facts": self.facts("paid", 30000, {"p1": 12000}),
+                },
+                "Archived",
+            )
+        job.snapshot = second
+        job.checked = new_at
+        job.version += 1
+        job.save(update_fields=["snapshot", "checked", "version"])
+        with patch("django.utils.timezone.now", return_value=old_at):
+            agreement = self.link(
+                agreement_stream,
+                target,
+                "agreement",
+                self.facts(
+                    "completed",
+                    detail="2 of 2 signed",
+                    signers={"1": "completed"},
+                ),
+                checked=old_at,
+            )
+            self.assertTrue(agreement.pk)
+
+        earlier = self.history(**{"from": old_date, "to": old_date})
+        self.assertEqual(
+            self.history_metric("history_invoiced_usd", earlier)["value"], "200.00"
+        )
+        self.assertEqual(
+            self.history_metric("history_paid_usd", earlier)["value"], "50.00"
+        )
+        self.assertEqual(
+            self.history_metric("history_outstanding_usd", earlier)["value"], "150.00"
+        )
+        self.assertEqual(
+            self.history_metric("history_executed_agreements", earlier)["value"], 1
+        )
+        financial = self.history_section("financial", earlier)
+        self.assertEqual(financial["status"], "available")
+        self.assertIn("saved observation", financial["dateBasis"])
+        self.assertEqual(financial["events"][0]["action"], "provider.observation")
+        self.assertNotIn("synthetic", json.dumps(earlier))
+
+        latest = self.history(**{"from": old_date, "to": new_date})
+        self.assertEqual(
+            self.history_metric("history_invoiced_usd", latest)["value"], "300.00"
+        )
+        self.assertEqual(
+            self.history_metric("history_paid_usd", latest)["value"], "120.00"
+        )
+        self.assertEqual(
+            self.history_metric("history_outstanding_usd", latest)["value"], "180.00"
+        )
+        integration = self.history_section("integrations", latest)
+        self.assertEqual(integration["status"], "available")
+        inkvoice = next(
+            row for row in integration["providers"] if row["name"] == "Inkvoice"
+        )
+        self.assertEqual(inkvoice["currentStatus"], "ok")
+        self.assertEqual(inkvoice["observationsInRange"], 2)
+        self.assertTrue(inkvoice["lastObservationAt"])
+
+        with patch("core.inbox.reveal", side_effect=InvalidTag):
+            broken = self.history(**{"from": old_date, "to": new_date})
+        for key in (
+            "history_executed_agreements",
+            "history_invoiced_usd",
+            "history_paid_usd",
+            "history_outstanding_usd",
+        ):
+            metric = self.history_metric(key, broken)
+            self.assertEqual(metric["status"], "unavailable", key)
+            self.assertEqual(metric["display"], "Unavailable", key)
+            self.assertTrue(metric["unavailableReason"], key)
+
+        target.archived = True
+        target.save(update_fields=["archived"])
+        archived_data = self.history(**{"from": old_date, "to": new_date})
+        self.assertEqual(
+            self.history_metric("history_invoiced_usd", archived_data)["value"],
+            "0.00",
+        )
+        self.assertEqual(
+            self.history_metric("history_executed_agreements", archived_data)["value"],
+            0,
+        )

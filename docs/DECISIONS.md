@@ -229,3 +229,13 @@ These are provisional implementation choices for chunk 2 (`0.8.0-dev.8`), not ow
 - Each stored item is re-resolved before display using current visibility. Stale bookmarks return `available: false`, no URL and a plain reason; recent items that no longer resolve are dropped; merged customer bookmarks resolve to the surviving customer. Archived records stay visible with a state label; restricted records stay visibly marked.
 - `POST /api/search` filter defaults keep existing behavior: archived and restricted records are included and clearly marked, and an empty query needs a category, state or customer filter. Search queries stay out of URLs and browser storage. File and form search remains metadata only.
 - Owner confirmation of these limits and storage rules is open. Physical touch-device verification of the Search screen remains a Stage 10 carryover.
+
+## Stage 8.3 reporting history implementation choices · 2026-12-25
+
+These are provisional implementation choices for chunk 3 (`0.8.0-dev.9`), not owner-confirmed business policy. Record them for owner review; do not invent policy beyond them.
+
+- Historical reporting defaults to the 30 days ending on the current business date and accepts explicit business-date ranges up to 366 inclusive days. Bad dates, reversed ranges and longer ranges return 400. The range boundary uses the active business timezone.
+- Internal historical views do not reconstruct point-in-time snapshots where the source has no saved history. They show records created in range by timestamp, safe business events from the foundation ledger and task creation/completion/escalation timestamps, and they state this limitation plainly.
+- Financial history uses saved provider observations only for currently valid active links created before range end. It takes the latest saved observation on or before range end per link and applies the current report exclusions; it never adds older snapshots together and never calls a provider. Historical integration views show saved observation counts in range and current provider status separately; past configuration is not reconstructed.
+- Internal report printing is a browser print layout with print-only measurement definitions. It does not create PDF or export files; branded searchable PDFs and exports remain chunk 4. Physical print, page-break and PDF output checks remain unverified until owner/Stage 10 review.
+- Owner confirmation of these presentation rules and limits is open.
