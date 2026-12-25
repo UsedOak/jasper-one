@@ -1,0 +1,162 @@
+.reportsPage {
+  display: grid;
+  gap: 22px;
+  max-inline-size: 78rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.reportHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+.reportHead > div {
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+.reportHead h1 {
+  margin: 0 0 8px;
+}
+.reportIntro {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  max-inline-size: 48rem;
+}
+.reportMeta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+.reportGroup {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.reportGroup h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.reportGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.reportCard {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 3px 10px #13294905;
+}
+.reportCard.isUnavailable {
+  border-style: dashed;
+}
+.reportCard header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 0;
+  margin: 0;
+}
+.reportCard h3 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.reportTag {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+.reportValue {
+  margin: 0;
+  color: var(--ink);
+  font-size: 26px;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.reportCard.isUnavailable .reportValue {
+  color: var(--muted);
+  font-size: 19px;
+}
+.reportReason,
+.reportDetail {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+.reportProviders {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.reportProviders li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--bg);
+  font-size: 0.86rem;
+}
+.reportProviders span {
+  color: var(--accent);
+  font-weight: 620;
+}
+.reportProviders small {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+.reportCard details {
+  border-top: 1px solid var(--edge);
+  margin-top: 4px;
+}
+.reportCard summary {
+  padding: 10px 0 2px;
+  border-top: 0;
+  color: var(--accent);
+  font-size: 0.84rem;
+  font-weight: 600;
+  min-height: 0;
+}
+.reportCard dl {
+  margin: 6px 0 0;
+}
+.reportCard dl div {
+  padding: 8px 0;
+  gap: 12px;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+.reportCard dd {
+  margin: 0;
+  max-inline-size: 65%;
+  text-align: right;
+  font-weight: 550;
+}
+@media (max-width: 640px) {
+  .reportCard dd {
+    max-inline-size: 100%;
+    text-align: left;
+  }
+}

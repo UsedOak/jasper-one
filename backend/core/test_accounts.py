@@ -125,7 +125,7 @@ class Accounts(TestCase):
             [item["url"] for item in session["destinations"]],
             ["/", "/customers", "/opportunities", "/projects", "/service",
              "/equipment", "/files", "/forms", "/business", "/business/settings",
-             "/notifications"],
+             "/reports", "/notifications"],
         )
         base = dict(version=1, display="Test operator", email="", theme="light", landing="/service")
         widgets = [

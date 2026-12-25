@@ -67,6 +67,8 @@ Exercise installed iPhone PWA, iPad and desktop navigation, badges, links, quick
 
 #### 8.3 Discovery, reporting and portability
 
+Technical plan: [Stage 8.3 plan](STAGE-8.3.md). Chunk 1 (reporting center and the confirmed initial metric catalog) is implemented on source as `0.8.0-dev.7`.
+
 Extend PostgreSQL search across eligible linked records. Support exact references, fuzzy names, filters, saved searches, recent items, bookmarks and keyboard and touch access. Check permissions before results, counts, suggestions and previews. Search file metadata only. Test merges, archival, revoked access and stale bookmarks.
 
 Deliver a reporting center with contextual printing and historical views for customers, pipeline, projects, service, warranties, obligations, financial records and integration health. Define each metric's source, unit, date basis, timezone, exclusions, denominator and freshness. Show unavailable data distinctly from zero. The initial metric catalog and measurement rules are owner-confirmed (O08, 2026-12-25); see [decisions](DECISIONS.md#o08-remaining-confirmations--2026-12-25). Reconcile exact USD totals against eligible Inkvoice fixtures including partial payments and reversals. Prevent double counting across linked projects and orders.

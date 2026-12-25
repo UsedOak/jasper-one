@@ -52,6 +52,7 @@ DESTINATIONS = (
     ("forms", "Forms", "/forms"),
     ("workflows", "Workflows", "/business"),
     ("business-settings", "Business settings", "/business/settings"),
+    ("reports", "Reports", "/reports"),
     ("notifications", "Notifications", "/notifications"),
 )
 

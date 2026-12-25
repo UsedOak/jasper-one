@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0-dev.7 · Reporting center and BI metric catalog · 2026-12-25
+
+- Add read-only `GET /api/reports` for the owner-confirmed initial BI metric catalog (O08, 2026-12-25): open pipeline count and estimated USD value, accepted and converted opportunities, active projects, open overdue project actions, open workflow actions, Service open tickets, overdue Service follow-ups, orders waiting for billing review, warranties expiring within 30 days, executed DocuSeal agreements, Inkvoice invoiced/paid/outstanding USD and integration health. Each metric reports source, unit, date basis, business timezone, exclusions and freshness. Missing or unreadable provider data shows unavailable, never zero. Exact USD totals come only from linked Inkvoice invoice snapshots, exclude draft and voided invoices, net partial payments and removed or reversed payments, and never add project or order records.
+- Add the `/reports` Reporting center screen with a **Reports** navigation entry, grouped metric cards, unavailable states and reasons, provider health details, expandable measurement notes, loading/error/retry states and a responsive two-theme layout. Add Reports to the personal favorite and start-page destination allowlist.
+- Add `docs/STAGE-8.3.md` technical plan and chunk 1 checklist; update the development handoff, roadmap link, business-module note and Development Center card.
+- Checks: focused `core.test_reports` and `core.test_accounts` passed 10 tests (`OK`, 11.571 s); `makemigrations --check --dry-run` reported no changes; `ruff check` and `ruff format --check` passed on the new Python files; `npm --prefix frontend run build` passed with existing `use client` and chunk-size warnings; Chromium `CAPTURE=1 ... bash scripts/browser.sh reports.spec.ts` passed 2 tests with 8 verified audit entries; `bash -n install.sh scripts/*.sh`, `python3 logs/stage7/scan.py` (`Verified local file links 0`) and `git diff --check` passed. No schema or migration change was made.
+- Source `0.8.0-dev.7` is published on `main`; the VM remains on installed `0.8.0-dev.5` from `1c58b62`. No installation, migration, key change, provider call or push was made. Chunks 2–5 of Stage 8.3, Stage 8.4, Stage 9 and Stage 10 remain open. Physical-device, real OS push, trusted HTTPS, owner acceptance and remaining Stage 8.3/8.4/9/10 work stay open as before.
+
 ## 0.8.0-dev.6 · O08 confirmation and Service deadline calendar · 2026-12-25
 
 - Owner confirmed the remaining O08 values: workflow deadline rules, escalation business rules, the initial BI metric catalog and storage/backup/log retention. Recorded them in DECISIONS, Stage 8.1/8.2, ROADMAP, security/recovery, Service, Workflows and business-module notes. O08 is fully confirmed.

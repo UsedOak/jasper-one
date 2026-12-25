@@ -126,6 +126,7 @@ def sign_out(request):
 from foundation.suggestions import suggest
 from foundation.search import search as universal
 from foundation.overview import dashboard
+from foundation.reporting import report_endpoint
 from foundation.policy import BusinessAccess, personal, is_owner
 from notifications.alerts import alerts_endpoint
 from notifications.center import notifications_endpoint, notifications_summary
@@ -176,6 +177,8 @@ urlpatterns = [
     path("api/profile", accounts.profile), path("api/password", accounts.password),
     path("api/photo/<uuid:key>", accounts.photo),
     path("business",index),path("api/workflows",endpoint),
+    path("reports", index),
+    path("api/reports", report_endpoint),
     path("business/settings", index),
     path("api/business/settings", configuration.settings_endpoint),
     path("api/business/settings/logo", configuration.logo_upload),
