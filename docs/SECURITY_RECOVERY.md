@@ -48,6 +48,8 @@ On restore, pause the timer and application writes, restore PostgreSQL, objects,
 
 The PWA service worker caches only versioned static shell assets and removes old shell caches on activate. It never caches API responses, credentials, vault data, protected downloads, mail, provider evidence or synced photos. Unsent field drafts and bounded photo bytes live only in account-scoped IndexedDB on that browser until synced or discarded; sign-out with pending drafts asks for confirmation and clears local drafts, and account revocation cancels queued push deliveries. Browser and recovery tests use synthetic data and never send a real push.
 
+Owner-confirmed retention and key handling (2026-12-25, U6 and Stage 8.2 O08): notifications and delivery status have no automatic purge for now; append-only audit history is kept; existing push, vault and application keys are preserved during installs and included in the independent encrypted backup outside the VM, with the recovery key held separately. Rotate keys only on explicit owner authorization.
+
 ## Stage 5 boundaries
 Project records contain internal business and technical details. Keep passwords, tokens and native configurations out of ordinary uploads, URL fields and notes. Only the existing protected vault can link vendor revisions to infrastructure deployments. Website exports select ordinary revisions explicitly. The operator must review their contents before release. No automatic export delivery or sensitive-content inspection.
 

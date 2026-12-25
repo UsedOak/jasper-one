@@ -1,9 +1,9 @@
 """Personal notification preferences, quiet hours and push queue gating.
 
 Preferences live in the reserved Account.notifications JSON column. The
-schema is validated on save and old or partial values fall back to safe
-compatibility defaults. Quiet hours delay push only; the banner and center
-always remain available.
+schema is validated on save and old or partial values fall back to the
+owner-confirmed defaults (U1–U6 and Stage 8.2 O08, 2026-12-25). Quiet hours
+delay push only; the banner and center always remain available.
 """
 
 import re
@@ -45,6 +45,7 @@ MAX_OFFSET = 43200
 
 
 def _defaults():
+    # Owner-confirmed defaults (U1–U6 and Stage 8.2 O08, 2026-12-25).
     return {
         "push_enabled": False,
         "categories": {

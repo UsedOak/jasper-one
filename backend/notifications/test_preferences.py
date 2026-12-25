@@ -21,6 +21,7 @@ from . import preferences
 from .center import emit
 from .models import NotificationLog, PushDelivery, PushSubscription
 
+# Owner-confirmed defaults (U1–U6 and Stage 8.2 O08, 2026-12-25).
 DEFAULTS = {
     "push_enabled": False,
     "categories": {

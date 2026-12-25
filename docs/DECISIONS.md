@@ -39,7 +39,7 @@ Baseline consolidated 2026-12-15 from project planning and available summaries. 
 | O05 | Verify actual public `/service` structured email JSON schema, attachment limits and anti-spoofing approach; recover exact contract from authorized website code. |
 | O06 | Decide non-WordPress preview provisioning architecture/permissions/cleanup, without unapproved DNS/routing changes. |
 | O07 | Finalize configurable service agreement coverage definitions when external agreements drafted; never invent legal terms. |
-| O08 | Confirm workflow deadlines, escalations, retention, BI metric catalog, notification defaults, storage/backup retention and recovery destination/key handling. |
+| O08 | Confirm workflow deadlines, escalations, retention, BI metric catalog, notification defaults, storage/backup retention and recovery destination/key handling. Stage 8.2 notification defaults, retention and recovery key handling were confirmed on 2026-12-25; remaining parts stay open. |
 | O09 | Confirm production Gmail history window and OAuth scope, optional Google Calendar/Cloudflare implementation if desired, and write authorization policies. |
 | O10 | Define explicit owner review/release criteria for comprehensive exports containing third-party secrets; full internal export is distinct from external disclosure. |
 | O11 | Reconcile detailed planning not available in this handoff against approved project threads before each module; log any missing/contradictory requirement and proceed only on independent safe work. |
@@ -192,3 +192,22 @@ Inkvoice supplies quotes, invoices and their payments. Agreements come only from
 ## Stage 7 · Customer synchronization · 2026-12-20
 
 Jasper One owns onboarding. The owner authorized implementing [automatic customer sync](STAGE-7-LINKS.md#customer-sync) and preserving all existing synthetic records. New onboarding and client entries after separate Administrator activation are eligible. Existing customer records are never bulk exported. A verified billing ID outranks an unclaimed spelling variation. A DocuSeal signer and job reference can support local association only. The existing fixture lacks a matching Jasper contact. Keep that exception open. Standalone DocuSeal contact creation remains unsupported by the verified contract. No authority to create submissions or send documents is implied.
+
+## Stage 8.2 owner confirmations · 2026-12-25
+
+The owner confirmed U1–U13 and the Stage 8.2 parts of O08. Use these values. The installed `0.8.0-dev.5` runtime defaults already matched them. This confirmation did not authorize a new installation, migration, key change, provider call or push.
+
+- **U1:** Notification recipients are all active operating accounts, filtered by personal preferences. The Service assignee is not a hidden recipient rule. Escalation notices go to all eligible operators. No automatic reassignment.
+- **U2:** Workflow `notify` gates normal ready, reminder and overdue push. Escalation always delivers its own notification, even when `notify` is off. Existing recipes keep their flag; no retroactive messages and no change to existing escalated rows.
+- **U3:** Quiet hours are off by default; when enabled, the user chooses start and end. Critical, overdue and escalation notifications bypass quiet hours. Other pushes wait until the window ends. Banner and center are never hidden. No other non-Critical push bypasses quiet hours.
+- **U4:** Default reminder offsets are 1 day and 1 hour before the deadline. Allow 0–3 offsets from 0 to 30 days. Send one overdue notice per deadline. Do not send missed offsets when a task is first seen. Enable Service follow-up notices only when the user enables that category.
+- **U5:** Copy source priority unchanged. Use urgent flags and banner urgency for escalation and overdue notices. Do not add a fifth priority. Show escalation as Critical only when its source priority is Critical.
+- **U6:** Use up to five attempts with backoff delays 1, 5, 15, 60 and 240 minutes, then expire delivery after 24 hours. Keep notifications until the retention policy is set; no automatic purge for now.
+- **U7:** Allow favorite allowlisted pages only, up to eight. Do not add individual record favorites in Stage 8.2.
+- **U8:** Allow either role to set a business-wide alert override with a written reason. Reopen the banner when the fingerprint changes. Do not expire overrides. Keep append-only history.
+- **U9:** Keep physical PWA install and real Web Push in Stage 10, after owner-managed trusted HTTPS and outbound access to browser push services exist. The self-signed development certificate is not enough for iPhone standalone push.
+- **U10:** Accept JPEG, PNG and WebP. Allow up to three photos per draft, each up to 10 MiB before server re-encode. Request JPEG from the iPhone camera. Reject HEIC unless the browser converts it; do not add HEIC in Stage 8.2.
+- **U11:** Keep drafts only until synced or discarded. Sign-out with pending drafts asks for confirmation, then clears them. Do not store drafts on the server or sync them in the background.
+- **U12:** Limit Stage 8.2 to business alerts and notifications. Both roles receive permitted business work. Keep admin-only platform diagnostics in Stage 9. Do not add a platform notification channel now.
+- **U13:** Keep real OS push receipt, physical iPhone/iPad/desktop checks, trusted certificate and owner acceptance in Stage 10. Do not claim them from source or synthetic tests.
+- **O08 (Stage 8.2 parts):** Notification defaults follow U1–U6. Keep notifications and delivery status with no automatic purge for now, and keep append-only audit history. Preserve existing push, vault and application keys during installs. Include them in the independent encrypted backup outside the VM, with the recovery key held separately. Rotate keys only on explicit owner authorization. O08 remains open for workflow deadlines, escalation business rules, the BI metric catalog and storage/backup retention.

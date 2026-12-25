@@ -57,6 +57,7 @@ MAX_LABEL = 80
 MAX_BATCH = 20
 LEASE_SECONDS = 60
 ATTEMPT_TIMEOUT = 5.0
+# U6 confirmed defaults (2026-12-25): five attempts, 24-hour expiry.
 DELIVERY_EXPIRY = timedelta(hours=24)
 BACKOFF_SECONDS = (60, 300, 900, 3600, 14400)
 TEST_PUSH_LIMIT = 3

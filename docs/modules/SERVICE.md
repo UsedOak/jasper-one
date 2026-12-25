@@ -11,7 +11,7 @@ Stage 8.2 adds mobile field work on the existing Service workspace. Use syntheti
 - Use internal **Share** and **Print** actions only on permitted views. Printing hides navigation, vault and secret sections and never creates a customer-facing service or installation report. Share uses an internal link only.
 - Offline storage excludes credentials, vault data, protected downloads, API responses, mail and provider evidence. Service worker caches hold only versioned static shell assets.
 
-Physical iPhone/iPad install, camera, share sheet and real OS push remain Stage 10/owner checks. Browser tests prove layout, mocked offline storage, conflict handling and cache boundaries only.
+The photo formats, limits, local draft lifetime and sign-out cleanup are owner-confirmed (U10–U11, 2026-12-25). Physical iPhone/iPad install, camera, share sheet and real OS push remain Stage 10/owner checks. Browser tests prove layout, mocked offline storage, conflict handling and cache boundaries only.
 
 ## Stage 6 increment · 0.6.0-dev.2
 

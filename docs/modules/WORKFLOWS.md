@@ -29,7 +29,7 @@ Both roles manage global definitions and project actions. Power User edits follo
 
 ## Stage 8.1–8.2 options · 0.8.0-dev.5
 
-Each option below saves, reloads and changes real behavior in the engine, its projection or notification generation. Stage 8.2 chunk 4 activates `notify` for in-app task-ready notices and per-account reminders/overdue; escalation notices are independent of `notify`. Chunk 5 sends queued per-device Web Push from the bounded `process_workflows` worker according to personal preferences and quiet hours (Critical, overdue and escalation bypass quiet hours; test pushes bypass only after explicit confirmation). Real OS push receipt remains a Stage 10 qualification item.
+Each option below saves, reloads and changes real behavior in the engine, its projection or notification generation. Stage 8.2 chunk 4 activates `notify` for in-app task-ready notices and per-account reminders/overdue; escalation notices are independent of `notify`. Chunk 5 sends queued per-device Web Push from the bounded `process_workflows` worker according to personal preferences and quiet hours (Critical, overdue and escalation bypass quiet hours; test pushes bypass only after explicit confirmation). Notification recipient, escalation, quiet-hour, reminder, priority and retry defaults are owner-confirmed (U1–U6, 2026-12-25). Real OS push receipt remains a Stage 10 qualification item.
 
 | Option | Control | Plain help text | Default | Stored in | Engine use | Covering test |
 |---|---|---|---|---|---|---|
