@@ -1,8 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
-import { Printer, RefreshCw } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { Download, Printer, RefreshCw } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { Button } from './Button'
+import {
+  RelationshipPicker,
+  Select,
+  customerLabel,
+  customerSearch,
+  type CustomerOption,
+} from './Selection'
 import './reports.css'
 
 type Metric = {
@@ -88,6 +95,71 @@ type History = {
   timezone: string
   timezoneLabel: string
   sections: HistorySection[]
+}
+
+type ExportFormat = {
+  key: string
+  label: string
+  extension: string
+  description: string
+}
+
+type ExportScope = {
+  key: string
+  label: string
+  audience: string
+  description: string
+  available: boolean
+  unavailableReason: string
+  requiresCustomer: boolean
+  formats: ExportFormat[]
+  includes: string[]
+  excludes: string[]
+}
+
+type ExportFile = {
+  name: string
+  revision: number
+  size: number
+  sha256: string
+  status: string
+}
+
+type ExportPreview = {
+  scope: string
+  format: string | null
+  label: string
+  audience: string
+  available: boolean
+  canDownload: boolean
+  unavailableReason: string
+  filename: string
+  generatedAt: string
+  businessDate: string
+  timezone: string
+  timezoneLabel: string
+  dateRange: { from: string; to: string; days: number } | null
+  customer?: { id: string; name: string; number: string }
+  counts: Record<string, number>
+  includes: string[]
+  excludes: string[]
+  warnings: string[]
+  files: ExportFile[]
+}
+
+type ExportResponse = {
+  generatedAt: string
+  businessDate: string
+  timezone: string
+  timezoneLabel: string
+  scopes: ExportScope[]
+  preview: ExportPreview | null
+}
+
+function sizeLabel(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
 const units: Record<string, string> = {
@@ -324,7 +396,364 @@ function HistorySectionCard({
   )
 }
 
-export function Reports() {
+function ExportPanel({
+  csrf,
+  range,
+}: {
+  csrf: string
+  range: { from: string; to: string } | null
+}) {
+  const [scope, setScope] = useState('internal')
+  const [fileFormat, setFileFormat] = useState('pdf')
+  const [includeHistory, setIncludeHistory] = useState(true)
+  const [customer, setCustomer] = useState<CustomerOption | null>(null)
+  const [data, setData] = useState<ExportResponse | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [downloading, setDownloading] = useState(false)
+  const [downloadError, setDownloadError] = useState('')
+  const [notice, setNotice] = useState('')
+  const sequence = useRef(0)
+  const searchCustomers = useMemo(() => customerSearch(csrf), [csrf])
+
+  function clearPreview() {
+    sequence.current += 1
+    setLoading(false)
+    setData(null)
+    setError('')
+    setDownloadError('')
+    setNotice('')
+  }
+
+  function changeScope(value: string) {
+    setScope(value)
+    setFileFormat(value === 'internal' ? 'pdf' : 'zip')
+    clearPreview()
+  }
+
+  async function loadPreview(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault()
+    setError('')
+    setDownloadError('')
+    setNotice('')
+    if (scope === 'handover' && !customer) {
+      setData(null)
+      setError('Choose a customer for the handover archive.')
+      return
+    }
+    const params = new URLSearchParams()
+    params.set('scope', scope)
+    if (scope === 'internal') {
+      params.set('fileFormat', fileFormat)
+      params.set('includeHistory', includeHistory ? '1' : '0')
+      if (includeHistory && range) {
+        params.set('from', range.from)
+        params.set('to', range.to)
+      }
+    } else if (scope === 'handover') {
+      params.set('fileFormat', 'zip')
+      params.set('customer', customer!.id)
+    }
+    const current = ++sequence.current
+    setLoading(true)
+    setData(null)
+    try {
+      const response = await fetch(`/api/exports/preview?${params.toString()}`, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(15000),
+      })
+      const body = await response.json().catch(() => null)
+      if (!response.ok) {
+        throw Error(body?.detail || 'Export preview unavailable. Try again.')
+      }
+      if (current !== sequence.current) return
+      setData(body as ExportResponse)
+    } catch (caught) {
+      if (current !== sequence.current) return
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : 'Export preview unavailable. Try again.',
+      )
+    } finally {
+      if (current === sequence.current) setLoading(false)
+    }
+  }
+
+  async function downloadExport() {
+    const preview = data?.preview
+    if (!preview?.canDownload) return
+    setDownloading(true)
+    setDownloadError('')
+    setNotice('')
+    const body: Record<string, unknown> = { scope }
+    if (scope === 'internal') {
+      body.format = fileFormat
+      body.includeHistory = includeHistory
+      if (includeHistory && range) {
+        body.from = range.from
+        body.to = range.to
+      }
+    } else if (scope === 'handover') {
+      body.format = 'zip'
+      body.customer = customer?.id
+    }
+    try {
+      const response = await fetch('/api/exports/download', {
+        method: 'POST',
+        headers: { 'X-CSRFToken': csrf, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(60000),
+      })
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null)
+        throw Error(payload?.detail || 'Export unavailable. Try again.')
+      }
+      const blob = await response.blob()
+      const filename = preview.filename || 'jasper-one-export'
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = filename
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 60000)
+      setNotice(`Download started: ${filename}`)
+    } catch (caught) {
+      setDownloadError(
+        caught instanceof Error ? caught.message : 'Export unavailable. Try again.',
+      )
+    } finally {
+      setDownloading(false)
+    }
+  }
+
+  const preview = data?.preview || null
+  const countLabels: Record<string, string> = {
+    groups: 'Groups',
+    metrics: 'Metrics',
+    historySections: 'History sections',
+    historyEvents: 'History events',
+    files: 'Files',
+    missingFiles: 'Missing files',
+    totalBytes: 'Total size',
+  }
+  return (
+    <section className="exportsSection" aria-labelledby="exports-title">
+      <header className="historyHead">
+        <p className="eyebrow">Exports</p>
+        <h2 id="exports-title">Reporting exports</h2>
+        <p className="reportIntro">
+          Preview the scope and download internal reporting files or a customer handover
+          archive. Recovery backups stay in the separate backup and recovery process.
+          Internal files are not customer-facing service or installation reports.
+        </p>
+      </header>
+      <form className="exportForm" onSubmit={loadPreview} noValidate>
+        <label htmlFor="export-scope">
+          Export scope
+          <Select
+            id="export-scope"
+            value={scope}
+            onChange={(event) => changeScope(event.target.value)}
+          >
+            <option value="internal">Internal reporting export</option>
+            <option value="handover">Customer handover archive</option>
+            <option value="recovery">Recovery backup (separate process)</option>
+          </Select>
+        </label>
+        {scope === 'internal' && (
+          <>
+            <label htmlFor="export-format">
+              Format
+              <Select
+                id="export-format"
+                value={fileFormat}
+                onChange={(event) => {
+                  setFileFormat(event.target.value)
+                  clearPreview()
+                }}
+              >
+                <option value="pdf">PDF report</option>
+                <option value="csv">Spreadsheet ZIP (CSV)</option>
+                <option value="json">Machine-readable JSON</option>
+                <option value="zip">Full ZIP package</option>
+              </Select>
+            </label>
+            <label className="exportCheck">
+              <input
+                type="checkbox"
+                checked={includeHistory}
+                onChange={(event) => {
+                  setIncludeHistory(event.target.checked)
+                  clearPreview()
+                }}
+              />
+              Include history range
+            </label>
+            <p className="reportMeta exportHint">
+              {includeHistory
+                ? range
+                  ? `Uses ${range.from} through ${range.to}.`
+                  : 'Uses the default 30 days ending on the current business date.'
+                : 'Current metrics only.'}
+            </p>
+          </>
+        )}
+        {scope === 'handover' && (
+          <div className="exportCustomer">
+            <RelationshipPicker
+              label="Customer"
+              hint="Search by name or reference"
+              render={customerLabel}
+              search={searchCustomers}
+              selected={customer}
+              onSelect={(item) => {
+                setCustomer(item)
+                clearPreview()
+              }}
+            />
+          </div>
+        )}
+        {scope === 'recovery' && (
+          <p className="exportScopeNote" role="note">
+            Recovery backups are full encrypted backups created and restored by the
+            separate backup and recovery process. They are not created or downloaded
+            through reporting exports.
+          </p>
+        )}
+        <div className="exportActions">
+          <Button type="submit" disabled={loading}>
+            {loading ? 'Previewing…' : 'Preview export'}
+          </Button>
+        </div>
+      </form>
+      {error && (
+        <p role="alert">
+          {error}{' '}
+          <Button type="button" onClick={() => loadPreview()}>
+            Retry preview
+          </Button>
+        </p>
+      )}
+      {loading && <p role="status">Loading export scope…</p>}
+      {!loading && preview && (
+        <div className="exportPreview" aria-label="Export preview">
+          <header>
+            <h3>{preview.label}</h3>
+            <span className="reportTag">{preview.audience}</span>
+          </header>
+          {preview.canDownload ? (
+            <p className="reportMeta">
+              Ready: {preview.filename} · Generated {preview.businessDate} (
+              {preview.timezoneLabel})
+            </p>
+          ) : (
+            <p className="exportScopeNote" role="note">
+              {preview.unavailableReason}
+            </p>
+          )}
+          {preview.dateRange && (
+            <p className="reportMeta">
+              History range: {preview.dateRange.from} through {preview.dateRange.to}{' '}
+              ({preview.dateRange.days} day{preview.dateRange.days === 1 ? '' : 's'}).
+            </p>
+          )}
+          {preview.customer && (
+            <p className="reportMeta">
+              Customer: {preview.customer.name} ({preview.customer.number}).
+            </p>
+          )}
+          {Object.keys(preview.counts).length > 0 && (
+            <dl className="exportCounts">
+              {Object.entries(preview.counts).map(([key, value]) => (
+                <div key={key}>
+                  <dt>{countLabels[key] || key}</dt>
+                  <dd>{key === 'totalBytes' ? sizeLabel(value) : value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {(preview.includes.length > 0 || preview.excludes.length > 0) && (
+            <div className="exportLists">
+              {preview.includes.length > 0 && (
+                <div>
+                  <h4>Includes</h4>
+                  <ul>
+                    {preview.includes.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {preview.excludes.length > 0 && (
+                <div>
+                  <h4>Excludes</h4>
+                  <ul>
+                    {preview.excludes.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+          {preview.files.length > 0 && (
+            <div className="exportFiles">
+              <h4>Files in this archive ({preview.files.length})</h4>
+              <ul>
+                {preview.files.slice(0, 20).map((file) => (
+                  <li key={`${file.name}-${file.revision}`}>
+                    <span>{file.name}</span>
+                    <span>
+                      v{file.revision} · {sizeLabel(file.size)} · {file.status}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {preview.files.length > 20 && (
+                <p className="reportMeta">
+                  Showing first 20 of {preview.files.length} files. The manifest lists
+                  all files.
+                </p>
+              )}
+            </div>
+          )}
+          {preview.warnings.length > 0 && (
+            <ul className="exportWarnings" aria-label="Export warnings">
+              {preview.warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+          )}
+          {downloadError && (
+            <p role="alert">
+              {downloadError}{' '}
+              <Button type="button" onClick={downloadExport}>
+                Try download again
+              </Button>
+            </p>
+          )}
+          <div className="exportDownload">
+            <Button
+              type="button"
+              onClick={downloadExport}
+              disabled={!preview.canDownload || downloading}
+            >
+              <Download />
+              {downloading ? 'Preparing export…' : 'Download export'}
+            </Button>
+            {notice && <p role="status">{notice}</p>}
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
+export function Reports({ csrf }: { csrf: string }) {
   const [fromInput, setFromInput] = useState('')
   const [toInput, setToInput] = useState('')
   const [range, setRange] = useState<{ from: string; to: string } | null>(null)
@@ -523,6 +952,7 @@ export function Reports() {
           </div>
         ) : null}
       </section>
+      <ExportPanel csrf={csrf} range={range} />
     </div>
   )
 }

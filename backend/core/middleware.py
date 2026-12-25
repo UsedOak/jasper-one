@@ -35,6 +35,11 @@ class Headers:
             size = request.META.get("CONTENT_LENGTH") or ""
             if not size.isdigit() or len(size) > 7 or int(size) > 256 * 1024:
                 return JsonResponse({"detail": "Settings requests are limited to 256 KiB."}, status=413)
+        if request.path == "/api/exports/download" and request.method == "POST":
+            from django.http import JsonResponse
+            size = request.META.get("CONTENT_LENGTH") or ""
+            if not size.isdigit() or len(size) > 5 or int(size) > 8192:
+                return JsonResponse({"detail": "Export requests are limited to 8 KiB."}, status=413)
         if request.path == "/api/files/upload":
             from django.http import JsonResponse
             size = request.META.get("CONTENT_LENGTH") or ""

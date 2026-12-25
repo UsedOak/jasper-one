@@ -1,7 +1,7 @@
 """Transactional journal for domain writers. Never copy arbitrary request metadata."""
 
 import hmac
-from uuid import UUID
+from uuid import UUID, uuid4
 import json
 from django.conf import settings
 from django.db import connection, transaction
@@ -350,4 +350,44 @@ def publish(row):
 def record_history(model, **values):
     row = model.objects.create(**values)
     publish(row)
+    return row
+
+
+AUDIT_EXPORT_TYPES = {
+    "internal_report.exported": ("report", False),
+    "customer_handover.exported": ("export", True),
+}
+
+
+@transaction.atomic
+def record_audit_event(*, actor, action, metadata, customer=None):
+    """Append a metadata-only audit event for an export. Never creates a business event."""
+    if action not in AUDIT_EXPORT_TYPES:
+        raise ValueError("Unregistered audit event action")
+    entity, needs_customer = AUDIT_EXPORT_TYPES[action]
+    if needs_customer and customer is None:
+        raise ValueError("Customer is required for this audit event")
+    if customer is not None and needs_customer is False:
+        raise ValueError("Unexpected customer for this audit event")
+    if not actor or not actor.is_authenticated:
+        raise ValueError("Actor is required for this audit event")
+    if not isinstance(metadata, dict):
+        raise TypeError("Audit metadata must be an object")
+    identifier = uuid4()
+    position, previous = next_link()
+    row = Audit(
+        id=identifier,
+        origin=f"foundation.export:{identifier}",
+        source="foundation.export",
+        action=action,
+        actor=actor,
+        customer=customer,
+        entity=entity,
+        subject=identifier,
+        previous=previous,
+        position=position,
+        metadata=metadata,
+    )
+    row.digest = signature(row, None)
+    row.save(force_insert=True)
     return row

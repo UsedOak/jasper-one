@@ -128,6 +128,7 @@ from foundation.search import search as universal
 from foundation.search_library import search_library
 from foundation.overview import dashboard
 from foundation.reporting import report_endpoint, report_history_endpoint
+from foundation.exporting import export_preview_endpoint, export_download_endpoint
 from foundation.policy import BusinessAccess, personal, is_owner
 from notifications.alerts import alerts_endpoint
 from notifications.center import notifications_endpoint, notifications_summary
@@ -183,6 +184,8 @@ urlpatterns = [
     path("reports", index),
     path("api/reports", report_endpoint),
     path("api/reports/history", report_history_endpoint),
+    path("api/exports/preview", export_preview_endpoint),
+    path("api/exports/download", export_download_endpoint),
     path("business/settings", index),
     path("api/business/settings", configuration.settings_endpoint),
     path("api/business/settings/logo", configuration.logo_upload),

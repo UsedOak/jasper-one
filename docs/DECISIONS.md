@@ -239,3 +239,13 @@ These are provisional implementation choices for chunk 3 (`0.8.0-dev.9`), not ow
 - Financial history uses saved provider observations only for currently valid active links created before range end. It takes the latest saved observation on or before range end per link and applies the current report exclusions; it never adds older snapshots together and never calls a provider. Historical integration views show saved observation counts in range and current provider status separately; past configuration is not reconstructed.
 - Internal report printing is a browser print layout with print-only measurement definitions. It does not create PDF or export files; branded searchable PDFs and exports remain chunk 4. Physical print, page-break and PDF output checks remain unverified until owner/Stage 10 review.
 - Owner confirmation of these presentation rules and limits is open.
+
+## Stage 8.3 export implementation choices · 2026-12-25
+
+These are provisional implementation choices for chunk 4 (`0.8.0-dev.10`), not owner-confirmed business policy. Record them for owner review; do not invent policy beyond them.
+
+- Internal reporting exports offer PDF, CSV spreadsheet files in a ZIP, machine-readable JSON and a full ZIP package. CSV stands in for binary XLSX. The internal export covers current metrics and an optional bounded historical range; it does not accept a customer scope.
+- Customer handover archives include current revisions of active, non-folder, non-portrait Files linked directly to the selected customer, with a README notice and SHA-256 manifest. Packages are limited to 500 files and 128 MiB. Archived/recycled files, prior revisions, unlinked files, file notes, audit history, financial/provider data and recovery backups are excluded. Missing or corrupt files fail closed. The archive is prepared internally for review before disclosure and is not a full customer export or automatic delivery.
+- Recovery backups stay in the separate backup and recovery process. Reporting exports list recovery as unavailable and never create or download a recovery backup.
+- Previews are read-only and are not audited. Each successful download appends one metadata-only foundation Audit event with actor, optional customer FK, scope, format, range, counts and size. It writes no Business event and stores no customer names, file names, labels or secrets. Central Audit Explorer visibility remains Stage 9 work.
+- Exports are not encrypted and use no live provider calls. PDFs use built-in searchable Helvetica text with the current business display name and accent; logo bytes are not embedded. Owner acceptance of report metrics, export layouts and PDF output remains open. Physical printing and physical mobile sharing remain unverified.
