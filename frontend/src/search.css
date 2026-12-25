@@ -1,0 +1,393 @@
+.searchPage {
+  display: grid;
+  gap: 16px;
+  max-inline-size: 78rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.searchHead {
+  display: block;
+  margin: 0;
+}
+.searchHead h1 {
+  margin: 0 0 8px;
+}
+.searchIntro {
+  margin: 0;
+  max-inline-size: 48rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+.searchNotice {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.searchForm {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+.searchForm > label,
+.searchSaveForm > label {
+  display: grid;
+  gap: 5px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.searchInputWrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 52px;
+  padding: 4px 6px 4px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--muted);
+}
+.searchInputWrap:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.searchInputWrap input {
+  flex: 1 1 14rem;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+.searchInputWrap input:focus-visible {
+  outline: none;
+}
+.content .searchPage button {
+  width: auto;
+  max-width: 100%;
+  min-height: 44px;
+  white-space: normal;
+}
+.searchInputWrap .searchSubmit {
+  padding-inline: 18px;
+  width: auto;
+}
+.searchFilterGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.searchFilterGrid > label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.searchFilterGrid select,
+.searchSaveForm input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+.searchCustomer {
+  min-width: 0;
+}
+.searchCustomer .joPicker {
+  margin: 0;
+}
+.searchCustomer .joPicker > label {
+  display: grid;
+  gap: 5px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.searchCustomer .joPicker input {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 5px;
+  padding: 8px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+.searchCustomer .joResults {
+  max-height: 18rem;
+  margin-top: 6px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.searchCustomer .joChoice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.searchFilterFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-top: 4px;
+  border-top: 1px solid var(--edge);
+}
+.searchFilterFoot p {
+  flex: 1 1 22rem;
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+.searchFilterButtons,
+.searchSaveButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.searchSaveForm {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 14px;
+  border-style: dashed;
+}
+.searchSaveForm > p {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+.searchResultsArea {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.searchResultsHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 14px;
+}
+.searchResultsHead h2,
+.searchGroup h2 {
+  margin: 0;
+}
+.searchResultsHead .searchStatus {
+  margin: 0;
+  font-size: 0.86rem;
+}
+.searchGroup {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.searchGroup h2 {
+  font-size: 1.05rem;
+  color: var(--accent);
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--edge);
+}
+.searchResultList,
+.searchLibraryList {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+.searchResult,
+.searchLibraryRow {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.searchOpen {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 10px 12px;
+  color: inherit;
+  text-decoration: none;
+}
+.searchOpen:hover,
+.searchOpen:focus-visible,
+.searchApply:hover,
+.searchApply:focus-visible {
+  background: var(--soft);
+}
+.searchMain {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.searchMain b {
+  font-size: 0.96rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.searchMain small {
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.searchMain .searchWhy {
+  color: var(--accent);
+}
+.searchStatusText,
+.searchOpen strong {
+  flex: 0 1 auto;
+  max-width: 45%;
+  text-align: right;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.searchResult > .searchBookmarkButton,
+.searchRowAction {
+  flex: none;
+  align-self: stretch;
+  padding-inline: 12px;
+  border-left: 1px solid var(--edge);
+  border-radius: 0;
+  color: var(--accent);
+}
+.searchResult > .searchBookmarkButton[aria-pressed='true'] {
+  background: var(--soft);
+}
+.searchApply {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.searchApply .searchMain {
+  text-align: left;
+}
+.searchStale {
+  background: var(--bg);
+}
+.searchStaleBody {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+}
+.searchStaleBody .searchMain b {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.searchEmpty {
+  margin: 0;
+  padding: 18px;
+  border: 1px dashed var(--edge);
+  border-radius: 14px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.searchLibrary {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.searchLibraryError {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.searchLibraryError p {
+  margin: 0;
+}
+.searchLibrarySection {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.searchSectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  min-height: 44px;
+}
+.searchSectionHead h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.1rem;
+}
+.searchSectionHead h2 svg {
+  color: var(--accent);
+}
+.searchLibrarySection > p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+@media (max-width: 680px) {
+  .searchFilterFoot {
+    align-items: stretch;
+  }
+  .searchFilterButtons {
+    width: 100%;
+  }
+  .searchFilterButtons button {
+    flex: 1 1 auto;
+  }
+  .searchOpen,
+  .searchStaleBody {
+    flex-wrap: wrap;
+  }
+  .searchStatusText,
+  .searchOpen strong {
+    max-width: 100%;
+    text-align: left;
+  }
+  .searchInputWrap .searchSubmit {
+    flex: 1 1 auto;
+  }
+}

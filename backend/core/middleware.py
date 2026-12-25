@@ -20,6 +20,11 @@ class Headers:
             size = request.META.get("CONTENT_LENGTH") or ""
             if not size.isdigit() or len(size) > 5 or int(size) > 8192:
                 return JsonResponse({"detail": "Notification requests are limited to 8 KiB."}, status=413)
+        if request.path in ("/api/search", "/api/search/library") and request.method == "POST":
+            from django.http import JsonResponse
+            size = request.META.get("CONTENT_LENGTH") or ""
+            if not size.isdigit() or len(size) > 5 or int(size) > 8192:
+                return JsonResponse({"detail": "Search requests are limited to 8 KiB."}, status=413)
         if request.path == "/api/equipment/vault":
             from django.http import JsonResponse
             size = request.META.get("CONTENT_LENGTH") or ""

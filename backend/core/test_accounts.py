@@ -123,7 +123,7 @@ class Accounts(TestCase):
         self.assertEqual(session["dashboard"]["favorites"], [])
         self.assertEqual(
             [item["url"] for item in session["destinations"]],
-            ["/", "/customers", "/opportunities", "/projects", "/service",
+            ["/", "/search", "/customers", "/opportunities", "/projects", "/service",
              "/equipment", "/files", "/forms", "/business", "/business/settings",
              "/reports", "/notifications"],
         )

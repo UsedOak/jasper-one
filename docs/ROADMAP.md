@@ -67,7 +67,7 @@ Exercise installed iPhone PWA, iPad and desktop navigation, badges, links, quick
 
 #### 8.3 Discovery, reporting and portability
 
-Technical plan: [Stage 8.3 plan](STAGE-8.3.md). Chunk 1 (reporting center and the confirmed initial metric catalog) is implemented on source as `0.8.0-dev.7`.
+Technical plan: [Stage 8.3 plan](STAGE-8.3.md). Chunk 1 (reporting center and the confirmed initial metric catalog) is implemented on source as `0.8.0-dev.7`. Chunk 2 (discovery and search: filters, saved searches, recent items, bookmarks and the full Search screen) is implemented on source as `0.8.0-dev.8`; chunks 3–5 remain planned.
 
 Extend PostgreSQL search across eligible linked records. Support exact references, fuzzy names, filters, saved searches, recent items, bookmarks and keyboard and touch access. Check permissions before results, counts, suggestions and previews. Search file metadata only. Test merges, archival, revoked access and stale bookmarks.
 

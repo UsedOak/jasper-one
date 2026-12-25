@@ -43,6 +43,7 @@ WIDGETS = (
 )
 DESTINATIONS = (
     ("overview", "Overview", "/"),
+    ("search", "Search", "/search"),
     ("customers", "Customers", "/customers"),
     ("opportunities", "Opportunities", "/opportunities"),
     ("projects", "Projects", "/projects"),

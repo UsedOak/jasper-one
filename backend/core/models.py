@@ -30,6 +30,7 @@ class Account(models.Model):
     activity = models.BooleanField(default=True)
     notifications = models.JSONField(default=dict)
     dashboard = models.JSONField(default=dict)
+    search = models.JSONField(default=dict)
 
 
 from django.contrib.auth.signals import user_logged_in

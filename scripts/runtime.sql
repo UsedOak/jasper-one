@@ -34,7 +34,7 @@ GRANT UPDATE (removed) ON workflows_wire TO jasperone;
 GRANT USAGE ON SEQUENCE auth_user_id_seq TO jasperone;
 GRANT INSERT (password,last_login,is_superuser,username,first_name,last_name,email,is_staff,is_active,date_joined),
       UPDATE (password,email,is_active) ON auth_user TO jasperone;
-GRANT SELECT, INSERT, UPDATE (display,photo,retired,required,generation,version,theme,landing,activity,dashboard,notifications)
+GRANT SELECT, INSERT, UPDATE (display,photo,retired,required,generation,version,theme,landing,activity,dashboard,notifications,search)
     ON core_account TO jasperone;
 GRANT USAGE ON SEQUENCE service_ticket_seq, service_order_seq, service_intake_seq TO jasperone;
 GRANT SELECT, INSERT ON service_event TO jasperone;

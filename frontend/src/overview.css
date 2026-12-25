@@ -50,6 +50,15 @@
   color: var(--accent);
   font-size: 15px;
 }
+.commandAll {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 6px;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+}
 .shortcuts,
 .eq .tabs {
   display: flex;

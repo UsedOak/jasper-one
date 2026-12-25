@@ -3,12 +3,17 @@
 import re
 import unicodedata
 from dataclasses import dataclass
+from uuid import UUID
+
 from django.db import connection
 from rest_framework.decorators import api_view, parser_classes, permission_classes
 from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
+
 from .policy import BusinessAccess
+
+FILTER_STATES = ("", "active", "archived", "restricted")
 
 
 @dataclass(frozen=True)
@@ -20,8 +25,13 @@ class Provider:
     scope: str = "true"
     number: str = ""
     prefix: str = ""
+    identity: str = ""
+    archived: str = "false"
+    restricted: str = "false"
+    customer: str = "false"
 
-    def query(self, term, raw, offset=0):
+    def query(self, term, raw, offset=0, filters=None):
+        filters = filters or {}
         reasons = []
         matches, exact, scores, args = [], [], [], {"q": term, "raw": raw}
         for field in self.fields:
@@ -106,9 +116,20 @@ class Provider:
             rank = "CASE WHEN l.payload = %(raw)s THEN 3 ELSE " + rank + " END"
         args["offset"] = offset
         reason = "CASE " + " ".join(reasons) + " END"
+        where = [f"({self.scope})", "(" + " OR ".join(matches) + ")"]
+        state = filters.get("state", "")
+        if state == "active":
+            where.append(f"NOT ({self.archived}) AND NOT ({self.restricted})")
+        elif state == "archived":
+            where.append(f"({self.archived})")
+        elif state == "restricted":
+            where.append(f"({self.restricted})")
+        if filters.get("customer"):
+            args["customer"] = filters["customer"]
+            where.append(f"({self.customer})")
         return (
             f"""SELECT {self.projection}, {rank} AS score, {reason} FROM {self.table}
-            WHERE ({self.scope}) AND ({" OR ".join(matches)})
+            WHERE {" AND ".join(where)}
             ORDER BY score DESC, 1, 5 LIMIT 9 OFFSET %(offset)s""",
             args,
         )
@@ -121,6 +142,61 @@ def register(provider):
     if provider.category in providers:
         raise ValueError("Duplicate search provider")
     providers[provider.category] = provider
+
+
+def customer_survivor(value):
+    """Return the surviving customer id for a merge chain, or None if invalid."""
+    try:
+        key = str(UUID(str(value)))
+    except (TypeError, ValueError, AttributeError):
+        return None
+    seen = set()
+    with connection.cursor() as cur:
+        while key not in seen:
+            seen.add(key)
+            cur.execute(
+                "SELECT target_id FROM customers_merge WHERE source_id=%s::uuid",
+                [key],
+            )
+            row = cur.fetchone()
+            if not row:
+                return key
+            key = str(row[0])
+    return None
+
+
+def resolve(category, key):
+    """Resolve one visible search hit by category and stable id."""
+    provider = providers.get(category)
+    try:
+        value = str(UUID(str(key)))
+    except (TypeError, ValueError, AttributeError):
+        return None
+    if not provider:
+        return None
+    if category == "Customers":
+        value = customer_survivor(value)
+        if not value:
+            return None
+    if not provider.identity:
+        return None
+    with connection.cursor() as cur:
+        cur.execute(
+            f"""SELECT {provider.projection} FROM {provider.table}
+            WHERE ({provider.scope}) AND {provider.identity} = %(id)s::uuid
+            LIMIT 1""",
+            {"id": value},
+        )
+        row = cur.fetchone()
+    if not row:
+        return None
+    return {
+        "name": row[0],
+        "context": row[1],
+        "status": row[2],
+        "url": row[3],
+        "id": str(row[4]),
+    }
 
 
 C = "c.reference"
@@ -146,6 +222,10 @@ register(
         "NOT EXISTS (SELECT FROM customers_merge m WHERE m.source_id=c.id)",
         "c.serial",
         "cus",
+        "c.id",
+        "c.status='Archived'",
+        "c.status='Do Not Engage'",
+        "c.id=%(customer)s::uuid",
     )
 )
 register(
@@ -157,6 +237,10 @@ register(
     '/customers/'||c.id||'?tab=contacts#'||x.id,x.id""",
         ("p.name", "p.email", "p.phone", "x.role", "c.name"),
         "NOT EXISTS (SELECT FROM customers_merge m WHERE m.source_id=c.id)",
+        identity="x.id",
+        archived="(x.archived OR c.status='Archived')",
+        restricted="c.status='Do Not Engage'",
+        customer="c.id=%(customer)s::uuid",
     )
 )
 register(
@@ -184,6 +268,10 @@ register(
         ),
         number="a.number",
         prefix="eq",
+        identity="a.id",
+        archived="(a.retired IS NOT NULL OR c.status='Archived')",
+        restricted="c.status='Do Not Engage'",
+        customer="c.id=%(customer)s::uuid",
     )
 )
 for group, form, route in [("Documents", "false", "files"), ("Forms", "true", "forms")]:
@@ -199,6 +287,10 @@ for group, form, route in [("Documents", "false", "files"), ("Forms", "true", "f
         '/{route}?record='||n.id,n.id""",
             ("n.name", "n.category", "b.kind"),
             f"NOT n.folder AND n.state <> 'trash' AND n.form={form}",
+            identity="n.id",
+            archived="(n.state='archive' OR (EXISTS (SELECT FROM files_link l WHERE l.node_id=n.id) AND NOT EXISTS (SELECT FROM files_link l JOIN customers_customer c ON c.id=l.customer_id WHERE l.node_id=n.id AND c.status<>'Archived')))",
+            restricted="EXISTS (SELECT FROM files_link l JOIN customers_customer c ON c.id=l.customer_id WHERE l.node_id=n.id AND c.status='Do Not Engage')",
+            customer="EXISTS (SELECT FROM files_link l WHERE l.node_id=n.id AND l.customer_id=%(customer)s::uuid)",
         )
     )
 register(
@@ -211,6 +303,10 @@ register(
     CASE WHEN a.id IS NULL THEN '/customers/'||c.id ELSE '/equipment/'||a.id END,l.id""",
         ("l.payload", "l.purpose", "a.name", "c.name"),
         "NOT l.retired",
+        identity="l.id",
+        archived="c.status='Archived'",
+        restricted="c.status='Do Not Engage'",
+        customer="coalesce(a.customer_id,l.customer_id)=%(customer)s::uuid",
     )
 )
 
@@ -237,75 +333,150 @@ for category, table, tab, details in [
         '/customers/'||c.id||'?tab={tab}#'||x.id,x.id""",
             ("x.name", *details, "c.name"),
             "NOT EXISTS (SELECT FROM customers_merge m WHERE m.source_id=c.id)",
+            identity="x.id",
+            archived="(x.archived OR c.status='Archived')",
+            restricted="c.status='Do Not Engage'",
+            customer="c.id=%(customer)s::uuid",
         )
     )
 
 
-register(Provider("Projects",
-    "projects_project p JOIN customers_customer c ON c.id=p.customer_id LEFT JOIN projects_website s ON s.id=p.site_id LEFT JOIN customers_location l ON l.id=p.location_id",
-    """p.name, concat_ws(' · ',p.reference,p.kind,c.name),
+register(
+    Provider(
+        "Projects",
+        "projects_project p JOIN customers_customer c ON c.id=p.customer_id LEFT JOIN projects_website s ON s.id=p.site_id LEFT JOIN customers_location l ON l.id=p.location_id",
+        """p.name, concat_ws(' · ',p.reference,p.kind,c.name),
     concat_ws(' · ',CASE WHEN p.archived THEN 'Archived' ELSE p.status END,c.status),'/projects/'||p.id,p.id""",
-    ("p.name","c.name","s.domain","s.name","l.name","p.kind","p.status","p.reference"),number="p.number",prefix="prj"))
-register(Provider("Websites","projects_website s JOIN customers_customer c ON c.id=s.customer_id",
-    "s.name,concat_ws(' · ',s.domain,c.name),c.status,'/projects?site='||s.id,s.id",
-    ("s.name","s.domain","s.platform","c.name")))
+        (
+            "p.name",
+            "c.name",
+            "s.domain",
+            "s.name",
+            "l.name",
+            "l.address",
+            "l.city",
+            "l.postal",
+            "p.kind",
+            "p.status",
+            "p.reference",
+        ),
+        number="p.number",
+        prefix="prj",
+        identity="p.id",
+        archived="(p.archived OR c.status='Archived')",
+        restricted="c.status='Do Not Engage'",
+        customer="p.customer_id=%(customer)s::uuid",
+    )
+)
+register(
+    Provider(
+        "Websites",
+        "projects_website s JOIN customers_customer c ON c.id=s.customer_id",
+        "s.name,concat_ws(' · ',s.domain,c.name),c.status,'/projects?site='||s.id,s.id",
+        ("s.name", "s.domain", "s.platform", "c.name"),
+        identity="s.id",
+        archived="c.status='Archived'",
+        restricted="c.status='Do Not Engage'",
+        customer="s.customer_id=%(customer)s::uuid",
+    )
+)
 
-for category, kind, prefix in (("Tickets", "ticket", "TKT"), ("Work orders", "order", "WO")):
-    register(Provider(
-        category, "service_record t LEFT JOIN customers_customer c ON c.id=t.customer_id",
-        """t.title, concat_ws(' · ',t.reference,c.name),
+for category, kind, prefix in (
+    ("Tickets", "ticket", "TKT"),
+    ("Work orders", "order", "WO"),
+):
+    register(
+        Provider(
+            category,
+            "service_record t LEFT JOIN customers_customer c ON c.id=t.customer_id",
+            """t.title, concat_ws(' · ',t.reference,c.name),
         concat_ws(' · ',CASE WHEN t.archived THEN 'Archived' ELSE t.status END,c.status),'/service/'||t.id,t.id""",
-        ("t.title", "c.name", "t.reference"), f"t.kind='{kind}'", "t.number", prefix.lower()
-    ))
+            ("t.title", "c.name", "t.reference"),
+            f"t.kind='{kind}'",
+            "t.number",
+            prefix.lower(),
+            "t.id",
+            "(t.archived OR coalesce(c.status,'')='Archived')",
+            "coalesce(c.status,'')='Do Not Engage'",
+            "t.customer_id=%(customer)s::uuid",
+        )
+    )
 
 
-def results(raw, category=None, offset=0):
+def results(raw, category=None, offset=0, filters=None):
     term = unicodedata.normalize("NFC", raw.strip()).lower()
-    if not term:
+    filters = filters or {}
+    filtered = bool(category or any(filters.get(key) for key in ("state", "customer")))
+    if not term and not filtered:
         return []
     hits = []
     with connection.cursor() as cur:
         for name, provider in providers.items():
             if category and name != category:
                 continue
-            sql, args = provider.query(term, raw, offset)
+            sql, args = provider.query(term, raw, offset, filters)
             cur.execute(sql, args)
             rows = cur.fetchall()
             if rows:
                 hits.append(
-                    dict(
-                        category=name,
-                        more=len(rows) > 8,
-                        score=rows[0][5],
-                        items=[
-                            dict(
-                                name=r[0],
-                                why=r[6],
-                                context=r[1],
-                                status=r[2],
-                                url=r[3],
-                                id=str(r[4]),
-                            )
+                    {
+                        "category": name,
+                        "more": len(rows) > 8,
+                        "score": rows[0][5],
+                        "items": [
+                            {
+                                "name": r[0],
+                                "why": r[6],
+                                "context": r[1],
+                                "status": r[2],
+                                "url": r[3],
+                                "id": str(r[4]),
+                            }
                             for r in rows[:8]
                         ],
-                    )
+                    }
                 )
     return sorted(hits, key=lambda group: -group["score"])
+
+
+def parse_filters(data):
+    state = data.get("state", "")
+    if state is None:
+        state = ""
+    if not isinstance(state, str) or state not in FILTER_STATES:
+        raise ValidationError("Invalid record state filter.")
+    customer = data.get("customer", "")
+    if customer is None:
+        customer = ""
+    if not isinstance(customer, str):
+        raise ValidationError("Invalid customer filter.")
+    customer = customer.strip()
+    if customer:
+        canonical = customer_survivor(customer)
+        if not canonical:
+            raise ValidationError("Invalid customer filter.")
+        customer = canonical
+    return {"state": state, "customer": customer}
 
 
 @api_view(["POST"])
 @parser_classes([JSONParser])
 @permission_classes([BusinessAccess])
 def search(request):
-    q = request.data.get("q") if isinstance(request.data, dict) else None
+    data = request.data
+    q = data.get("q") if isinstance(data, dict) else None
     if not isinstance(q, str) or len(q) > 512 or "\0" in q:
         raise ValidationError("Check the search text.")
     try:
         q.encode("utf-8")
     except UnicodeError:
         raise ValidationError("Check the search text.") from None
-    category = request.data.get("category")
-    offset = request.data.get("offset", 0)
+    if not isinstance(data, dict):
+        raise ValidationError("Check the search text.")
+    category = data.get("category")
+    offset = data.get("offset", 0)
+    if category == "":
+        category = None
     if (
         (
             category is not None
@@ -315,4 +486,5 @@ def search(request):
         or not 0 <= offset <= 2147483647
     ):
         raise ValidationError("Invalid result page.")
-    return Response(results(q, category, offset))
+    filters = parse_filters(data)
+    return Response(results(q, category, offset, filters))

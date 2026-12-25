@@ -1,6 +1,6 @@
 # Stage 8.3 · Discovery, reporting and portability — technical plan
 
-**Status:** Chunk 1 implemented and source-verified · 2026-12-25 · `0.8.0-dev.7`. Chunk 1 adds the read-only reporting center and the owner-confirmed initial BI metric catalog (O08, 2026-12-25). Chunks 2–5 remain planned. See the [development handoff](DEVELOPMENT.md#current-development-handoff) for checks and carryovers.
+**Status:** Chunks 1–2 implemented and source-verified · 2026-12-25 · `0.8.0-dev.8`. Chunk 1 adds the read-only reporting center and the owner-confirmed initial BI metric catalog (O08, 2026-12-25). Chunk 2 adds discovery and search: filters, saved searches, recent items, bookmarks and the full Search screen. Chunks 3–5 remain planned. See the [development handoff](DEVELOPMENT.md#current-development-handoff) for checks and carryovers.
 
 **Read with:** [Roadmap](ROADMAP.md), [architecture](ARCHITECTURE.md), [decisions](DECISIONS.md), [security and recovery](SECURITY_RECOVERY.md), [business modules](modules/BUSINESS_MODULES.md), [files](modules/FILES.md) and the [development handoff](DEVELOPMENT.md#current-development-handoff).
 
@@ -35,7 +35,7 @@ Keep these as unverified. Do not treat a mock, browser emulation or unit test as
 | Live Gmail, Inkvoice and DocuSeal qualification | Unverified. Provider snapshots and metrics use synthetic fixtures and recorded observations. | Stage 10 qualification | No live provider calls or writes. |
 | Owner acceptance of reporting metrics and exports | Pending. | Owner review / Stage 10 | Report source/date/freshness honestly; no false claim of live data. |
 | Historical reporting views and contextual printing | Planned in chunks 3–4. | Stage 8.3 | Do not claim them in chunk 1. |
-| Full search screen, saved searches, recent items and bookmarks | Planned in chunk 2. | Stage 8.3 | Do not claim them in chunk 1. |
+| Physical touch checks for the full Search screen | Chunk 2 is implemented on source with browser viewport checks. Physical touch-device checks remain unverified. | Stage 10 qualification | Record physical checks separately. |
 
 ## 3. Current behavior and gaps
 
@@ -45,7 +45,7 @@ Keep these as unverified. Do not treat a mock, browser emulation or unit test as
 | Provider financial totals | Provider links store sealed latest observations in `InboxItem` snapshots (`core/provider_sync.py`). | No business-wide exact USD totals from linked Inkvoice invoices net of partial payments and reversals. |
 | Executed agreements | DocuSeal submission links store state and signer detail. | No executed agreement count with explicit purpose and availability rules. |
 | Integration health | `core/integrations.py` and `core/provider_sync.py` expose per-integration diagnostics. | No business-safe integration health summary with last successful sync and open exceptions. |
-| Search discovery | `/api/search` provides grouped PostgreSQL search with paging. | No saved searches, recent items, bookmarks, filters or full search screen. |
+| Search discovery | `/api/search` provides grouped PostgreSQL search with exact and fuzzy matching, category, state and customer filters, per-hit resolution and metadata-only file/form matching; `/api/search/library` stores personal saved searches, recent items and bookmarks in `Account.search`; `/search` is the full Search screen. | No planned chunk 2 gap. Physical touch checks remain Stage 10. |
 | Contextual printing and historical views | Basic internal print stylesheet only. | No reporting historical views, contextual print layouts or branded searchable PDFs. |
 | Exports | Business settings portable export and file packaging exist. | No reporting exports, spreadsheet export with formula-injection protection or manifest ZIP packages. |
 
@@ -91,9 +91,19 @@ Add `/reports` and the **Reports** navigation destination. Show groups of metric
 
 No schema, migration, provider, notification, key or host change is needed.
 
-## 5. Planned chunks 2–5
+## 5. Chunks 2–5
 
-- **Chunk 2 · Discovery and search.** Saved searches, recent items, bookmarks, filters, full search screen and any eligible linked-record search gaps. File metadata only; permission checks before results and counts; stale bookmark handling.
+### 5.1 Chunk 2 · Discovery and search (implemented on source · `0.8.0-dev.8`)
+
+- `POST /api/search` keeps exact reference, serial, normalized MAC, QR and fuzzy name search and adds optional `state` (`active`, `archived`, `restricted` for Do Not Engage) and `customer` UUID filters. A merge-source customer UUID resolves to the surviving customer. The default still returns archived and restricted records with plain state labels. An empty query is allowed when a category, state or customer filter is set; an empty query without filters returns `[]`.
+- Providers were reviewed across eligible linked records. Projects now also match linked service location name, address, city and postal code. Files and forms match metadata only and filter by active/archived/restricted state and linked customer. Trash, retired QR labels, merged customers, vault data, secrets, note bodies, file bodies and raw QR destinations stay excluded. Every provider applies visibility before ranking, counting or returning any hit.
+- A shared `resolve(category, id)` returns the current visible projection for one stored library item. It follows the customer merge chain to the surviving customer and excludes merged identities, trash, retired QR labels and other hidden targets.
+- `GET /api/search/library` and `POST /api/search/library` require business access and session CSRF and store personal saved searches, recent items and bookmarks in the additive `Account.search` JSON column (`core.0013_account_search`). Limits are 20 saved searches, 12 recent items and 50 bookmarks per account. Actions are `save`, `delete`, `bookmark`, `unbookmark`, `recent`, `clear_recent`; unknown fields, malformed filters, bad IDs, duplicates and limit overflows return explicit 400/404/409 responses. Personal library changes are not shared business data and write no business audit events. The existing 8 KiB POST limit covers both search endpoints.
+- Stored items are re-resolved on every read. A stale bookmark for a deleted or no longer visible record returns `available: false`, an empty URL and a plain reason; merged customer bookmarks resolve to the surviving customer. Recent items that no longer resolve are dropped, and recent items are capped at 12. Archived records stay visible with clear state labels.
+- The `/search` screen and **Search** navigation destination are implemented: debounced server search, Record type/state/customer filters through the shared relationship picker, Save search dialog, saved-search apply/delete, recent items with clear, bookmarks with stale removal, per-result bookmark toggle, loading/error/retry and empty states, and responsive layout. The command palette records opened results as recent and offers an "Open full search…" link in its empty state only. Search text and filters live in screen state; queries never go in the URL or browser storage. Keyboard and touch access uses the shared focus, 44 px target and palette controls.
+- Provisional implementation choices, not owner-confirmed policy: the 20/12/50 limits, per-account JSON storage without business audit events, and filter defaults are recorded in [decisions](DECISIONS.md#stage-83-discovery-implementation-choices--2026-12-25). Owner confirmation remains open. Browser viewport checks do not replace physical touch-device checks.
+- Focused tests: `backend/foundation/test_search_library.py` covers filters and provider fields, merge and file/form visibility, saved searches/recent items/bookmarks and limits, stale/archived/merged library items, and access, search, suggestion and library permission failures before results. `frontend/tests/search.spec.ts` covers the real flow at 320/390/768/1024/1440 px and the error/retry path.
+
 - **Chunk 3 · Contextual printing and historical views.** Reporting date ranges and historical views for customers, pipeline, projects, service, warranties, obligations, financial records and integration health; internal print layouts.
 - **Chunk 4 · Exports.** Branded searchable PDFs (no customer-facing service/installation reports), spreadsheet export with formula-injection protection, machine-readable exports and manifest ZIP packages. Scope preview, permission checks at download, export audit and secret exclusion.
 - **Chunk 5 · Hardening and closeout.** Full regression, browser and accessibility checks, documentation, closeout and publish. Installation remains separately authorized.
@@ -104,12 +114,12 @@ Status values: **Planned** means specified in this plan and not implemented. Do 
 
 | ID | Roadmap requirement | Planned implementation | Status |
 |---|---|---|---|
-| 8.3-01 | Extend PostgreSQL search across eligible linked records. | Review providers and add missing eligible records in chunk 2. | Planned |
-| 8.3-02 | Exact references, fuzzy names and filters. | Existing exact/fuzzy search plus filters in chunk 2. | Planned |
-| 8.3-03 | Saved searches, recent items, bookmarks, keyboard and touch access. | Personal saved-search and recent-item APIs plus full search screen in chunk 2. | Planned |
-| 8.3-04 | Check permissions before results, counts, suggestions and previews. | Shared access checks and restricted source handling in chunks 1–2. | Planned |
-| 8.3-05 | Search file metadata only. | Keep file provider metadata-only and test secrets exclusion. | Planned |
-| 8.3-06 | Test merges, archival, revoked access and stale bookmarks. | Focused backend and browser tests in chunks 2 and 5. | Planned |
+| 8.3-01 | Extend PostgreSQL search across eligible linked records. | Added project service-location fields, per-provider state/customer filters and per-hit resolution; files/forms stay metadata-only. Focused tests cover eligible providers. | Implemented on source · chunk 2 |
+| 8.3-02 | Exact references, fuzzy names and filters. | Exact references, serials, normalized MACs and QR plus fuzzy names, with category, state and customer filters; empty query allowed with a filter. | Implemented on source · chunk 2 |
+| 8.3-03 | Saved searches, recent items, bookmarks, keyboard and touch access. | Personal saved searches, recent items and bookmarks through `/api/search/library` and `Account.search`; full `/search` screen and command-palette recent items. Keyboard/touch controls shared; physical touch checks remain Stage 10. | Implemented on source · chunk 2 |
+| 8.3-04 | Check permissions before results, counts, suggestions and previews. | Business access and CSRF checked before search, library reads/writes, suggestions and resolution; tests cover revoked access and foreign IDs. | Implemented on source · chunk 2 |
+| 8.3-05 | Search file metadata only. | File and form providers match metadata fields only, exclude trash and secrets, and filter by linked customer and archive/restricted state; focused tests. | Implemented on source · chunk 2 |
+| 8.3-06 | Test merges, archival, revoked access and stale bookmarks. | Focused backend tests cover customer merges, archived state, revoked access and stale bookmarks; browser tests cover stale bookmark display and removal. | Implemented on source · chunk 2 |
 | 8.3-07 | Reporting center with contextual printing and historical views. | Reporting center chunk 1; historical views and printing chunk 3. | In progress · chunk 1 source |
 | 8.3-08 | Define each metric's source, unit, date basis, timezone, exclusions, denominator and freshness. | `GET /api/reports` metadata for all initial metrics and `/reports` cards. | Implemented on source · chunk 1 |
 | 8.3-09 | Show unavailable data distinctly from zero. | Unavailable status, null value, plain label and reason; tests for missing and unreadable providers. | Implemented on source · chunk 1 |
@@ -121,7 +131,7 @@ Status values: **Planned** means specified in this plan and not implemented. Do 
 | 8.3-15 | Produce organized ZIP packages with manifests. | Package builder with manifest, preview and missing-file handling. | Planned · chunk 4 |
 | 8.3-16 | Keep customer handover, internal export and recovery backup separate. | Distinct scope previews, permissions and audit. | Planned · chunk 4 |
 | 8.3-17 | Preview scope, enforce permissions again at download and audit exports. | Download-time checks and metadata-only audit events. | Planned · chunk 4 |
-| 8.3-18 | Exclude secrets from exports, search and caches. | Secret exclusion tests and provider-safe projections. | Planned · chunks 4–5 |
+| 8.3-18 | Exclude secrets from exports, search and caches. | Secret exclusion tests and provider-safe projections; search projections exclude secrets and file bodies in chunk 2; export/cache coverage in chunks 4–5. | In progress · chunk 2 |
 | 8.3-19 | Test page breaks, long names, mobile sharing, formula injection, missing files and round-trip relationships. | Focused backend and browser tests in chunks 3–5. | Planned |
 
 ## 7. Definition of done

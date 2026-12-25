@@ -194,6 +194,14 @@ export function Command({ csrf }: { csrf: string }) {
     result(undefined)
     fail('')
   }
+  function rememberRecent(category: string, id: string) {
+    void fetch('/api/search/library', {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'X-CSRFToken': csrf, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'recent', category, id }),
+    }).catch(() => {})
+  }
   return (
     <>
       <Button className="launch" aria-label="Search Jasper One" onClick={launch}>
@@ -244,6 +252,9 @@ export function Command({ csrf }: { csrf: string }) {
           <>
             <h2>Quick actions</h2>
             <Actions />
+            <Link className="commandAll" to="/search">
+              Open full search with filters, saved searches and bookmarks
+            </Link>
           </>
         ) : error ? (
           <p role="alert">{error}</p>
@@ -256,7 +267,12 @@ export function Command({ csrf }: { csrf: string }) {
             <section key={g.category}>
               <h2>{g.category}</h2>
               {g.items.map((r) => (
-                <Link className="opRow" key={r.id} to={r.url}>
+                <Link
+                  className="opRow"
+                  key={r.id}
+                  to={r.url}
+                  onClick={() => rememberRecent(g.category, r.id)}
+                >
                   <span>
                     <b>{r.name}</b>
                     <small>{r.context}</small>
