@@ -1,6 +1,19 @@
 # Service Management · Stage 6
 
-## Current increment · 0.6.0-dev.2
+## Current increment · Stage 8.2 field work · 0.8.0-dev.5
+
+Stage 8.2 adds mobile field work on the existing Service workspace. Use synthetic records only.
+
+- Open a ticket or active order and use **Quick note**. The note uses the existing append-only Service note with a client request key. A retry with the same key and content returns the original note; changed content with the same key returns 409. A stale record version still returns 409, so the operator reviews the conflict instead of overwriting newer work.
+- A **Quick note** sheet or panel shows **Saved on this device**, **Syncing**, **Synced**, **Conflict** and **Discard** states. Offline notes and up to three JPEG, PNG or WebP photos per draft stay in account-scoped IndexedDB only on that browser. Each photo is bounded to 10 MiB before server re-encode and then uploads through the existing Files upload nonce and revision checks. Unsupported files fail with a field message. No background replication exists.
+- Refreshing while offline keeps the app shell and local drafts visible. Reconnecting syncs each queued item once. A 409 opens conflict review with **Add to latest**, **Keep** or **Discard** actions where permitted; restricted or archived records fail closed. Sign-out with pending drafts asks for confirmation and clears local drafts on that device. Discarding a draft never deletes a note already synced to the server.
+- Use the QR field shortcut to open the existing externally supplied QR lookup and assignment flow. It stays online-only for assignment and never auto-opens an untrusted payload. Camera permission denied or unsupported shows a manual-entry fallback. The shortcut does not generate or print QR codes.
+- Use internal **Share** and **Print** actions only on permitted views. Printing hides navigation, vault and secret sections and never creates a customer-facing service or installation report. Share uses an internal link only.
+- Offline storage excludes credentials, vault data, protected downloads, API responses, mail and provider evidence. Service worker caches hold only versioned static shell assets.
+
+Physical iPhone/iPad install, camera, share sheet and real OS push remain Stage 10/owner checks. Browser tests prove layout, mocked offline storage, conflict handling and cache boundaries only.
+
+## Stage 6 increment · 0.6.0-dev.2
 
 Use fictional data only. Gmail, Inkvoice and DocuSeal are disconnected. The installed workspace has no synthetic ingestion or approval switch. See the [Stage 7 qualification plan](../STAGE-7.md).
 

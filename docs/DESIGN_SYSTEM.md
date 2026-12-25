@@ -17,6 +17,8 @@ Approved direction: charcoal/slate with electric-blue accents, polished intentio
 
 Installable responsive PWA with desktop/iPhone/iPad functional parity, touch targets, sensible navigation, priority push, badges and deep links, Field Mode for quick service notes, QR/barcode lookup and assignment, photo/file upload, sharing/printing/navigation. Offline drafts and visible sync status, not full offline replication. Never cache credentials or sensitive vault data offline. Mobile biometric/passkey sign-in was approved in later mobile planning, but earlier security planning excluded passkeys for v1; reconcile factor/recovery policy before implementing that flow (see decisions). Native login and configured email MFA remain baseline.
 
+Stage 8.2 delivers the installable shell, static-shell-only service worker, update notice, badges and focus deep links. Field work uses a mobile-first quick-note sheet or desktop side panel, visible **Saved on this device**, **Syncing**, **Synced**, **Conflict** and **Discard** states, explicit stale-draft choices, bounded camera/photo upload and an online-only QR assignment shortcut with manual fallback. Controls meet the 44px touch target, keep both themes, avoid horizontal overflow and hide navigation, vault and secret sections when printing. These are browser-emulated checks; physical device visual review remains Stage 10.
+
 ## Acceptance
 
 Demonstrate real workflows on desktop and mobile sizes, both themes; check keyboard/touch navigation, visual consistency, responsive behavior and loading/error/empty states. Use synthetic fixtures only. Screenshots must not contain customer data. Verify every displayed status against backend state. No placeholder charts or fake functionality described as done.

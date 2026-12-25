@@ -70,5 +70,9 @@ assert live.project_id==live.signal.project_id==project.pk
 assert live.service_id is None and live.signal.service_id is None
 assert live.signal.actor_id==actor.pk and live.config==task.config and live.version==task.version
 print("Existing workflow identity, subject, actor, config and version preserved.")
+from notifications.models import AlertOverride, Notification, PushDelivery, PushSubscription
+assert not any(model.objects.exists() for model in (AlertOverride, Notification, PushDelivery, PushSubscription))
+assert Event.objects.get(pk=evidence.pk).request_key is None
+print("Additive Stage 8.2 tables created with no backfilled notifications and existing Service event request key unchanged.")
 PY
 python backend/manage.py migrate --check

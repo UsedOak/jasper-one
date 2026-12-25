@@ -46,6 +46,8 @@ Only `process_workflows` on `jasper-workflows.service` sends push in bounded bat
 
 On restore, pause the timer and application writes, restore PostgreSQL, objects, `/etc/jasper-one` including `secret`, `vault.key`, TLS and `push.key`, then cancel/expire queued deliveries before resuming so old alerts are not sent. Snapshot without `push.key` fails the recovery check. If `push.key` is lost, disable affected subscriptions, require devices to register again and keep the in-app center and action center usable.
 
+The PWA service worker caches only versioned static shell assets and removes old shell caches on activate. It never caches API responses, credentials, vault data, protected downloads, mail, provider evidence or synced photos. Unsent field drafts and bounded photo bytes live only in account-scoped IndexedDB on that browser until synced or discarded; sign-out with pending drafts asks for confirmation and clears local drafts, and account revocation cancels queued push deliveries. Browser and recovery tests use synthetic data and never send a real push.
+
 ## Stage 5 boundaries
 Project records contain internal business and technical details. Keep passwords, tokens and native configurations out of ordinary uploads, URL fields and notes. Only the existing protected vault can link vendor revisions to infrastructure deployments. Website exports select ordinary revisions explicitly. The operator must review their contents before release. No automatic export delivery or sensitive-content inspection.
 

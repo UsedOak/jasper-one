@@ -27,7 +27,7 @@ Test the draft example, conditionally skipped purchases, calendar and elapsed de
 
 Both roles manage global definitions and project actions. Power User edits follow the same version, confirmation, eligibility and evidence checks. Scheduled work runs as System with initiating user attribution. Only the Administrator controls worker and timer infrastructure. Keep administrative events and operations outside the business registry.
 
-## Stage 8.1–8.2 options · 0.8.0-dev.3
+## Stage 8.1–8.2 options · 0.8.0-dev.5
 
 Each option below saves, reloads and changes real behavior in the engine, its projection or notification generation. Stage 8.2 chunk 4 activates `notify` for in-app task-ready notices and per-account reminders/overdue; escalation notices are independent of `notify`. Chunk 5 sends queued per-device Web Push from the bounded `process_workflows` worker according to personal preferences and quiet hours (Critical, overdue and escalation bypass quiet hours; test pushes bypass only after explicit confirmation). Real OS push receipt remains a Stage 10 qualification item.
 

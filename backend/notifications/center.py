@@ -970,9 +970,7 @@ def listing(account, params):
         items = [row] if row else []
         delivery_map = _delivery_rows([row.pk for row in items if row])
         return {
-            "items": [
-                serialize(item, delivery_map.get(item.pk, [])) for item in items
-            ],
+            "items": [serialize(item, delivery_map.get(item.pk, [])) for item in items],
             "page": 1,
             "pages": 1,
             "total": len(items),
