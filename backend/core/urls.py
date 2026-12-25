@@ -21,6 +21,7 @@ from customers.merges import merge
 from files import api as files
 from equipment.api import equipment
 from equipment.vault import vault
+from credentials.api import credentials_endpoint, credentials_options
 
 
 @require_GET
@@ -204,6 +205,8 @@ urlpatterns = [
     path("equipment", index),
     path("equipment/<uuid:key>", lambda request, key: index(request)),
     path("api/equipment", equipment), path("api/equipment/vault", vault),
+    path("api/credentials", credentials_endpoint),
+    path("api/credentials/options", credentials_options),
     path("files", index), path("forms", index),
     path("api/files", files.browse), path("api/files/<uuid:key>", files.browse),
     path("api/files/<uuid:key>/<int:number>/<str:mode>", files.content),

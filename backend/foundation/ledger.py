@@ -133,6 +133,25 @@ def project(row):
             value = meta.get(key)
             if isinstance(value, (str, int, bool)) and 0 < len(str(value)) <= 64:
                 safe[key] = value
+    elif source == "credentials.event":
+        entity = "credential"
+        subject = row.entry_id or row.pk
+        safe = {}
+        changes = row.changes if isinstance(row.changes, dict) else {}
+        for key in ("version", "fields", "mode", "kind"):
+            value = changes.get(key)
+            if (
+                isinstance(value, (int, str))
+                and not isinstance(value, bool)
+                and 0 < len(str(value)) <= 64
+            ):
+                safe[key] = value
+        event = {
+            "Credential created": "credential.created",
+            "Credential updated": "credential.updated",
+            "Credential archived": "credential.archived",
+            "Credential restored": "credential.restored",
+        }.get(action)
     elif source == "core.event":
         actor = row.actor
         subject = row.target or row.pk

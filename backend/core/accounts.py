@@ -255,6 +255,7 @@ def password(request):
     from notifications.push import revoke_account_subscriptions
     revoke_account_subscriptions(a, actor=u)
     request.session.pop("vault", None)
+    request.session.pop("credentials", None)
     update_session_auth_hash(request, u)
     request.session["generation"] = a.generation
     event(u, a, "password.changed")

@@ -64,8 +64,10 @@ def plan(target, source):
                         "ids": [str(old.pk), str(new.pk)]}
         if link_values(old) != link_values(new):
             fields[key] = overlap[key]
+    from credentials.models import Entry
     from equipment.models import Asset, Label
     move = {"correspondence":[str(pk) for pk in source.inboxitem_set.values_list("pk", flat=True)],
+            "credentials":[str(pk) for pk in Entry.objects.filter(customer=source).values_list("pk", flat=True)],
             "service":[str(pk) for pk in source.record_set.values_list("pk",flat=True)],
             "projects":[str(pk) for pk in source.project_set.values_list("pk",flat=True)],
             "equipment": [str(a) for a in Asset.objects.filter(customer=source).values_list("pk", flat=True)],
@@ -143,6 +145,8 @@ def merge(request, customer_id):
     transfer_service(source, target, request.user, reason)
     from core.inbox import transfer as transfer_inbox
     transfer_inbox(source, target, request.user, reason)
+    from credentials.models import Entry
+    Entry.objects.filter(customer=source).update(customer=target)
     Merge.objects.create(source=source, target=target, actor=request.user, reason=reason,
                          snapshot={**preview, "choices": choices})
     audit(source, request.user, target.pk, "Retired into " + target.number, {}, reason)

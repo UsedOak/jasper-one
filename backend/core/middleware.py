@@ -36,6 +36,10 @@ class Headers:
             size = request.META.get("CONTENT_LENGTH") or ""
             if not size.isdigit() or len(size) > 5 or int(size) > 8192:
                 return self._early("Search requests are limited to 8 KiB.")
+        if request.path == "/api/credentials" and request.method == "POST":
+            size = request.META.get("CONTENT_LENGTH") or ""
+            if not size.isdigit() or len(size) > 6 or int(size) > 65536:
+                return self._early("Credential vault requests are limited to 64 KiB.")
         if request.path == "/api/equipment/vault":
             size = request.META.get("CONTENT_LENGTH") or ""
             if not size.isdigit() or len(size) > 9 or int(size) > 12 << 20:

@@ -9,6 +9,7 @@
 *.kdbx
 secrets/
 credentials/
+!backend/credentials/
 # Runtime / business data
 *.sqlite3
 *.db

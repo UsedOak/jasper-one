@@ -8,6 +8,9 @@ GRANT SELECT, INSERT ON notifications_pushdelivery TO jasperone;
 GRANT UPDATE (status, not_before, attempts, next_attempt, lease_owner, lease_expires, last_attempt, last_status, failure, sent_at) ON notifications_pushdelivery TO jasperone;
 GRANT USAGE ON SEQUENCE equipment_number_seq TO jasperone;
 GRANT SELECT, INSERT ON equipment_attachment, equipment_event, equipment_backup TO jasperone;
+GRANT SELECT, INSERT ON credentials_event TO jasperone;
+GRANT SELECT, INSERT, UPDATE (customer_id, location_id, project_id, asset_id, expiry, archived, actor_id, version, key_version, sealed)
+    ON credentials_entry TO jasperone;
 GRANT SELECT, INSERT, UPDATE ON equipment_warranty, equipment_label TO jasperone;
 GRANT SELECT, INSERT, UPDATE ON equipment_asset TO jasperone;
 GRANT SELECT ON auth_user, core_event TO jasperone;
