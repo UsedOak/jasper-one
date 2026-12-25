@@ -37,6 +37,7 @@ KIND_LABELS = {
     "overdue": "Overdue",
     "work_escalated": "Work escalated",
     "service_followup": "Service follow-up",
+    "vault_expiry": "Credential expiry",
     "test": "Test notification",
 }
 RESOLUTION_LABELS = {
@@ -69,6 +70,7 @@ FAILURE_GUIDANCE = {
 }
 ALLOWED_PATH = re.compile(
     r"^/(?:projects/[0-9a-f-]{36}|service/[0-9a-f-]{36}"
+    r"|vault"
     r"|customers/[0-9a-f-]{36}\?tab=opportunities#[0-9a-f-]{36})$"
 )
 
@@ -354,6 +356,7 @@ def project_changed(project, actor=None, before=None, after=None):
 
 def restrict_customer(customer, actor=None):
     """Resolve open notifications linked to a restricted or archived customer."""
+    from credentials.models import Entry as CredentialEntry
     from customers.models import Opportunity
     from service.models import Record as ServiceRecord
     from workflows.models import Task
@@ -371,12 +374,29 @@ def restrict_customer(customer, actor=None):
     opportunities = list(
         Opportunity.objects.filter(customer_id=customer.pk).values_list("pk", flat=True)
     )
+    credentials = list(
+        CredentialEntry.objects.filter(customer_id=customer.pk).values_list(
+            "pk", flat=True
+        )
+    )
     rows = Notification.objects.filter(resolved_at__isnull=True).filter(
         Q(source_type="task", source_id__in=tasks)
         | Q(source_type="service", source_id__in=services)
         | Q(source_type="website", source_id__in=opportunities)
+        | Q(source_type="credential", source_id__in=credentials)
     )
     return _resolve_rows(rows, "restricted", actor)
+
+
+def resolve_credential_notifications(entry_id, code, actor=None):
+    """Resolve open credential reminders after archive or expiry change."""
+    return _resolve_rows(
+        Notification.objects.filter(
+            source_type="credential", source_id=entry_id, resolved_at__isnull=True
+        ),
+        code,
+        actor=actor,
+    )
 
 
 def reconcile_notifications(actor=None, at=None, limit=500):
@@ -713,6 +733,81 @@ def _website_state(source_id, notification, at):
     }
 
 
+def _credential_state(source_id, notification, at):
+    from configuration import calendar as business_calendar
+    from credentials.models import Entry
+
+    entry = Entry.objects.select_related("customer").filter(pk=source_id).first()
+    if entry is None:
+        reason = "The credential is no longer available."
+        return {
+            "resolution": "condition_cleared",
+            "reason": reason,
+            "nextAction": _blocked("Unavailable", reason),
+            "state": "Unavailable",
+            "timing": "",
+            "urgency": "",
+        }
+    if entry.archived:
+        reason = "The credential is archived."
+        return {
+            "resolution": "source_closed",
+            "reason": reason,
+            "nextAction": _blocked("Unavailable", reason),
+            "state": "Archived",
+            "timing": "",
+            "urgency": "",
+        }
+    restricted = customer_restriction(entry.customer)
+    if restricted:
+        return {
+            "resolution": "restricted",
+            "reason": restricted,
+            "nextAction": _blocked("Unavailable", restricted),
+            "state": "Restricted",
+            "timing": "",
+            "urgency": "",
+        }
+    expiry = entry.expiry.isoformat() if entry.expiry else ""
+    if notification.reference != expiry:
+        reason = "The credential expiry date changed."
+        return {
+            "resolution": "deadline_changed",
+            "reason": reason,
+            "nextAction": _blocked("Unavailable", reason),
+            "state": "Changed",
+            "timing": "",
+            "urgency": "",
+        }
+    day = at.astimezone(business_calendar.zone()).date()
+    state, timing, urgency = "Current", "", ""
+    if entry.expiry is not None:
+        if entry.expiry < day:
+            days = (day - entry.expiry).days
+            suffix = "" if days == 1 else "s"
+            state = "Expired"
+            timing = f"Expired {days} day{suffix} ago"
+            urgency = "Expired"
+        else:
+            days = (entry.expiry - day).days
+            suffix = "" if days == 1 else "s"
+            timing = f"Expires in {days} day{suffix}"
+            if days <= 30:
+                state = "Due soon"
+                urgency = "Credential expiry"
+    return {
+        "nextAction": {
+            "label": "Open credential vault",
+            "url": "/vault",
+            "blocked": False,
+            "reason": "",
+        },
+        "state": state,
+        "timing": timing,
+        "urgency": urgency,
+    }
+
+
 def _valid_path(value):
     return isinstance(value, str) and bool(ALLOWED_PATH.fullmatch(value))
 
@@ -734,6 +829,8 @@ def source_state(notification, at=None):
         return _task_state(notification.source_id, notification, at)
     if notification.source_type == "service":
         return _service_state(notification.source_id, notification, at)
+    if notification.source_type == "credential":
+        return _credential_state(notification.source_id, notification, at)
     return _website_state(notification.source_id, notification, at)
 
 

@@ -71,6 +71,7 @@ const kinds = [
   ['overdue', 'Overdue'],
   ['work_escalated', 'Work escalated'],
   ['service_followup', 'Service follow-up'],
+  ['vault_expiry', 'Credential expiry'],
 ]
 
 function stateText(notice: Notice) {

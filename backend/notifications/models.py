@@ -11,9 +11,10 @@ NOTIFICATION_KINDS = (
     "overdue",
     "work_escalated",
     "service_followup",
+    "vault_expiry",
     "test",
 )
-NOTIFICATION_SOURCE_TYPES = ("task", "website", "service", "test")
+NOTIFICATION_SOURCE_TYPES = ("task", "website", "service", "credential", "test")
 NOTIFICATION_RESOLUTIONS = (
     "source_closed",
     "source_cancelled",

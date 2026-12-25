@@ -49,7 +49,8 @@ data = dict(action="create", username="SyntheticWorker", display="Synthetic", pa
 assert admin.post("/api/admin/manage",data,secure=True).status_code == 200
 assert employee.post("/api/login",dict(username="syntheticworker",password=initial),secure=True).status_code == 200
 assert employee.get("/api/overview",secure=True).status_code == 403
-assert employee.post("/api/password",dict(current=initial,password=secrets.token_urlsafe(32)),secure=True).status_code == 200
+rotated_password = secrets.token_urlsafe(32)
+assert employee.post("/api/password",dict(current=initial,password=rotated_password),secure=True).status_code == 200
 for path in ("/admin","/system","/api/admin/accounts","/api/files/storage","/admin/integrations","/api/admin/integrations"):
     assert employee.get(path,secure=True).status_code == 403
 assert employee.post("/api/admin/integrations",{},secure=True).status_code==403
@@ -399,6 +400,42 @@ with TemporaryDirectory() as directory, patch.dict(os.environ,CREDENTIALS_DIRECT
     network.assert_not_called()
     print("Synthetic discovery and review verified under the runtime role.")
     print("Synthetic DocuSeal link, automatic read and unlink verified. Work authorization stayed blocked.")
+from datetime import date as _vault_date, timedelta as _vault_delta
+from customers.models import Customer as _VaultCustomer
+vault_customer = _VaultCustomer.objects.create(name="Synthetic Vault Runtime", kind="Business", status="Client")
+assert admin.post("/api/credentials", {"action":"list"}, secure=True, content_type="application/json").status_code == 403
+unlocked = employee.post("/api/credentials", {"action":"unlock","password":rotated_password}, secure=True, content_type="application/json")
+assert unlocked.status_code == 200, unlocked.content
+vault_created = employee.post("/api/credentials", {
+    "action":"create", "customer":str(vault_customer.pk), "title":"Synthetic Runtime Vault",
+    "category":"Network", "expiry":(_vault_date.today()+_vault_delta(days=20)).isoformat(),
+    "fields":[{"label":"Username","kind":"username","value":"synthetic-runtime-user"},
+              {"label":"Password","kind":"password","value":"synthetic-runtime-secret"}]},
+    secure=True, content_type="application/json")
+assert vault_created.status_code == 201, vault_created.content
+vault_entry = vault_created.json()
+assert vault_entry["title"] == "Synthetic Runtime Vault"
+assert b"synthetic-runtime-user" not in vault_created.content
+vault_list = employee.post("/api/credentials", {"action":"list"}, secure=True, content_type="application/json")
+assert vault_list.status_code == 200
+assert b"synthetic-runtime-secret" not in vault_list.content
+assert b"synthetic-runtime-user" not in vault_list.content
+vault_reveal = employee.post("/api/credentials", {"action":"reveal","id":vault_entry["id"],"index":1,"mode":"view"}, secure=True, content_type="application/json")
+assert vault_reveal.status_code == 200 and vault_reveal.json()["value"] == "synthetic-runtime-secret"
+vault_edit = employee.post("/api/credentials", {
+    "action":"edit", "id":vault_entry["id"], "version":1, "customer":str(vault_customer.pk),
+    "title":"Synthetic Runtime Vault", "category":"Account",
+    "fields":[{"label":"Username","kind":"username","value":"synthetic-runtime-user"},
+              {"label":"Password","kind":"password","value":"synthetic-runtime-secret"}]},
+    secure=True, content_type="application/json")
+assert vault_edit.status_code == 200, vault_edit.content
+vault_archive = employee.post("/api/credentials", {"action":"archive","id":vault_entry["id"],"version":2}, secure=True, content_type="application/json")
+assert vault_archive.status_code == 200, vault_archive.content
+vault_restore = employee.post("/api/credentials", {"action":"restore","id":vault_entry["id"],"version":3}, secure=True, content_type="application/json")
+assert vault_restore.status_code == 200, vault_restore.content
+assert employee.post("/api/credentials", {"action":"lock"}, secure=True, content_type="application/json").status_code == 200
+assert employee.post("/api/credentials", {"action":"list"}, secure=True, content_type="application/json").status_code == 403
+print("Credential vault runtime grants verified for create, masked list, reveal, edit, archive, restore and lock.")
 a=Account.objects.get(user__username="SyntheticWorker")
 assert admin.post("/api/admin/manage",dict(action="retire",id=a.id,version=a.version,confirm="yes"),secure=True).status_code == 200
 assert employee.get("/api/overview",secure=True).status_code == 403

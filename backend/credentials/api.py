@@ -559,6 +559,7 @@ def credentials_endpoint(request):
         customer = _customer(data)
         location, project, asset = _links(customer, data)
         payload, expiry = _payload(data)
+        previous_expiry = entry.expiry
         entry.customer = customer
         entry.location = location
         entry.project = project
@@ -591,6 +592,10 @@ def credentials_endpoint(request):
             version=entry.version,
             fields=len(payload["fields"]),
         )
+        if previous_expiry != expiry:
+            from notifications.center import resolve_credential_notifications
+
+            resolve_credential_notifications(entry.pk, "deadline_changed", actor)
         return Response(_describe(entry, payload, business_calendar.today()))
 
     if action in ("archive", "restore"):
@@ -626,6 +631,10 @@ def credentials_endpoint(request):
             version=entry.version,
             fields=len(payload["fields"]),
         )
+        if action == "archive":
+            from notifications.center import resolve_credential_notifications
+
+            resolve_credential_notifications(entry.pk, "source_closed", actor)
         return Response(_describe(entry, payload, business_calendar.today()))
 
     raise ValidationError("Unknown vault action.")

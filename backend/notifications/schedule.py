@@ -8,6 +8,7 @@ network requests or changes source work.
 
 from datetime import UTC, timedelta
 
+from configuration import calendar as business_calendar
 from django.utils.timezone import now
 from workflows import rules as R
 
@@ -17,6 +18,8 @@ from .models import Notification
 from .preferences import view as preference_view
 
 MAX_PASS_TASKS = 500
+MAX_PASS_CREDENTIALS = 500
+CREDENTIAL_ADVANCE_DAYS = 30
 
 
 def _accounts():
@@ -247,6 +250,44 @@ def _schedule_account(task, account, preferences, at, actor=None):
     )
 
 
+def _schedule_credentials(accounts, at, actor=None, limit=MAX_PASS_CREDENTIALS):
+    """Emit one 30-day and one expired notice per active credential expiry."""
+    from credentials.models import Entry
+
+    if not accounts:
+        return
+    day = at.astimezone(business_calendar.zone()).date()
+    horizon = day + timedelta(days=CREDENTIAL_ADVANCE_DAYS)
+    entries = (
+        Entry.objects.select_related("customer")
+        .filter(archived=False, expiry__isnull=False, expiry__lte=horizon)
+        .order_by("expiry", "created")[: max(1, min(int(limit), 1000))]
+    )
+    for entry in list(entries):
+        if customer_restriction(entry.customer):
+            continue
+        token = entry.expiry.strftime("%Y%m%d")
+        if entry.expiry < day:
+            suffix = "expired"
+            subject = f"Credential for {entry.customer.name} expired {entry.expiry.isoformat()}"
+        else:
+            suffix = "30d"
+            subject = f"Credential for {entry.customer.name} expires {entry.expiry.isoformat()}"
+        emit(
+            kind="vault_expiry",
+            priority="Standard",
+            source_type="credential",
+            source_id=entry.pk,
+            subject=subject[:160],
+            reference=entry.expiry.isoformat(),
+            target="/vault",
+            source_version=entry.version,
+            dedupe_key=f"vault_expiry:{entry.pk}:{token}:{suffix}",
+            accounts=accounts,
+            actor=actor,
+        )
+
+
 def run_notification_pass(at=None, actor=None, limit=MAX_PASS_TASKS):
     """Bounded reminder, overdue and reconciliation pass for open work."""
     from workflows.models import Task
@@ -280,5 +321,6 @@ def run_notification_pass(at=None, actor=None, limit=MAX_PASS_TASKS):
             continue
         for account in recipients:
             _schedule_account(task, account, prefs[account.pk], at, actor)
+    _schedule_credentials(accounts, at, actor)
     reconcile_notifications(actor=actor, at=at, limit=limit)
     return True

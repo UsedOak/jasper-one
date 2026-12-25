@@ -36,6 +36,7 @@ KIND_CATEGORY = {
     "overdue": "overdue",
     "work_escalated": "escalations",
     "service_followup": "service_followups",
+    "vault_expiry": "reminders",
 }
 QUIET_BYPASS_PRIORITY = "Critical"
 QUIET_BYPASS_KINDS = ("overdue", "work_escalated")

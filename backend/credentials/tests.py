@@ -4,7 +4,7 @@ import io
 import json
 import os
 import zipfile
-from datetime import timedelta
+from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -558,3 +558,133 @@ class CredentialVaultTests(TestCase):
         )
         entry = Entry.objects.get(pk=created["id"])
         self.assertEqual(entry.version, 1)
+
+    def test_expiry_reminders_resolution_and_secret_exclusion(self):
+        from configuration import calendar as business_calendar
+        from core.models import Account
+        from notifications.center import restrict_customer
+        from notifications.models import Notification, NotificationLog
+        from notifications.preferences import KIND_CATEGORY
+        from notifications.schedule import run_notification_pass
+
+        owner_account = Account.objects.get(user=self.owner)
+        today = business_calendar.today()
+        at = datetime.combine(today, time(12), tzinfo=UTC)
+        upcoming = (today + timedelta(days=20)).isoformat()
+        created = self.create(expiry=upcoming)
+
+        run_notification_pass(at=at)
+        run_notification_pass(at=at)
+        rows = list(
+            Notification.objects.filter(
+                account=owner_account, kind="vault_expiry"
+            ).order_by("created")
+        )
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual(row.priority, "Standard")
+        self.assertEqual(row.source_type, "credential")
+        self.assertEqual(str(row.source_id), created["id"])
+        self.assertEqual(row.reference, upcoming)
+        self.assertEqual(row.target, "/vault")
+        token = (today + timedelta(days=20)).strftime("%Y%m%d")
+        self.assertEqual(row.dedupe_key, f"vault_expiry:{created['id']}:{token}:30d")
+        self.assertIn(self.customer.name, row.subject)
+        self.assertIn(upcoming, row.subject)
+        self.assertNotIn(self.title, row.subject)
+        for marker in (self.username, self.secret, self.note, self.billing):
+            self.assertNotIn(marker, row.subject)
+        self.assertEqual(KIND_CATEGORY["vault_expiry"], "reminders")
+        preferences = self.client.get("/api/notifications/preferences", secure=True)
+        self.assertEqual(preferences.status_code, 200)
+        self.assertFalse(preferences.json()["preferences"]["push_enabled"])
+        listed = self.client.get("/api/notifications", secure=True)
+        self.assertEqual(listed.status_code, 200)
+        self.assertEqual(listed["Cache-Control"], "no-store")
+        text = listed.content.decode()
+        self.assertIn("Credential expiry", text)
+        self.assertIn('"/vault"', text)
+        self.assert_no_markers(text, "notifications")
+        self.assertNotIn(self.title, text)
+        item = next(
+            entry for entry in listed.json()["items"] if entry["id"] == str(row.pk)
+        )
+        self.assertEqual(item["nextAction"]["url"], "/vault")
+        self.assertFalse(item["nextAction"]["blocked"])
+        for log_row in NotificationLog.objects.filter(subject=row.pk):
+            self.assert_no_markers(json.dumps(log_row.metadata), "notification log")
+
+        new_expiry = (today + timedelta(days=40)).isoformat()
+        self.post(
+            "edit", id=created["id"], version=1, **self.payload(expiry=new_expiry)
+        )
+        row.refresh_from_db()
+        self.assertIsNotNone(row.resolved_at)
+        self.assertEqual(row.resolution, "deadline_changed")
+        run_notification_pass(at=at)
+        self.assertEqual(
+            Notification.objects.filter(
+                account=owner_account, source_id=created["id"]
+            ).count(),
+            1,
+        )
+        later = at + timedelta(days=12)
+        run_notification_pass(at=later)
+        rows = list(
+            Notification.objects.filter(
+                account=owner_account, source_id=created["id"]
+            ).order_by("created")
+        )
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(
+            rows[1].dedupe_key,
+            f"vault_expiry:{created['id']}:{(today + timedelta(days=40)).strftime('%Y%m%d')}:30d",
+        )
+        self.assertEqual(rows[1].reference, new_expiry)
+        self.post("archive", id=created["id"], version=2)
+        rows[1].refresh_from_db()
+        self.assertEqual(rows[1].resolution, "source_closed")
+
+        overdue_expiry = (today - timedelta(days=1)).isoformat()
+        overdue = self.create(expiry=overdue_expiry, title="Overdue Vault Credential")
+        run_notification_pass(at=at)
+        expired_rows = Notification.objects.filter(
+            account=owner_account, source_id=overdue["id"], kind="vault_expiry"
+        )
+        self.assertEqual(expired_rows.count(), 1)
+        expired = expired_rows.get()
+        self.assertEqual(
+            expired.dedupe_key,
+            f"vault_expiry:{overdue['id']}:{(today - timedelta(days=1)).strftime('%Y%m%d')}:expired",
+        )
+        self.assertIn(overdue_expiry, expired.subject)
+        self.assertNotIn("Overdue Vault Credential", expired.subject)
+        revealed = self.post("reveal", id=overdue["id"], index=1, mode="copy").json()
+        self.assertEqual(revealed["value"], self.secret)
+        for log_row in NotificationLog.objects.filter(subject=expired.pk):
+            self.assert_no_markers(json.dumps(log_row.metadata), "expired log")
+
+        restricted_customer = Customer.objects.create(
+            name="Restricted Expiry Client", kind="Business", status="Client"
+        )
+        restricted = self.post(
+            "create",
+            status=201,
+            customer=str(restricted_customer.pk),
+            title="Restricted Vault Credential",
+            category="Account",
+            expiry=(today + timedelta(days=10)).isoformat(),
+            fields=[{"label": "Password", "kind": "password", "value": self.secret}],
+        ).json()
+        run_notification_pass(at=at)
+        restricted_row = Notification.objects.get(
+            account=owner_account, source_id=restricted["id"], kind="vault_expiry"
+        )
+        Customer.objects.filter(pk=restricted_customer.pk).update(
+            status="Do Not Engage"
+        )
+        restrict_customer(restricted_customer, actor=self.owner)
+        restricted_row.refresh_from_db()
+        self.assertEqual(restricted_row.resolution, "restricted")
+        self.assertEqual(restrict_customer(restricted_customer, actor=self.owner), 0)
+        self.assertTrue(verify_ledger()[0] > 0)

@@ -1,6 +1,6 @@
 # Stage 8.4 · Credential vault — technical plan
 
-**Status:** Chunks 1–2 (backend credential vault and vault screen) implemented on source · 2026-12-25 · `0.8.0-dev.13`. Chunk 3 (expiry reminders and closeout) is planned. The credential vault is an encrypted, customer-linked business records module for both operating roles. It stays separate from the Stage 4 equipment configuration vault and the Stage 7 provider setup. See the [development handoff](DEVELOPMENT.md#current-development-handoff) for checks and carryovers.
+**Status:** Complete on source · 2026-12-25 · `0.8.0-dev.14`. Chunks 1–3 (backend credential vault, vault screen, expiry reminders and closeout) are implemented. Installation remains the owner's separate step. The credential vault is an encrypted, customer-linked business records module for both operating roles. It stays separate from the Stage 4 equipment configuration vault and the Stage 7 provider setup. See the [development handoff](DEVELOPMENT.md#current-development-handoff) for checks and carryovers.
 
 **Read with:** [Roadmap](ROADMAP.md), [architecture](ARCHITECTURE.md), [decisions](DECISIONS.md), [security and recovery](SECURITY_RECOVERY.md), [business modules](modules/BUSINESS_MODULES.md) and the [development handoff](DEVELOPMENT.md#current-development-handoff).
 
@@ -48,7 +48,7 @@ Preserve all existing data, provider links, keys, workflow revisions, settings r
 - Keep controls keyboard accessible and at least 44 px, across 320, 390, 768 and 1440 px widths and light and dark themes. Add focused browser tests for unlock, create, mask, reveal, copy, lock, exclusion from storage/cache/URL and responsive/accessibility checks. Update the Development Center card and documentation.
 - Runtime browser checks exposed a missing `updated` grant on `credentials_entry`; edits, archive and restore now save explicit mutable fields and `scripts/runtime.sql` allows `updated`.
 
-### 3.3 Chunk 3 · Expiry reminders and closeout (planned · `0.8.0-dev.14`)
+### 3.3 Chunk 3 · Expiry reminders and closeout (implemented on source · `0.8.0-dev.14`)
 
 - Add the `vault_expiry` notification kind and `credential` source type with a migration, safe kind label, `/vault` target path and source resolution. Add the bounded expiry pass to the existing notification pass called by `process_workflows`; emit one 30-day advance reminder and one expired notice per entry and expiry date to active operating accounts. Notifications contain only the customer name and expiry date, never titles, categories, labels or values.
 - Resolve open credential notifications when an entry is archived or its expiry date changes, and when a customer becomes restricted. Personal notification preferences keep push off by default; `vault_expiry` maps to the existing reminders category, so push follows existing personal settings. No module-specific scheduler is added.
@@ -66,8 +66,8 @@ Status values: **Planned** means specified and not implemented. Do not mark impl
 | 8.4-04 | Established authenticated encryption and protected versioned keys. | AES-256-GCM with `v1` envelope, key version, authenticated context, fail-closed missing/corrupt key handling and synthetic key-recovery test. | Implemented on source · chunk 1 |
 | 8.4-05 | Recent reauthentication, auto-lock, masking and access tests. | 180-second password grant, five failures per ten minutes, explicit lock, password-change clearing, server expiry check and both roles; screen countdown, auto-lock and state clearing. | Implemented on source · chunks 1–2 |
 | 8.4-06 | Controlled reveal and copy, audit without values. | Per-field reveal and copy modes with audit rows containing only mode and kind; lifecycle business events contain version and field count only. | Implemented on source · chunk 1 |
-| 8.4-07 | Expiry reminders. | Entry expiry date and labels; shared notification pass emits bounded 30-day and expired notices with source resolution. | Planned · chunk 3 |
-| 8.4-08 | Test secret exclusion from logs, search, events, notifications, exports and browser caches. | Backend exclusion tests in chunk 1; browser storage/cache/accessibility tests in chunk 2; notification and closeout exclusion checks in chunk 3. | Implemented on source · chunks 1–2 (closeout exclusion checks chunk 3) |
+| 8.4-07 | Expiry reminders. | Entry expiry date and labels; shared notification pass emits bounded 30-day and expired notices with source resolution, safe customer/date subjects and reminder-category preference mapping. | Implemented on source · chunk 3 |
+| 8.4-08 | Test secret exclusion from logs, search, events, notifications, exports and browser caches. | Backend exclusion tests in chunk 1; browser storage/cache/accessibility tests in chunk 2; notification, notification log, closeout and runtime grant checks in chunk 3. | Implemented on source · chunks 1–3 |
 
 ## 5. Definition of done
 
@@ -79,4 +79,17 @@ Status values: **Planned** means specified and not implemented. Do not mark impl
 
 ## 6. Closeout verification
 
-To be recorded as chunks 2–3 complete on source, before any owner-run installation.
+Recorded on source on 2026-12-25 for `0.8.0-dev.14`, before any owner-run installation.
+
+| Check | Command | Result |
+|---|---|---|
+| Focused backend | `PGPORT=55999 pg_virtualenv -v 18` `credentials notifications` tests | 48 tests passed (`OK`, 17.507 s); earlier `credentials core.test_accounts` 10 tests passed (`OK`, 11.632 s) |
+| Frontend build | `npm --prefix frontend run build` | passed (tsc and Vite; existing bundle-size warning only) |
+| Browser credential checks | Chromium `PGPORT=55997 pg_virtualenv -v 18 bash scripts/browser.sh credentials.spec.ts` | 2 tests passed (8.5 s) |
+| Full backend | `PGPORT=56015 pg_virtualenv -v 18 bash scripts/test.sh` | 316 tests passed (`OK`, 249.095 s); included `makemigrations --check --dry-run` reporting `No changes detected` |
+| Full Chromium | `PGPORT=56011 pg_virtualenv -v 18 bash scripts/browser.sh` | 86 passed, 6 skipped (5.9 m); audit ledger verified (586 entries) |
+| Runtime access | `PGPORT=56000 pg_virtualenv -v 18 bash scripts/verify-access.sh "$PWD" "$PWD/.venv/bin/python"` | passed; includes credential create, masked list, reveal, edit, archive, restore and lock under runtime grants |
+| Upgrade fixture | `PGPORT=56016 pg_virtualenv -v 18 bash scripts/test-service-upgrade.sh` | passed; Stage 6, Stage 7 and Stage 8.2 data preserved |
+| Migration and static checks | `makemigrations --check --dry-run`; `ruff check` and `ruff format --check` on `backend/credentials` and the new notifications migration; `bash -n scripts/verify-access.sh scripts/browser.sh`; `git diff --check`; `python3 logs/stage7/scan.py` | passed; `No changes detected` |
+| Secret exclusion | `credentials` tests and browser checks | no vault title, label, value or masked billing marker in search, suggestions, handover preview, internal ZIP, notification subjects, notification list, notification logs, audit metadata, browser URL, local storage, session storage or Cache Storage; API responses remain `no-store` |
+| Installed state | none | VM remains on installed `0.8.0-dev.11` from `fb5e8ed9c107a7a651277adc8179bf156dc7bf89`; no install, migration, key change, provider call or host change |
