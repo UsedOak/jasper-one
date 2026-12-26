@@ -126,6 +126,7 @@ type ExportFile = {
 }
 
 type ExportPreview = {
+  manifestRevision?: string
   scope: string
   format: string | null
   label: string
@@ -497,6 +498,7 @@ function ExportPanel({
     } else if (scope === 'handover') {
       body.format = 'zip'
       body.customer = customer?.id
+      body.manifestRevision = preview.manifestRevision
     }
     try {
       const response = await fetch('/api/exports/download', {
@@ -643,6 +645,7 @@ function ExportPanel({
         <div className="exportPreview" aria-label="Export preview">
           <header>
             <h3>{preview.label}</h3>
+          {scope === 'handover' && <p>Changes to these files require a new preview. Review the archive before sharing.</p>}
             <span className="reportTag">{preview.audience}</span>
           </header>
           {preview.canDownload ? (
@@ -766,8 +769,8 @@ export function Reports({ csrf }: { csrf: string }) {
         signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
       })
       if (!response.ok) {
-        const body = await response.json().catch(() => null)
-        throw Error(body?.detail || 'Reports unavailable. Try again.')
+        if (response.status === 403) throw Error('restricted')
+        throw Error('Reports unavailable. Try again.')
       }
       return response.json()
     },
@@ -813,8 +816,10 @@ export function Reports({ csrf }: { csrf: string }) {
           </div>
         </header>
         <p role="alert">
-          Reports unavailable. Check your connection and try again.{' '}
-          <Button onClick={() => query.refetch()}>Retry</Button>
+          {query.error.message === 'restricted'
+            ? 'Your account does not have access to reports.'
+            : <>Reports unavailable. Check your connection and try again.{' '}
+                <Button onClick={() => query.refetch()}>Retry</Button></>}
         </p>
       </div>
     )

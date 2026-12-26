@@ -464,6 +464,19 @@ class Exports(TestCase):
         )
         self.assertEqual(ledger.verify()[0], Audit.objects.count())
 
+    def test_handover_requires_current_preview(self):
+        self.add_document("Original.txt", b"First")
+        scope = {"scope": "handover", "customer": str(self.customer.pk)}
+        preview = self.preview(scope).json()["preview"]
+        request = dict(scope, format="zip")
+        self.assertEqual(self.download(request).status_code, 409)
+        self.add_document("Later.txt", b"Second")
+        request["manifestRevision"] = preview["manifestRevision"]
+        self.assertEqual(self.download(request).status_code, 409)
+        self.assertFalse(Audit.objects.filter(action="customer_handover.exported").exists())
+        request["manifestRevision"] = self.preview(scope).json()["preview"]["manifestRevision"]
+        self.assertEqual(self.download(request).status_code, 200)
+
     def test_customer_handover_package_manifest_missing_files_and_separation(self):
         self.add_document("Current plan.txt", b"Current plan body")
         formula_name = "=SUM(A1) site survey.txt"
@@ -518,7 +531,7 @@ class Exports(TestCase):
 
         business_before = Business.objects.count()
         response = self.download(
-            {"scope": "handover", "format": "zip", "customer": str(self.customer.pk)}
+            {"scope": "handover", "format": "zip", "customer": str(self.customer.pk), "manifestRevision": preview["manifestRevision"]}
         )
         payload = self.body(response)
         self.assertEqual(response.status_code, 200, payload[:300])
@@ -587,7 +600,7 @@ class Exports(TestCase):
         self.assertIn("integrity checks", missing_preview["unavailableReason"])
         audits_before = Audit.objects.filter(source="foundation.export").count()
         failed = self.download(
-            {"scope": "handover", "format": "zip", "customer": str(self.customer.pk)}
+            {"scope": "handover", "format": "zip", "customer": str(self.customer.pk), "manifestRevision": preview["manifestRevision"]}
         )
         self.assertEqual(failed.status_code, 409)
         self.assertIn("integrity", failed.json()["detail"])

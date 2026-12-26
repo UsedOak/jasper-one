@@ -78,6 +78,8 @@ py=/opt/jasper-one/venv/bin/python
 "$py" backend/manage.py shell -c '
 from equipment.models import Backup, Asset
 from equipment.vault import unpack, cipher
+from credentials.models import Entry
+from credentials.crypto import unseal
 from customers.models import Customer
 from files.models import Revision
 from notifications.models import PushSubscription
@@ -103,6 +105,9 @@ for subscription in PushSubscription.objects.iterator(chunk_size=1):
         unreadable += 1
         PushSubscription.objects.filter(pk=subscription.pk, disabled_at__isnull=True).update(disabled_at=now(), failure="expired")
 print("Synthetic push key and subscription encryption verified; unreadable restored subscriptions disabled:", unreadable)
+for entry in Entry.objects.iterator(chunk_size=1):
+    unseal(entry)
+print("Restored credential records verified:", Entry.objects.count())
 for revision in Backup.objects.iterator(chunk_size=1):
     unpack(revision)
 print("Restored users, customers, equipment, file revisions and decrypted configuration revisions:", User.objects.count(), Customer.objects.count(), Asset.objects.count(), Revision.objects.count(), Backup.objects.count())

@@ -141,6 +141,7 @@ function internalPreview(fileFormat: string) {
 function handoverPreview() {
   return {
     scope: 'handover',
+    manifestRevision: 'synthetic-preview',
     format: 'zip',
     label: 'Customer handover archive',
     audience: 'Prepared internally; review before disclosure',
@@ -339,6 +340,7 @@ test('reporting exports preview scope, download and stay separate on mobile and 
   expect(handoverDownload.suggestedFilename()).toBe('jasper-one-handover-CUS-000123.zip')
   expect(downloadBodies.at(-1)).toMatchObject({
     scope: 'handover',
+    manifestRevision: 'synthetic-preview',
     format: 'zip',
     customer: customer.id,
   })

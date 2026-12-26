@@ -678,6 +678,16 @@ def _handover_details(customer):
     }
 
 
+def _manifest_revision(details):
+    # Compare the exact ordered contents under the same storage lock used to export.
+    customer = details["customer"]
+    manifest = [
+        str(customer.pk), customer.version, details["rows"],
+        [str(item["node"].pk) for item in details["items"]],
+    ]
+    return hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
+
+
 def _handover_preview(details, cal, today):
     scope = next(item for item in _catalog() if item["key"] == "handover")
     customer = details["customer"]
@@ -706,6 +716,7 @@ def _handover_preview(details, cal, today):
         "audience": scope["audience"],
         "available": True,
         "canDownload": can_download,
+        "manifestRevision": _manifest_revision(details) if can_download else None,
         "unavailableReason": reason,
         "filename": f"jasper-one-handover-{_safe_ref(customer)}.zip",
         "generatedAt": now().isoformat(),
@@ -805,7 +816,7 @@ def export_preview_endpoint(request):
 
 
 @transaction.atomic
-def _handover_download(customer, actor):
+def _handover_download(customer, actor, reviewed):
     storage.lock()
     details = _handover_details(customer)
     if details["overLimit"]:
@@ -822,6 +833,8 @@ def _handover_download(customer, actor):
         raise Conflict(
             "Linked file integrity checks failed. Restore the files before export."
         )
+    if reviewed != _manifest_revision(details):
+        raise Conflict("The handover needs a fresh preview. Review the current files before downloading.")
     files = []
     total = 0
     entries = []
@@ -873,7 +886,7 @@ def export_download_endpoint(request):
     if not isinstance(data, dict):
         raise ValidationError({"detail": "Invalid export request."})
     _reject_unknown(
-        data, ("scope", "format", "includeHistory", "from", "to", "customer")
+        data, ("scope", "format", "includeHistory", "from", "to", "customer", "manifestRevision")
     )
     scope = _scope(data.get("scope"))
     if scope == "recovery":
@@ -893,7 +906,7 @@ def export_download_endpoint(request):
                 {"detail": "Handover archives do not use date ranges."}
             )
         customer = _active_customer(_body_string(data, "customer", required=True))
-        payload, filename = _handover_download(customer, request.user)
+        payload, filename = _handover_download(customer, request.user, data.get("manifestRevision"))
         return FileResponse(
             io.BytesIO(payload),
             as_attachment=True,

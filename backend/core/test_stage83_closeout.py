@@ -198,6 +198,7 @@ class Stage83Closeout(TestCase):
             "/api/exports/download",
             {
                 "scope": "handover",
+                "manifestRevision": preview.json()["preview"]["manifestRevision"],
                 "format": "zip",
                 "customer": str(self.customer.pk),
             },

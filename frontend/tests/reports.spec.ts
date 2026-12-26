@@ -344,3 +344,12 @@ test('reporting center shows an error and retries', async ({page}) => {
   await page.getByRole('button', {name: 'Retry', exact: true}).click()
   await expect(page.locator('.reportCard').filter({hasText: 'Open opportunities'})).toContainText('3')
 })
+
+test('restricted reports do not expose metrics or retry advice', async ({page}) => {
+  await page.route('**/api/reports', route => route.fulfill({status:403, json:{detail:'hidden reason'}}))
+  await signIn(page)
+  await page.goto('/reports')
+  await expect(page.getByRole('alert')).toContainText('does not have access')
+  await expect(page.locator('.reportCard')).toHaveCount(0)
+  await expect(page.getByText('hidden reason')).toHaveCount(0)
+})
