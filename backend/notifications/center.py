@@ -402,10 +402,8 @@ def resolve_credential_notifications(entry_id, code, actor=None):
 def reconcile_notifications(actor=None, at=None, limit=500):
     """Repair missed source resolutions from the current shared projections."""
     changed = {}
-    rows = Notification.objects.filter(resolved_at__isnull=True).order_by("created")[
-        : max(1, min(limit, 1000))
-    ]
-    for row in list(rows):
+    rows = Notification.objects.filter(resolved_at__isnull=True).order_by("created", "pk")
+    for row in rows.iterator(chunk_size=max(1, min(limit, 1000))):
         state = source_state(row, at)
         code = state.get("resolution", "")
         if not code:

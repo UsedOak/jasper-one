@@ -115,7 +115,7 @@ def _open_tasks(at):
         .select_related(
             "project__customer", "service__customer", "signal__actor", "recipe"
         )
-        .order_by("deadline", "created")[:300]
+        .order_by("deadline", "created", "pk").iterator(chunk_size=300)
     )
     result = []
     for task in rows:
@@ -214,7 +214,7 @@ def _website_alerts():
         .order_by("observed", "id")
     )
     alerts = []
-    for gate in rows[:120]:
+    for gate in rows.iterator(chunk_size=120):
         if (
             gate.state in (RELEASED, SYNTHETIC)
             and gate.observed is not None
@@ -290,7 +290,7 @@ def _service_alerts():
         .order_by("updated", "id")
     )
     alerts = []
-    for record in rows[:120]:
+    for record in rows.iterator(chunk_size=120):
         restricted = _customer_restriction(record.customer)
         if restricted:
             lane = "blocked"
