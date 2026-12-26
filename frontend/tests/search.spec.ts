@@ -90,6 +90,8 @@ test('search screen filters, saved searches, bookmarks, recent items and respons
   await bookmarksSection.getByRole('button', {name: `Remove bookmark ${name}`, exact: true}).click()
   await expect(page.getByRole('status').filter({hasText: 'Bookmark removed.'})).toBeVisible()
   await expect(bookmarksSection).toContainText('Use Bookmark on a search result to keep a record here.')
+  await page.reload()
+  await expect(bookmarksSection).toContainText('Use Bookmark on a search result to keep a record here.')
   await recentSection.getByRole('button', {name: 'Clear recent', exact: true}).click()
   await expect(recentSection).toContainText('Records you open from search results appear here.')
 

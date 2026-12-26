@@ -450,6 +450,9 @@ class CredentialVaultTests(TestCase):
             self.secret,
         )
 
+        self.post("archive", status=409, id=owner_entry["id"], version=owner_entry["version"])
+        self.assertEqual(entry.version, owner_entry["version"] + 1)
+
     def test_key_recovery_fail_closed_and_runtime_errors(self):
         created = self.create()
         entry = Entry.objects.get(pk=created["id"])

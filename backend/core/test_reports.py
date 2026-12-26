@@ -33,6 +33,20 @@ from core.test_accounts import operator
 
 @override_settings(ALLOWED_HOSTS=["testserver"])
 class Reports(TestCase):
+    def test_unknown_invoice_and_contributing_freshness(self):
+        stream = self.stream("inkvoice")
+        self.configure("inkvoice", stream)
+        target = Opportunity.objects.create(customer=self.customer, name="Synthetic billing", stage="Accepted")
+        first = self.link(stream, target, "invoice", None, problem="Check unavailable")
+        first.checked = None
+        first.save(update_fields=["checked"])
+        self.assertEqual(self.metric("outstanding_usd")["status"], "unavailable")
+        old = self.link(stream, target, "invoice", self.facts("partially_paid", 20000, {"p1":5000}), checked=now()-timedelta(days=7))
+        self.link(stream, target, "invoice", self.facts("draft", 500, {}), checked=now())
+        metric = self.metric("outstanding_usd")
+        self.assertEqual(metric["freshness"], old.checked.isoformat())
+        self.assertIn("Partial", metric["display"])
+
     def setUp(self):
         root = self.enterContext(TemporaryDirectory())
         self.enterContext(patch.dict(os.environ, CREDENTIALS_DIRECTORY=root))
