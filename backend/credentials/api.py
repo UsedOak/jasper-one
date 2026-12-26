@@ -10,6 +10,7 @@ from core.models import Attempt
 from customers.models import Customer, Location
 from django.contrib.auth.hashers import check_password
 from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404 as get
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
@@ -415,12 +416,17 @@ def credentials_endpoint(request):
         return Response({"detail": "Verify your password again."}, status=403)
 
     if action == "list":
-        _keys(data, ("action",))
-        entries = list(
-            Entry.objects.select_related(
-                "customer", "location", "project", "asset"
-            ).order_by("archived", "updated")[:MAX_ENTRIES]
-        )
+        _keys(data, ("action", "after"))
+        rows = Entry.objects.select_related("customer", "location", "project", "asset")
+        if "after" in data:
+            cursor = get(Entry.objects.only("created"), pk=_uid(data["after"]))
+            rows = rows.filter(
+                Q(created__lt=cursor.created) | Q(created=cursor.created, pk__lt=cursor.pk)
+            )
+        entries = list(rows.order_by("-created", "-pk")[: MAX_ENTRIES + 1])
+        more = len(entries) > MAX_ENTRIES
+        if more:
+            entries.pop()
         today = business_calendar.today()
         items = []
         for entry in entries:
@@ -433,6 +439,7 @@ def credentials_endpoint(request):
                 "items": items,
                 "seconds": _remaining(request, now),
                 "limit": MAX_ENTRIES,
+                "next": str(entries[-1].pk) if more else None,
                 "today": today.isoformat(),
                 "categories": list(CATEGORIES),
                 "kinds": [

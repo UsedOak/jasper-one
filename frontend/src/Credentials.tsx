@@ -56,6 +56,7 @@ type ListData = {
   items: Entry[]
   seconds: number
   limit: number
+  next: string | null
   today: string
   categories: string[]
   kinds: { key: string; label: string }[]
@@ -121,6 +122,8 @@ function isLockedMessage(message: string) {
 
 export function Credentials({ csrf }: { csrf: string }) {
   const [left, setLeft] = useState(0)
+  const [cursor, setCursor] = useState<string | null>(null)
+  const loadId = useRef(0)
   const [items, setItems] = useState<Entry[] | null>(null)
   const [categories, setCategories] = useState<string[]>([])
   const [kinds, setKinds] = useState<{ key: string; label: string }[]>([])
@@ -148,6 +151,8 @@ export function Credentials({ csrf }: { csrf: string }) {
     deadline.current = 0
     clearRevealTimer()
     setLeft(0)
+    loadId.current++
+    setCursor(null)
     setItems(null)
     setEditing(null)
     setRevealed(null)
@@ -227,11 +232,16 @@ export function Credentials({ csrf }: { csrf: string }) {
     return () => controller.abort()
   }, [editing?.customer?.id, optionsAttempt])
 
-  async function load() {
+  async function load(after?: string) {
+    const request = ++loadId.current
+    setBusy(true)
+    setError('')
     try {
-      const data = await call<ListData>(csrf, { action: 'list' })
-      applySeconds(data.seconds)
-      setItems(data.items)
+      const data = await call<ListData>(csrf, { action: 'list', after })
+      if (request !== loadId.current) return
+      if (deadline.current <= Date.now() || data.seconds <= 0) return lockLocally()
+      setCursor(data.next)
+      setItems(previous => after ? [...(previous || []), ...data.items] : data.items)
       setCategories(data.categories)
       setKinds(data.kinds)
     } catch (caught) {
@@ -239,6 +249,8 @@ export function Credentials({ csrf }: { csrf: string }) {
         caught instanceof Error ? caught.message : 'Credential vault unavailable.'
       if (isLockedMessage(message)) lockLocally(message)
       else setError(message)
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -969,15 +981,18 @@ export function Credentials({ csrf }: { csrf: string }) {
           {!editing && items !== null && (
             <>
               <section className="credList" aria-label="Stored credentials">
-                {active.length === 0 && (
+                {!cursor && active.length === 0 && (
                   <p className="credEmpty">No active credentials stored yet.</p>
                 )}
                 {active.map(card)}
               </section>
+              {cursor && <Button type="button" disabled={busy} onClick={() => void load(cursor)}>
+                Load older credentials
+              </Button>}
               {showArchived && (
                 <section className="credList" aria-label="Archived credentials">
                   <h2 className="credSectionTitle">Archived credentials</h2>
-                  {archived.length === 0 ? (
+                  {!cursor && archived.length === 0 ? (
                     <p className="credEmpty">No archived credentials.</p>
                   ) : (
                     archived.map(card)

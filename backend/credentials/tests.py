@@ -453,6 +453,23 @@ class CredentialVaultTests(TestCase):
         self.post("archive", status=409, id=owner_entry["id"], version=owner_entry["version"])
         self.assertEqual(entry.version, owner_entry["version"] + 1)
 
+    def test_list_continues_across_archived_and_active_entries(self):
+        from unittest.mock import patch
+
+        first = self.create()
+        second = self.post("create", status=201, **self.payload()).json()
+        self.post("archive", id=second["id"], version=second["version"])
+        with patch("credentials.api.MAX_ENTRIES", 1):
+            page = self.post("list").json()
+            self.assertEqual(page["next"], second["id"])
+            self.assertEqual([row["id"] for row in page["items"]], [second["id"]])
+            page = self.post("list", after=page["next"]).json()
+            self.assertEqual([row["id"] for row in page["items"]], [first["id"]])
+            self.assertIsNone(page["next"])
+            self.post("list", after="bad", status=400)
+            self.post("lock")
+            self.post("list", after=second["id"], status=403)
+
     def test_key_recovery_fail_closed_and_runtime_errors(self):
         created = self.create()
         entry = Entry.objects.get(pk=created["id"])
