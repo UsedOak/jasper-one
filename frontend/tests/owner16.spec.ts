@@ -169,3 +169,31 @@ test('Administrator logo changes update navigation and retain history on removal
   await expect(page.locator('aside .brand svg')).toBeVisible()
   expect((await (await page.request.get('/api/brand')).json()).logo).toBeNull()
 })
+
+test('session retry and sign-in fallbacks keep transient errors local',async({page})=>{
+  let failing=true
+  await page.route('**/api/session',route=>failing ? route.fulfill({status:503,json:{}}) : route.continue())
+  await page.route('**/api/brand',route=>route.fulfill({json:{display_name:'Synthetic',logo:'/missing-logo.png'}}))
+  await page.route('**/missing-logo.png',route=>route.fulfill({status:404}))
+  await page.goto('/service/new')
+  const retry=page.getByRole('button',{name:'Retry',exact:true})
+  await expect(retry).toBeVisible()
+  failing=false
+  await retry.click()
+  await expect(page.locator('.brand:visible svg')).toHaveCount(1)
+  await expect(page.getByText('Internal access',{exact:true})).toBeVisible()
+  await page.getByLabel('Username',{exact:true}).fill('operator')
+  await page.getByLabel('Password',{exact:true}).fill(process.env.TEST_PASSWORD!)
+  await page.getByRole('button',{name:'Sign in',exact:true}).click()
+  const draft=page.getByLabel('Issue summary',{exact:true})
+  await draft.fill('Temporary network interruption')
+  await page.waitForLoadState('networkidle')
+  failing=true
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')))
+  await expect(page.getByText(/Session check unavailable/)).toBeVisible()
+  await expect(draft).toHaveValue('Temporary network interruption')
+  failing=false
+  await retry.click()
+  await expect(retry).toHaveCount(0)
+  await expect(draft).toHaveValue('Temporary network interruption')
+})

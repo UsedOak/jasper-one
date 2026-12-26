@@ -18,10 +18,10 @@ Select your profile in the application header to change display name, email, pho
 
 | Scope | Authorized capabilities |
 |---|---|
-| Business operations | Both roles may operate customers, sales, files and exports, equipment, projects, actions, contextual history and later service, billing, agreements and correspondence. Existing safeguards still apply. |
-| Business configuration | Both roles may create, simulate, edit, enable, disable, version and apply global workflows. Templates and future operational settings follow the same rule. |
+| Business operations | Both roles may operate customers, sales, files and operational exports, equipment, projects, actions, contextual history and later service, billing, agreements and correspondence. Existing safeguards still apply. |
+| Business configuration | Both roles may create, simulate, edit, enable, disable, version and apply global workflows. This does not grant access to Business Settings or Reporting Center. |
 | Personal | The authenticated user manages their own preferences and password. Server code selects the subject. Forced change limits access to the session, password change and sign-out. |
-| Administration | Only the Administrator manages identities, platform configuration, service credentials, worker infrastructure, platform backups, maintenance and global audit visibility. Neither role may rewrite audit history. |
+| Administration | Only the Administrator can use Reporting Center (including handover archives) and manage Business Settings, branding, identities, platform configuration, service credentials, worker infrastructure, platform backups, maintenance and global audit visibility. Neither role may rewrite audit history. |
 
 Only registered business triggers and outcomes can enter the scheduler. No workflow can invoke a platform command. Jobs retain the initiating identity and original event. Scheduled work runs as System even if the initiator leaves. Active account authorization is required for new requests.
 

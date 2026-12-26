@@ -1,5 +1,7 @@
 # Stage 8.4 · Credential vault — technical plan
 
+> Historical plan. [Dev.16](STAGE-8-OWNER-16.md) supersedes the original rules for Administrator justification, access to reporting and settings, and the vault unlock window.
+
 **December 26 verification note.** The installation row below records the earlier handoff. The VM's installed VERSION file now reads `0.8.0-dev.14`. This identifies files on disk only. See [Stage 8 remediation](STAGE-8-REMEDIATION.md) for the separate local revision.
 
 **Status:** Complete on source · 2026-12-25 · `0.8.0-dev.14`. Chunks 1–3 (backend credential vault, vault screen, expiry reminders and closeout) are implemented. Installation remains the owner's separate step. The credential vault is an encrypted, customer-linked business records module for both operating roles. It stays separate from the Stage 4 equipment configuration vault and the Stage 7 provider setup. See the [development handoff](DEVELOPMENT.md#current-development-handoff) for checks and carryovers.
