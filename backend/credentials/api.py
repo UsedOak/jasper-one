@@ -618,8 +618,6 @@ def credentials_endpoint(request):
 
     if action in ("archive", "restore"):
         _keys(data, ("action", "id", "version"))
-        # Match the customer-before-entry lock order used by merge.
-        customer = _customer(data)
         entry = _locked_entry(data)
         expect_version(
             entry.version,
