@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0-dev.15 · Stage 8 remediation · 2026-12-26
+
+- Customer merges now check the reviewed credential versions, reseal moved entries and record their new versions in the merge transaction. Vault lists have continuation controls.
+- Existing service and project tasks keep their assigned recipe. Earlier ineligible tasks no longer consume the escalation allowance. Notifications traverse later deadlines, expiry dates and reconciliation rows. Open critical notices take priority even after reading.
+- Reports flag incomplete invoice totals and show the oldest contributing verification. Business settings refresh the active timezone. Provider details use business time. Handover downloads require the manifest revision from preview.
+- Overview groups daily work before shortcuts without repeating matching alert rows. Mobile customers have More sections and Manage customer. Selected opportunities use the available width. Project headers, service filters, report navigation, notification details and release history are more compact. Select an action's schedule to edit its timing.
+- Active work aggregates completed history in PostgreSQL. Recovery checks now verify credential readability. No schema change. See [verification and recovery](docs/STAGE-8-REMEDIATION.md).
+
 ## 0.8.0-dev.14 · Stage 8.4 chunk 3: credential expiry reminders and closeout · 2026-12-25
 
 - Completed Stage 8.4 on source. Added `vault_expiry` notification kind and `credential` source type with migration `notifications.0004_remove_notification_notification_kind_and_more`, label `Credential expiry`, `/vault` target path and mapping to the existing personal `reminders` category. The shared notification pass emits at most one 30-day and one expired notice per active credential expiry for active operating accounts, Standard priority, dedupe keys per entry/expiry, subjects containing only the customer name and expiry date. Archiving, expiry edits and customer restriction resolve open notices as `source_closed`, `deadline_changed` and `restricted`; state resolution returns safe timing and a `/vault` action. Added backend tests for reminders, dedupe, safe subjects, notification list and log exclusion, archive, expiry change, expired notices, restriction and audit verification.
