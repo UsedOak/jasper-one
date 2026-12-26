@@ -223,8 +223,8 @@ class Repair(TestCase):
                 priority="Standard" if i else "Critical",
                 subject=f"Item {i}",
                 dedupe_key=str(i),
-                read_at=now(),
             )
+        Notification.objects.filter(account=account).update(read_at=now())
         with patch.object(center, "source_state", return_value={}):
             opened = center.listing(account, QueryDict("view=open"))
             history = center.listing(account, QueryDict("view=all"))
