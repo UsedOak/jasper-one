@@ -407,6 +407,7 @@ class CredentialVaultTests(TestCase):
         site = Location.objects.create(
             customer=customer, name="Merge Site", address="3 Test Way"
         )
+        self.unlock(self.staff_client)
         owner_entry = self.post(
             "create",
             status=201,
@@ -464,6 +465,19 @@ class CredentialVaultTests(TestCase):
 
         self.post(
             "archive", status=409, id=owner_entry["id"], version=owner_entry["version"]
+        )
+        self.post(
+            "edit",
+            client=self.staff_client,
+            status=409,
+            id=owner_entry["id"],
+            version=owner_entry["version"],
+            **self.payload(
+                customer=str(customer.pk),
+                location=str(site.pk),
+                project=None,
+                asset=None,
+            ),
         )
         self.assertEqual(entry.version, owner_entry["version"] + 1)
 

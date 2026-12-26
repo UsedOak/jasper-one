@@ -1,16 +1,17 @@
 """Operator-directed mergers. Both steps share the customer write lock."""
 import re
+
 from django.core import signing
 from django.db import connection, transaction
 from django.shortcuts import get_object_or_404
-from rest_framework.decorators import api_view, permission_classes, parser_classes
+from foundation.policy import DNE, mergeable
+from rest_framework.decorators import api_view, parser_classes, permission_classes
 from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 
 from .api import BusinessAccess, Conflict, audit, checked, delta, detail
-from .models import Customer, Contact, Location, Opportunity, Merge
-from foundation.policy import DNE, mergeable
+from .models import Contact, Customer, Location, Merge, Opportunity
 from .serializers import Profile
 
 SALT = "customers.merge.v1"

@@ -305,11 +305,9 @@ def _seal(actor, entry, payload):
         raise ValidationError(str(error)) from None
 
 
-def _customer(data):
+def _lock_customer(data):
     key = _uid(data.get("customer"), "Choose a customer.")
-    customer = get(Customer.objects.select_for_update(), pk=key)
-    require_new_business(customer)
-    return customer
+    return get(Customer.objects.select_for_update(), pk=key)
 
 
 def _links(customer, data):
@@ -529,7 +527,8 @@ def credentials_endpoint(request):
                 "expiry",
             ),
         )
-        customer = _customer(data)
+        customer = _lock_customer(data)
+        require_new_business(customer)
         location, project, asset = _links(customer, data)
         payload, expiry = _payload(data)
         entry = Entry(
@@ -578,13 +577,14 @@ def credentials_endpoint(request):
             ),
         )
         # Match the customer-before-entry lock order used by merge.
-        customer = _customer(data)
+        customer = _lock_customer(data)
         entry = _locked_entry(data)
         expect_version(
             entry.version,
             data.get("version"),
             "Credential changed. Reload before saving.",
         )
+        require_new_business(customer)
         _check(not entry.archived, "Restore this credential before editing.")
         _, error = _decrypt(actor, entry)
         if error:
