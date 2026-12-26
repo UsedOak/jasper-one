@@ -18,6 +18,7 @@ test('Overview is local, preserves edits on failure and clears on revoked access
   await expect(page.getByRole('heading',{name:'Workflows',exact:true})).toBeVisible()
   await expect(page.getByRole('link',{name:'Testing'})).toHaveCount(0)
   await page.locator('#navigation a[href="/"]').click()
+  await page.waitForLoadState('networkidle')
   await expect(page.getByText('Overview unavailable.',{exact:false})).toBeVisible()
   status=200
   await page.getByRole('button',{name:'Retry',exact:true}).first().click()
@@ -130,4 +131,41 @@ test('vault expiry warning and local masking use original unlock time',async({pa
   await page.clock.fastForward(60000)
   await expect(page.getByLabel('Confirm password')).toBeVisible()
   await expect(page.locator('.credCard')).toHaveCount(0)
+})
+
+test('Administrator logo changes update navigation and retain history on removal',async({page})=>{
+  await page.setViewportSize({width:390,height:844})
+  await login(page,'/business/settings')
+  await page.locator('.settingsTabs button').filter({hasText:'Branding'}).click()
+  const logo=page.locator('aside .brand img')
+  const upload=async(color:string)=>{
+    const png=await page.evaluate(fill=>{
+      const canvas=document.createElement('canvas')
+      canvas.width=100
+      canvas.height=50
+      const ctx=canvas.getContext('2d')!
+      ctx.fillStyle=fill
+      ctx.fillRect(10,5,80,40)
+      return canvas.toDataURL().split(',')[1]
+    },color)
+    await page.getByLabel(/Logo image/).setInputFiles({name:'test.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')})
+    const response=page.waitForResponse('**/api/business/settings/logo')
+    await page.getByRole('button',{name:'Upload logo'}).click()
+    const saved=await (await response).json()
+    await expect(logo).toHaveAttribute('src',saved.brand.logo)
+    await expect.poll(()=>logo.evaluate((node:HTMLImageElement)=>node.naturalWidth)).toBe(100)
+    return saved
+  }
+  const before=await upload('blue')
+  await page.setViewportSize({width:1440,height:900})
+  await page.locator('.theme button').click()
+  const after=await upload('green')
+  expect(before.brand.logo).not.toBe(after.brand.logo)
+  page.once('dialog',dialog=>dialog.accept())
+  await page.getByRole('button',{name:'Remove logo'}).click()
+  await expect(page.locator('aside .brand svg')).toBeVisible()
+  expect((await page.request.get(after.logo.url)).status()).toBe(200)
+  await page.reload()
+  await expect(page.locator('aside .brand svg')).toBeVisible()
+  expect((await (await page.request.get('/api/brand')).json()).logo).toBeNull()
 })

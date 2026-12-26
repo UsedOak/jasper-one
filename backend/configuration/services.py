@@ -1,6 +1,5 @@
 """Settings revisions, preview tokens, imports, restore and definition identity."""
 
-from foundation.policy import audit_reason
 import copy
 import hashlib
 import io
@@ -14,7 +13,7 @@ from django.core import signing
 from django.db import transaction
 from files.storage import lock
 from foundation.ledger import record_history
-from foundation.policy import Conflict
+from foundation.policy import Conflict, audit_reason
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from . import schema as S
@@ -44,7 +43,25 @@ def _accent_colors(accent):
 
 
 def active_logo():
-    return BrandLogo.objects.order_by("-version").first()
+    logo = BrandLogo.objects.order_by("-version").first()
+    if logo and SettingsLog.objects.filter(action="branding.removed", changes__logo=str(logo.pk)).exists():
+        return None
+    return logo
+
+
+@transaction.atomic
+def remove_logo(actor, expected, reason):
+    """Append a removal for just this version. Never expose an older upload."""
+    lock()
+    logo = active_logo()
+    if not logo or expected != f"/api/brand/logo?v={logo.digest}":
+        raise Conflict("The logo changed. Reload before removing it.")
+    head = current()
+    record_history(
+        SettingsLog, revision=head, actor=actor, action="branding.removed",
+        reason=_reason(audit_reason(actor, reason)), digest=head.digest,
+        changes={"sections": ["branding"], "keys": ["logo"], "logo": str(logo.pk)},
+    )
 
 
 def logo_for(key):
@@ -301,7 +318,7 @@ def state():
 def history():
     logs = {
         str(log.revision_id): log.changes
-        for log in SettingsLog.objects.order_by("-created")
+        for log in SettingsLog.objects.exclude(action="branding.removed").order_by("-created")
     }
     rows = []
     for revision in SettingsRevision.objects.select_related("actor").order_by(

@@ -87,7 +87,7 @@ def export(request):
 @authentication_classes([])
 @permission_classes([AllowAny])
 def brand(request):
-    """Signed-out minimal brand projection: display name, accent and logo only."""
+    """Signed-out minimal brand projection: display name, accent, logo and installed version only."""
     from django.conf import settings
     return Response({**services.brand_data(), "version": settings.VERSION})
 
@@ -97,6 +97,14 @@ def brand(request):
 @parser_classes([MultiPartParser])
 def logo_upload(request):
     """Dedicated multipart logo upload. JSON settings mutations never include image bytes."""
+    if request.data.get("action") == "remove":
+        if request.FILES or request.data.get("confirmed") != "true":
+            raise ValidationError({"detail": "Confirm removal of the current logo."})
+        try:
+            services.remove_logo(request.user, request.data.get("expected"), request.data.get("reason"))
+        except (ValueError, TypeError) as exc:
+            raise _failure(exc) from None
+        return Response({"brand": services.brand_data()})
     upload = request.FILES.get("logo")
     if upload is None:
         raise ValidationError({"detail": "Choose a logo image."})
@@ -112,7 +120,7 @@ def logo_upload(request):
 @permission_classes([AllowAny])
 def brand_logo(request):
     logo = services.active_logo()
-    if logo is None:
+    if logo is None or request.GET.get("v", logo.digest) != logo.digest:
         return HttpResponse(status=404)
     try:
         data = services.logo_bytes(logo)
@@ -120,7 +128,8 @@ def brand_logo(request):
         return HttpResponse(status=404)
     response = HttpResponse(data, content_type=logo.content_type)
     response["X-Content-Type-Options"] = "nosniff"
-    response["Cache-Control"] = "public, max-age=31536000, immutable"
+    if request.GET.get("v") == logo.digest:
+        response["Cache-Control"] = "public, max-age=31536000, immutable"
     response["ETag"] = '"' + logo.digest + '"'
     return response
 

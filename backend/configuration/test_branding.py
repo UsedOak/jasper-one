@@ -11,7 +11,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
 from PIL import Image
 
-from configuration.models import BrandLogo
+from configuration.models import BrandLogo, SettingsLog
 
 
 def operator(name="Employee"):
@@ -144,6 +144,28 @@ class Branding(TestCase):
         )
         self.assertEqual(BrandLogo.objects.count(), 1)
 
+    def test_logo_removal_preserves_history_and_requires_current_confirmation(self):
+        path = "/api/business/settings/logo"
+        first = self.upload(self.client, png_bytes()).json()
+        current = self.upload(self.client, png_bytes(size=(24, 14))).json()
+        body = {"action": "remove", "expected": current["brand"]["logo"]}
+        self.assertEqual(self.client.post(path, body, secure=True).status_code, 400)
+        body["confirmed"] = "true"
+        for denied in (Client(), self.other):
+            self.assertEqual(denied.post(path, body, secure=True).status_code, 403)
+        stale = dict(body, expected=first["brand"]["logo"])
+        self.assertEqual(self.client.post(path, stale, secure=True).status_code, 409)
+        self.assertFalse(SettingsLog.objects.filter(action="branding.removed").exists())
+        self.assertEqual(self.client.post(path, body, secure=True).status_code, 200)
+        self.assertIsNone(Client().get("/api/brand", secure=True).json()["logo"])
+        self.assertEqual(Client().get(body["expected"], secure=True).status_code, 404)
+        self.assertEqual(self.client.get(current["logo"]["url"], secure=True).status_code, 200)
+        log = SettingsLog.objects.get(action="branding.removed")
+        self.assertEqual(log.actor, self.owner)
+        self.assertEqual(log.reason, "Action performed by Administrator")
+        self.assertEqual(BrandLogo.objects.count(), 2)
+        self.assertTrue(self.upload(self.client, png_bytes()).json()["brand"]["logo"])
+
     def test_logo_processing_and_retention(self):
         self.assertEqual(self.upload(self.other, png_bytes()).status_code, 403)
         first = self.upload(
@@ -172,7 +194,7 @@ class Branding(TestCase):
         second_digest = second_data["logo"]["digest"]
         self.assertEqual(BrandLogo.objects.count(), 2)
 
-        active = Client().get("/api/brand/logo", secure=True)
+        active = Client().get(f"/api/brand/logo?v={second_digest}", secure=True)
         self.assertEqual(active.status_code, 200)
         self.assertEqual(active["Content-Type"], "image/jpeg")
         self.assertEqual(active["X-Content-Type-Options"], "nosniff")

@@ -524,12 +524,17 @@ export function BusinessSettings({csrf}:{csrf:string}) {
     } finally { setBusy(false) }
   }
 
-  async function uploadLogo() {
-    if(!logoFile) { setLogoError('Choose a logo image.'); return }
+  async function uploadLogo(remove=false) {
+    if(remove && (!brand?.logo || !window.confirm("Remove the active business logo? Previous versions will be retained."))) return
+    if(!remove && !logoFile) { setLogoError('Choose a logo image.'); return }
 
     setLogoBusy(true); setLogoError(''); setLogoNotice('')
     const body = new FormData()
-    body.set('logo', logoFile)
+    if(remove){
+      body.set('action','remove')
+      body.set('confirmed','true')
+      body.set('expected',brand!.logo!)
+    } else body.set('logo',logoFile!)
     body.set('reason', logoReason.trim())
     try {
       const response = await fetch('/api/business/settings/logo', {
@@ -539,10 +544,11 @@ export function BusinessSettings({csrf}:{csrf:string}) {
       const result = await response.json().catch(()=>null)
       if(!response.ok) throw Error(result?.detail || 'Logo upload failed. Try again.')
       if(result?.brand) setBrand(result.brand as BrandInfo)
+      await refreshBusiness()
       setLogoFile(null)
       setLogoReason('')
       setLogoKey(key=>key+1)
-      setLogoNotice('Logo updated. Previous logos stay available in history.')
+      setLogoNotice(remove ? 'Logo removed. Previous versions retained.' : 'Logo updated.')
     } catch(ex) {
       setLogoError((ex as Error).message)
     } finally { setLogoBusy(false) }
@@ -738,7 +744,7 @@ export function BusinessSettings({csrf}:{csrf:string}) {
       </div>
       <div className="settingsStack">
         <h3 className="settingsSubLabel">Business logo</h3>
-        <p className="settingsEmpty">Shown beside the business name on the sign-in context. The settings document and portable files never contain logo bytes.</p>
+        <p className="settingsEmpty">Used on sign-in and navigation. Previous versions are retained.</p>
         <div className="settingsBrandPreview">
           {brand?.logo ? <img className="settingsBrandLogo" src={brand.logo} alt="Current business logo"/> :
             <span className="settingsBrandFallback">No logo uploaded yet.</span>}
@@ -757,8 +763,9 @@ export function BusinessSettings({csrf}:{csrf:string}) {
         {logoNotice && <p className="settingsNotice" role="status">{logoNotice}</p>}
         <div className="settingsActions">
           <Button type="button" variant="primary" disabled={logoBusy || !logoFile} onClick={()=>void uploadLogo()}>
-            {logoBusy ? 'Uploading…' : 'Upload logo'}
+            {logoBusy ? 'Saving…' : 'Upload logo'}
           </Button>
+          {brand?.logo && <Button type="button" disabled={logoBusy} onClick={()=>void uploadLogo(true)}>Remove logo</Button>}
         </div>
       </div>
     </section>}
