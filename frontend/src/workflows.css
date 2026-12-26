@@ -285,3 +285,9 @@
  .workSummary,.activeSummary{padding:12px}
  .flow .projectFields{grid-template-columns:1fr}
 }
+
+.actionBody button.actionSchedule {
+  display:block; width:fit-content; max-width:100%; min-height:44px;
+  text-align:left; background:transparent; border:0; padding:4px 0;
+  color:var(--accent); cursor:pointer; text-decoration:underline; text-underline-offset:3px;
+}

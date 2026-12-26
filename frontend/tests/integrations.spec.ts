@@ -140,6 +140,8 @@ test('Review a message without exposing its body or sending mail', async ({ page
     ).toBeLessThan(3)
   }
   await expect(page.getByText('Email linked', { exact: true })).toBeVisible()
+  await page.getByRole('group', {name:'Record sections', exact:true}).waitFor()
+  if (await page.getByRole('button', {name:'More sections'}).isVisible()) await page.getByRole('button', {name:'More sections'}).click()
   await page.getByRole('button', { name: 'Activity', exact: true }).click()
   await expect(page.getByText(/Fixture correspondence/)).toHaveCount(0)
   await page.getByRole('link', { name: 'View correspondence' }).click()
@@ -412,6 +414,8 @@ test('Fictional provider links stay scoped to the opportunity', async ({ page, b
       },
     }),
   )
+  await page.getByRole('group', {name:'Record sections', exact:true}).waitFor()
+  if (await page.getByRole('button', {name:'More sections'}).isVisible()) await page.getByRole('button', {name:'More sections'}).click()
   await page.getByRole('button', { name: 'Agreements', exact: true }).click()
   await expect(page.locator('.agreementGroups article')).toHaveCount(2)
   await expect(page.getByRole('heading', { name: 'Scope of work' })).toHaveCount(1)

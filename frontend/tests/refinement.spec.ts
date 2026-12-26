@@ -74,6 +74,12 @@ for(const width of [390,1440]) test('Readiness and design deadline baseline '+wi
   console.log(width,'deadline scroll delta',await measure()-start)
   await editor.getByRole('button',{name:'Cancel',exact:true}).click()
   await expect(page.getByRole('button',{name:'Edit Produce first customer design preview',exact:true})).toBeFocused()
+  const timing=previewCard.getByRole("button",{name:/Change timing for/})
+  await timing.click()
+  await expect(amount).toBeFocused()
+  await expect(amount).toBeInViewport()
+  await page.keyboard.press("Escape")
+  await expect(timing).toBeFocused()
 })
 
 test('Readiness never promotes missing or uncertain evidence', async ({page})=>{

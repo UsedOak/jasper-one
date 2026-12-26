@@ -1215,7 +1215,6 @@ function Workspace({ csrf, p, save, reload }: { p: Detail; save: (p: Detail) => 
       <div className="projectLine">
         <Link to="/projects">Projects</Link>
         <Link to={'/service?project='+p.id}>Service history</Link>
-        <Link to={'/customers/' + p.customer.id + '?tab=projects'}>{p.customer.name}</Link>
         {p.origin && (
           <Link to={'/customers/' + p.customer.id + '?tab=opportunities#' + p.origin}>{p.opportunity}</Link>
         )}
@@ -1237,7 +1236,7 @@ function Workspace({ csrf, p, save, reload }: { p: Detail; save: (p: Detail) => 
           {test && <span className="testTag">Test project · Synthetic only</span>}
         </p>
         <p className="projectMetaLine">
-          {[p.place, p.domain].filter(Boolean).join(' · ') || 'No location or domain recorded'} · Customer status · {p.customer.status}
+          {[p.place, p.domain, 'Customer · '+p.customer.status].filter(Boolean).join(' · ')}
         </p>
       </RecordHeader>
       <RecordTabs

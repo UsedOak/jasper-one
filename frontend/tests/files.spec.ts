@@ -38,6 +38,8 @@ for(const width of [1440,390,768,320]){
     await field('kind').selectOption(desktop?'Business':'Individual')
     await field('status').selectOption('Client')
     await click('Save customer')
+    await page.getByRole('group', {name:'Record sections', exact:true}).waitFor()
+    if (await page.getByRole('button', {name:'More sections'}).isVisible()) await page.getByRole('button', {name:'More sections'}).click()
     await click('Files')
     await upload(['Wave.png','Canopy.png','Launch review.pdf'])
     await click('Open Wave.png')

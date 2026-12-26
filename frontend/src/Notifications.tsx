@@ -433,7 +433,8 @@ export function Notifications({
                     {notice.resolutionLabel && (
                       <small>Resolution: {notice.resolutionLabel}</small>
                     )}
-                    <small>Delivery: {notice.delivery.summary}</small>
+                    {(!notice.read || notice.delivery.devices.some(device => device.failure)) &&
+                      <small>Delivery: {notice.delivery.summary}</small>}
                     {notice.nextAction?.blocked && (
                       <small className="noticeBlocked">
                         {notice.nextAction.reason || notice.reason || 'No permitted action.'}

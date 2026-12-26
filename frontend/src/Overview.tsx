@@ -366,8 +366,12 @@ function ActionRow({ row }: { row: CenterRow }) {
 
 export function Dashboard({ data: d, session }: { data: Data; session: Session }) {
   const s = d.sales
-  const alerts = d.alerts || []
   const center = d.actionCenter
+  // The overview also includes a preview of the same alerts grouped below.
+  const grouped = new Set(center
+    ? [...center.actionable, ...center.waiting, ...center.blocked].map(row => row.key)
+    : [])
+  const alerts = (d.alerts || []).filter(row => !grouped.has(row.key))
   const account = session.account
   const view = account.dashboard
   const cache = useQueryClient()
@@ -412,32 +416,24 @@ export function Dashboard({ data: d, session }: { data: Data; session: Session }
   const actionPanel = (
     <section key="actions" className="panel actionPrimary">
       <h2>Action required</h2>
-      <h3>Required alerts</h3>
-      {alerts.length ? (
-        alerts.map((alert) => <ActionRow key={alert.key} row={alert} />)
-      ) : (
-        <small>No required alerts. Anything urgent or overdue appears here.</small>
-      )}
+      {alerts.length > 0 && <h3>Required alerts</h3>}
+      {alerts.map((alert) => <ActionRow key={alert.key} row={alert} />)}
       {center ? (
         <>
-          <h3>Actionable now · {center.actionable.length}</h3>
-          {center.actionable.length ? (
-            center.actionable.map((row) => <ActionRow key={row.key} row={row} />)
-          ) : (
-            <small>No urgent work can be actioned now.</small>
-          )}
-          <h3>Waiting · {center.waiting.length}</h3>
-          {center.waiting.length ? (
-            center.waiting.map((row) => <ActionRow key={row.key} row={row} />)
-          ) : (
-            <small>Nothing waiting on a customer, provider or prerequisite.</small>
-          )}
-          <h3>Blocked or held · {center.blocked.length}</h3>
-          {center.blocked.length ? (
-            center.blocked.map((row) => <ActionRow key={row.key} row={row} />)
-          ) : (
-            <small>No blocked, held or restricted urgent work.</small>
-          )}
+          {!alerts.length && !center.actionable.length && !center.waiting.length && !center.blocked.length &&
+            <small>No urgent or overdue work.</small>}
+          {center.actionable.length > 0 && <>
+            <h3>Actionable now · {center.actionable.length}</h3>
+            {center.actionable.map((row) => <ActionRow key={row.key} row={row} />)}
+          </>}
+          {center.waiting.length > 0 && <>
+            <h3>Waiting · {center.waiting.length}</h3>
+            {center.waiting.map((row) => <ActionRow key={row.key} row={row} />)}
+          </>}
+          {center.blocked.length > 0 && <>
+            <h3>Blocked or held · {center.blocked.length}</h3>
+            {center.blocked.map((row) => <ActionRow key={row.key} row={row} />)}
+          </>}
         </>
       ) : (
         <WorkLinks items={d.actions?.urgent} label="Priority work" />
@@ -601,27 +597,8 @@ export function Dashboard({ data: d, session }: { data: Data; session: Session }
     </section>
   )
 
-  const visibleWidgets = view.widgets.filter((w) => w.visible || w.key === 'actions')
-  const showActivity = visibleWidgets.some((w) => w.key === 'activity')
-  const panels: ReactNode[] = []
-  const panelFor: Record<WidgetKey, ReactNode> = {
-    actions: actionPanel,
-    opportunities: salesPanel,
-    projects: projectPanel,
-    upcoming: upcomingPanel,
-    relationships: relationshipsPanel,
-    activity: activityPanel,
-  }
-  for (const widget of visibleWidgets) {
-    if (widget.key === 'activity' && showActivity) panels.push(equipmentPanel)
-    panels.push(panelFor[widget.key])
-  }
-  if (!showActivity) panels.push(equipmentPanel)
-
-  return (
-    <div className={'overview density-' + view.density}>
-      <p className="eyebrow">Workspace</p>
-      <h1>Overview</h1>
+  const shortcuts = (
+    <div key="shortcuts" className="overviewTools">
       <Actions />
       {view.favorites.length > 0 && (
         <nav className="favorites" aria-label="Favorite destinations">
@@ -661,6 +638,30 @@ export function Dashboard({ data: d, session }: { data: Data; session: Session }
           </div>
         </section>
       )}
+    </div>
+  )
+  const visibleWidgets = view.widgets.filter((w) => w.visible || w.key === 'actions')
+  const showActivity = visibleWidgets.some((w) => w.key === 'activity')
+  const panels: ReactNode[] = []
+  const panelFor: Record<WidgetKey, ReactNode> = {
+    actions: actionPanel,
+    opportunities: salesPanel,
+    projects: projectPanel,
+    upcoming: upcomingPanel,
+    relationships: relationshipsPanel,
+    activity: activityPanel,
+  }
+  for (const widget of visibleWidgets) {
+    if (widget.key === 'activity' && showActivity) panels.push(equipmentPanel)
+    panels.push(panelFor[widget.key])
+    if (widget.key === 'actions') panels.push(shortcuts)
+  }
+  if (!showActivity) panels.push(equipmentPanel)
+
+  return (
+    <div className={'overview density-' + view.density}>
+      <p className="eyebrow">Workspace</p>
+      <h1>Overview</h1>
       <div className="actionBoard">{panels}</div>
     </div>
   )
@@ -698,19 +699,27 @@ export function RecordTabs<T extends string>({
   current,
   choose,
   titles,
+  primary,
 }: {
+  primary?: readonly T[]
   items: readonly T[]
   current: T
   choose: (v: T) => void
   titles: Record<T, string>
 }) {
+  const [expanded, setExpanded] = useState(false)
   return (
     <div className="tabs" role="group" aria-label="Record sections">
       {items.map((k) => (
-        <Button key={k} aria-pressed={current === k} onClick={() => choose(k)}>
+        <Button key={k} aria-pressed={current === k}
+          data-secondary={primary && !expanded && current !== k && !primary.includes(k) || undefined}
+          onClick={() => {setExpanded(false); choose(k)}}>
           {titles[k]}
         </Button>
       ))}
+      {primary && <Button data-more-sections aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        {expanded ? 'Fewer sections' : 'More sections'}
+      </Button>}
     </div>
   )
 }

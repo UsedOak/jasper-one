@@ -246,3 +246,12 @@
  .closeoutRow{grid-template-columns:1fr}
  .closeoutStatus{text-align:left;max-width:none}
 }
+
+.projectArea .projectHero .projectArt {width:76px; height:76px; border-radius:12px}
+.projectArea .projectHero {gap:12px; padding:16px}
+@container projects (min-width:45rem) {
+  .projectArea .projectHero {grid-template-columns:76px minmax(0,1fr) auto}
+}
+@container projects (max-width:44.99rem) {
+  .projectArea .projectHero .projectArt:not(:has(img)) {display:none}
+}

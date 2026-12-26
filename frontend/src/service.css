@@ -71,10 +71,10 @@
   gap: 8px;
   align-items: center;
   justify-content: space-between;
-  min-height: 62px;
+  min-height: 44px;
   height: 100%;
   text-align: left;
-  padding: 10px 14px;
+  padding: 7px 10px;
   font-size: 0.91rem;
   font-weight: 570;
 }

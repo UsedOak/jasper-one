@@ -81,6 +81,7 @@ for(const [width,height] of [[1280,800],[390,844],[320,700],[768,1024]]){
     await expect(page.getByText('QA, coastal',{exact:true})).toBeVisible()
 
     for(const [tab,label] of [['Contacts','contact'],['Locations','location'],['Opportunities','opportunity']]){
+      if (tab === 'Locations' && await button(page, 'More sections').isVisible()) await button(page, 'More sections').click()
       await button(page,tab).click()
       await button(page,'Add '+label).click()
       await expect(dialog(page).getByText(name,{exact:false})).toBeVisible()

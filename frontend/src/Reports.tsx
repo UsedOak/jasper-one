@@ -878,11 +878,15 @@ export function Reports({ csrf }: { csrf: string }) {
           </Button>
         </div>
       </header>
+      <nav className="reportJump" aria-label="Report sections">
+        <a href="#history-title">History</a><a href="#exports-title">Exports</a>
+        {groups.map(group => <a key={group.key} href={'#report-'+group.key}>{group.label}</a>)}
+      </nav>
       {!groups.length ? (
         <p>No metrics are available.</p>
       ) : (
         groups.map((group) => (
-          <section key={group.key} className="reportGroup" aria-label={group.label}>
+          <section key={group.key} id={'report-'+group.key} className="reportGroup" aria-label={group.label}>
             <h2>{group.label}</h2>
             <div className="reportGrid">
               {group.metrics.map((metric) => (

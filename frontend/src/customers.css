@@ -152,3 +152,20 @@ body:has(dialog[open]){overflow:hidden}
 .crm .mergeDialog label.check small{justify-content:flex-start;margin:0 0 4px}
 .crm .mergeDialog label.check span{min-width:0}
 .crm .timeline .mailActivity{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);text-decoration:underline}
+
+.crm .gridCards > .selectedOpportunity {grid-column:1/-1; min-width:0}
+.crm .gridCards > .selectedOpportunity > p {max-width:72ch}
+@media (max-width: 680px) {
+  .crm .profile {padding:14px; gap:8px}
+  .crm .profile h1 {margin-block:4px; font-size:1.35rem}
+  .crm .tabs {margin-block:10px; gap:2px}
+  .crm .tabs button {font-size:.84rem; min-height:44px; padding:4px 6px; overflow-wrap:anywhere}
+}
+.crm .tabs button[data-more-sections] {display:none}
+.customerManagement summary {display:flex; align-items:center; min-height:44px; padding:0 10px; cursor:pointer; font-weight:600}
+.customerManagement summary::after {content:"⌄"; margin-left:8px}
+.customerManagement[open] summary::after {content:"⌃"}
+@media (max-width:680px) {
+  .crm .tabs button[data-secondary] {display:none}
+  .crm .tabs button[data-more-sections] {display:inline-flex}
+}

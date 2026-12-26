@@ -234,6 +234,7 @@ function Directory({ query, position, csrf, accountId }: { query: string; positi
   setZone(business.calendar?.timezone, business.calendar?.label)
   const cache = useQueryClient()
   const [params, setParams] = useSearchParams()
+  const [allQueues, setAllQueues] = useState(false)
   const queue = params.get('queue') || 'All',
     page = Number(params.get('page') || 1)
   const result = useQuery({
@@ -305,12 +306,19 @@ function Directory({ query, position, csrf, accountId }: { query: string; positi
       ) : (
         <>
           <div className="svcQueues">
-            {Object.entries(result.data.counts).map(([name, count]) => (
+            {Object.entries(result.data.counts)
+              .filter(([name,count]) => allQueues || count > 0 || name === queue || name === 'All' || name === 'Needs action')
+              .map(([name, count]) => (
               <button key={name} aria-pressed={name === queue} onClick={() => filter('queue', name)}>
                 <span>{name}</span>
                 <b>{count}</b>
               </button>
             ))}
+            {Object.entries(result.data.counts).some(([key,count]) =>
+              !count && key !== queue && key !== 'All' && key !== 'Needs action') &&
+              <button type="button" aria-expanded={allQueues} onClick={() => setAllQueues(!allQueues)}>
+                {allQueues ? 'Hide empty queues' : 'Show all queues'}
+              </button>}
           </div>
           <div
             onClick={() => {

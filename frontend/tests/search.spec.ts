@@ -87,7 +87,11 @@ test('search screen filters, saved searches, bookmarks, recent items and respons
   await page.getByRole('button', {name: 'Clear search and filters', exact: true}).click()
   await expect(savedSection).toBeVisible()
 
+  const removal = page.waitForResponse(response =>
+    response.url().endsWith('/api/search/library') && response.request().method() === 'POST' &&
+    response.request().postDataJSON()?.action === 'unbookmark')
   await bookmarksSection.getByRole('button', {name: `Remove bookmark ${name}`, exact: true}).click()
+  expect((await removal).ok()).toBeTruthy()
   await expect(page.getByRole('status').filter({hasText: 'Bookmark removed.'})).toBeVisible()
   await expect(bookmarksSection).toContainText('Use Bookmark on a search result to keep a record here.')
   await page.reload()

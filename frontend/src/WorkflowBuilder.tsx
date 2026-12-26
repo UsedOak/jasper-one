@@ -334,7 +334,7 @@ function describeChanges(oldSpec:Spec,newSpec:Spec){
 }
 
 function ActionCard({r,index,count,rows,internal,onEdit,onMove,onDuplicate,onRemove,dragKey,setDragKey,onDropKey}:{
-  r:Row,index:number,count:number,rows:Row[],internal:boolean,onEdit:()=>void,onMove:(key:string,target:number)=>void,
+  r:Row,index:number,count:number,rows:Row[],internal:boolean,onEdit:(timing?:boolean)=>void,onMove:(key:string,target:number)=>void,
   onDuplicate:()=>void,onRemove:()=>void,dragKey:string,setDragKey:(key:string)=>void,onDropKey:(dragged:string,target:string)=>void
 }){
   const title = r.title.trim() || 'Untitled outcome'
@@ -359,7 +359,7 @@ function ActionCard({r,index,count,rows,internal,onEdit,onMove,onDuplicate,onRem
         <span className={`typeTag ${r.type === 'Event' ? 'eventTag' : 'actionTag'}`}>{r.type === 'Event' ? 'Internal event' : 'Action'}</span>
         {r.type === 'Action' && <span className={`priorityBadge ${priorityCue(r.priority)}`}><span className="cue" aria-hidden="true"/>{r.priority}</span>}
       </div>
-      <p className="actionSchedule">{scheduleText(r,rows)}</p>
+      <button type="button" className="actionSchedule" aria-label={`Change timing for ${title}: ${scheduleText(r,rows)}`} onClick={() => onEdit(true)}>{scheduleText(r,rows)}</button>
       <div className="actionMeta">
         {conditions && <span>{conditions}</span>}
         {!conditions && r.type === 'Action' && <span>Every matching trigger</span>}
@@ -371,7 +371,7 @@ function ActionCard({r,index,count,rows,internal,onEdit,onMove,onDuplicate,onRem
       </div>
     </div>
     <div className="actionControls">
-      <button type="button" className="actionEdit" data-edit-key={r.key} aria-label={`Edit ${title}`} onClick={onEdit}><Pencil aria-hidden size={16}/>Edit</button>
+      <button type="button" className="actionEdit" data-edit-key={r.key} aria-label={`Edit ${title}`} onClick={() => onEdit()}><Pencil aria-hidden size={16}/>Edit</button>
       <div className="actionMove">
         <button type="button" className="iconButton" aria-label={`Move ${title} up`} disabled={index === 0} onClick={() => onMove(r.key,index - 1)}><ChevronUp aria-hidden size={18}/></button>
         <button type="button" className="iconButton" aria-label={`Move ${title} down`} disabled={index === count - 1} onClick={() => onMove(r.key,index + 1)}><ChevronDown aria-hidden size={18}/></button>
@@ -387,8 +387,8 @@ function ActionCard({r,index,count,rows,internal,onEdit,onMove,onDuplicate,onRem
   </article>
 }
 
-function ActionEditor({row:initialRow,index,rows,c,internal,websiteRelease,isNew,onApply,onCancel}:{
-  row:Row,index:number,rows:Row[],c:Catalog,internal:boolean,websiteRelease:boolean,isNew:boolean,onApply:(row:Row)=>void,onCancel:()=>void
+function ActionEditor({timing,row:initialRow,index,rows,c,internal,websiteRelease,isNew,onApply,onCancel}:{
+  timing?:boolean,row:Row,index:number,rows:Row[],c:Catalog,internal:boolean,websiteRelease:boolean,isNew:boolean,onApply:(row:Row)=>void,onCancel:()=>void
 }){
   const [draft,setDraft] = useState<Row>(() => ({...initialRow,deps:[...initialRow.deps]}))
   const [errors,setErrors] = useState<{field:string,message:string}[]>([])
@@ -396,6 +396,13 @@ function ActionEditor({row:initialRow,index,rows,c,internal,websiteRelease,isNew
   const [showDeps,setShowDeps] = useState(initialRow.deps.length > 0)
   const [search,setSearch] = useState('')
   const dialog = useModalFocus<HTMLElement>(onCancel)
+  useEffect(() => {
+    if(!timing) return
+    const target = dialog.current?.querySelector<HTMLInputElement>('[data-field="amount"], [data-field="fixed"]')
+      ?? dialog.current?.querySelector<HTMLInputElement>('input[name="wf-due"]:checked')
+    target?.focus({preventScroll:true})
+    target?.scrollIntoView({block:'center'})
+  },[timing,dialog])
   const eligible = rows.slice(0,index)
   const currentRows = rows.some(item => item.key === draft.key) ? rows.map(item => item.key === draft.key ? draft : item) : [...rows,draft]
   const bothTypes = !internal && !websiteRelease
@@ -630,7 +637,7 @@ export function Builder({c,csrf,initial,close,template}:{template:boolean,c:Cata
   const [confirmed,confirm] = useState(false)
   const [facts,fact] = useState({domain:false,hosting:false,platform:'Static'})
   const [sim,result] = useState<{state:string,deadline:string|null,local?:string,localDeadline?:string,escalation?:string,escalationDue?:string,skippedReason?:string,reason?:string,config:Row}[]>()
-  const [edit,setEdit] = useState<{row:Row,isNew:boolean}|null>(null)
+  const [edit,setEdit] = useState<{row:Row,isNew:boolean,timing?:boolean}|null>(null)
   const [removing,setRemoving] = useState<{row:Row,dependents:Row[]}|null>(null)
   const [confirmState,setConfirm] = useState<{title:string,lines:string[],confirmLabel:string,action:()=>void}|null>(null)
   const [discard,setDiscard] = useState(false)
@@ -987,7 +994,7 @@ export function Builder({c,csrf,initial,close,template}:{template:boolean,c:Cata
         {moveError && <p className="fieldError" role="alert">{moveError}</p>}
         {!s.rows.length && <p className="hint">No outcomes yet. Add an action to start.</p>}
         <div className="actionList">{s.rows.map((item,index) => <ActionCard key={item.key} r={item} index={index} count={s.rows.length} rows={s.rows} internal={internal}
-          onEdit={() => setEdit({row:clone(item),isNew:false})}
+          onEdit={timing => setEdit({row:clone(item),isNew:false,timing})}
           onMove={moveKey}
           onDuplicate={() => duplicateRow(item)}
           onRemove={() => askRemove(item)}
@@ -1077,7 +1084,7 @@ export function Builder({c,csrf,initial,close,template}:{template:boolean,c:Cata
       </div>}
     </form>
 
-    {edit && <ActionEditor row={edit.row} index={s.rows.findIndex(item => item.key === edit.row.key) >= 0 ? s.rows.findIndex(item => item.key === edit.row.key) : s.rows.length}
+    {edit && <ActionEditor timing={edit.timing} row={edit.row} index={s.rows.findIndex(item => item.key === edit.row.key) >= 0 ? s.rows.findIndex(item => item.key === edit.row.key) : s.rows.length}
       rows={s.rows} c={c} internal={internal} websiteRelease={websiteRelease} isNew={edit.isNew}
       onCancel={() => setEdit(null)} onApply={applyRow}/>}
     {removing && <ConfirmDialog title={`Remove “${removing.row.title.trim() || 'Untitled outcome'}”?`}

@@ -591,3 +591,8 @@
     break-inside: avoid;
   }
 }
+
+.reportJump {display:flex; flex-wrap:wrap; gap:4px 16px}
+.reportJump a {display:inline-flex; align-items:center; min-height:44px; color:var(--accent); font-weight:600}
+.reportsPage :is(.reportGroup, #history-title, #exports-title) {scroll-margin-top:5rem}
+@media print {.reportJump {display:none}}

@@ -256,14 +256,16 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
     <Link className="back" to="/customers"><ArrowLeft/>Customers</Link>
     <RecordHeader style="profile" art={<Avatar card={c}/>} reference={c.number+' · '+c.kind} title={c.name} actions={<>
         <Button onClick={()=>edit({group:'profile'})}><Pencil/>{c.status==='Archived'?'Restore or edit':'Edit customer'}</Button>
-        <Button onClick={()=>setMerging(true)}>Merge duplicate</Button>
+        <details className="customerManagement"><summary>Manage customer</summary>
+          <Button onClick={()=>setMerging(true)}>Merge duplicate</Button>
+        </details>
       </>}><Badge status={c.status}/></RecordHeader>
     {c.status===DNE&&<div className="notice restricted" role="alert"><strong>Do Not Engage</strong>
       No automated outreach, new opportunities or new work authorization. Existing commitments and history remain available.</div>}
     {c.status==='Archived'&&<div className="notice">Relationship marked Archived. Choose Restore or edit and select a new relationship to restore.</div>}
     {c.merges.length>0&&<MergeHistory records={c.merges}/>}
     {merging&&<MergeDialog customer={c} csrf={csrf} close={()=>setMerging(false)}/>}
-    <RecordTabs items={tabs} current={tab} choose={changeTab} titles={titles}/>
+    <RecordTabs items={tabs} primary={['summary','contacts','opportunities']} current={tab} choose={changeTab} titles={titles}/>
     {tab==='summary'?<>
       <div className="metrics">{groups.map((g,i)=>{
         const Icon=[Users,MapPin,Target][i]
@@ -305,7 +307,7 @@ function Related({csrf,version,customer,group,rows,edit,restricted,reload}:{csrf
       <Button disabled={restricted&&group==='opportunities'} variant="primary" onClick={()=>edit({group})}><Plus/>Add {labels[group]}</Button>
     </header>
     {!active.length&&<div className="panel blank"><Icon/><p>No {archived?'archived ':''}{group}.</p></div>}
-    <div className="gridCards">{active.map(row=><section className="panel subcard" id={row.id} key={row.id}>
+    <div className="gridCards">{active.map(row=><section className={'panel subcard'+(group==='opportunities'&&!restricted&&!archived&&(active.length===1||hash==='#'+row.id)?' selectedOpportunity':'')} id={row.id} key={row.id}>
       <header><span className="symbol"><Icon/></span>
         {row.stage&&<Badge status={row.stage}/>}{row.billing&&<Badge status="Billing"/>}{row.shared&&<Badge status="Shared"/>}</header>
       <h2>{row.person?.name||row.name}</h2>
