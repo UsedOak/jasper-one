@@ -8,7 +8,7 @@ import re
 from uuid import UUID
 
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Case, Q, When
 from django.shortcuts import get_object_or_404
 from django.utils.timezone import now
 from foundation.ledger import record_history
@@ -1082,7 +1082,11 @@ def listing(account, params):
     total = rows.count()
     pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
     offset = (page - 1) * PAGE_SIZE
-    items = list(rows.order_by("-created", "-id")[offset : offset + PAGE_SIZE])
+    # Reading an unresolved critical notice must not bury it behind routine updates.
+    order = ["-created", "-id"]
+    if view == "open":
+        order.insert(0, Case(When(priority="Critical", then=0), default=1))
+    items = list(rows.order_by(*order)[offset : offset + PAGE_SIZE])
     delivery_map = _delivery_rows([row.pk for row in items])
     return {
         "items": [serialize(row, delivery_map.get(row.pk, [])) for row in items],

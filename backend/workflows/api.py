@@ -1,20 +1,28 @@
 from uuid import uuid4
-from django.db import transaction
-from django.shortcuts import get_object_or_404 as get
+
+from configuration import calendar as BC
 from django.core import signing
+from django.db import transaction
+from django.db.models import Count, Q
+from django.shortcuts import get_object_or_404 as get
 from django.utils.timezone import now
-from rest_framework.decorators import api_view,permission_classes,parser_classes
+from equipment.api import uid
+from files.storage import lock
+from foundation.policy import (
+    BusinessConfiguration,
+    expect_version,
+    require_new_business,
+)
+from projects.models import Project
+from rest_framework.decorators import api_view, parser_classes, permission_classes
+from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
-from rest_framework.exceptions import ValidationError
-from foundation.policy import BusinessConfiguration,expect_version,require_new_business,Conflict
-from configuration import calendar as BC
-from files.storage import lock
-from equipment.api import uid
-from projects.models import Project
-from . import rules as R
+
 from . import engine as E
-from .models import Log,Recipe,Task,Signal
+from . import rules as R
+from .models import Log, Recipe, Signal, Task
+
 
 def spec_data(r):
     return dict(id=r.id,series=r.series,version=r.version,spec=r.spec,at=r.created,actor=r.actor.username)
@@ -60,17 +68,28 @@ def active_work():
     from core.execution import summary
     from core.models import WebsiteGate
     at=now()
-    projects={p.id:p for p in Project.objects.filter(archived=False,customer__retirement__isnull=True)
+    ids=(Project.objects.filter(archived=False,customer__retirement__isnull=True)
         .exclude(status__in=["Completed","Cancelled"])
         .exclude(customer__status__in=["Archived","Do Not Engage"])
-        .select_related("customer","origin")}
-    ids=list(projects)
+        .values("pk"))
     open_tasks=list(Task.objects.filter(project_id__in=ids).exclude(state__in=R.FINAL)
-        .select_related("project__customer","project__origin","signal__actor","recipe","service").order_by("deadline","created")) if ids else []
-    all_tasks=list(Task.objects.filter(project_id__in=ids,recipe__isnull=False).values("recipe__series","state","project_id")) if ids else []
+        .select_related("project__customer","project__origin","signal__actor","recipe","service").order_by("deadline","created"))
+    # Return one row per series even when only finished commitments remain.
+    active = ~Q(state__in=R.FINAL)
+    statistics = (
+        Task.objects.filter(project_id__in=ids, recipe__isnull=False)
+        .values("recipe__series")
+        .annotate(
+            active=Count("pk", filter=active),
+            projects=Count("project_id", distinct=True, filter=active),
+            completed=Count("pk", filter=Q(state="Completed")),
+        )
+    )
     failures=list(Signal.objects.filter(project_id__in=ids,processed=None,failures__gt=0)
-        .select_related("project__customer").order_by("-failures","created")) if ids else []
-    test_projects=set(WebsiteGate.objects.filter(signal__project_id__in=ids,signal__origin="Synthetic test").values_list("signal__project_id",flat=True)) if ids else set()
+        .select_related("project__customer","project__origin").order_by("-failures","created"))
+    projects = {t.project_id: t.project for t in open_tasks}
+    projects.update({s.project_id: s.project for s in failures})
+    test_projects=set(WebsiteGate.objects.filter(signal__project_id__in=projects.keys(),signal__origin="Synthetic test").values_list("signal__project_id",flat=True)) if projects else set()
     project_info={}
     for p in projects.values():
         if p.details.get("execution") or p.id in test_projects:
@@ -148,16 +167,10 @@ def active_work():
             customerName=p.customer.name,failures=s.failures,retry=s.retry,origin=s.origin,series=series,
             test=p.id in test_projects or s.origin=="Synthetic test",
             evidence=list(info.get("issues",[])) if info else []))
-    stats={}
-    for row in all_tasks:
-        key=str(row["recipe__series"])
-        entry=stats.setdefault(key,dict(active=0,projects=set(),completed=0))
-        if row["state"] in R.FINAL:
-            if row["state"]=="Completed":entry["completed"]+=1
-        else:
-            entry["active"]+=1
-            entry["projects"].add(row["project_id"])
-    workflows={key:dict(active=value["active"],projects=len(value["projects"]),completed=value["completed"]) for key,value in stats.items()}
+    workflows = {
+        str(row["recipe__series"]): {key: row[key] for key in ("active", "projects", "completed")}
+        for row in statistics
+    }
     cal=BC.current()
     return dict(at=at,lanes=lanes,failed=failed,workflows=workflows,
         summary=dict(**{key:len(value) for key,value in lanes.items()},failed=len(failed)),

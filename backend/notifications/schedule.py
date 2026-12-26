@@ -264,7 +264,7 @@ def _schedule_credentials(accounts, at, actor=None, limit=MAX_PASS_CREDENTIALS):
     day = at.astimezone(business_calendar.zone()).date()
     horizon = day + timedelta(days=CREDENTIAL_ADVANCE_DAYS)
     entries = (
-        Entry.objects.select_related("customer")
+        Entry.objects.select_related("customer__retirement").defer("sealed")
         .filter(archived=False, expiry__isnull=False, expiry__lte=horizon)
         .order_by("expiry", "created", "pk")
     )
@@ -303,7 +303,7 @@ def run_notification_pass(at=None, actor=None, limit=MAX_PASS_TASKS):
     prefs = {account.pk: preference_view(account) for account in accounts}
     tasks = (
         Task.objects.select_related(
-            "project__customer", "service__customer", "recipe", "signal__actor"
+            "project__customer__retirement", "service__customer__retirement", "recipe", "signal__actor"
         )
         .filter(deadline__isnull=False)
         .exclude(state__in=R.FINAL)

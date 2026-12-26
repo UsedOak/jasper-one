@@ -6,6 +6,7 @@ from uuid import uuid4
 from core.test_accounts import operator
 from credentials.models import Entry
 from customers.models import Customer
+from django.http import QueryDict
 from django.test import TestCase
 from django.utils.timezone import now
 from service import models
@@ -23,8 +24,6 @@ class Queue(TestCase):
     call = w.Workflow.call
 
     def test_due(self):
-        import copy
-
         self.call(
             "save",
             spec=w.spec(
@@ -48,7 +47,7 @@ class Queue(TestCase):
         )
         t = Task.objects.get(config__title="Escalate")
         for i in range(25):
-            a = copy.copy(t)
+            a = copy(t)
             a.id = uuid4()
             a.slot = "first" + str(i)
             a.config = dict(t.config, escalation=None)
@@ -61,7 +60,9 @@ class Queue(TestCase):
         Task.objects.exclude(id=t.pk).update(state="Completed")
         w.e.drain()
         t.refresh_from_db()
-        print("DUE_AFTER_UNBLOCK", bool(t.escalated))
+        self.assertEqual(
+            w.Log.objects.filter(subject=t.pk, action="workflow.escalated").count(), 1
+        )
         self.assertIsNotNone(t.escalated)
 
 
@@ -75,7 +76,7 @@ class Boundary(TestCase):
                     customer=c,
                     kind="ticket",
                     number=i + 1,
-                    reference="TKT-%06d" % (i + 1),
+                    reference=f"TKT-{i + 1:06d}",
                     title="Synthetic",
                     source="Manual",
                     status="New",
@@ -211,6 +212,25 @@ class Scope(TestCase):
 
 
 class Repair(TestCase):
+    def test_open_prioritizes_read_critical_across_pages(self):
+        account = operator("Reader").account
+        for i in range(26):
+            Notification.objects.create(
+                account=account,
+                kind="reminder",
+                source_type="task",
+                source_id=uuid4(),
+                priority="Standard" if i else "Critical",
+                subject=f"Item {i}",
+                dedupe_key=str(i),
+                read_at=now(),
+            )
+        with patch.object(center, "source_state", return_value={}):
+            opened = center.listing(account, QueryDict("view=open"))
+            history = center.listing(account, QueryDict("view=all"))
+        self.assertEqual(opened["items"][0]["subject"], "Item 0")
+        self.assertEqual(history["items"][0]["subject"], "Item 25")
+
     def test_repair(self):
         actor = operator("Repair")
         Notification.objects.bulk_create(

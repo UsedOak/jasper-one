@@ -113,7 +113,7 @@ def _open_tasks(at):
         Task.objects.filter(config__type="Action")
         .exclude(state__in=R.FINAL)
         .select_related(
-            "project__customer", "service__customer", "signal__actor", "recipe"
+            "project__customer__retirement", "service__customer__retirement", "signal__actor", "recipe"
         )
         .order_by("deadline", "created", "pk").iterator(chunk_size=300)
     )
@@ -209,7 +209,7 @@ def _task_alerts(at):
 def _website_alerts():
     at = now()
     rows = (
-        WebsiteGate.objects.select_related("opportunity__customer")
+        WebsiteGate.objects.select_related("opportunity__customer__retirement")
         .filter(opportunity__archived=False)
         .order_by("observed", "id")
     )
@@ -286,7 +286,7 @@ def _service_alerts():
             priority="Critical",
             archived=False,
         )
-        .select_related("customer")
+        .select_related("customer__retirement")
         .order_by("updated", "id")
     )
     alerts = []

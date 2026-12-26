@@ -144,6 +144,12 @@ class Workflow(TestCase):
         self.assertEqual(data["failed"][0]["name"], "Work requested")
         self.assertEqual(data["workflows"][recipe["series"]]["active"], 2)
         self.assertEqual(data["workflows"][recipe["series"]]["projects"], 1)
+        Task.objects.filter(config__title="Late").update(state="Completed")
+        counts = self.call("active")["workflows"][recipe["series"]]
+        self.assertEqual(counts, {"active": 1, "projects": 1, "completed": 1})
+        Task.objects.filter(config__title="Future").update(state="Cancelled")
+        counts = self.call("active")["workflows"][recipe["series"]]
+        self.assertEqual(counts, {"active": 0, "projects": 0, "completed": 1})
         self.c.status = "Do Not Engage"
         self.c.save()
         response = self.client.post("/api/workflows", {"action": "active"}, secure=True,
