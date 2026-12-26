@@ -583,3 +583,4 @@
     width: 100%;
   }
 }
+.noticeOffset select {min-width:0;min-height:44px;background:var(--bg);color:var(--ink);border:1px solid var(--edge);border-radius:10px;padding:8px;font-size:16px}

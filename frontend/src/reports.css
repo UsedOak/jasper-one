@@ -596,3 +596,8 @@
 .reportJump a {display:inline-flex; align-items:center; min-height:44px; color:var(--accent); font-weight:600}
 .reportsPage :is(.reportGroup, #history-title, #exports-title) {scroll-margin-top:5rem}
 @media print {.reportJump {display:none}}
+.reportJump button,.exportScopes label {min-height:44px;padding:8px 12px;overflow-wrap:anywhere}
+.reportJump button[aria-selected=true]{background:var(--soft);color:var(--accent);border-radius:10px;font-weight:650}
+.exportScopes {min-width:0;border:0;padding:0}
+.exportScopes label {display:flex;align-items:center;gap:10px}
+.exportScopes input[type=radio] {width:20px;height:20px;flex:none}

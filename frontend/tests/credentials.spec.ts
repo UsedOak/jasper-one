@@ -70,11 +70,11 @@ test('credential vault masks, reveals, copies, archives, locks and keeps values 
   await expect(page.getByRole('heading', {name: 'Unlock the vault', exact: true})).toBeVisible()
 
   await page.getByLabel('Confirm password').fill('wrong-synthetic-password')
-  await page.getByRole('button', {name: 'Unlock for 3 minutes', exact: true}).click()
+  await page.getByRole('button', {name: 'Unlock for 30 minutes', exact: true}).click()
   await expect(page.getByRole('alert')).toContainText('Password verification failed.')
   await page.getByLabel('Confirm password').fill(process.env.TEST_PASSWORD!)
-  await page.getByRole('button', {name: 'Unlock for 3 minutes', exact: true}).click()
-  await expect(page.getByText('Vault unlocked for this session').first()).toBeVisible()
+  await page.getByRole('button', {name: 'Unlock for 30 minutes', exact: true}).click()
+  await expect(page.getByText('Vault unlocked · locks in').first()).toBeVisible()
 
   await page.getByRole('button', {name: 'New credential', exact: true}).click()
   await page.getByLabel('Title', {exact: true}).fill(TITLE)
@@ -226,7 +226,7 @@ test('credential vault stays usable across widths, themes, keyboard and print', 
   await page.goto('/vault')
   await expect(page.getByRole('heading', {name: 'Unlock the vault', exact: true})).toBeVisible()
   await page.getByLabel('Confirm password').fill(process.env.TEST_PASSWORD!)
-  await page.getByRole('button', {name: 'Unlock for 3 minutes', exact: true}).click()
+  await page.getByRole('button', {name: 'Unlock for 30 minutes', exact: true}).click()
   await expect(page.locator('.credCard').filter({hasText: 'Accessibility credential'}).first()).toBeVisible()
 
   await setTheme(page, 'dark')

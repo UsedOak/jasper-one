@@ -39,7 +39,7 @@ test('Administrator can stage and clear encrypted profiles without connecting', 
         i === 1 ? 'https://billing.jasperitfl.com' : 'https://sign.jasperitfl.com',
       )
     await label(['OAuth client secret', 'Inkvoice API token', 'DocuSeal API key'][i]).fill(secret)
-    await label('Reason for change').fill('Synthetic test')
+    await label('Reason for change (optional)').fill('Synthetic test')
     await label('Current Administrator password').fill(process.env.TEST_PASSWORD!)
     expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThan(2)
     expect(
@@ -66,7 +66,7 @@ test('Administrator can stage and clear encrypted profiles without connecting', 
       ),
     ).toBe(false)
     await button('Clear ' + name).click()
-    await label('Reason for change').fill('Fixture complete')
+    await label('Reason for change (optional)').fill('Fixture complete')
     await label('Current Administrator password').fill(process.env.TEST_PASSWORD!)
     await button('Clear local settings').click()
     await expect(button('Set up ' + name)).toBeVisible()
@@ -203,7 +203,7 @@ test('Gmail renewal and client switching preserve the existing setup until confi
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/admin/integrations')
   await page.getByRole('button', { name: 'Enable automatic sync' }).click()
-  await expect(page.getByRole('dialog')).toContainText('synthetic data')
+  await expect(page.getByRole('dialog')).toContainText('fictional data')
   await page.getByRole('dialog').getByText('Cancel').click()
   await page.getByText('Keep Gmail connected').click()
   await page.getByRole('button', { name: 'Renew Gmail consent' }).click()
@@ -336,14 +336,7 @@ test('Fictional provider links stay scoped to the opportunity', async ({ page, b
         await expect.poll(() => progress.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
       }
       await expect(progress.locator('dd')).toHaveText(['Not linked', 'Not linked', 'Partially paid'])
-      await panel.getByRole('button', { name: 'Enable synthetic kickoff' }).click()
-      await page.setViewportSize({ width: 320, height: 740 })
-      if (withTemplate) await panel.getByLabel('Kickoff template').selectOption('example-plan')
-      else await expect(panel.getByText(/72 hours/)).toBeVisible()
-      expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(3)
-      await panel.getByLabel('Reason for this change').fill('Synthetic check')
-      await panel.getByRole('button', { name: 'Confirm synthetic kickoff' }).click()
-      await expect(panel.getByRole('link', { name: 'Open synthetic project' })).toHaveAttribute('href', '/projects/test-id')
+      await expect(panel.getByRole('button', {name:'Enable synthetic kickoff'})).toHaveCount(0)
       await panel.getByText('Payments (1)').click()
       await expect(panel.getByRole('listitem')).toHaveText(['USD 100.00'])
       await panel.getByText('Recent checks and changes').click()
@@ -359,7 +352,7 @@ test('Fictional provider links stay scoped to the opportunity', async ({ page, b
     await panel.getByRole('button', { name }).click()
     await expect(panel.locator('form')).toHaveCount(0)
   }
-  expect(actions).toEqual(['review', 'synthetic', 'refresh', 'unlink'])
+  expect(actions).toEqual(['review', 'refresh', 'unlink'])
   await expect(panel).toContainText('History retained')
   let category = 'auto'
   await page.route('**/api/provider-links/opportunity/*', async (route) => {
@@ -519,67 +512,16 @@ test('Administrator opts into each provider independently', async ({ page }) => 
   }
 })
 
-test('A reusable kickoff template survives reload and recovery requires review', async ({page})=>{
-  await page.goto('/business')
+test('Obsolete testing link opens the workflow directory without enrollment actions',async({page})=>{
+  await page.goto('/business?view=testing')
   await page.getByLabel('Username',{exact:true}).fill('operator')
   await page.getByLabel('Password',{exact:true}).fill(process.env.TEST_PASSWORD!)
   await page.getByRole('button',{name:'Sign in'}).click()
-  const panel=page.getByRole('region',{name:'Synthetic kickoffs'})
-  const nav=page.getByRole('navigation',{name:'Workflow workspace'})
-  await nav.getByRole('link',{name:'Testing',exact:true}).click()
-  await expect(panel).toContainText('No visible enrollments')
-  await nav.getByRole('link',{name:'Workflows',exact:true}).click()
-  await page.getByRole('button',{name:'New kickoff template'}).press('Enter')
-  await page.getByLabel('Workflow name').fill('Fixture installation')
-  await page.getByLabel('Applies to').selectOption('Infrastructure')
-  await page.getByRole('button',{name:'Change type',exact:true}).click()
-  await page.getByRole('button',{name:'2 · Trigger',exact:true}).click()
-  await page.getByLabel('Required deposit').fill('25')
-  await page.getByRole('button',{name:'4 · Review',exact:true}).click()
-  await page.getByLabel('Enable for future events').check()
-  await page.getByRole('button',{name:'Run simulation'}).click()
-  await expect(page.getByText('Simulation · No actions saved')).toBeVisible()
-  for (const width of [320,390,768,1024,1440]){
-    await page.setViewportSize({width,height:900})
-    expect(await page.locator('.builder').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThan(3)
-  }
-  await page.getByLabel('Reason for configuration').fill('Synthetic installation')
-  await page.getByLabel('I reviewed the workflow').check()
-  await page.getByRole('button',{name:'Save revision'}).click()
-  await expect(page.getByRole('heading',{name:'Fixture installation · v1'})).toBeVisible()
-  let resumed=false
-  await page.route('**/api/workflows',async route=>{
-    const body=route.request().postDataJSON()
-    if(body.action==='resume'){
-      expect(body.reason).toBe('Checked original evidence')
-      expect(body.token).toBe('fixture')
-      resumed=true
-      return route.fulfill({json:{resumed:1}})
-    }
-    if(body.action!=='kickoffs')return route.continue()
-    return route.fulfill({json:{more:false,rows:resumed?[]:[{
-      id:'test',template:'Fixture installation',version:1,job:'Install',customer:'Test Studio',
-      state:'On hold',token:'fixture',count:1,required:20000
-    }]}})
-  })
-  await page.reload()
-  await expect(page.getByRole('heading',{name:'Fixture installation · v1'})).toBeVisible()
-  await page.getByRole('button',{name:'History',exact:true}).click()
-  await expect(page.locator('.flowPreview').first()).toContainText('25% deposit')
-  await page.getByRole('button',{name:/Use (light|dark) theme/}).click()
-  await nav.getByRole('link',{name:'Testing',exact:true}).click()
-  await expect(panel).toContainText('Original evidence restored')
-  for(const width of [1440,1024,768,390,320]){
-    await page.setViewportSize({width,height:900})
-    expect(await panel.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThan(3)
-  }
-  await panel.getByLabel('Reason for resuming').fill('Checked original evidence')
-  await panel.getByRole('button',{name:'Confirm and resume'}).click()
-  await expect(panel).toContainText('No visible enrollments')
-  expect(resumed).toBe(true)
+  await expect(page.getByRole('button',{name:'New workflow',exact:true})).toBeVisible()
+  await expect(page.getByRole('link',{name:'Testing',exact:true})).toHaveCount(0)
+  await expect(page.getByRole('button',{name:'New kickoff template'})).toHaveCount(0)
 })
-
-test('Synthetic execution pauses for independent holds and shows closeout requirements', async ({ page }) => {
+test('Project exposes no synthetic execution controls', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('Username', { exact: true }).fill('operator')
   await page.getByLabel('Password', { exact: true }).fill(process.env.TEST_PASSWORD!)
@@ -609,20 +551,8 @@ test('Synthetic execution pauses for independent holds and shows closeout requir
   })
   await page.goto('/projects/'+project.id)
   const panel=page.getByRole('region',{name:'Synthetic project execution'})
-  for(const [index,action] of ['Enable automated execution','Open change request','Await approval','Resolve change request','Record approval'].entries()){
-    await page.setViewportSize({width:[1440,1024,768,390,320][index],height:850})
-    await panel.getByRole('button',{name:action}).press('Enter')
-    await panel.getByLabel('Reason for this change').fill('Synthetic review')
-    expect(await panel.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThan(3)
-    await panel.getByRole('button',{name:'Confirm change'}).click()
-    await expect(panel.getByLabel('Reason for this change')).toHaveCount(0)
-    if(index>0&&index<4){
-      await expect(panel).toContainText('On hold')
-      await expect(page.getByRole('button',{name:'Add action',exact:true})).toHaveCount(0)
-    }
-    if(index===1)await page.getByRole('button',{name:/Use (light|dark) theme/}).click()
-  }
-  await expect(panel).toContainText('Waiting for full balance payment')
-  await expect(panel).toContainText('Test only')
+  await expect(page.getByRole('heading',{name:project.name,exact:true})).toBeVisible()
+  await expect(panel).toHaveCount(0)
+  await expect(page.getByRole('button',{name:'Enable automated execution'})).toHaveCount(0)
   await expect(page.getByRole('button',{name:'Add action',exact:true})).toBeVisible()
 })

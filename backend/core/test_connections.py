@@ -322,7 +322,7 @@ class Inbox(Protected):
             name="Active", kind="Business", status="Client"
         )
         change("link", 1, blocked, 403)
-        change("link", 1, active, 400, reason="")
+        change("link", 1, active, 400, reason=42)
         change("link", 1, active, 400, actor="owner")
         change("link", 1, active)
         self.client.force_login(self.worker)

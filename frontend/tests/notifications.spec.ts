@@ -75,6 +75,7 @@ test('required alert banner persists across routes and override keeps source unc
     const banner = page.getByRole('region', {name: 'Required alerts'})
     await expect(banner).toBeVisible()
     if (process.env.CAPTURE) await page.screenshot({path: 'test-results/alerts-banner-1440.png'})
+    await banner.locator('summary').click()
     const row = banner.getByRole('listitem').filter({hasText: title})
     await expect(row).toBeVisible()
     await expect(row.getByRole('link', {name: /Open service record/})).toHaveAttribute(
@@ -89,6 +90,7 @@ test('required alert banner persists across routes and override keeps source unc
     await expect(page.getByRole('region', {name: 'Required alerts'})).toContainText(title)
 
     const before = await readService(page, ticket.id)
+    await banner.locator('summary').click()
     const target = page
       .getByRole('region', {name: 'Required alerts'})
       .getByRole('listitem')
@@ -99,8 +101,7 @@ test('required alert banner persists across routes and override keeps source unc
     await expect(dialog).toBeVisible()
     if (process.env.CAPTURE) await page.screenshot({path: 'test-results/alerts-dialog-1440.png'})
     await expect(dialog.getByLabel('Reason')).toBeFocused()
-    await dialog.getByRole('button', {name: 'Save override'}).click()
-    await expect(dialog.getByRole('alert')).toContainText('Enter a reason')
+    await expect(dialog.getByLabel('Reason')).not.toHaveAttribute('required','')
     await expect(dialog).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()

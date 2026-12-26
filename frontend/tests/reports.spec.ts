@@ -121,26 +121,29 @@ async function signIn(page: Page) {
 test('reporting center shows metric metadata and unavailable provider data', async ({page}) => {
   test.setTimeout(90000)
   await page.setViewportSize({width: 1440, height: 900})
-  await page.route('**/api/reports', (route) => route.fulfill({json: report}))
+  await page.route('**/api/reports?scope=*', (route) => route.fulfill({json: report}))
   await signIn(page)
   const nav = page.getByRole('navigation')
   await expect(nav.getByRole('link', {name: 'Reports', exact: true})).toBeVisible()
   await nav.getByRole('link', {name: 'Reports', exact: true}).click()
   await expect(page.getByRole('heading', {name: 'Reports', exact: true})).toBeVisible()
-  await expect(page.getByText('Business date 2026-12-25')).toBeVisible()
+  await expect(page.getByText('Business date Dec 25, 2026')).toBeVisible()
   await expect(page.locator('.reportCard').filter({hasText: 'Open opportunities'})).toContainText('3')
   await expect(page.locator('.reportCard').filter({hasText: 'Open opportunity value'})).toContainText(
     'USD 150.50',
   )
+  await page.getByRole('tab',{name:'Agreements and billing'}).click()
   const unavailable = page.locator('.reportCard').filter({hasText: 'Invoiced USD'})
   await expect(unavailable).toContainText('Unavailable')
   await expect(unavailable).toContainText('Provider sync is not configured.')
   await unavailable.getByText('How this metric is measured').click()
   await expect(unavailable).toContainText('Linked Inkvoice invoice observations')
   await expect(unavailable).toContainText('never added')
+  await page.getByRole('tab',{name:'Integration health'}).click()
   await expect(page.locator('.reportCard').filter({hasText: 'Integration health'})).toContainText(
     'Inkvoice',
   )
+  await page.getByRole('tab',{name:'Integration health'}).click()
   await expect(page.locator('.reportCard').filter({hasText: 'Integration health'})).toContainText(
     'DocuSeal',
   )
@@ -273,7 +276,7 @@ test('reporting history shows range controls, events, providers and print layout
   test.setTimeout(90000)
   await page.setViewportSize({width: 1440, height: 900})
   const historyCalls: string[] = []
-  await page.route('**/api/reports', (route) => route.fulfill({json: report}))
+  await page.route('**/api/reports?scope=*', (route) => route.fulfill({json: report}))
   await page.route('**/api/reports/history*', (route) => {
     const url = new URL(route.request().url())
     historyCalls.push(url.toString())
@@ -285,6 +288,7 @@ test('reporting history shows range controls, events, providers and print layout
   })
   await signIn(page)
   await page.goto('/reports')
+  await page.getByRole('tab',{name:'History'}).click()
   await expect(page.getByRole('heading', {name: 'Reporting history'})).toBeVisible()
   const customers = page.locator('.historySection').filter({hasText: 'Customers'})
   await expect(customers).toContainText('Customers created in range')
@@ -305,7 +309,7 @@ test('reporting history shows range controls, events, providers and print layout
   await expect.poll(() => historyCalls.at(-1)).toContain('from=2026-12-01')
   await expect.poll(() => historyCalls.at(-1)).toContain('to=2026-12-10')
   await expect(page.locator('.reportRangeMeta')).toContainText(
-    'Showing 2026-12-01 through 2026-12-10',
+    'Showing Dec 1, 2026 through Dec 10, 2026',
   )
   await expect(page.getByRole('button', {name: 'Print', exact: true})).toBeVisible()
   await page.emulateMedia({media: 'print'})
@@ -330,10 +334,9 @@ test('reporting history shows range controls, events, providers and print layout
 test('reporting center shows an error and retries', async ({page}) => {
   test.setTimeout(60000)
   await page.setViewportSize({width: 1440, height: 900})
-  let calls = 0
-  await page.route('**/api/reports', (route) => {
-    calls += 1
-    if (calls === 1) {
+  let unavailable = true
+  await page.route('**/api/reports?scope=*', (route) => {
+    if (unavailable) {
       return route.fulfill({status: 503, json: {detail: 'Reports unavailable.'}})
     }
     return route.fulfill({json: report})
@@ -341,12 +344,13 @@ test('reporting center shows an error and retries', async ({page}) => {
   await signIn(page)
   await page.goto('/reports')
   await expect(page.getByRole('alert')).toContainText('Reports unavailable.')
+  unavailable = false
   await page.getByRole('button', {name: 'Retry', exact: true}).click()
   await expect(page.locator('.reportCard').filter({hasText: 'Open opportunities'})).toContainText('3')
 })
 
 test('restricted reports do not expose metrics or retry advice', async ({page}) => {
-  await page.route('**/api/reports', route => route.fulfill({status:403, json:{detail:'hidden reason'}}))
+  await page.route('**/api/reports?scope=*', route => route.fulfill({status:403, json:{detail:'hidden reason'}}))
   await signIn(page)
   await page.goto('/reports')
   await expect(page.getByRole('alert')).toContainText('does not have access')

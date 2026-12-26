@@ -90,7 +90,7 @@ class CredentialVaultTests(TestCase):
 
     def unlock(self, client=None):
         response = self.post("unlock", client=client, password=self.password)
-        self.assertEqual(response.json()["seconds"], 180)
+        self.assertEqual(response.json()["seconds"], 1800)
         return response
 
     def payload(self, **changes):
@@ -160,12 +160,15 @@ class CredentialVaultTests(TestCase):
 
         self.unlock(self.staff_client)
         self.post("list", client=self.staff_client)
-        self.client.session["credentials"] = [
-            str(self.owner.pk),
-            (now() - timedelta(seconds=181)).timestamp(),
-        ]
-        self.client.session.save()
-        self.post("list", status=403)
+        other = Client()
+        other.force_login(self.owner)
+        self.unlock()
+        self.post("list", status=403, client=other)
+        start = now().fromtimestamp(self.client.session["credentials"][1], tz=now().tzinfo)
+        with patch("credentials.api.timezone.now", return_value=start + timedelta(seconds=1799)):
+            self.assertEqual(self.post("list").json()["seconds"], 1)
+        with patch("credentials.api.timezone.now", return_value=start + timedelta(seconds=1800)):
+            self.post("list", status=403)
         self.unlock(self.staff_client)
         new_password = "synthetic-new-pass-" + os.urandom(7).hex()
         changed = self.staff_client.post(

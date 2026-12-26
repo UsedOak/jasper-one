@@ -1,3 +1,4 @@
+import {AuditReason} from './AuditReason'
 import {ProviderLinks} from './ProviderLinks'
 import {WorkPanel,useProjectBoard} from './Workflows'
 import {requirementStatus} from './Readiness'
@@ -1180,8 +1181,7 @@ function Workspace({ csrf, p, save, reload }: { p: Detail; save: (p: Detail) => 
                   : 'Checking…'
   let primary: ReactNode = null
   if (!p.archived && !blocked(p.customer)) {
-    if (execution?.held) primary = <Button variant="primary" asChild><Link to="/business?view=testing">Review test evidence</Link></Button>
-    else if (execution?.paused || p.status === 'On hold') primary = <Button variant="primary" onClick={() => document.getElementById('project-work')?.scrollIntoView({ block: 'start' })}>Review holds</Button>
+    if (execution?.held || execution?.paused || p.status === 'On hold') primary = <Button variant="primary" onClick={() => document.getElementById('project-work')?.scrollIntoView({ block: 'start' })}>Review holds</Button>
     else if (p.status === 'Completed') primary = <Button variant="primary" onClick={() => choose('history')}>View activity</Button>
     else if (write && !(p.details.execution && ['Completed', 'On hold'].includes(p.status))) primary = <Button variant="primary" onClick={() => set(true)}>Edit project</Button>
   }
@@ -1348,10 +1348,8 @@ function Workspace({ csrf, p, save, reload }: { p: Detail; save: (p: Detail) => 
             e.currentTarget.reset()
           }}
         >
-          <input
-            name="reason"
-            aria-label="Archive or restore reason"
-            required
+          <AuditReason aria-label="Archive or restore reason"
+
             placeholder="Reason for archive or restore"
             maxLength={500}
           />

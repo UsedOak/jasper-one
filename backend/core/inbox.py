@@ -1,5 +1,6 @@
 """Protected intake. Only internal adapters can submit source facts."""
 
+from foundation.policy import justified
 import base64
 import json
 import os
@@ -425,7 +426,7 @@ def inbox(request):
     actor = locked(request).user
     if not can_operate(actor):
         raise PermissionDenied()
-    data = request.data
+    data = justified(request.user, request.data)
     if not isinstance(data, dict) or set(data) != {
         "id",
         "version",

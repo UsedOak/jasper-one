@@ -1,3 +1,5 @@
+import {useBusinessDate} from './business'
+import {AuditReason} from './AuditReason'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -24,6 +26,7 @@ type Item = {
 const groups = { open: 'Needs review', linked: 'Linked', dismissed: 'Dismissed' }
 
 function Review({ item, csrf, reload }: { item: Item; csrf: string; reload: () => void }) {
+  const businessTime = useBusinessDate()
   const [action, set] = useState('')
   const [customer, choose] = useState<CustomerOption | null>(null)
   const [error, fail] = useState('')
@@ -65,7 +68,7 @@ function Review({ item, csrf, reload }: { item: Item; csrf: string; reload: () =
         <strong className="idStatus">
           {item.kind} · {item.status}
         </strong>
-        <small>{new Date(item.created).toLocaleString()}</small>
+        <small>{businessTime(item.created)}</small>
       </div>
       <h2>{item.title}</h2>
       {item.kind === 'Mail' && item.status !== 'Dismissed' && (
@@ -90,7 +93,7 @@ function Review({ item, csrf, reload }: { item: Item; csrf: string; reload: () =
         <summary>Recent history</summary>
         {item.history.map((e, i) => (
           <p key={i}>
-            {new Date(e.when).toLocaleString()} · {e.action} · {e.reason}
+            {businessTime(e.when)} · {e.action} · {e.reason}
           </p>
         ))}
       </details>
@@ -125,10 +128,7 @@ function Review({ item, csrf, reload }: { item: Item; csrf: string; reload: () =
             )}
             <label>
               Reason to {action} this message
-              <input
-                name="reason"
-                required
-                maxLength={300}
+              <AuditReason maxLength={300}
                 placeholder="Do not include message content"
               />
             </label>

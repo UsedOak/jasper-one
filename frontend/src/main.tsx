@@ -8,9 +8,9 @@ import {Credentials} from './Credentials'
 import {Search} from './Search'
 import {Workflow, SlidersHorizontal} from 'lucide-react'
 import {useState, useEffect, type FormEvent, type CSSProperties} from 'react'
-import {BusinessProvider, useBusiness} from './business'
+import {Administrator, BusinessProvider, useBusiness} from './business'
 import {createRoot} from 'react-dom/client'
-import {BrowserRouter, Routes, Route, NavLink, Link, useLocation} from 'react-router-dom'
+import {BrowserRouter, Navigate, Routes, Route, NavLink, Link, useLocation} from 'react-router-dom'
 import {QueryClient, QueryClientProvider, useQuery} from '@tanstack/react-query'
 import {ArrowRight, ArrowLeft, Eye, EyeOff, Moon, Sun, LayoutDashboard, Cpu, LogOut,
   KeyRound, UserRound, ShieldCheck, Layers3} from 'lucide-react'
@@ -40,12 +40,15 @@ import './accessibility.css'
 import './field.css'
 const authChannel=new BroadcastChannel('jasper-auth')
 const cache = new QueryClient({defaultOptions:{queries:{retry:false, staleTime:0}}})
+const access = new EventTarget()
 async function request<T>(path:string, csrf?:string, body?:URLSearchParams):Promise<T> {
   const res = await fetch('/api/'+path, {method: csrf?'POST':'GET', body,
     headers: csrf?{'X-CSRFToken':csrf}:{}, cache:'no-store', signal:AbortSignal.timeout(12000)})
   if (!res.ok) {
-    if (path==='overview' && res.status===403) cache.removeQueries({queryKey:['overview']})
-    if (res.status===403 && path==='overview') void cache.invalidateQueries({queryKey:['session']})
+    if (!csrf && [401,403].includes(res.status)) {
+      access.dispatchEvent(new Event('lost'))
+      throw Error('Sign in again.')
+    }
     const error = await res.json().catch(()=>null)
     throw Error(error?.detail || 'Connection interrupted. Refresh and try again.')
   }
@@ -53,7 +56,11 @@ async function request<T>(path:string, csrf?:string, body?:URLSearchParams):Prom
 }
 
 function Brand() {
-  return <div className="brand"><span><Layers3 size={25}/></span>Jasper One</div>
+  const {brand} = useBusiness()
+  const [broken, setBroken] = useState('')
+  return <div className="brand">{brand.logo && broken !== brand.logo
+    ? <img src={brand.logo} alt="" onError={()=>setBroken(brand.logo!)}/>
+    : <span><Layers3 size={25}/></span>}Jasper One</div>
 }
 
 function Waves(){
@@ -91,7 +98,7 @@ function Login({session}:{session:Session}){
   }
   return <main className="login">
     <section className="art"><Brand/><Waves/>
-      <div className="intro"><p className="eyebrow signInBusiness">{brand.logo && <img className="signInLogo" src={brand.logo} alt=""/>}{brand.display_name}</p>
+      <div className="intro"><p className="eyebrow signInBusiness">{brand.display_name}</p>
         <h1>One place for<br/>your work<span>.</span></h1></div>
       <small>Business &amp; IT management</small>
     </section>
@@ -106,7 +113,7 @@ function Login({session}:{session:Session}){
           <Button type="button" aria-label={show?'Hide password':'Show password'} onClick={()=>toggle(!show)}>{show?<EyeOff/>:<Eye/>}</Button></div>
         {error && <p role="alert">{error}</p>}
         <Button variant="primary" disabled={busy}>{busy?'Signing in…':'Sign in'} <ArrowRight/></Button>
-        <small><ShieldCheck/> Internal access · Development</small>
+        <small><ShieldCheck/> Internal access{brand.version && ' · '+(brand.version.includes('-dev')?'Development Build ':'Version ')+brand.version}</small>
       </form>
     </section>
   </main>
@@ -121,9 +128,11 @@ function System({data}:{data:Data}){
         <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
     </section>
     <section className="panel sectionTitle">
-      <h2>0.8.0-dev.15 · Stage 8 reliability and daily work</h2>
+      <h2>0.8.0-dev.16 · Daily work and access</h2>
+      <p>Overview retries locally. Review alerts in one place, search on demand and choose reminder units. Only the Administrator can manage business settings or access reports. Vault verification lasts 30 minutes.</p>
+      <details><summary>Previous releases</summary><h2>0.8.0-dev.15 · Stage 8 reliability and daily work</h2>
       <p>Improved reminders, credential transfers, verified billing totals and business time displays. Handover downloads require a current preview. Open a workflow schedule to edit its deadline directly.</p>
-      <details><summary>Previous releases</summary><h2>0.8.0-dev.14 · Stage 8.4 credential expiry reminders and closeout</h2><p>Completed Stage 8.4 with credential expiry reminders: one 30-day notice and one expired notice per credential expiry for active operating accounts, safe customer-and-date subjects only, /vault links, automatic resolution on archive, expiry change and customer restriction, and personal reminder preferences unchanged. Extended runtime access and immutable-history checks and added safe-exclusion tests for notifications and logs. Stage 8.4 is implemented on source; installation remains the owner's separate step.</p><h2>0.8.0-dev.13 · Stage 8.4 credential vault screen</h2><p>Added the Vault screen and navigation entry: recent-password unlock with a visible countdown and auto-lock, masked credential cards, create and edit forms with flexible fields and customer-scoped site, project and equipment choices, per-field reveal and copy with masked billing references, archive and restore, loading, empty, error and retry states, print hiding, and keyboard, width and theme checks. Added browser checks for masking, storage exclusion and accessibility. Expiry reminders are next. This source build is not installed on the VM.</p><h2>0.8.0-dev.12 · Stage 8.4 credential vault backend</h2><p>Added the encrypted customer credential vault backend: customer-linked entries with optional site, project and equipment links, flexible fields, masked billing references, recent-password unlock with auto-lock, masked lists, per-field reveal and copy with audit, archive and restore, owner checks and key-recovery tests. Credential data stays out of search, suggestions, reports and exports. The vault screen and expiry reminders are next. This source build is not installed on the VM.</p><h2>0.8.0-dev.11 · Stage 8.3 hardening and closeout</h2><p>Completed Stage 8.3 discovery, reporting and portability hardening and closeout. Verified that reporting, export and search responses are never cached, that business data, notes, raw mail, provider secrets and vault data stay out of exports, search and the static-shell cache, and that Stage 8.3 screens keep accessible controls across widths and themes. Early request-size rejections now keep the no-store and security headers. No runtime feature changed and this source build is not installed on the VM.</p><h2>0.8.0-dev.10 · Reporting exports and customer handover archives</h2><p>Reports now has scoped export previews and downloads: branded searchable internal PDFs, CSV spreadsheet files in a ZIP with formula-injection protection, machine-readable JSON, full ZIP packages with SHA-256 manifests, and a separate customer handover archive for active linked Files. Missing handover files fail closed. Recovery backups stay in the separate backup and recovery process. Downloads record metadata-only audit events and make no live provider calls. This source build is not installed on the VM.</p><h2>0.8.0-dev.9 · Reporting history and internal printing</h2><p>Reports now has a date-range historical view for customers, pipeline, projects, Service, warranties, obligations, financial records and integration health, plus print layouts with measurement notes. Historical views use recorded events, task and record timestamps and saved provider observations; they do not reconstruct point-in-time snapshots where no history is saved. This source build is not installed on the VM.</p><h2>0.8.0-dev.8 · Discovery and search</h2><p>Search adds record type, state and customer filters, saved searches, recent items, bookmarks and a full Search screen. Bookmarks recheck current visibility and show stale or unavailable records without a link. This source build is not installed on the VM.</p><h2>0.8.0-dev.7 · Reporting center and BI metric catalog</h2><p>Reports now shows the confirmed initial metric catalog: pipeline, projects and actions, Service, warranties, linked DocuSeal agreements and linked Inkvoice USD totals, and integration health. Each metric shows its source, unit, date basis, business timezone, exclusions and freshness. Missing provider data is unavailable, not zero. This source build is not installed on the VM.</p><h2>0.8.0-dev.6 · O08 confirmation and Service deadline calendar</h2><p>Confirmed the remaining O08 rules for workflow deadlines, escalation, the initial BI metric catalog and storage/backup/log retention. New Service request follow-ups use the current business calendar and holidays; the installer adds 30-day, capped journal retention. This source build is not installed on the VM.</p><h2>0.8.0-dev.5 · Stage 8.2 hardening and closeout</h2><p>Completed Stage 8.2 source hardening and closeout. Full backend, access, upgrade, Chromium and WebKit checks passed. Added field-work, recovery and workflow documentation, and recorded physical device, real OS push and trusted HTTPS as Stage 10 carryovers. No runtime feature changed in this closeout.</p><h2>0.8.0-dev.4 · PWA shell and field work</h2><p>Installable manifest, local icons, versioned static-shell service worker with update notice and push handlers, offline IndexedDB field drafts, quick Service notes and photos, conflict review, QR field shortcut, internal Share and print styles, and sign-out cleanup. Real OS push, trusted HTTPS, physical devices and installation remain owner/Stage 10 items.</p><h2>0.8.0-dev.1 · Business settings foundation</h2><p>Versioned business settings with preview, reason, confirmed save, restore, portable export and import, immutable history, metadata-only audit entries and a Business settings screen. Existing records and workflows stay unchanged.</p><h2>0.7.0-dev.23 · Manage Cancel focus return</h2><p>Closing a project action edit form with Cancel returns focus to its Manage button, including on tablets.</p><h2>0.7.0-dev.22 · Stage 7.5 closeout</h2><p>Regression review, publication checks and the owner walkthrough for the interface refinement. No new runtime behavior.</p><h2>0.7.0-dev.21 · Shared accessibility and responsive checks</h2><p>Skip to main content, visible focus, larger touch targets, keyboard menu close and return links from System details and Integrations. Readable status wording and long-content wrapping across widths and themes.</p><h2>0.7.0-dev.20 · Workflow workspace and project next steps</h2><p>Separate configured workflows, active work and synthetic testing. Project workspaces lead with ready and blocked work, distinct holds and separate final payment and signed acceptance closeout.</p><h2>0.7.0-dev.19 · Workflow builder and deadline editor</h2><p>Edit workflows in Basics, Trigger, Actions and Review. Change one outcome in a side panel or full-screen view, use sentence-based deadline choices and review dependencies, warnings and simulation before saving.</p><h2>0.7.0-dev.18 · Project readiness on opportunities</h2><p>See missing links, review warnings and deposit balances directly under the selected opportunity. Open Billing, Agreements or one requirement for verified details.</p><h2>0.7.0-dev.17 · Synthetic project execution</h2><p>Enable automatic stages on a planning project from a test kickoff template. Review holds, deadlines and final payment and acceptance in Workflows.</p><h2>0.7.0-dev.16 · Test project workflows</h2><p>Build a kickoff template in Workflows and enroll a synthetic opportunity under Billing &amp; agreements. Review blocked projects and resume held tasks after the original evidence returns.</p><h2>0.7.0-dev.9 · Customer agreements</h2><p>Browse DocuSeal titles by type and project. Set a document type in Billing &amp; agreements. Discovery rechecks failed Inkvoice IDs and verifies UTC on supported servers.</p><h2>0.7.0-dev.8 · Provider-specific review</h2><p>Inkvoice shows quotes, invoices and payments. Review DocuSeal agreements and service coverage separately.</p><h2>0.7.0-dev.7 · Integration review</h2><p>Review reasons now appear with the full document title. Inkvoice administrators can confirm verified UTC storage without pausing discovery.</p><h2>0.7.0-dev.6 · Automatic document discovery</h2><p>Start discovery in Integrations for each synthetic account. Review uncertain matches by document name in Billing &amp; agreements. No provider IDs are needed.</p><h2>0.7.0-dev.5 · Billing and agreements</h2><p>Enable read-only development checks in Admin. Link fictional Inkvoice and DocuSeal records from opportunities, projects, tickets and work orders. Source status alone cannot release work.</p><h2>0.7.0-dev.4 · Mail sync</h2><p>Enable scheduled Gmail checks in Admin. Review conversations and linked mail in customer records. Website release checks use isolated fixtures only. Provider account checks do not verify payments or signatures.</p><h2>0.7.0-dev.3 · Gmail and customer activity</h2><p>Open linked mail from customer activity. Renew Gmail consent or switch Google clients without resetting your import position.</p><h2>0.7.0-dev.2 · Development connections</h2><p>Administrator-controlled account checks and manual Gmail intake. Review correspondence in Service. Automatic authorization and financial actions stay off.</p><h2>0.6.0-dev.2 · Service</h2>
+      <h2>0.8.0-dev.14 · Stage 8.4 credential expiry reminders and closeout</h2><p>Completed Stage 8.4 with credential expiry reminders: one 30-day notice and one expired notice per credential expiry for active operating accounts, safe customer-and-date subjects only, /vault links, automatic resolution on archive, expiry change and customer restriction, and personal reminder preferences unchanged. Extended runtime access and immutable-history checks and added safe-exclusion tests for notifications and logs. Stage 8.4 is implemented on source; installation remains the owner's separate step.</p><h2>0.8.0-dev.13 · Stage 8.4 credential vault screen</h2><p>Added the Vault screen and navigation entry: recent-password unlock with a visible countdown and auto-lock, masked credential cards, create and edit forms with flexible fields and customer-scoped site, project and equipment choices, per-field reveal and copy with masked billing references, archive and restore, loading, empty, error and retry states, print hiding, and keyboard, width and theme checks. Added browser checks for masking, storage exclusion and accessibility. Expiry reminders are next. This source build is not installed on the VM.</p><h2>0.8.0-dev.12 · Stage 8.4 credential vault backend</h2><p>Added the encrypted customer credential vault backend: customer-linked entries with optional site, project and equipment links, flexible fields, masked billing references, recent-password unlock with auto-lock, masked lists, per-field reveal and copy with audit, archive and restore, owner checks and key-recovery tests. Credential data stays out of search, suggestions, reports and exports. The vault screen and expiry reminders are next. This source build is not installed on the VM.</p><h2>0.8.0-dev.11 · Stage 8.3 hardening and closeout</h2><p>Completed Stage 8.3 discovery, reporting and portability hardening and closeout. Verified that reporting, export and search responses are never cached, that business data, notes, raw mail, provider secrets and vault data stay out of exports, search and the static-shell cache, and that Stage 8.3 screens keep accessible controls across widths and themes. Early request-size rejections now keep the no-store and security headers. No runtime feature changed and this source build is not installed on the VM.</p><h2>0.8.0-dev.10 · Reporting exports and customer handover archives</h2><p>Reports now has scoped export previews and downloads: branded searchable internal PDFs, CSV spreadsheet files in a ZIP with formula-injection protection, machine-readable JSON, full ZIP packages with SHA-256 manifests, and a separate customer handover archive for active linked Files. Missing handover files fail closed. Recovery backups stay in the separate backup and recovery process. Downloads record metadata-only audit events and make no live provider calls. This source build is not installed on the VM.</p><h2>0.8.0-dev.9 · Reporting history and internal printing</h2><p>Reports now has a date-range historical view for customers, pipeline, projects, Service, warranties, obligations, financial records and integration health, plus print layouts with measurement notes. Historical views use recorded events, task and record timestamps and saved provider observations; they do not reconstruct point-in-time snapshots where no history is saved. This source build is not installed on the VM.</p><h2>0.8.0-dev.8 · Discovery and search</h2><p>Search adds record type, state and customer filters, saved searches, recent items, bookmarks and a full Search screen. Bookmarks recheck current visibility and show stale or unavailable records without a link. This source build is not installed on the VM.</p><h2>0.8.0-dev.7 · Reporting center and BI metric catalog</h2><p>Reports now shows the confirmed initial metric catalog: pipeline, projects and actions, Service, warranties, linked DocuSeal agreements and linked Inkvoice USD totals, and integration health. Each metric shows its source, unit, date basis, business timezone, exclusions and freshness. Missing provider data is unavailable, not zero. This source build is not installed on the VM.</p><h2>0.8.0-dev.6 · O08 confirmation and Service deadline calendar</h2><p>Confirmed the remaining O08 rules for workflow deadlines, escalation, the initial BI metric catalog and storage/backup/log retention. New Service request follow-ups use the current business calendar and holidays; the installer adds 30-day, capped journal retention. This source build is not installed on the VM.</p><h2>0.8.0-dev.5 · Stage 8.2 hardening and closeout</h2><p>Completed Stage 8.2 source hardening and closeout. Full backend, access, upgrade, Chromium and WebKit checks passed. Added field-work, recovery and workflow documentation, and recorded physical device, real OS push and trusted HTTPS as Stage 10 carryovers. No runtime feature changed in this closeout.</p><h2>0.8.0-dev.4 · PWA shell and field work</h2><p>Installable manifest, local icons, versioned static-shell service worker with update notice and push handlers, offline IndexedDB field drafts, quick Service notes and photos, conflict review, QR field shortcut, internal Share and print styles, and sign-out cleanup. Real OS push, trusted HTTPS, physical devices and installation remain owner/Stage 10 items.</p><h2>0.8.0-dev.1 · Business settings foundation</h2><p>Versioned business settings with preview, reason, confirmed save, restore, portable export and import, immutable history, metadata-only audit entries and a Business settings screen. Existing records and workflows stay unchanged.</p><h2>0.7.0-dev.23 · Manage Cancel focus return</h2><p>Closing a project action edit form with Cancel returns focus to its Manage button, including on tablets.</p><h2>0.7.0-dev.22 · Stage 7.5 closeout</h2><p>Regression review, publication checks and the owner walkthrough for the interface refinement. No new runtime behavior.</p><h2>0.7.0-dev.21 · Shared accessibility and responsive checks</h2><p>Skip to main content, visible focus, larger touch targets, keyboard menu close and return links from System details and Integrations. Readable status wording and long-content wrapping across widths and themes.</p><h2>0.7.0-dev.20 · Workflow workspace and project next steps</h2><p>Separate configured workflows, active work and synthetic testing. Project workspaces lead with ready and blocked work, distinct holds and separate final payment and signed acceptance closeout.</p><h2>0.7.0-dev.19 · Workflow builder and deadline editor</h2><p>Edit workflows in Basics, Trigger, Actions and Review. Change one outcome in a side panel or full-screen view, use sentence-based deadline choices and review dependencies, warnings and simulation before saving.</p><h2>0.7.0-dev.18 · Project readiness on opportunities</h2><p>See missing links, review warnings and deposit balances directly under the selected opportunity. Open Billing, Agreements or one requirement for verified details.</p><h2>0.7.0-dev.17 · Synthetic project execution</h2><p>Enable automatic stages on a planning project from a test kickoff template. Review holds, deadlines and final payment and acceptance in Workflows.</p><h2>0.7.0-dev.16 · Test project workflows</h2><p>Build a kickoff template in Workflows and enroll a synthetic opportunity under Billing &amp; agreements. Review blocked projects and resume held tasks after the original evidence returns.</p><h2>0.7.0-dev.9 · Customer agreements</h2><p>Browse DocuSeal titles by type and project. Set a document type in Billing &amp; agreements. Discovery rechecks failed Inkvoice IDs and verifies UTC on supported servers.</p><h2>0.7.0-dev.8 · Provider-specific review</h2><p>Inkvoice shows quotes, invoices and payments. Review DocuSeal agreements and service coverage separately.</p><h2>0.7.0-dev.7 · Integration review</h2><p>Review reasons now appear with the full document title. Inkvoice administrators can confirm verified UTC storage without pausing discovery.</p><h2>0.7.0-dev.6 · Automatic document discovery</h2><p>Start discovery in Integrations for each synthetic account. Review uncertain matches by document name in Billing &amp; agreements. No provider IDs are needed.</p><h2>0.7.0-dev.5 · Billing and agreements</h2><p>Enable read-only development checks in Admin. Link fictional Inkvoice and DocuSeal records from opportunities, projects, tickets and work orders. Source status alone cannot release work.</p><h2>0.7.0-dev.4 · Mail sync</h2><p>Enable scheduled Gmail checks in Admin. Review conversations and linked mail in customer records. Website release checks use isolated fixtures only. Provider account checks do not verify payments or signatures.</p><h2>0.7.0-dev.3 · Gmail and customer activity</h2><p>Open linked mail from customer activity. Renew Gmail consent or switch Google clients without resetting your import position.</p><h2>0.7.0-dev.2 · Development connections</h2><p>Administrator-controlled account checks and manual Gmail intake. Review correspondence in Service. Automatic authorization and financial actions stay off.</p><h2>0.6.0-dev.2 · Service</h2>
       <p>Customer-scoped links, itemized coverage review and synthetic Prospect and opportunity routing. Email intake is provisional and limited to isolated tests. External approvals, execution and billing remain unavailable.</p>
       <h2>0.5.5-dev.2</h2>
       <p>Only current frontend assets are served. Rejected hostnames are omitted from logs. The unused Gunicorn control socket is disabled.</p>
@@ -207,7 +216,13 @@ function Workspace({session}:{session:Session}){
       location.replace('/')
     } catch {setFailed(true)}
   }
-  return <div className="shell">
+  const admin = session.account.administrator
+  const overview = (system=false) => <>
+    {info.isError && <Retry stale={!!info.data} retry={()=>void info.refetch()}/>}
+    {info.data ? (system ? <System data={info.data}/> : <Dashboard data={info.data} session={session}/>) :
+      !info.isError && <p role="status">Loading overview…</p>}
+  </>
+  return <Administrator.Provider value={admin}><div className="shell">
     <aside className={open?'expanded':''}><Brand/>
       <div className="menuToggle"><Button aria-expanded={open} aria-controls="navigation" onClick={()=>setOpen(!open)}>
         {open?<X/>:<Menu/>} Menu</Button></div>
@@ -223,8 +238,8 @@ function Workspace({session}:{session:Session}){
       <NavLink to="/files"><FolderOpen/>Files</NavLink>
       <NavLink to="/forms"><Forms/>Forms</NavLink>
       <NavLink end to="/business"><Workflow/>Workflows</NavLink>
-      <NavLink to="/business/settings"><SlidersHorizontal/>Business settings</NavLink>
-      <NavLink to="/reports"><BarChart3/>Reports</NavLink>
+      {admin&&<><NavLink to="/business/settings"><SlidersHorizontal/>Business settings</NavLink>
+      <NavLink to="/reports"><BarChart3/>Reports</NavLink></>}
       <NavLink to="/notifications"><Bell/>Notifications{unreadCount>0&&<span className="unreadCount" aria-label={`${unreadCount} unread notification${unreadCount===1?'':'s'}`}>{unreadCount}</span>}</NavLink>
       {session.account.administrator&&<NavLink className="adminLink" to="/admin"><ShieldCheck/>Admin</NavLink>}
     </nav><Button onClick={leave} aria-label="Sign out"><LogOut/><span>Sign out</span></Button></aside>
@@ -232,8 +247,8 @@ function Workspace({session}:{session:Session}){
       <div className="account"><Command csrf={session.csrf}/><NavLink className="profileLink" to="/profile" aria-label="Your profile"><Portrait a={session.account}/>{session.account.display}</NavLink></div>
       {failed && <p role="alert">Sign-out failed. Reconnect and try again.</p>}
       <AlertBanner alerts={alerts.data?.alerts||[]} csrf={session.csrf} onChanged={alertsChanged}/>
-      {info.isError?<Retry/>:info.data?<Routes>
-        <Route path="/" element={<Dashboard data={info.data} session={session}/>}/>
+      <Routes>
+        <Route path="/" element={overview()}/>
         <Route path="/opportunities" element={<Customers key="pipeline" csrf={session.csrf}/>}/>
         <Route path="/customers" element={<Customers csrf={session.csrf}/>}/>
         <Route path="/customers/:id" element={<Customers csrf={session.csrf}/>}/>
@@ -245,24 +260,43 @@ function Workspace({session}:{session:Session}){
         <Route path="/files" element={<Files administrator={session.account.administrator} key="files" csrf={session.csrf}/>}/>
         <Route path="/forms" element={<Files key="forms" forms csrf={session.csrf}/>}/>
         <Route path="/business" element={<Business csrf={session.csrf}/>}/>
-        <Route path="/business/settings" element={<BusinessSettings csrf={session.csrf}/>}/>
+        <Route path="/business/settings" element={admin?<BusinessSettings csrf={session.csrf}/>:<Navigate to="/" replace/>}/>
         <Route path="/search" element={<Search csrf={session.csrf}/>}/>
-        <Route path="/reports" element={<Reports csrf={session.csrf}/>}/>
+        <Route path="/reports" element={admin?<Reports csrf={session.csrf}/>:<Navigate to="/" replace/>}/>
         <Route path="/notifications" element={<Notifications csrf={session.csrf} onChanged={notificationsChanged}/>}/>
         <Route path="/notifications/settings" element={<NotificationSettings csrf={session.csrf}/>}/>
         <Route path="/profile" element={<Profile session={session}/>}/>
         {session.account.administrator&&<Route path="/admin" element={<Admin session={session}/>}/>}
         {session.account.administrator&&<Route path="/admin/integrations" element={<Integrations csrf={session.csrf}/>}/>}
-        {session.account.administrator&&<Route path="/system" element={<System data={info.data}/>}/>}
-      </Routes>:<p role="status">Loading workspace…</p>}
+        {session.account.administrator&&<Route path="/system" element={overview(true)}/>}
+      </Routes>
     </main>
-  </div>
+  </div></Administrator.Provider>
 }
 
-function Retry(){
-  return <div className="p-10" role="alert">Workspace unavailable. <Button onClick={()=>location.reload()}>Retry</Button></div>
+function Retry({retry,stale=false,session=false}:{retry:()=>void;stale?:boolean;session?:boolean}){
+  return <div role="alert">{session?'Session check unavailable.':stale?'Overview could not refresh. Showing earlier data.':'Overview unavailable.'} <Button onClick={retry}>Retry</Button></div>
 }
+async function readSession(){
+  const fresh = await request<Session>('session')
+  const prior = cache.getQueryData<Session>(['session'])
+  if (prior?.account?.id !== fresh.account?.id || prior?.account?.administrator !== fresh.account?.administrator || fresh.account?.required) {
+    cache.removeQueries({predicate:q=>q.queryKey[0]!=='session'})
+  }
+  return fresh
+}
+
 function App(){
+  const [revoked,revoke]=useState(false)
+  useEffect(()=>{
+    const stop=()=>{revoke(true); cache.clear()}
+    access.addEventListener('lost',stop)
+    return ()=>access.removeEventListener('lost',stop)
+  },[])
+  return revoked ? <Retry session retry={()=>revoke(false)}/> : <SessionGate/>
+}
+
+function SessionGate(){
   const {brand,refreshBusiness}=useBusiness()
   const pwa=usePwaUpdate()
   const [systemDark,detect]=useState(()=>matchMedia('(prefers-color-scheme: dark)').matches)
@@ -275,7 +309,7 @@ function App(){
     authChannel.onmessage=()=>location.replace('/')
     return ()=>{authChannel.onmessage=null;scheme.removeEventListener('change',sync)}
   },[])
-  const session=useQuery({queryKey:['session'],queryFn:()=>request<Session>('session')})
+  const session=useQuery({queryKey:['session'],queryFn:readSession})
   const signedIn=Boolean(session.data?.user)
   useEffect(()=>{if(signedIn) void refreshBusiness()},[signedIn,refreshBusiness])
   const theme=session.data?.account?.theme||guest
@@ -309,8 +343,9 @@ function App(){
     {themeError&&<p role="alert">Theme could not be saved.</p>}
     {offline && <div className="offline" role="status">Offline · Reconnect to continue</div>}
     <PwaUpdateNotice waiting={pwa.waiting} apply={pwa.apply} reloading={pwa.reloading}/>
-    {offline && session.isError?<OfflineShell accountId={getActiveAccount()}/>:session.isError?<Retry/>:!session.data?<p role="status" className="p-10">Connecting…</p>:
-      session.data.account?.required?<Profile session={session.data}/>:session.data.user?<Workspace key={session.data.account.id} session={session.data}/>:<Login session={session.data}/>}
+    {!offline && session.isError && session.data && <Retry session retry={()=>void session.refetch()}/>}
+    {offline && session.isError?<OfflineShell accountId={getActiveAccount()}/>:session.isError&&!session.data?<Retry session retry={()=>void session.refetch()}/>:!session.data?<p role="status" className="p-10">Connecting…</p>:
+      session.data.account?.required?<Profile session={session.data}/>:session.data.user?<Workspace key={session.data.account.id+':'+session.data.account.administrator} session={session.data}/>:<Login session={session.data}/>}
   </div>
 }
 createRoot(document.getElementById('root')!).render(<QueryClientProvider client={cache}><BrowserRouter><BusinessProvider><App/></BusinessProvider></BrowserRouter></QueryClientProvider>)

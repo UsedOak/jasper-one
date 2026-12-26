@@ -1,3 +1,4 @@
+import {useAdministrator} from './business'
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronUp, Copy, GripVertical, MoreVertical, Pencil, Plus, Trash2, TriangleAlert, X } from 'lucide-react'
@@ -259,7 +260,7 @@ function validateSpec(s:Spec,c:Catalog,internal:boolean,websiteRelease:boolean){
   if(s.description.length > 800) issues.push({section:'basics',field:'description',message:'Use 800 characters or fewer for the description.'})
   if(s.classification.length > 100) issues.push({section:'basics',field:'classification',message:'Use 100 characters or fewer for the service classification.'})
   if(s.completedName.length > 160) issues.push({section:'trigger',field:'completed',message:'Use 160 characters or fewer for the completed action name.'})
-  const triggers = service ? c.serviceTriggers : c.triggers
+  const triggers = service ? c.serviceTriggers : c.triggers.filter(t=>t!=="Synthetic project kickoff")
   if(!triggers.includes(s.trigger)) issues.push({section:'trigger',field:'when',message:'Choose a supported trigger.'})
   if(!c.conditions.includes(s.condition)) issues.push({section:'trigger',field:'condition',message:'Choose a supported workflow condition.'})
   if(s.kickoff){
@@ -633,6 +634,7 @@ export function Builder({c,csrf,initial,close,template}:{template:boolean,c:Cata
   const [startSpec] = useState<Spec>(() => clone(initial?.spec || (template ? templateExample(c) : example())))
   const [s,set] = useState<Spec>(() => clone(startSpec))
   const [section,setSection] = useState<Section>('basics')
+  const admin=useAdministrator()
   const [reason,why] = useState('')
   const [confirmed,confirm] = useState(false)
   const [facts,fact] = useState({domain:false,hosting:false,platform:'Static'})
@@ -865,7 +867,7 @@ export function Builder({c,csrf,initial,close,template}:{template:boolean,c:Cata
   }
   function issuesForSave(){
     const issues = validateSpec(s,c,internal,websiteRelease)
-    if(!reason.trim()) issues.push({section:'review',field:'reason',message:'Enter a reason for configuration.'})
+    if(!admin && !reason.trim()) issues.push({section:'review',field:'reason',message:'Enter a reason for configuration.'})
     else if(reason.length > 500) issues.push({section:'review',field:'reason',message:'Use 500 characters or fewer for the reason.'})
     if(!confirmed) issues.push({section:'review',field:'confirmed',message:'Confirm that you reviewed the workflow and its effects.'})
     return issues
@@ -903,7 +905,7 @@ export function Builder({c,csrf,initial,close,template}:{template:boolean,c:Cata
     close()
   }
   const firstIssues = (['basics','trigger','actions','review'] as Section[]).map(name => saveErrors.find(item => item.section === name)).filter(Boolean) as Issue[]
-  const triggers = service ? c.serviceTriggers : c.triggers
+  const triggers = service ? c.serviceTriggers : c.triggers.filter(t=>t!=="Synthetic project kickoff")
   const othersHelp = k
     ? 'Enroll each test opportunity after discovery. The deposit invoice must match the percentage of the quote rounded to cents. Event deadlines start when the final requirement is met. Enrolled opportunities keep this revision.'
     : service
@@ -1067,7 +1069,7 @@ export function Builder({c,csrf,initial,close,template}:{template:boolean,c:Cata
           <h4>Enable and save</h4>
           <label className="toggle"><input type="checkbox" checked={s.enabled} onChange={() => patch({enabled:!s.enabled})}/>Enable for future events</label>
           <div className="fieldWrap">
-            <label>Reason for configuration<input required maxLength={500} data-builder-field="reason" aria-invalid={!!reasonIssue} value={reason} onChange={event => { why(event.target.value); setSaveErrors([]) }}/></label>
+            <label>Reason for configuration{admin?" (optional)":""}<input required={!admin} maxLength={500} data-builder-field="reason" aria-invalid={!!reasonIssue} value={reason} onChange={event => { why(event.target.value); setSaveErrors([]) }}/></label>
             {reasonIssue && <p className="fieldError" role="alert">{reasonIssue.message}</p>}
           </div>
           <label className="toggle"><input type="checkbox" checked={confirmed} onChange={() => { confirm(!confirmed); setSaveErrors([]) }}/>I reviewed the workflow and its effects</label>

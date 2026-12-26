@@ -1,3 +1,4 @@
+from django.conf import settings
 import hashlib
 import io
 import tempfile
@@ -83,6 +84,7 @@ class Branding(TestCase):
                 "accent": "default",
                 "accent_colors": {"light": "#155de0", "dark": "#86b6ff"},
                 "logo": None,
+                "version": settings.VERSION,
             },
         )
         self.assertNotIn("email", response.content.decode().lower())
@@ -112,7 +114,7 @@ class Branding(TestCase):
                     self.client, data, name=name, content_type=content_type
                 )
                 self.assertEqual(response.status_code, 400, response.content[:200])
-        self.assertFalse(BrandLogo.objects.exists())
+        self.assertEqual(BrandLogo.objects.count(), 0)
         self.assertEqual(Client().get("/api/brand/logo", secure=True).status_code, 404)
         missing = self.client.post(
             "/api/business/settings/logo",
@@ -125,7 +127,8 @@ class Branding(TestCase):
             {"logo": SimpleUploadedFile("logo.png", png_bytes(), "image/png")},
             secure=True,
         )
-        self.assertEqual(no_reason.status_code, 400)
+        self.assertEqual(no_reason.status_code, 200)
+        self.assertEqual(BrandLogo.objects.get().reason, "Action performed by Administrator")
         self.assertEqual(
             Client()
             .post(
@@ -139,11 +142,12 @@ class Branding(TestCase):
             .status_code,
             403,
         )
-        self.assertFalse(BrandLogo.objects.exists())
+        self.assertEqual(BrandLogo.objects.count(), 1)
 
     def test_logo_processing_and_retention(self):
+        self.assertEqual(self.upload(self.other, png_bytes()).status_code, 403)
         first = self.upload(
-            self.other,
+            self.client,
             png_bytes(size=(3000, 10)),
             name="source.png",
         )
@@ -191,7 +195,7 @@ class Branding(TestCase):
             self.other.get(
                 f"/api/business/settings/logo/{first_id}", secure=True
             ).status_code,
-            200,
+            403,
         )
         self.assertEqual(
             Client()
@@ -209,5 +213,5 @@ class Branding(TestCase):
             self.other.get(
                 f"/api/business/settings/logo/{uuid4()}", secure=True
             ).status_code,
-            404,
+            403,
         )

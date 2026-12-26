@@ -1,3 +1,4 @@
+from foundation.policy import audit_reason
 import re
 from uuid import UUID
 
@@ -290,6 +291,8 @@ def write(data, actor):
         raise PermissionDenied()
     action = data["action"]
     reason = data.get("reason", "")
+    if action not in {"new", "order", "convert", "follow", "note", "done"}:
+        reason = audit_reason(actor, reason)
     if action == "complete":
         op.check(data.get("key"), "Missing completion identity.")
         previous = Record.objects.filter(kind="order", pk=data.get("id")).first()

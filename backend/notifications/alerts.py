@@ -5,6 +5,7 @@ Service records. Overrides hide only the current condition fingerprint. They
 never change the source record or act as completion.
 """
 
+from foundation.policy import justified
 import json
 from uuid import NAMESPACE_URL, UUID, uuid5
 
@@ -446,7 +447,7 @@ def alerts_endpoint(request):
         active = required_alerts()
         return Response({"alerts": active, "count": len(active)})
 
-    data = request.data
+    data = justified(request.user, request.data)
     _check(
         isinstance(data, dict)
         and set(data) == {"action", "key", "fingerprint", "reason"}

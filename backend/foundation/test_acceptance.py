@@ -209,12 +209,15 @@ class Acceptance(TestCase):
             )
         edit(400, category="Server",inventory=[dict(kind="Memory",capacityGB=8,moduleGB=8)])
         items.extend([dict(kind="Memory",capacityGB=16,modules=2),dict(kind="Memory",moduleTB=1,modules=2),dict(kind="Storage",capacityTB=4)])
-        edit(400, placement="Room 203")
+        edit(400, placement="Room 203", reason=42)
         edit(
             placement="Room 203",
             category="Server",
             inventory=items,
-            reason="Moved rack",
+            reason="",
+        )
+        self.assertEqual(
+            Event.objects.get().reason, "Action performed by Administrator"
         )
         self.assertEqual(
             Event.objects.get().changes["placement"], ["Cabinet 33", "Room 203"]

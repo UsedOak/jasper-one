@@ -77,7 +77,7 @@ export function Vault({
         </Button>
       </div>
       <p>
-        Encrypted vendor files · Development samples only. Restore manually with vendor tools. Downloads are
+        Encrypted vendor files · Test files only. Restore manually with vendor tools. Downloads are
         decrypted.
       </p>
       {!items ? (

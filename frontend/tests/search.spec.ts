@@ -46,6 +46,7 @@ test('search screen filters, saved searches, bookmarks, recent items and respons
 
   const input = page.locator('#search-page-q')
   await input.fill(name)
+  await input.press('Enter')
   const result = page.locator('.searchResult .searchOpen').filter({hasText: name}).first()
   await expect(result).toBeVisible()
   expect(new URL(page.url()).search).toBe('')
@@ -62,6 +63,7 @@ test('search screen filters, saved searches, bookmarks, recent items and respons
   await expect(bookmarksSection.getByRole('link').filter({hasText: name})).toBeVisible()
 
   await input.fill(name)
+  await input.press('Enter')
   await expect(result).toBeVisible()
   await page.getByRole('button', {name: 'Save search', exact: true}).click()
   const saveForm = page.locator('.searchSaveForm')
@@ -100,6 +102,7 @@ test('search screen filters, saved searches, bookmarks, recent items and respons
   await expect(recentSection).toContainText('Records you open from search results appear here.')
 
   await input.fill(name)
+  await input.press('Enter')
   await expect(result).toBeVisible()
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({width, height: 900})
@@ -138,6 +141,7 @@ test('search screen shows an error and retries', async ({page}) => {
   })
   await page.goto('/search')
   await page.locator('#search-page-q').fill('ZZZ999NoSearchMatch')
+  await page.locator('#search-page-q').press('Enter')
   await expect(page.getByRole('alert')).toContainText('Search unavailable.')
   await page.getByRole('button', {name: 'Retry', exact: true}).click()
   await expect(page.getByText('No matches. Try another name, reference or filter.')).toBeVisible()

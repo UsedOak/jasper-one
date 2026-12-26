@@ -1,3 +1,4 @@
+import {AuditReason} from './AuditReason'
 import {ProviderLinks} from './ProviderLinks'
 import { Inbox } from './Inbox'
 import { useEffect, useMemo, useState, useRef, type FormEvent, type RefObject } from 'react'
@@ -37,9 +38,9 @@ type SettingsDocument = {
 }
 function useServiceSettings() {
   return useQuery({
-    queryKey: ['business-settings'],
+    queryKey: ['service-defaults'],
     queryFn: async () => {
-      const response = await fetch('/api/business/settings', { cache: 'no-store' })
+      const response = await fetch('/api/business/service-defaults', { cache: 'no-store' })
       if (!response.ok) throw Error('Settings unavailable')
       return response.json() as Promise<{ document: SettingsDocument }>
     },
@@ -256,7 +257,7 @@ function Directory({ query, position, csrf, accountId }: { query: string; positi
   }, [query, result.data, position])
   return (
     <>
-      <div className="svcLine">
+      <div className="svcLine svcHeading">
         <h1>Service</h1>
         <Button asChild><Link to="/service?inbox=open">Correspondence</Link></Button>
         <Button asChild><Link to="/equipment?scan=1">Scan equipment QR</Link></Button>
@@ -327,7 +328,7 @@ function Directory({ query, position, csrf, accountId }: { query: string; positi
           >
             <Cards rows={result.data.rows} query={query} />
           </div>
-          {!result.data.rows.length && <p className="panel">No records in this view.</p>}
+          {!result.data.rows.length && <p className="panel svcEmpty">No records in this view.</p>}
           {page > 1 && <Button onClick={() => filter('page', String(page - 1))}>Previous</Button>}
           {page * 24 < result.data.counts[queue] && (
             <Button onClick={() => filter('page', String(page + 1))}>Next</Button>
@@ -739,7 +740,7 @@ function Editor({
       {!['new', 'order', 'convert', 'follow'].includes(action) && (
         <label>
           {action === 'note' ? 'Internal note' : action === 'done' ? 'Outcome' : 'Reason or resolution'}
-          <textarea name="reason" required maxLength={1000} />
+          <AuditReason multiline  substantive={action === 'note' || action === 'done'}  maxLength={1000} />
         </label>
       )}
       {action === 'order' && (
@@ -1006,7 +1007,7 @@ function Workspace({
             ))}
             {r.details.category && <p>Category · {r.details.category}</p>}
             {r.details.impact && <p>Impact · {r.details.impact}</p>}
-            {r.details.email && <p>Synthetic intake · Provisional format · {r.details.email}</p>}
+            {r.details.email && <p>Test intake · {r.details.email}</p>}
             {r.matches?.map((m) => (
               <p key={m.id}>
                 Email match · {m.name} · {m.status}

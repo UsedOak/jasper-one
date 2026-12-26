@@ -1,3 +1,4 @@
+import {AuditReason} from './AuditReason'
 import { RecordHeader, RecordTabs } from './Overview'
 import { RecordExtras } from './RecordExtras'
 import { useLocation } from 'react-router-dom'
@@ -415,7 +416,7 @@ export function Editor({
             : mode === 'retire'
               ? 'Retirement reason'
               : 'Reason (required for reassignment, relocation or placement changes)'}
-          <textarea required={mode !== 'edit'} name="reason" maxLength={500} />
+          <AuditReason multiline optional={mode === 'edit'} substantive={mode === 'note'}  maxLength={500} />
         </label>
       )}
       {isError && <p role="alert">Could not load customer details. Reopen to retry.</p>}

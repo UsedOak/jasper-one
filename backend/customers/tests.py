@@ -1,3 +1,4 @@
+from core.test_accounts import operator
 import uuid
 from django.contrib.auth.models import User
 from django.db import DatabaseError, transaction
@@ -179,13 +180,17 @@ class WorkspaceTests(TestCase):
 
     def test_restriction(self):
         existing = self.change({"name":"Already agreed","stage":"Accepted"}, "/opportunities")
+        self.client.force_login(operator("Restriction reviewer"))
         self.change({"status":"Do Not Engage"}, code=400)
+        self.client.force_login(self.owner)
         restricted = self.change({"status":"Do Not Engage"}, reason="Manual instruction")
         self.assertEqual(restricted["activity"][0]["reason"], "Manual instruction")
         self.change({"name":"New work","stage":"Accepted"}, "/opportunities", 403)
         self.change({"notes":"Honor existing obligation"},
                     "/opportunities/"+existing["opportunities"][0]["id"])
+        self.client.force_login(operator("Restore reviewer"))
         self.change({"status":"Archived"}, code=400)
+        self.client.force_login(self.owner)
         self.change({"status":"Client"}, reason="Owner review")
         self.change({"name":"New","stage":"New Inquiry"}, "/opportunities")
 
@@ -205,7 +210,7 @@ class WorkspaceTests(TestCase):
                        token=preview["token"], reason="Confirmed duplicate")
         self.merge(dict(confirm, confirmed=False),400)
         self.merge(dict(confirm, token="invalid"),409)
-        self.merge(dict(confirm, reason=" "),400)
+        self.merge(dict(confirm, reason=42),400)
         self.merge(dict(confirm, choices={}),400)
         self.change({"notes":"Changed after preview"}, root=other)
         self.merge(confirm,409)

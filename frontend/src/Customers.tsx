@@ -1,3 +1,4 @@
+import {AuditReason} from './AuditReason'
 import {Readiness} from './Readiness'
 import {CustomerSync} from './CustomerSync'
 import {ProviderLinks,Agreements} from './ProviderLinks'
@@ -480,7 +481,7 @@ function EditDialog({options,csrf,customer,editor,close}:{options:Options,csrf:s
         {issue.detail}
         {issue.id&&<Link to={'/customers/'+issue.id} onClick={close}>Open {issue.duplicate}</Link>}
       </div>}
-      {(issue?.duplicate||restrictedChange)&&<label key={issue?.duplicate||"restriction"}>{issue?.duplicate?'Reason for separate records':'Reason for Do Not Engage change'}<input name="reason" required maxLength={500}
+      {(issue?.duplicate||restrictedChange)&&<label key={issue?.duplicate||"restriction"}>{issue?.duplicate?'Reason for separate records':'Reason for Do Not Engage change'}<AuditReason maxLength={500}
         aria-invalid={!!errors.reason} aria-describedby={errors.reason?'error-reason':undefined}/>
         {errors.reason&&<span className="fieldError" id="error-reason">{errors.reason}</span>}</label>}
       {archive?<p>{title} {row?.person?.name||row?.name}? Its activity history will remain available.</p>:<>
@@ -619,7 +620,7 @@ function MergeDialog({customer,csrf,close}:{customer:Workspace,csrf:string,close
                 <input type="radio" name={key} value={side} required/>
                 <span><small>{preview[side].number}</small>{describeValue(conflict[side])}</span>
               </label>)}</div></fieldset>)}
-          <label>Merge reason<textarea required name="reason" maxLength={500}/></label>
+          <label>Merge reason<AuditReason multiline    maxLength={500}/></label>
           {preview.restricted&&<div className="mergeRestriction"><Badge status={DNE}/> Restriction preserved after merge</div>}
           <label className="check"><input type="checkbox" name="confirmed" required
             onChange={event=>event.currentTarget.closest('label')?.scrollIntoView({block:'nearest',behavior:'instant'})}/>

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0-dev.16 · Stage 8 owner revision · 2026-12-26
+
+- Administrator audit reasons now default on the server. Power User justification and workflow controls remain. Business Settings and all Reporting Center views and exports require the protected Administrator.
+- Group required alerts with individual, selected and all-current overrides. Recheck each condition and report partial results. Keep session failures separate from recoverable Overview errors.
+- Improve phone Service controls, start Search blank, use on-demand report tabs and inline export choices, and enter reminders in elapsed units or at deadline.
+- Use a fixed 30-minute vault unlock, shared logo and installed login version. Retire workflow testing and enrollment controls while retaining rule simulation and operational warnings.
+
 ## 0.8.0-dev.15 · Stage 8 remediation · 2026-12-26
 
 - Customer merges now check the reviewed credential versions, reseal moved entries and record their new versions in the merge transaction. Vault lists have continuation controls.

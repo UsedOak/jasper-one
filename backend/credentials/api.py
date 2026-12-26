@@ -27,7 +27,7 @@ from rest_framework.response import Response
 from . import crypto
 from .models import CATEGORIES, FIELD_KINDS, Entry, Event
 
-GRANT_SECONDS = 180
+GRANT_SECONDS = 30 * 60
 MAX_ENTRIES = 500
 MAX_FIELDS = 20
 MAX_TITLE = 120
@@ -232,7 +232,7 @@ def _grant(request, now):
     grant = request.session.get("credentials")
     return bool(
         isinstance(grant, list)
-        and len(grant) == 2
+        and len(grant) == 3 and grant[2] == GRANT_SECONDS
         and grant[0] == str(request.user.pk)
         and isinstance(grant[1], (int, float))
         and 0 <= now.timestamp() - grant[1] < GRANT_SECONDS
@@ -243,7 +243,7 @@ def _remaining(request, now):
     grant = request.session.get("credentials")
     if (
         isinstance(grant, list)
-        and len(grant) == 2
+        and len(grant) == 3 and grant[2] == GRANT_SECONDS
         and isinstance(grant[1], (int, float))
     ):
         return max(0, int(GRANT_SECONDS - (now.timestamp() - grant[1])))
@@ -405,7 +405,7 @@ def credentials_endpoint(request):
             _log(actor, "Vault unlock denied")
             return Response({"detail": "Password verification failed."}, status=403)
         counter.delete()
-        request.session["credentials"] = [str(actor.pk), now.timestamp()]
+        request.session["credentials"] = [str(actor.pk), now.timestamp(), GRANT_SECONDS]
         _log(actor, "Vault unlocked")
         return Response({"seconds": GRANT_SECONDS})
 

@@ -28,7 +28,7 @@ from workflows import rules as R
 from workflows.models import Task
 
 from foundation.models import Business
-from foundation.policy import DNE, BusinessAccess, is_owner
+from foundation.policy import DNE, Administration, is_owner
 
 EXCLUDED_CUSTOMERS = ("Archived", DNE)
 OPEN_TICKET_EXCLUDED = ("Resolved", "Closed", "Cancelled")
@@ -786,42 +786,24 @@ def _integration_health(generated, cal):
     )
 
 
-def build_report():
+def build_report(scope=None):
     cal = business_calendar.current()
     generated = now()
     today = business_calendar.today(cal)
     at = generated
+    sources = (
+        ("pipeline", "Pipeline", lambda: _pipeline_metrics(generated.isoformat(), cal)),
+        ("work", "Projects and actions", lambda: _work_metrics(generated.isoformat(), cal, at)),
+        ("service", "Service", lambda: _service_metrics(generated.isoformat(), cal, at)),
+        ("equipment", "Equipment", lambda: [_warranty_metric(generated.isoformat(), cal, today)]),
+        ("billing", "Agreements and billing", lambda: _agreement_billing_metrics(cal)),
+        ("integrations", "Integration health", lambda: [_integration_health(generated.isoformat(), cal)]),
+    )
+    if scope is not None and scope not in {key for key, _, _ in sources}:
+        raise ValidationError({"detail": "Unknown report section."})
     groups = [
-        {
-            "key": "pipeline",
-            "label": "Pipeline",
-            "metrics": _pipeline_metrics(generated.isoformat(), cal),
-        },
-        {
-            "key": "work",
-            "label": "Projects and actions",
-            "metrics": _work_metrics(generated.isoformat(), cal, at),
-        },
-        {
-            "key": "service",
-            "label": "Service",
-            "metrics": _service_metrics(generated.isoformat(), cal, at),
-        },
-        {
-            "key": "equipment",
-            "label": "Equipment",
-            "metrics": [_warranty_metric(generated.isoformat(), cal, today)],
-        },
-        {
-            "key": "billing",
-            "label": "Agreements and billing",
-            "metrics": _agreement_billing_metrics(cal),
-        },
-        {
-            "key": "integrations",
-            "label": "Integration health",
-            "metrics": [_integration_health(generated.isoformat(), cal)],
-        },
+        {"key": key, "label": label, "metrics": read() if scope in (None, key) else []}
+        for key, label, read in sources
     ]
     return {
         "generatedAt": generated.isoformat(),
@@ -1736,13 +1718,13 @@ def build_history(from_value=None, to_value=None):
 
 
 @api_view(["GET"])
-@permission_classes([BusinessAccess])
+@permission_classes([Administration])
 def report_endpoint(request):
-    return Response(build_report())
+    return Response(build_report(request.query_params.get("scope")))
 
 
 @api_view(["GET"])
-@permission_classes([BusinessAccess])
+@permission_classes([Administration])
 def report_history_endpoint(request):
     return Response(
         build_history(request.query_params.get("from"), request.query_params.get("to"))

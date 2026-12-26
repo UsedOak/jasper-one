@@ -14,6 +14,8 @@ async function nav(p:Page,admin:boolean){
     if(await menu.isVisible()&&await menu.getAttribute('aria-expanded')==='false')await menu.click()
     const links=p.getByRole('navigation')
     await expect(links.getByText('Workflows')).toBeVisible()
+    for (const path of ['/business/settings','/reports'])
+      await expect(links.locator('a[href="'+path+'"]')).toHaveCount(admin?1:0)
     await expect(links.getByText('Admin',{exact:true})).toHaveCount(admin?1:0)
     expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThan(3)
     if(await menu.isVisible())await menu.click()
@@ -51,6 +53,11 @@ test('Protected administration, independent business access and retirement',asyn
   await power.getByRole('button',{name:'Change password'}).click()
   await power.getByText('Recent activity').waitFor()
   await nav(power,false)
+  for(const path of ['/business/settings','/reports']){
+    await power.goto(path)
+    await expect(power).toHaveURL('https://localhost:18443/')
+    await expect(power.getByRole('heading',{name:'Overview',exact:true})).toBeVisible()
+  }
   for(const path of ['/admin','/system','/api/admin/accounts','/api/files/storage']){
     expect((await power.request.get(path)).status()).toBe(403)
   }

@@ -137,7 +137,7 @@ class IntegrationSetup(TestCase):
     def test_validation(self):
         self.send(400, action="activate")
         self.send(400, role="Administrator")
-        self.send(400, reason="")
+        self.send(400, reason=42)
         self.send(400, provider="unregistered")
         self.send(400, provider="gmail")
         self.send(413, reason="x" * 18000)

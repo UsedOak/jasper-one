@@ -1,5 +1,5 @@
 from django.http import HttpResponse
-from foundation.policy import BusinessAccess, BusinessConfiguration, Conflict
+from foundation.policy import BusinessAccess, Administration, Conflict
 from rest_framework.decorators import (
     api_view,
     authentication_classes,
@@ -22,7 +22,7 @@ def _failure(exc):
 
 
 @api_view(["GET", "POST"])
-@permission_classes([BusinessConfiguration])
+@permission_classes([Administration])
 @parser_classes([JSONParser])
 def settings_endpoint(request):
     if request.method == "GET":
@@ -64,13 +64,13 @@ def settings_endpoint(request):
 
 
 @api_view(["GET"])
-@permission_classes([BusinessAccess])
+@permission_classes([Administration])
 def history(request):
     return Response(services.history())
 
 
 @api_view(["GET"])
-@permission_classes([BusinessAccess])
+@permission_classes([Administration])
 def export(request):
     head = services.current()
     response = HttpResponse(
@@ -88,11 +88,12 @@ def export(request):
 @permission_classes([AllowAny])
 def brand(request):
     """Signed-out minimal brand projection: display name, accent and logo only."""
-    return Response(services.brand_data())
+    from django.conf import settings
+    return Response({**services.brand_data(), "version": settings.VERSION})
 
 
 @api_view(["POST"])
-@permission_classes([BusinessConfiguration])
+@permission_classes([Administration])
 @parser_classes([MultiPartParser])
 def logo_upload(request):
     """Dedicated multipart logo upload. JSON settings mutations never include image bytes."""
@@ -125,7 +126,7 @@ def brand_logo(request):
 
 
 @api_view(["GET"])
-@permission_classes([BusinessAccess])
+@permission_classes([Administration])
 def logo_version(request, key):
     logo = services.logo_for(key)
     if logo is None:
@@ -157,3 +158,19 @@ def calendar_info(request):
         )
     except Exception:
         return Response({"timezone": "America/New_York", "label": "Eastern time"})
+
+
+@api_view(["GET"])
+@permission_classes([BusinessAccess])
+def service_defaults(request):
+    doc = services.current().document
+    defaults = doc["defaults"]
+    return Response({"document": {
+        "defaults": {key: defaults.get(key) for key in (
+            "service", "pricing", "quote_validity_days"
+        )},
+        "categories": [
+            {key: item[key] for key in ("key", "scope", "label", "archived")}
+            for item in doc["categories"] if item["scope"] == "service_ticket"
+        ],
+    }})

@@ -1,3 +1,4 @@
+import {useBusinessDate} from './business'
 import { useState, useRef, useEffect, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -12,7 +13,7 @@ const providers = {
     icon: Mail,
     purpose: 'Website inquiries and mailbox history',
     method: 'OAuth 2.0 · Web application',
-    help: 'Enable Gmail API for a web OAuth client. Add your development mailbox as a test user and register the exact redirect below. Connect in this browser using the public Jasper One hostname.',
+    help: 'Enable Gmail API for a web OAuth client. Add your test mailbox as a test user and register the exact redirect below. Connect in this browser using the public Jasper One hostname.',
     secret: 'OAuth client secret',
   },
   inkvoice: {
@@ -28,7 +29,7 @@ const providers = {
     icon: FileSignature,
     purpose: 'Agreement execution and signature status',
     method: 'API key',
-    help: 'Use a development API key from Settings → API. The connection check reads your account profile. It never requests signatures or lists submissions.',
+    help: 'Use a test API key from Settings → API. The connection check reads your account profile. It never requests signatures or lists submissions.',
     secret: 'DocuSeal API key',
   },
 }
@@ -87,6 +88,7 @@ type Edit = { row: Profile; action: Action }
 const endpoint = '/api/admin/integrations'
 
 export function Integrations({ csrf }: { csrf: string }) {
+  const businessTime = useBusinessDate()
   const query = useQuery<Profile[]>({
     queryKey: ['integration-setup'],
     retry: false,
@@ -198,11 +200,9 @@ export function Integrations({ csrf }: { csrf: string }) {
       </Link>
       <h1>Integrations</h1>
       <div className="setupIntro">
-        <p className="eyebrow">Development · Manual connections</p>
+        <p className="eyebrow">Manual connections</p>
         <p>
-          Save each profile, then connect it separately. Use development accounts and synthetic mail
-          only. Automatic Gmail checks require opt-in. Sending, financial actions and work
-          authorization stay off.
+          Test accounts and fictional records only. Gmail checks require opt-in. Sending, financial transactions and work authorization stay off.
         </p>
         <Link to="/service?inbox=open">
           Review correspondence <ArrowLeft size={16} style={{ transform: 'rotate(180deg)' }} />
@@ -279,8 +279,8 @@ export function Integrations({ csrf }: { csrf: string }) {
                       )}
                     </details>
                   )}
-                  {row.verified && <p>Access checked {new Date(row.verified).toLocaleString()}</p>}
-                  {row.synced && <p>Manual check {new Date(row.synced).toLocaleString()}</p>}
+                  {row.verified && <p>Access checked {businessTime(row.verified)}</p>}
+                  {row.synced && <p>Manual check {businessTime(row.synced)}</p>}
                   {row.provider === 'gmail' && row.authorized && (
                     <section className="syncState">
                       <strong>
@@ -289,7 +289,7 @@ export function Integrations({ csrf }: { csrf: string }) {
                       </strong>
                       {row.schedule?.checked && (
                         <p>
-                          Last success {new Date(row.schedule.checked).toLocaleString()} ·{' '}
+                          Last success {businessTime(row.schedule.checked)} ·{' '}
                           {row.schedule.imported} new
                         </p>
                       )}
@@ -302,7 +302,7 @@ export function Integrations({ csrf }: { csrf: string }) {
                         </p>
                       )}
                       {row.schedule?.due && !row.schedule.busy && (
-                        <small>Next check due {new Date(row.schedule.due).toLocaleString()}</small>
+                        <small>Next check due {businessTime(row.schedule.due)}</small>
                       )}
                     </section>
                   )}
@@ -312,7 +312,7 @@ export function Integrations({ csrf }: { csrf: string }) {
                       {row.monitor && (
                         <>
                           <small>
-                            Eligible from {new Date(row.monitor.since).toLocaleString()}
+                            Eligible from {businessTime(row.monitor.since)}
                           </small>
                           <span>
                             {row.monitor.count} linked · {row.monitor.issues} need review
@@ -334,7 +334,7 @@ export function Integrations({ csrf }: { csrf: string }) {
                                   {scan.kind} ·{' '}
                                   {scan.problem ||
                                     (scan.checked
-                                      ? new Date(scan.checked).toLocaleString()
+                                      ? businessTime(scan.checked)
                                       : 'Scheduled')}
                                   {!scan.due && ' · Stopped'}
                                 </small>
@@ -345,7 +345,7 @@ export function Integrations({ csrf }: { csrf: string }) {
                           )}
                           {row.monitor.checked && (
                             <small>
-                              Last success {new Date(row.monitor.checked).toLocaleString()}
+                              Last success {businessTime(row.monitor.checked)}
                             </small>
                           )}
                         </>
@@ -356,7 +356,7 @@ export function Integrations({ csrf }: { csrf: string }) {
                 </div>
                 {row.updated && (
                   <small>
-                    Revision {row.version} · {new Date(row.updated).toLocaleString()}
+                    Revision {row.version} · {businessTime(row.updated)}
                   </small>
                 )}
                 {!row.readable ? (
@@ -463,7 +463,7 @@ export function Integrations({ csrf }: { csrf: string }) {
             </h2>
             {edit.action === 'publishCustomers' ? (
               <p>
-                Allow customer writes to the synthetic Inkvoice account. Grant customer read, create
+                Allow customer writes to the test Inkvoice account. Grant customer read, create
                 and update access first. New entries into Onboarding or Client will sync their
                 billing name, contact, phone, email and billing address. Existing customers are
                 skipped. Previously queued work resumes. No invoices or emails will be sent.
@@ -499,7 +499,7 @@ export function Integrations({ csrf }: { csrf: string }) {
               </>
             ) : edit.action === 'discover' ? (
               <p>
-                Use a synthetic development account only. Jasper One will read document lists,
+                Use a test account only. Jasper One will read document lists,
                 ignore older records and match eligible records by exact job and party details.
                 Operators can review uncertain matches in Billing &amp; agreements.
                 {edit.row.provider === 'inkvoice' &&
@@ -509,7 +509,7 @@ export function Integrations({ csrf }: { csrf: string }) {
             ) : edit.row.provider !== 'gmail' && edit.action === 'enable' ? (
               <>
                 <p>
-                  Check explicitly linked fictional records on this development account. First
+                  Check explicitly linked fictional records on this test account. First
                   enablement starts a permanent creation window for this account. No historical
                   scans, sends or approvals.
                 </p>
@@ -530,8 +530,8 @@ export function Integrations({ csrf }: { csrf: string }) {
               </p>
             ) : edit.action === 'enable' ? (
               <p>
-                Check this development mailbox about once a minute from the saved checkpoint. Only
-                use a mailbox containing synthetic data. Incoming and sent messages can appear in
+                Check this test mailbox about once a minute from the saved checkpoint. Only
+                use a mailbox containing fictional data. Incoming and sent messages can appear in
                 correspondence. Matching replies can follow existing links. No mail is sent.
               </p>
             ) : edit.action === 'pause' ? (
@@ -576,7 +576,7 @@ export function Integrations({ csrf }: { csrf: string }) {
             ) : edit.action === 'sync' ? (
               <p>
                 Import up to ten new messages (1 MiB each, larger mail goes to review) from your
-                dedicated synthetic mailbox since the last checkpoint. Operators can see linked
+                dedicated test mailbox since the last checkpoint. Operators can see linked
                 mail. Only the Administrator sees unassigned mail. No tickets or opportunities will
                 be created.
               </p>
@@ -598,7 +598,7 @@ export function Integrations({ csrf }: { csrf: string }) {
             ) : (
               <>
                 <p>
-                  Development credentials only. Saved values cannot be displayed.{' '}
+                  Test credentials only. Saved values cannot be displayed.{' '}
                   {edit.row.saved &&
                     (edit.row.provider === 'gmail'
                       ? 'Replacing resets the import position on connection. To keep the same mailbox, use Keep Gmail connected instead.'
@@ -654,15 +654,10 @@ export function Integrations({ csrf }: { csrf: string }) {
               </>
             )}
             <label>
-              Reason for change
+              Reason for change (optional)
               <input
                 name="reason"
-                defaultValue={
-                  edit.action === 'save' || edit.action === 'clear'
-                    ? ''
-                    : actions[edit.action] + ' for development'
-                }
-                required
+                defaultValue=""
                 maxLength={300}
                 placeholder="Keep credentials out of the reason"
               />

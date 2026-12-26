@@ -1,5 +1,6 @@
 """Read-only development monitoring. Provider observations never confer authority."""
 
+from foundation.policy import justified
 import logging
 import re
 import time
@@ -450,7 +451,7 @@ def links(request, name, key):
         "binding", "snapshot"
     )
     if with_write:
-        data = request.data
+        data = justified(request.user, request.data)
         check(isinstance(data, dict))
         starting = data.get("action") == "synthetic"
         reviewing = data.get("action") == "review"

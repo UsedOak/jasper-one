@@ -200,3 +200,17 @@
     font-size: 0.85rem;
   }
 }
+
+.svc .svcHeading {margin-bottom:16px; gap:10px}
+.svc .svcHeading h1 {margin:0 auto 0 0}
+.svcSearch {margin-bottom:16px}
+.svc .fieldDrafts {margin-top:24px}
+.svcQueues button {display:flex; align-items:center; justify-content:space-between; gap:8px}
+@container service (max-width:720px) {
+  .svc .svcHeading,.svc .svcSearch {display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center}
+  .svc .svcHeading > :last-child {grid-area:1/2}
+  .svc .svcHeading > a {min-height:44px; white-space:normal; text-align:center; font-size:.88rem}
+  .svc .svcSearch input {min-width:0}
+  .svc .svcSearch a {grid-column:1/-1}
+  .svc .svcQueues {grid-template-columns:repeat(2,minmax(0,1fr))}
+}

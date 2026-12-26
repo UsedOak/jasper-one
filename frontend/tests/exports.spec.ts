@@ -204,7 +204,7 @@ async function signIn(page: Page) {
 }
 
 async function mockReports(page: Page) {
-  await page.route('**/api/reports', (route) => route.fulfill({json: report}))
+  await page.route('**/api/reports?scope=*', (route) => route.fulfill({json: report}))
   await page.route('**/api/reports/history*', (route) => route.fulfill({json: history}))
   await page.route('**/api/customers/search*', (route) =>
     route.fulfill({json: {count: 1, items: [customer]}}),
@@ -275,6 +275,7 @@ test('reporting exports preview scope, download and stay separate on mobile and 
 
   await signIn(page)
   await page.goto('/reports')
+  await page.getByRole('tab',{name:'Exports'}).click()
   await expect(page.getByRole('heading', {name: 'Reporting exports'})).toBeVisible()
   await expect(page.getByText('Recovery backups stay in the separate backup and recovery process.')).toBeVisible()
   await page.getByRole('button', {name: 'Preview export', exact: true}).click()
@@ -309,13 +310,13 @@ test('reporting exports preview scope, download and stay separate on mobile and 
     'Download started:',
   )
 
-  await page.locator('#export-format').selectOption('zip')
+  await page.locator('input[name=export-format][value=zip]').check()
   await expect(page.locator('.exportPreview')).toHaveCount(0)
   await page.getByRole('button', {name: 'Preview export', exact: true}).click()
   await expect(page.locator('.exportPreview')).toContainText('-package.zip')
   expect(previewCalls.at(-1)).toContain('fileFormat=zip')
 
-  await page.locator('#export-scope').selectOption('handover')
+  await page.locator('input[name=export-scope][value=handover]').check()
   await expect(page.getByRole('button', {name: 'Preview export', exact: true})).toBeVisible()
   await page.getByPlaceholder('Search by name or reference').fill('Synthetic')
   await page.locator('.exportCustomer .joResult').click()
@@ -345,7 +346,7 @@ test('reporting exports preview scope, download and stay separate on mobile and 
     customer: customer.id,
   })
 
-  await page.locator('#export-scope').selectOption('recovery')
+  await page.locator('input[name=export-scope][value=recovery]').check()
   await expect(page.locator('.exportScopeNote').first()).toContainText('separate backup and recovery')
   await page.getByRole('button', {name: 'Preview export', exact: true}).click()
   await expect(page.locator('.exportPreview')).toContainText('Recovery backup')
@@ -406,6 +407,7 @@ test('reporting exports show preview and download errors and retry', async ({pag
   })
   await signIn(page)
   await page.goto('/reports')
+  await page.getByRole('tab',{name:'Exports'}).click()
   await page.getByRole('button', {name: 'Preview export', exact: true}).click()
   await expect(page.getByRole('alert')).toContainText('Export preview unavailable.')
   await page.getByRole('button', {name: 'Retry preview', exact: true}).click()

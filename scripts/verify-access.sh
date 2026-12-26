@@ -54,20 +54,20 @@ assert employee.post("/api/password",dict(current=initial,password=rotated_passw
 for path in ("/admin","/system","/api/admin/accounts","/api/files/storage","/admin/integrations","/api/admin/integrations"):
     assert employee.get(path,secure=True).status_code == 403
 assert employee.post("/api/admin/integrations",{},secure=True).status_code==403
-assert employee.get("/api/business/settings",secure=True).status_code==200
+assert employee.get("/api/business/settings",secure=True).status_code==403
 assert admin.get("/api/business/settings",secure=True).status_code==200
-settings=employee.get("/api/business/settings",secure=True).json()
+settings=admin.get("/api/business/settings",secure=True).json()
 assert settings["document"]["business"]["display_name"]=="Jasper IT Solutions"
-preview=employee.post("/api/business/settings",json.dumps(dict(action="preview",document=settings["document"],base_version=settings["version"])),secure=True,content_type="application/json")
+preview=admin.post("/api/business/settings",json.dumps(dict(action="preview",document=settings["document"],base_version=settings["version"])),secure=True,content_type="application/json")
 assert preview.status_code==200, preview.content
 changed=json.loads(json.dumps(settings["document"]))
 changed["business"]["display_name"]="Synthetic Settings"
-preview=employee.post("/api/business/settings",json.dumps(dict(action="preview",document=changed,base_version=settings["version"])),secure=True,content_type="application/json")
+preview=admin.post("/api/business/settings",json.dumps(dict(action="preview",document=changed,base_version=settings["version"])),secure=True,content_type="application/json")
 assert preview.status_code==200, preview.content
-saved=employee.post("/api/business/settings",json.dumps(dict(action="save",document=changed,base_version=settings["version"],token=preview.json()["token"],confirmed=True,reason="Synthetic access check")),secure=True,content_type="application/json")
+saved=admin.post("/api/business/settings",json.dumps(dict(action="save",document=changed,base_version=settings["version"],token=preview.json()["token"],confirmed=True,reason="Synthetic access check")),secure=True,content_type="application/json")
 assert saved.status_code==200, saved.content
 assert saved.json()["version"]==2
-assert employee.get("/api/business/settings/history",secure=True).status_code==200
+assert employee.get("/api/business/settings/history",secure=True).status_code==403
 assert employee.get("/api/admin/accounts",secure=True).status_code==403
 profiles=admin.get("/api/admin/integrations",secure=True).json()
 assert {x["provider"] for x in profiles}=={"gmail","inkvoice","docuseal"}
@@ -77,7 +77,7 @@ assert "database" not in employee.get("/api/overview",secure=True).json()
 for client in (employee, admin):
     for path in ("/api/reports", "/api/reports/history", "/api/exports/preview?scope=internal&fileFormat=json", "/api/search/library"):
         response = client.get(path, secure=True)
-        assert response.status_code == 200, path
+        assert response.status_code == (200 if client is admin or path == "/api/search/library" else 403), path
         assert response["Cache-Control"] == "no-store", path
     search_response = client.post("/api/search", json.dumps({"q": "Synthetic"}), secure=True, content_type="application/json")
     assert search_response.status_code == 200, search_response.content

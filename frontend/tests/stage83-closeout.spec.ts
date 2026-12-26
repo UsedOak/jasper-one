@@ -110,6 +110,7 @@ test('stage 8.3 APIs use no-store and keep business responses out of browser cac
   expect(searchHeaders.text).not.toContain(process.env.TEST_PASSWORD!)
 
   await page.goto('/reports')
+  await page.getByRole('tab',{name:'Exports'}).click()
   await expect(page.getByRole('heading', {name: 'Reporting exports', exact: true})).toBeVisible()
   await page.getByRole('button', {name: 'Preview export', exact: true}).click()
   await expect(page.locator('.exportPreview')).toContainText('Internal reporting export')
@@ -118,6 +119,7 @@ test('stage 8.3 APIs use no-store and keep business responses out of browser cac
   await page.goto('/search')
   const input = page.locator('#search-page-q')
   await input.fill(query)
+  await input.press('Enter')
   await expect(page.getByText('No matches. Try another name, reference or filter.')).toBeVisible()
   expect(new URL(page.url()).search).toBe('')
   const stored = await page.evaluate(() => ({
@@ -169,20 +171,22 @@ test('stage 8.3 reports, exports and search stay accessible across widths and th
   await page.setViewportSize({width: 1440, height: 900})
   await signIn(page)
   await setTheme(page, 'light')
-  const targets = '.historyRange input, .historyRange button, .exportsSection select, .exportsSection input:not([type=checkbox]), .exportsSection button, .searchPage button, .searchPage select, .searchPage input:not([type=checkbox]):not([type=radio])'
+  const targets = '.historyRange input, .historyRange button, .exportsSection select, .exportsSection input:not([type=checkbox]):not([type=radio]), .exportScopes label, .exportsSection button, .searchPage button, .searchPage select, .searchPage input:not([type=checkbox]):not([type=radio])'
   for (const theme of ['light', 'dark'] as const) {
     await setTheme(page, theme)
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({width, height: width <= 390 ? 844 : width <= 768 ? 1024 : 900})
       await page.goto('/reports')
       await expect(page.getByRole('heading', {name: 'Reports', exact: true})).toBeVisible()
+      await page.getByRole('tab',{name:'History'}).click()
       await expect(page.getByRole('heading', {name: 'Reporting history', exact: true})).toBeVisible()
+      await page.getByRole('tab',{name:'Exports'}).click()
       await expect(page.getByRole('heading', {name: 'Reporting exports', exact: true})).toBeVisible()
-      await expect(page.locator('#export-scope')).toBeVisible()
+      await expect(page.locator('input[name=export-scope]:checked')).toBeVisible()
       await expect(page.locator('#export-format')).toBeVisible()
       await expect(page.locator('.exportCheck input')).toBeVisible()
-      expect(await page.locator('label[for="export-scope"]').innerText()).toContain('Export scope')
-      expect(await page.locator('label[for="export-format"]').innerText()).toContain('Format')
+      expect(await page.locator('.exportScopes:not(#export-format) legend').innerText()).toContain('Export scope')
+      expect(await page.locator('#export-format legend').innerText()).toContain('Format')
       await expectNoOverflow(page, `reports ${width} ${theme}`)
       await expectTargets(page, targets, `reports ${width} ${theme}`)
 
@@ -191,6 +195,7 @@ test('stage 8.3 reports, exports and search stay accessible across widths and th
       const input = page.locator('#search-page-q')
       await expect(input).toBeVisible()
       await input.fill('Service Fixture')
+      await input.press('Enter')
       await expect(page.locator('.searchResult .searchOpen').filter({hasText: 'Service Fixture'}).first()).toBeVisible()
       await expectNoOverflow(page, `search ${width} ${theme}`)
       await expectTargets(page, targets, `search ${width} ${theme}`)
@@ -199,9 +204,10 @@ test('stage 8.3 reports, exports and search stay accessible across widths and th
   await setTheme(page, 'light')
   await page.setViewportSize({width: 1440, height: 900})
   await page.goto('/reports')
-  await page.locator('#export-scope').focus()
+  await page.getByRole('tab',{name:'Exports'}).click()
+  await page.locator('input[name=export-scope]:checked').focus()
   await page.keyboard.press('Tab')
-  await expect(page.locator('#export-format')).toBeFocused()
+  await expect(page.locator('#export-format input:checked')).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(page.locator('.exportCheck input')).toBeFocused()
 })

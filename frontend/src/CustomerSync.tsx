@@ -1,3 +1,4 @@
+import {useBusinessDate} from './business'
 import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from './Button'
@@ -29,6 +30,7 @@ export function CustomerSync({
   version: number
   status: string
 }) {
+  const businessTime = useBusinessDate()
   const url = '/api/customer-sync/' + id
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -94,7 +96,7 @@ export function CustomerSync({
               : job.problem
                 ? 'Review required'
                 : job.checked
-                  ? 'Synced ' + new Date(job.checked).toLocaleString()
+                  ? 'Synced ' + businessTime(job.checked)
                   : 'Waiting for sync'}
       </span>
       {job?.problem && (

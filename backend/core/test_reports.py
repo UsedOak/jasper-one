@@ -33,6 +33,13 @@ from core.test_accounts import operator
 
 @override_settings(ALLOWED_HOSTS=["testserver"])
 class Reports(TestCase):
+    def test_scope_loads_only_selected_metrics(self):
+        with patch("foundation.reporting._pipeline_metrics") as pipeline:
+            response = self.client.get("/api/reports?scope=equipment", secure=True)
+            pipeline.assert_not_called()
+        self.assertEqual([g["key"] for g in response.json()["groups"] if g["metrics"]], ["equipment"])
+        self.assertEqual(self.client.get("/api/reports?scope=unknown", secure=True).status_code, 400)
+
     def test_unknown_invoice_and_contributing_freshness(self):
         stream = self.stream("inkvoice")
         self.configure("inkvoice", stream)
@@ -205,7 +212,7 @@ class Reports(TestCase):
     def test_access_and_metric_metadata(self):
         anonymous = Client()
         self.assertEqual(anonymous.get("/api/reports", secure=True).status_code, 403)
-        for client in (self.client, self.staff_client):
+        for client in (self.client,):
             data = self.get_report(client)
             self.assertEqual(data["timezone"], "America/New_York")
             self.assertTrue(data["businessDate"])
@@ -606,7 +613,7 @@ class Reports(TestCase):
         self.assertEqual(
             anonymous.get("/api/reports/history", secure=True).status_code, 403
         )
-        for client in (self.client, self.staff_client):
+        for client in (self.client,):
             data = self.history(client=client)
             self.assertEqual(
                 [section["key"] for section in data["sections"]],

@@ -1,3 +1,4 @@
+from foundation.policy import justified
 from foundation.ledger import record_history
 import re
 from uuid import UUID
@@ -302,7 +303,7 @@ def qr(actor, d, action):
         or d.get("confirmed") is not True
     ):
         raise Conflict("Check this code and confirm its current assignment.")
-    reason = words(d, "reason", required=bool(label))
+    reason = words(justified(actor, d) if label else d, "reason", required=bool(label))
     if label:
         old = label.asset.customer if label.asset else label.customer
         writable(old)
@@ -451,7 +452,7 @@ def equipment(request):
         a = get(Asset, pk=uid(d.get("id")))
         current(a, d)
         editable(a)
-    reason = words(d, "reason", required=action in ("retire", "note"))
+    reason = words(justified(actor, d) if action == "retire" else d, "reason", required=action in ("retire", "note"))
     if action in ("create", "edit"):
         c = get(Customer, pk=uid(d.get("customer")))
         writable(c)
@@ -464,7 +465,7 @@ def equipment(request):
             raise ValidationError("Choose an active location.")
         changes = {}
         if a and (a.customer != c or a.location != site):
-            reason = words(d, "reason", required=True)
+            reason = words(justified(actor, d), "reason", required=True)
             changes = {"previous": a.customer.number}
             if a.customer != c:
                 require_transfer_confirmation(a.customer,c,d.get("confirmed"))
@@ -479,7 +480,7 @@ def equipment(request):
         placement=form.validated_data.get("placement",getattr(a,"placement",""))
         if placement!=getattr(a,"placement",""):
             if a:
-                reason=words(d,"reason",required=True)
+                reason=words(justified(actor, d),"reason",required=True)
             changes["placement"]=[getattr(a,"placement",""),placement]
         for field in ("category","inventory"):
             if field in form.validated_data and form.validated_data[field]!=getattr(a,field,None):

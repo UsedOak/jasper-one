@@ -1,0 +1,133 @@
+import {test, expect, type Page} from '@playwright/test'
+import {readFileSync} from 'node:fs'
+
+test.use({baseURL:'https://localhost:18443', ignoreHTTPSErrors:true, hasTouch:true})
+
+async function login(page:Page,path='/') {
+  await page.goto(path)
+  await page.getByLabel('Username',{exact:true}).fill('operator')
+  await page.getByLabel('Password',{exact:true}).fill(process.env.TEST_PASSWORD!)
+  await page.getByRole('button',{name:'Sign in',exact:true}).click()
+  await expect(page.locator('#main-content')).toBeVisible()
+}
+
+test('Overview is local, preserves edits on failure and clears on revoked access', async({page})=>{
+  let status=503
+  await page.route('**/api/overview',route=>status===200 ? route.continue() : route.fulfill({status,json:{}}))
+  await login(page,'/business?view=testing')
+  await expect(page.getByRole('heading',{name:'Workflows',exact:true})).toBeVisible()
+  await expect(page.getByRole('link',{name:'Testing'})).toHaveCount(0)
+  await page.locator('#navigation a[href="/"]').click()
+  await expect(page.getByText('Overview unavailable.',{exact:false})).toBeVisible()
+  status=200
+  await page.getByRole('button',{name:'Retry',exact:true}).first().click()
+  await expect(page.getByText('Recent activity')).toBeVisible()
+  status=503
+  const online=()=>page.evaluate(()=>window.dispatchEvent(new Event('online')))
+  await online()
+  await expect(page.getByText(/Showing earlier data/)).toBeVisible()
+  await page.locator('#navigation a[href="/service"]').click()
+  await page.getByRole('link',{name:'New ticket'}).click()
+  const title=page.getByLabel('Issue summary',{exact:true})
+  await title.fill('Synthetic draft')
+  const failure=page.waitForResponse(r=>r.url().endsWith('/api/overview')&&r.status()===503)
+  await online()
+  await failure
+  await expect(title).toHaveValue('Synthetic draft')
+  let release!:()=>void
+  const pending=new Promise<void>(resolve=>{release=resolve})
+  await page.route('**/api/session',async route=>{await pending; await route.fulfill({status:403,json:{}})})
+  const slow=page.waitForRequest('**/api/session')
+  await online()
+  await slow
+  await expect(title).toHaveValue('Synthetic draft')
+  release()
+  await expect(page.getByText(/Session check unavailable/)).toBeVisible()
+  await expect(title).toHaveCount(0)
+  await page.unroute('**/api/session')
+  status=200
+  await page.getByRole('button',{name:'Retry'}).click()
+  await expect(page.locator('#main-content')).toBeVisible()
+})
+
+test('build labeling, mobile logo and report scope stay in the page',async({page})=>{
+  await page.setViewportSize({width:430,height:920})
+  await page.goto('/')
+  const version=readFileSync('../VERSION','utf8').trim()
+  await expect(page.getByText('Internal access · Development Build '+version)).toBeVisible()
+  await page.route('**/api/brand',route=>route.fulfill({json:{display_name:'Synthetic',version:'1.0.0',logo:'/mock-logo.svg'}}))
+  await page.route('**/mock-logo.svg',route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><circle r="20"/></svg>'}))
+  await page.reload()
+  await expect(page.getByText('Internal access · Version 1.0.0')).toBeVisible()
+  await expect(page.locator('.brand:visible img')).toHaveCount(1)
+  await login(page,'/reports')
+  await expect(page.locator('aside .brand img')).toBeVisible()
+  await page.getByRole('tab',{name:'Exports'}).click()
+  const scope=page.locator('input[name=export-scope]').first()
+  await scope.focus()
+  await page.keyboard.press('ArrowRight')
+  await page.evaluate(()=>scrollBy(0,350))
+  for(const width of [375,820,1440]){
+    await page.setViewportSize({width,height:780})
+    await expect(page.locator('input[name=export-scope]').nth(1)).toBeChecked()
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThan(2)
+  }
+})
+
+test('selected and all alert overrides report partial conflicts',async({page})=>{
+  const posted:string[]=[]
+  const alerts=['one','two'].map(key=>({key,fingerprint:key,summary:key,urgency:'Critical priority',reference:key,priority:'Critical',lane:'blocked'}))
+  await page.route('**/api/alerts',route=>{
+    if(route.request().method()==='GET')return route.fulfill({json:{count:2,alerts}})
+    const key=route.request().postDataJSON().key
+    posted.push(key)
+    return route.fulfill({status:key==='one'?200:409,json:{detail:'Condition changed'}})
+  })
+  await login(page,'/service')
+  page.on('dialog',dialog=>dialog.accept())
+  await page.locator('.alertBanner summary').click()
+  await page.getByLabel('Select one',{exact:true}).check()
+  await page.getByRole('button',{name:'Override selected (1)'}).click()
+  await expect(page.getByText(/1 of 1 overrides confirmed/)).toBeVisible()
+  await page.getByRole('button',{name:'Override all (2)'}).click()
+  await expect(page.getByText(/1 of 2 overrides confirmed/)).toBeVisible()
+  expect(posted).toEqual(['one','one','two'])
+})
+
+test('blank search makes no lookup, clearing discards a pending search',async({page})=>{
+  const calls:string[]=[]
+  let release!:()=>void
+  const pending=new Promise<void>(resolve=>{release=resolve})
+  await page.route(/\/api\/(customers\/)?search(\?|$)/,async route=>{
+    calls.push(route.request().url())
+    await pending
+    await route.fulfill({json:[]}).catch(()=>{})
+  })
+  await login(page,'/search')
+  const term=page.locator('#search-page-q')
+  await term.fill('  ')
+  await term.press('Enter')
+  await term.fill('Synthetic')
+  await page.waitForTimeout(350) // Beyond both debounce timers.
+  expect(calls).toEqual([])
+  await term.press('Enter')
+  await expect.poll(()=>calls.length).toBe(1)
+  await page.getByRole('button',{name:'Clear search and filters'}).click()
+  release()
+  await expect(term).toHaveValue('')
+  await expect(page.locator('.searchResult')).toHaveCount(0)
+  await expect(page.getByText(/No matches/)).toHaveCount(0)
+})
+
+test('vault expiry warning and local masking use original unlock time',async({page})=>{
+  await login(page,'/vault')
+  await page.clock.install()
+  await page.getByLabel('Confirm password').fill(process.env.TEST_PASSWORD!)
+  await page.getByRole('button',{name:'Unlock for 30 minutes'}).click()
+  await expect(page.getByRole('button',{name:'New credential'})).toBeVisible()
+  await page.clock.fastForward(29*60*1000+3000)
+  await expect(page.getByText(/Vault locks in less/).last()).toBeVisible()
+  await page.clock.fastForward(60000)
+  await expect(page.getByLabel('Confirm password')).toBeVisible()
+  await expect(page.locator('.credCard')).toHaveCount(0)
+})

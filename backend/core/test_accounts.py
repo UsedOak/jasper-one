@@ -124,8 +124,7 @@ class Accounts(TestCase):
         self.assertEqual(
             [item["url"] for item in session["destinations"]],
             ["/", "/search", "/customers", "/opportunities", "/projects", "/service",
-             "/equipment", "/vault", "/files", "/forms", "/business", "/business/settings",
-             "/reports", "/notifications"],
+             "/equipment", "/vault", "/files", "/forms", "/business", "/notifications"],
         )
         base = dict(version=1, display="Test operator", email="", theme="light", landing="/service")
         widgets = [
@@ -195,11 +194,11 @@ class Accounts(TestCase):
         legacy = self.other.post(
             "/api/profile", dict(base, version=2, landing="/business/settings"), secure=True
         )
-        self.assertEqual(legacy.status_code, 200)
+        self.assertEqual(legacy.status_code, 400)
         a.refresh_from_db()
-        self.assertEqual((a.landing, a.dashboard), ("/business/settings", saved))
+        self.assertEqual((a.landing, a.dashboard), ("/service", saved))
         notified = self.other.post(
-            "/api/profile", dict(base, version=3, landing="/notifications"), secure=True
+            "/api/profile", dict(base, version=2, landing="/notifications"), secure=True
         )
         self.assertEqual(notified.status_code, 200)
         self.assertEqual(notified.json()["landing"], "/notifications")

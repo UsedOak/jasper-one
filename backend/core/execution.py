@@ -1,5 +1,6 @@
 """Synthetic delivery and closeout. Called under the shared workflow writer lock."""
 
+from foundation.policy import audit_reason
 import json
 from datetime import datetime
 
@@ -99,7 +100,7 @@ def command(project, actor, data):
         gate and data.get("confirmed") is True, "Review the synthetic project first."
     )
     kickoff.require_current(gate.signal)
-    reason = rules.text(data.get("reason"), 240)
+    reason = rules.text(audit_reason(actor, data.get("reason")), 240)
     state = dict(project.details.get("execution", {}))
     operation = data.get("operation")
     if operation == "start":

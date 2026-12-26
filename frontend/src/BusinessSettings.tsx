@@ -526,7 +526,7 @@ export function BusinessSettings({csrf}:{csrf:string}) {
 
   async function uploadLogo() {
     if(!logoFile) { setLogoError('Choose a logo image.'); return }
-    if(!logoReason.trim()) { setLogoError('Give a reason for logo change before uploading.'); return }
+
     setLogoBusy(true); setLogoError(''); setLogoNotice('')
     const body = new FormData()
     body.set('logo', logoFile)
@@ -550,10 +550,7 @@ export function BusinessSettings({csrf}:{csrf:string}) {
 
   async function applyReview() {
     if(!state || !review || !doc) return
-    if(!reason.trim()) {
-      setError('Give a reason for this change before saving.')
-      return
-    }
+
     if(!confirm) {
       setError('Confirm the preview before saving.')
       return
@@ -670,16 +667,16 @@ export function BusinessSettings({csrf}:{csrf:string}) {
         </ul>
       </div>}
       <label className="settingsField">Reason for this change
-        <input value={reason} maxLength={500} required placeholder="Explain what changes and why"
+        <input value={reason} maxLength={500} placeholder="Explain what changes and why"
           onChange={e=>setReason(e.target.value)}/>
-        <small>Required, up to 500 characters. The reason is recorded with the revision and does not change permissions or provider evidence.</small>
+        <small>Optional, up to 500 characters. The reason is recorded with the revision and does not change permissions or provider evidence.</small>
       </label>
       <label className="settingsCheck">
         <input type="checkbox" checked={confirm} onChange={e=>setConfirm(e.target.checked)}/>
         I reviewed these changes and confirm this revision
       </label>
       <div className="settingsActions">
-        <Button type="button" variant="primary" disabled={busy || !confirm || !reason.trim()} onClick={()=>void applyReview()}>
+        <Button type="button" variant="primary" disabled={busy || !confirm} onClick={()=>void applyReview()}>
           {busy ? 'Saving…' : review.preview.operation === 'edit' ? 'Save settings' :
             review.preview.operation === 'restore' ? 'Restore revision' : 'Apply import'}
         </Button>
@@ -752,14 +749,14 @@ export function BusinessSettings({csrf}:{csrf:string}) {
           <small>Metadata is removed and the image is re-encoded. SVG, animated images and malformed files are rejected. The previous logo stays until a new one saves.</small>
         </label>
         <label className="settingsField">Reason for logo change
-          <input value={logoReason} maxLength={500} required placeholder="Explain why the logo changes"
+          <input value={logoReason} maxLength={500} placeholder="Explain why the logo changes"
             onChange={event=>setLogoReason(event.target.value)}/>
-          <small>Required, up to 500 characters. Kept with the logo version, not in the settings document.</small>
+          <small>Optional, up to 500 characters. Kept with the logo version, not in the settings document.</small>
         </label>
         {logoError && <p role="alert">{logoError}</p>}
         {logoNotice && <p className="settingsNotice" role="status">{logoNotice}</p>}
         <div className="settingsActions">
-          <Button type="button" variant="primary" disabled={logoBusy || !logoFile || !logoReason.trim()} onClick={()=>void uploadLogo()}>
+          <Button type="button" variant="primary" disabled={logoBusy || !logoFile} onClick={()=>void uploadLogo()}>
             {logoBusy ? 'Uploading…' : 'Upload logo'}
           </Button>
         </div>

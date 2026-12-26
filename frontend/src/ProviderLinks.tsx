@@ -1,3 +1,4 @@
+import {AuditReason} from './AuditReason'
 import { useBusinessDate } from './business'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -127,7 +128,7 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
     },
   })
   const [edit, set] = useState<{
-    action: 'review' | 'refresh' | 'unlink' | 'classify' | 'synthetic'
+    action: 'review' | 'refresh' | 'unlink' | 'classify'
     activation?: string
     item?: Item
     source: Source
@@ -169,7 +170,7 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
           version,
           action,
           id: item?.id,
-          revision: edit.activation ?? item?.version,
+          revision: item?.version,
         }),
       })
       if (!r.ok) {
@@ -188,9 +189,7 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
       void cache.invalidateQueries({ queryKey: ['agreements'] })
       set(undefined)
       say(
-        action === 'synthetic'
-          ? 'Synthetic kickoff enabled. The scheduler will check the evidence.'
-          : action === 'classify'
+        action === 'classify'
           ? 'Document type saved.'
           : action === 'unlink'
             ? 'Link removed. History retained.'
@@ -210,38 +209,10 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
       {subject === 'opportunity' && !restricted && data.items.length > 0 ? (
         <Progress data={data} />
       ) : (
-        <p>Read-only development tracking. These records cannot authorize work or send documents.</p>
+        <p>Tracking only. These records cannot authorize work or send documents.</p>
       )}
       {!restricted && data.syntheticProject && (
-        <Link to={'/projects/' + data.syntheticProject}>Open synthetic project</Link>
-      )}
-      {!restricted && data.templates?.length === 0 && <p>Enable a kickoff template in Workflows with a deposit percentage matching this invoice.</p>}
-      {!restricted && data.activation && !edit && (
-        <Button onClick={() => {
-          say('')
-          fail('')
-          set({ action: 'synthetic', source: 'inkvoice', activation: data.activation! })
-        }}>Enable synthetic kickoff</Button>
-      )}
-      {edit?.action === 'synthetic' && (
-        <form onSubmit={submit}>
-          {edit.activation !== data.activation ? <p role="alert">The evidence changed. Cancel and review the current records.</p> : data.templates ? <>
-            <strong>Enable automatic test project creation?</strong>
-            <p>Jasper One will create one project after quote acceptance, full deposit and signed scope verification. This revision stays attached to the opportunity.</p>
-            <label>Kickoff template<select name="template" required defaultValue="">
-              <option value="" disabled>Choose a matching template</option>
-              {data.templates.map(t=><option key={t.id} value={t.id}>{t.name} · v{t.version} · {t.platform} · {t.percent}% deposit</option>)}
-            </select></label>
-          </> : <><strong>Enable automatic kickoff for JO7-02?</strong>
-          <p>Use the $200 invoice as the test deposit. Once the $400 quote is accepted, the deposit is paid and both signed evidence files are archived, Jasper One will advance the opportunity and create one test project.</p>
-          <p>Domain and hosting tasks start immediately. The first preview is due 72 hours after the last qualifying event. No purchases or messages will be sent.</p></>}
-          <label>Reason for this change<input required maxLength={240} name="reason" /></label>
-          {error && <p role="alert">{error}</p>}
-          <div className="providerButtons">
-            <Button type="button" disabled={busy} onClick={() => {set(undefined); fail('')}}>Cancel</Button>
-            <Button variant="primary" disabled={busy || edit.activation !== data.activation}>{busy ? 'Saving…' : 'Confirm synthetic kickoff'}</Button>
-          </div>
-        </form>
+        <Link to={'/projects/' + data.syntheticProject}>Open test project</Link>
       )}
       {!data.providers.length && (
         <p>Automatic checks are off. An Administrator can enable them in Integrations.</p>
@@ -384,7 +355,7 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
                 ({unmatched.length})
               </Button>
             )}
-            {edit?.source === source && edit.action !== 'synthetic' && (
+            {edit?.source === source && (
               <form onSubmit={submit} autoComplete="off">
                 {edit.action === 'classify' ? (
                   <>
@@ -468,7 +439,7 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
                 )}
                 <label>
                   Reason for this change
-                  <input name="reason" required maxLength={240} />
+                  <AuditReason maxLength={240} />
                 </label>
                 {error && <p role="alert">{error}</p>}
                 <div className="providerButtons">

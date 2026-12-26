@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 test.use({ baseURL: 'https://localhost:18443', ignoreHTTPSErrors: true, hasTouch: true })
-for (const width of [390, 820, 1440, 320]) {
+for (const width of [390, 820, 1440, 320, 430]) {
   test('service tickets ' + width, async ({ page }) => {
     test.setTimeout(60000)
     page.setDefaultTimeout(6500)
@@ -60,7 +60,7 @@ test('provisional intake to ticket and two draft orders', async ({ page }) => {
   await button('Sign in').click()
   await page.locator('.svcQueues button').filter({ hasText: 'Intake review' }).click()
   await page.locator('.svcCard').filter({ hasText: 'Synthetic switch failure' }).click()
-  await expect(page.getByText(/Provisional format/)).toBeVisible()
+  await expect(page.getByText(/Test intake/)).toBeVisible()
   await button('Create ticket').click()
   await label('Customer (optional)').fill('Service Fixture')
   await page.locator('.joResults button').filter({ hasText: 'Service Fixture' }).click()
@@ -132,7 +132,7 @@ test('configure a Service workflow and complete its action', async ({ page }) =>
   await page.getByRole('button', { name: 'Replace draft', exact: true }).click()
   await button('4 · Review').click()
   await label('Enable for future events').check()
-  await label('Reason for configuration').fill('Synthetic review')
+  await label('Reason for configuration (optional)').fill('Synthetic review')
   await label('I reviewed the workflow and its effects').check()
   await button('Save revision').click()
   await expect(page.getByRole('heading', { name: 'Ticket review · v1' })).toBeVisible()

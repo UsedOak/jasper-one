@@ -96,3 +96,18 @@ def unlocked(session, subject, now):
     return bool(
         grant and grant[0] == str(subject) and 0 <= now.timestamp() - grant[1] < 180
     )
+
+
+def audit_reason(actor, value):
+    """Supply only a missing justification. Callers still validate evidence and length."""
+    if (value is None or isinstance(value, str) and not value.strip()) and is_owner(actor):
+        return "Action performed by Administrator"
+    return value
+
+
+def justified(actor, data):
+    if isinstance(data, dict):
+        value = audit_reason(actor, data.get("reason"))
+        if value != data.get("reason"):
+            return {**data, "reason": value}
+    return data

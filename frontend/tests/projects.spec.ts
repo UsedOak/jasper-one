@@ -172,7 +172,7 @@ test('Business configuration dry run, navigation and delayed project action',asy
   const p=await (await page.request.post('/api/projects',{headers,data:{action:'create',customer:c.id,kind:'Infrastructure',name:'Flow lab',status:'Planning'}})).json()
   await page.goto('/projects/'+p.id)
   await expect(page.getByRole('region',{name:'Synthetic project execution'})).toHaveCount(0)
-  await expect(page.getByRole('button',{name:'Record event',exact:true})).toBeVisible()
+  await expect(page.getByRole('button',{name:'Record event',exact:true})).toHaveCount(0)
   await page.getByRole('button',{name:'Add action',exact:true}).click()
   await page.getByLabel('Action name').fill('Inspect link')
   await page.getByRole('combobox',{name:'Priority',exact:true}).selectOption('Critical')

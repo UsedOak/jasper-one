@@ -97,6 +97,9 @@ class Access:
                 "/api/session", "/api/logout", "/api/password"
             ):
                 return JsonResponse({"detail": "Change your password first."}, status=403)
+        if path in ("/reports", "/business/settings") and user.is_authenticated and not is_owner(user):
+            from django.http import HttpResponseRedirect
+            return HttpResponseRedirect("/")
         if path.startswith(("/admin", "/system", "/api/admin", "/api/files/storage")) and not is_owner(user):
             if user.is_authenticated:
                 record_history(Event, actor=user.pk, target=user.account.pk, action="admin.denied")

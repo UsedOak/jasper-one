@@ -1415,7 +1415,7 @@ class Monitoring(fixtures.Protected):
                 entry = workflow("kickoffs")["rows"][0]
                 self.assertEqual(entry["count"], 1 if manual else 2)
                 workflow(
-                    "resume", 400, id=entry["id"], token=entry["token"], reason=" "
+                    "resume", 400, id=entry["id"], token=entry["token"], reason=42
                 )
                 if category:
                     self.customer.refresh_from_db()

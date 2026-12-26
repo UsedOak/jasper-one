@@ -59,6 +59,12 @@ DESTINATIONS = (
 )
 
 
+def destinations_for(a):
+    if is_owner(a.user):
+        return DESTINATIONS
+    return tuple(item for item in DESTINATIONS if item[0] not in {"business-settings", "reports"})
+
+
 def dashboard_view(a):
     stored = a.dashboard if isinstance(a.dashboard, dict) else {}
     labels = dict(WIDGETS)
@@ -84,7 +90,7 @@ def dashboard_view(a):
         if stored.get("density") in ("comfortable", "compact")
         else "comfortable"
     )
-    destinations = {key: (label, url) for key, label, url in DESTINATIONS}
+    destinations = {key: (label, url) for key, label, url in destinations_for(a)}
     raw_favorites = stored.get("favorites") if isinstance(stored.get("favorites"), list) else []
     favorites = []
     for key in raw_favorites:
@@ -96,7 +102,7 @@ def dashboard_view(a):
     return {"widgets": entries, "density": density, "favorites": favorites}
 
 
-def parse_dashboard(raw):
+def parse_dashboard(raw, a):
     def invalid(message="Choose a valid dashboard layout."):
         raise ValidationError({"detail": message})
 
@@ -129,7 +135,7 @@ def parse_dashboard(raw):
     check(next(w["visible"] for w in stored if w["key"] == "actions"),
           "Required alerts and Action required stay visible.")
     favorites = data.get("favorites")
-    destinations = {key for key, _, _ in DESTINATIONS}
+    destinations = {key for key, _, _ in destinations_for(a)}
     check(isinstance(favorites, list) and len(favorites) <= 8, "Choose up to eight favorite pages.")
     check(all(isinstance(k, str) and k in destinations for k in favorites), "Choose valid favorite pages.")
     check(len(set(favorites)) == len(favorites), "Choose each favorite page once.")
@@ -140,10 +146,10 @@ def mine(a):
     return dict(
         **summary(a),
         theme=a.theme,
-        landing=a.landing,
+        landing=a.landing if any(url == a.landing for _, _, url in destinations_for(a)) else "/",
         activity=a.activity,
         dashboard=dashboard_view(a),
-        destinations=[dict(key=key, label=label, url=url) for key, label, url in DESTINATIONS],
+        destinations=[dict(key=key, label=label, url=url) for key, label, url in destinations_for(a)],
     )
 
 
@@ -277,10 +283,10 @@ def profile(request):
         version(a, d)
         info(a, d)
         a.user.save(update_fields=["email"])
-        check(d.get("landing") in {url for _, _, url in DESTINATIONS}, "Choose a valid start page.")
+        check(d.get("landing") in {url for _, _, url in destinations_for(a)}, "Choose a valid start page.")
         a.landing = d["landing"]
         if "dashboard" in d:
-            layout = parse_dashboard(d.get("dashboard"))
+            layout = parse_dashboard(d.get("dashboard"), a)
             a.dashboard = layout
             a.activity = next(w["visible"] for w in layout["widgets"] if w["key"] == "activity")
         else:

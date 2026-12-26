@@ -1,5 +1,6 @@
 """Operator review of synthetic kickoffs under the workflow transaction lock."""
 
+from foundation.policy import audit_reason
 from uuid import UUID
 
 from django.db.models import Case, When
@@ -150,7 +151,7 @@ def handle(data, actor):
     row, proof, held = review(gate, actor)
     if not proof or row["token"] != data.get("token"):
         raise Conflict("Evidence or work changed. Reload before resuming.")
-    reason = rules.text(data.get("reason"), 240)
+    reason = rules.text(audit_reason(actor, data.get("reason")), 240)
     before = gate.state
     gate.snapshot = store(
         gate.signing,

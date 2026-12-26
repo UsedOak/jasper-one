@@ -1,3 +1,4 @@
+import {useAdministrator} from './business'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type qr from 'jsqr'
@@ -43,6 +44,7 @@ export function Codes({
   const [target, switchTo] = useState(customer ? 'Customer' : 'Equipment')
   const [asset, pick] = useState<Asset | null>(a || null),
     [owner, choose] = useState<CustomerOption | null>(customer || null)
+  const admin=useAdministrator()
   const [purpose, describe] = useState(''),
     [reason, explain] = useState(''),
     [confirmed, confirm] = useState(false)
@@ -296,14 +298,14 @@ export function Codes({
                 busy ||
                 !purpose ||
                 !(target === 'Customer' ? owner : asset) ||
-                (!!match.version && !reason)
+                (!!match.version && !admin && !reason.trim())
               }
               onClick={() => save('assign')}
             >
               {match.version ? 'Reassign code' : 'Assign code'}
             </Button>
             {!!match.version && !match.retired && (
-              <Button disabled={!confirmed || busy || !reason} onClick={() => save('retireCode')}>
+              <Button disabled={!confirmed || busy || (!admin && !reason.trim())} onClick={() => save('retireCode')}>
                 Retire code
               </Button>
             )}

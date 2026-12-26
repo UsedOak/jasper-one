@@ -1,5 +1,6 @@
 """Settings revisions, preview tokens, imports, restore and definition identity."""
 
+from foundation.policy import audit_reason
 import copy
 import hashlib
 import io
@@ -196,7 +197,7 @@ def _process_logo(data):
 def store_logo(upload, actor, reason):
     """Validate, strip metadata, re-encode and keep every previous logo version."""
     try:
-        reason = _reason(reason)
+        reason = _reason(audit_reason(actor, reason))
     except TypeError as exc:
         raise ValueError(str(exc)) from None
     if upload is None or not 0 < upload.size <= MAX_LOGO_BYTES:
@@ -611,7 +612,7 @@ def apply_preview(data, actor, operation):
     _check_base(base_version, head)
     if data.get("confirmed") is not True:
         raise ValueError("Confirm the preview before saving.")
-    reason = _reason(data.get("reason"))
+    reason = _reason(audit_reason(actor, data.get("reason")))
     token = data.get("token")
     payload = load_preview(token)
     if payload.get("actor") != actor.pk:

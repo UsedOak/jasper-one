@@ -382,3 +382,7 @@
 .overviewTools {grid-column:1/-1; min-width:0}
 .overviewTools .layoutBar {margin-block:4px 0}
 .overviewTools .shortcuts {margin-block:0}
+.alertBanner summary,.alertBanner .alertMore {min-height:44px;cursor:pointer;overflow-wrap:anywhere;padding:10px 0}
+.alertBanner summary {font-weight:650}
+.alertBanner .alertMore {display:inline-flex;align-items:center}
+.alertBanner input[type=checkbox] {width:24px;height:24px;vertical-align:middle;margin:10px}

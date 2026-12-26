@@ -90,3 +90,11 @@ dl div{flex-direction:column}.banner{font-size:13px}
 }
 @media(max-width:410px){nav a svg,summary .symbol{display:none}details>p{padding-left:0}.entry h2{font-size:30px}}
 @media(max-height:600px){.intro{top:35%}.intro h1{font-size:42px}.art small{display:none}}
+
+.brand img {width:40px;height:40px;object-fit:contain}
+.login form small {white-space:normal;overflow-wrap:anywhere}
+.login form small svg {flex:none}
+@media(max-width:960px) {
+  .shell aside .brand {display:flex;font-size:1rem;padding:0}
+  .shell aside .brand img,.shell aside .brand span {width:32px;height:32px}
+}

@@ -1,3 +1,4 @@
+from foundation.policy import audit_reason
 from uuid import uuid4
 
 from configuration import calendar as BC
@@ -100,7 +101,7 @@ def active_work():
         info=project_info.get(p.id)
         if info:
             if info.get("held"):
-                return dict(kind="automatic",reason="Workflow evidence needs review. Open Testing to review evidence and resume with a reason.")
+                return dict(kind="automatic",reason="Workflow evidence needs review. Review the linked project before resuming.")
             if info.get("change") or info.get("approval"):
                 reasons=[]
                 if info.get("change"):reasons.append("Change request is open.")
@@ -227,7 +228,7 @@ def revision(p,d,actor):
         versions={str(t.id):t.version for t in old.values()}))
     if not apply:return Response(dict(changes=changes,token=signing.dumps(review,salt="workflow.review")))
     R.require(binding==review and d.get("confirmed") is True,"Review the latest changes first.")
-    reason=R.text(d.get("reason"),500)
+    reason=R.text(audit_reason(actor, d.get("reason")),500)
     applied_at=now()
     for t,row in plan:
         if not t:
@@ -282,7 +283,7 @@ def handle(d,actor):
             return Response(dict(simulation=R.plan(spec,d.get("facts",{}),at,at),timezone=cal["timezone"],timezoneLabel=cal["label"]))
         R.require(d.get("confirmed") is True,"Review and confirm the workflow.")
         r=Recipe.objects.create(series=series,version=d["version"]+1,actor=actor,spec=spec)
-        E.log(actor,"workflow.configured",r.pk,reason=R.text(d.get("reason"),500),spec=spec,version=r.version)
+        E.log(actor,"workflow.configured",r.pk,reason=R.text(audit_reason(actor, d.get("reason")),500),spec=spec,version=r.version)
         return Response(spec_data(r))
     p=get(Project,pk=uid(d.get("project")))
     if action=="list":return Response(details(p))
@@ -294,7 +295,7 @@ def handle(d,actor):
         return Response(details(p))
     execution.check_action(p,action,d)
     if action in ("review","apply"):return revision(p,d,actor)
-    reason=R.text(d.get("reason"),500)
+    reason=R.text(audit_reason(actor, d.get("reason")),500)
     if action=="record":
         R.require(d.get("event") in R.MANUAL and d.get("confirmed") is True,"Confirm a manual attestation.")
         facts={k:d.get(k) for k in ["domain","hosting"]}

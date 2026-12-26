@@ -1,3 +1,4 @@
+import {useAdministrator} from './business'
 import {useEffect, useRef, useState, type FormEvent} from 'react'
 import {Link} from 'react-router-dom'
 import {X} from 'lucide-react'
@@ -31,7 +32,7 @@ function alertFacts(alert: AlertRow | CenterRow) {
     .replace(`${alert.priority} priority`, '')
     .replace(/^ · | · $/g, '')
     .replace(/ ·  · /g, ' · ')
-  return [alert.reference, `${alert.priority} priority`, extra, alert.reason]
+  return [alert.reference, `${alert.priority} priority`, extra]
     .filter(Boolean)
     .join(' · ')
 }
@@ -45,6 +46,14 @@ export function AlertBanner({
   csrf: string
   onChanged: () => void
 }) {
+  const admin=useAdministrator()
+  const [bulkReason,setBulkReason]=useState('')
+  const [selected,select]=useState<string[]>([])
+  const [result,report]=useState('')
+  const identity=(row:AlertRow)=>row.key+row.fingerprint
+  const picked=alerts.filter(row=>selected.includes(identity(row)))
+  const critical=alerts.filter(row=>row.priority==='Critical')
+  const lead=critical[0]||alerts[0]
   const dialog = useRef<HTMLDialogElement>(null)
   const textarea = useRef<HTMLTextAreaElement>(null)
   const opener = useRef<HTMLElement | null>(null)
@@ -87,14 +96,23 @@ export function AlertBanner({
     event.preventDefault()
     if (!chosen) return
     const value = reason.trim()
-    if (!value) {
+    if (!admin && !value) {
       setError('Enter a reason to override this alert.')
       textarea.current?.focus()
       return
     }
+    await dismiss([chosen],value)
+  }
+
+  async function dismiss(rows:AlertRow[], value=''){
+    if(busy)return
     setBusy(true)
     setError('')
-    try {
+    report('')
+    let success=0
+    let failure=''
+    for(const chosen of rows){
+      try {
       const res = await fetch('/api/alerts', {
         method: 'POST',
         headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
@@ -116,27 +134,42 @@ export function AlertBanner({
             : 'Alert could not be overridden. Reload and try again.',
         )
       }
-      saved.current = true
-      onChanged()
-      dialog.current?.close()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Alert could not be overridden.')
-    } finally {
-      setBusy(false)
+      success++
+      } catch(err) {
+        failure=err instanceof Error ? err.message : 'Check the current alert list.'
+      }
+    }
+    setBusy(false)
+    select([])
+    onChanged()
+    if(dialog.current?.open) {
+      if(failure) setError(failure)
+      else { saved.current=true; dialog.current.close() }
+    } else {
+      if(!failure)setBulkReason('')
+      report(`${success} of ${rows.length} overrides confirmed.${failure?' Review remaining alerts. '+failure:''}`)
     }
   }
 
-  if (!alerts.length) return null
+  if (!alerts.length) return result?<p role="status">{result}</p>:null
   return (
     <section className="alertBanner" role="region" aria-label="Required alerts">
-      <div className="alertBannerHead">
-        <strong>{alerts.length === 1 ? '1 required alert' : `${alerts.length} required alerts`}</strong>
-        <span>Stays until the source is resolved or an operator records a reason to override it.</span>
-      </div>
+      {result && <p role="status">{result}</p>}
+      <details>
+        <summary>{alerts.length} required alert{alerts.length===1?'':'s'} · {critical.length} critical · {lead.summary}</summary>
+        <p>Overrides hide this condition for everyone. Work stays open. Personal dismissals are in Notifications.</p>
+        {admin && <div className="alertBannerHead">
+          <label>Bulk reason (optional)<input maxLength={500} value={bulkReason} disabled={busy}
+            onChange={e=>setBulkReason(e.target.value)}/></label>
+          <Button disabled={busy||!picked.length} onClick={()=>{if(confirm(`Override ${picked.length} selected alerts for everyone?`))void dismiss(picked,bulkReason.trim())}}>Override selected ({picked.length})</Button>
+          <Button disabled={busy} onClick={()=>{if(confirm(`Override all ${alerts.length} current alerts for everyone?`))void dismiss(alerts,bulkReason.trim())}}>Override all ({alerts.length})</Button>
+        </div>}
       <ul className="alertBannerList">
-        {alerts.slice(0, 3).map((alert) => (
+        {alerts.map((alert) => (
           <li key={alert.key} className={'alertBannerRow ' + alert.lane}>
             <div className="alertBannerText">
+              {admin && <input type="checkbox" aria-label={'Select '+alert.summary} checked={selected.includes(identity(alert))}
+                onChange={e=>select(e.target.checked?[...selected,identity(alert)]:selected.filter(x=>x!==identity(alert)))}/>}
               <b>{alert.summary}</b>
               <small>{alertFacts(alert)}</small>
             </div>
@@ -151,7 +184,7 @@ export function AlertBanner({
             )}
             <Button
               type="button"
-              onClick={(event) => open(alert, event.currentTarget)}
+              disabled={busy} onClick={(event) => open(alert, event.currentTarget)}
               aria-label={`Override alert: ${alert.summary}`}
             >
               Override alert
@@ -159,11 +192,8 @@ export function AlertBanner({
           </li>
         ))}
       </ul>
-      {alerts.length > 3 && (
-        <Link className="alertMore" to="/">
-          View all {alerts.length} alerts on Overview
-        </Link>
-      )}
+      </details>
+      <Link className="alertMore" to="/">View all on Overview</Link>
       <dialog
         ref={dialog}
         className="alertDialog"
@@ -190,10 +220,10 @@ export function AlertBanner({
             </p>
           )}
           <p>
-            This hides the banner for this condition only. The work stays open and remains in your
+            This hides the alert for everyone for this condition only. The work stays open and remains in your
             work lists. It does not complete or change the source record.
           </p>
-          <label htmlFor="alert-reason">Reason</label>
+          <label htmlFor="alert-reason">Reason{admin?" (optional)":""}</label>
           <textarea
             id="alert-reason"
             ref={textarea}

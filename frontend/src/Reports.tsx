@@ -5,7 +5,6 @@ import { Link } from 'react-router'
 import { Button } from './Button'
 import {
   RelationshipPicker,
-  Select,
   customerLabel,
   customerSearch,
   type CustomerOption,
@@ -169,6 +168,10 @@ const units: Record<string, string> = {
   status: 'Status',
 }
 
+function calendarDay(value:string) {
+  return new Date(value+'T00:00:00Z').toLocaleDateString('en-US',{timeZone:'UTC',dateStyle:'medium'})
+}
+
 function clock(value: string | null, zone: string) {
   if (!value) return 'Not checked yet'
   const date = new Date(value)
@@ -176,12 +179,11 @@ function clock(value: string | null, zone: string) {
   try {
     return new Intl.DateTimeFormat('en-US', {
       timeZone: zone,
-      dateStyle: 'medium',
-      timeStyle: 'short',
+      month:'short', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit',
       timeZoneName: 'short',
     }).format(date)
   } catch {
-    return date.toISOString()
+    return 'Time unavailable'
   }
 }
 
@@ -554,36 +556,21 @@ function ExportPanel({
         </p>
       </header>
       <form className="exportForm" onSubmit={loadPreview} noValidate>
-        <label htmlFor="export-scope">
-          Export scope
-          <Select
-            id="export-scope"
-            value={scope}
-            onChange={(event) => changeScope(event.target.value)}
-          >
-            <option value="internal">Internal reporting export</option>
-            <option value="handover">Customer handover archive</option>
-            <option value="recovery">Recovery backup (separate process)</option>
-          </Select>
-        </label>
+        <fieldset className="exportScopes"><legend>Export scope</legend>
+          {Object.entries({internal:'Internal reporting export',handover:'Customer handover archive',recovery:'Recovery backup (separate process)'}).map(([key,label])=>
+            <label key={key}><input type="radio" name="export-scope" value={key} checked={scope===key} onChange={()=>changeScope(key)}/>{label}</label>)}
+        </fieldset>
         {scope === 'internal' && (
           <>
-            <label htmlFor="export-format">
-              Format
-              <Select
-                id="export-format"
-                value={fileFormat}
-                onChange={(event) => {
-                  setFileFormat(event.target.value)
-                  clearPreview()
-                }}
-              >
-                <option value="pdf">PDF report</option>
-                <option value="csv">Spreadsheet ZIP (CSV)</option>
-                <option value="json">Machine-readable JSON</option>
-                <option value="zip">Full ZIP package</option>
-              </Select>
-            </label>
+            <fieldset className="exportScopes" id="export-format">
+              <legend>Format</legend>
+              {Object.entries({pdf:'PDF report', csv:'Spreadsheet ZIP (CSV)', json:'Machine-readable JSON', zip:'Full ZIP package'}).map(([key,label])=>
+                <label key={key}>
+                  <input type="radio" name="export-format" value={key} checked={fileFormat===key}
+                    onChange={()=>{setFileFormat(key); clearPreview()}}/>
+                  {label}
+                </label>)}
+            </fieldset>
             <label className="exportCheck">
               <input
                 type="checkbox"
@@ -598,7 +585,7 @@ function ExportPanel({
             <p className="reportMeta exportHint">
               {includeHistory
                 ? range
-                  ? `Uses ${range.from} through ${range.to}.`
+                  ? `Uses ${calendarDay(range.from)} through ${calendarDay(range.to)}.`
                   : 'Uses the default 30 days ending on the current business date.'
                 : 'Current metrics only.'}
             </p>
@@ -660,7 +647,7 @@ function ExportPanel({
           )}
           {preview.dateRange && (
             <p className="reportMeta">
-              History range: {preview.dateRange.from} through {preview.dateRange.to}{' '}
+              History range: {calendarDay(preview.dateRange.from)} through {calendarDay(preview.dateRange.to)}{' '}
               ({preview.dateRange.days} day{preview.dateRange.days === 1 ? '' : 's'}).
             </p>
           )}
@@ -757,14 +744,17 @@ function ExportPanel({
 }
 
 export function Reports({ csrf }: { csrf: string }) {
+  const [section, choose] = useState("")
   const [fromInput, setFromInput] = useState('')
   const [toInput, setToInput] = useState('')
   const [range, setRange] = useState<{ from: string; to: string } | null>(null)
   const [rangeError, setRangeError] = useState('')
+  const [metric, setMetric] = useState('pipeline')
   const query = useQuery<Report>({
-    queryKey: ['reports'],
+    placeholderData: previous => previous,
+    queryKey: ['reports', metric],
     queryFn: async ({ signal }) => {
-      const response = await fetch('/api/reports', {
+      const response = await fetch('/api/reports?scope='+encodeURIComponent(metric), {
         cache: 'no-store',
         signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
       })
@@ -777,6 +767,7 @@ export function Reports({ csrf }: { csrf: string }) {
     retry: false,
   })
   const history = useQuery<History>({
+    enabled: section === "history",
     queryKey: ['reports-history', range?.from ?? '', range?.to ?? ''],
     queryFn: async ({ signal }) => {
       const params = new URLSearchParams()
@@ -838,7 +829,9 @@ export function Reports({ csrf }: { csrf: string }) {
     )
   }
   const data = query.data
-  const groups = data.groups.filter((group) => group.metrics.length)
+  const groups = data.groups
+  const tabs = [...groups, {key:'history',label:'History'}, {key:'exports',label:'Exports'}]
+  const current = tabs.some(t=>t.key===section) ? section : tabs[0].key
   function applyRange(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!fromInput || !toInput) {
@@ -863,7 +856,7 @@ export function Reports({ csrf }: { csrf: string }) {
             freshness. Missing provider data shows as unavailable, not zero.
           </p>
           <p className="reportMeta">
-            Business date {data.businessDate} · {data.timezoneLabel} ({data.timezone}) ·
+            Business date {calendarDay(data.businessDate)} · {data.timezoneLabel} ({data.timezone}) ·
             Generated {clock(data.generatedAt, data.timezone)}
           </p>
         </div>
@@ -878,14 +871,23 @@ export function Reports({ csrf }: { csrf: string }) {
           </Button>
         </div>
       </header>
-      <nav className="reportJump" aria-label="Report sections">
-        <a href="#history-title">History</a><a href="#exports-title">Exports</a>
-        {groups.map(group => <a key={group.key} href={'#report-'+group.key}>{group.label}</a>)}
-      </nav>
-      {!groups.length ? (
-        <p>No metrics are available.</p>
-      ) : (
-        groups.map((group) => (
+      <div role="tablist" className="reportJump" aria-label="Report sections"
+        onKeyDown={event=>{
+          const tabs=Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]'))
+          const i=tabs.indexOf(event.target as HTMLButtonElement)
+          const next=({ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:tabs.length-1} as Record<string,number>)[event.key]
+          if(next===undefined)return
+          event.preventDefault()
+          const tab=tabs[(next+tabs.length)%tabs.length]
+          tab.focus()
+          tab.click()
+        }}>
+        {tabs.map(({key,label})=><button key={key} id={'tab-'+key} role="tab"
+          aria-controls="report-panel" aria-selected={current===key} tabIndex={current===key?0:-1}
+          onClick={()=>{choose(key); if(groups.some(group=>group.key===key))setMetric(key)}}>{label}</button>)}
+      </div>
+      <div role="tabpanel" tabIndex={0} id="report-panel" aria-labelledby={'tab-'+current}>
+      {query.isPlaceholderData && current===metric ? <p role="status">Loading report…</p> : groups.filter(group=>group.key===current).map((group) => (
           <section key={group.key} id={'report-'+group.key} className="reportGroup" aria-label={group.label}>
             <h2>{group.label}</h2>
             <div className="reportGrid">
@@ -895,8 +897,8 @@ export function Reports({ csrf }: { csrf: string }) {
             </div>
           </section>
         ))
-      )}
-      <section className="historyView" aria-labelledby="history-title">
+      }
+      {section === "history" && <section className="historyView" aria-labelledby="history-title">
         <header className="historyHead">
           <p className="eyebrow">Historical view</p>
           <h2 id="history-title">Reporting history</h2>
@@ -933,7 +935,7 @@ export function Reports({ csrf }: { csrf: string }) {
           <Button type="submit">Apply range</Button>
           {history.data && (
             <p className="reportMeta reportRangeMeta">
-              Showing {history.data.from} through {history.data.to} ({history.data.days}{' '}
+              Showing {calendarDay(history.data.from)} through {calendarDay(history.data.to)} ({history.data.days}{' '}
               day{history.data.days === 1 ? '' : 's'}) · {history.data.timezoneLabel} (
               {history.data.timezone}) · up to {history.data.maxDays} days.
             </p>
@@ -960,8 +962,9 @@ export function Reports({ csrf }: { csrf: string }) {
             ))}
           </div>
         ) : null}
-      </section>
-      <ExportPanel csrf={csrf} range={range} />
+      </section>}
+      {section === "exports" && <ExportPanel csrf={csrf} range={range} />}
+      </div>
     </div>
   )
 }

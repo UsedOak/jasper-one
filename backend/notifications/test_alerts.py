@@ -7,6 +7,7 @@ from uuid import uuid4
 from core.models import WebsiteGate
 from core.test_accounts import operator
 from customers.models import Customer, Opportunity
+from django.contrib.auth.models import User
 from django.db import DatabaseError, transaction
 from django.test import Client, TestCase
 from django.utils.timezone import now
@@ -209,6 +210,15 @@ class ActionCenter(TestCase):
             {row["key"] for row in light.json()["alerts"]},
             {row["key"] for row in alerts},
         )
+
+    def test_administrator_justification(self):
+        admin = User.objects.create_superuser("SyntheticAdministrator")
+        self.client.force_login(admin)
+        alert = self.client.get("/api/alerts", secure=True).json()["alerts"][0]
+        self.assertEqual(self._override(alert, reason=" ").status_code, 200)
+        entry = AlertOverride.objects.get(alert_key=alert["key"])
+        self.assertEqual(entry.actor, admin)
+        self.assertEqual(entry.reason, "Action performed by Administrator")
 
     def test_power_user_receives_business_projection_only(self):
         staff = operator("Staff")

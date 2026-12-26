@@ -1,4 +1,5 @@
 """Operator-directed mergers. Both steps share the customer write lock."""
+from foundation.policy import audit_reason
 import re
 
 from django.core import signing
@@ -118,7 +119,7 @@ def merge(request, customer_id):
         original = None
     if original != binding:
         raise Conflict("The preview is stale or invalid. Preview the merge again.")
-    reason = data.get("reason")
+    reason = audit_reason(request.user, data.get("reason"))
     if not isinstance(reason, str) or not reason.strip() or len(reason) > 500 or "\x00" in reason:
         raise ValidationError("A reason of up to 500 characters is required.")
     reason = reason.strip()

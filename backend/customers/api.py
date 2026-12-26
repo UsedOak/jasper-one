@@ -1,3 +1,4 @@
+from foundation.policy import audit_reason
 from foundation.ledger import record_history
 from uuid import UUID
 from django.db import connection, transaction
@@ -346,11 +347,15 @@ def customers(request, customer_id=None, group=None, child_id=None):
     if not isinstance(reason, str) or len(reason) > 500 or "\x00" in reason:
         raise ValidationError("Invalid reason.")
     reason = reason.strip()
+    if payload.get("confirm_duplicate") is True:
+        reason = audit_reason(request.user, reason)
     # Single-operator writes: serialize duplicate checks and shared-person fan-out.
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_advisory_xact_lock(7102, 1)")
     if not customer_id:
         form = checked(Profile(data=data))
+        if form.validated_data["status"] == DNE:
+            reason = audit_reason(request.user, reason)
         require_manual_change(None, form.validated_data["status"], reason)
         duplicate(form, reason if form.validated_data["status"] != DNE or payload.get("confirm_duplicate") is True else "")
         customer = form.save()
@@ -365,6 +370,8 @@ def customers(request, customer_id=None, group=None, child_id=None):
         before = Profile(customer).data
         form = checked(Profile(customer, data=data, partial=True))
         proposed = form.validated_data.get("status", customer.status)
+        if proposed != customer.status and DNE in (customer.status, proposed):
+            reason = audit_reason(request.user, reason)
         require_manual_change(customer.status, proposed, reason)
         restricted_change = proposed != customer.status and DNE in (customer.status, proposed)
         duplicate(form, reason if not restricted_change or payload.get("confirm_duplicate") is True else "")

@@ -194,6 +194,7 @@ urlpatterns = [
     path("api/business/settings/logo/<uuid:key>", configuration.logo_version),
     path("api/business/settings/history", configuration.history),
     path("api/business/settings/export", configuration.export),
+    path("api/business/service-defaults", configuration.service_defaults),
     path("api/business/calendar", configuration.calendar_info),
     path("api/business/records/<str:scope>/<str:record_id>", record_api.record_values),
     path("api/brand", configuration.brand),

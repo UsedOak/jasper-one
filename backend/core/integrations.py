@@ -1,5 +1,6 @@
 """Explicit Administrator setup and bounded development checks."""
 
+from foundation.policy import justified
 import json
 import os
 import secrets
@@ -195,7 +196,7 @@ def prepare(request):
     actor = locked(request).user
     if not is_owner(actor):
         raise PermissionDenied()
-    data = request.data
+    data = justified(request.user, request.data)
     check(
         isinstance(data, dict)
         and set(data)

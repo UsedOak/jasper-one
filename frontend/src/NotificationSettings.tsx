@@ -269,7 +269,7 @@ export function NotificationSettings({csrf}: {csrf: string}) {
   const [loadKey, setLoadKey] = useState(0)
   const [data, setData] = useState<PrefPayload | null>(null)
   const [prefs, setPrefs] = useState<Preferences | null>(null)
-  const [offsets, setOffsets] = useState<string[]>([])
+  const [offsets, setOffsets] = useState<Offset[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -294,7 +294,7 @@ export function NotificationSettings({csrf}: {csrf: string}) {
         if (!active) return
         setData(result)
         setPrefs(result.preferences)
-        setOffsets(result.preferences.reminders.map(String))
+        setOffsets(result.preferences.reminders.map(offset))
       })
       .catch((err) => {
         if (active) setError(err instanceof Error ? err.message : 'Notification settings unavailable.')
@@ -369,8 +369,8 @@ export function NotificationSettings({csrf}: {csrf: string}) {
 
   function addOffset() {
     if (offsets.length >= 3) return
-    const next = reminderCandidates.find((value) => !offsets.includes(value)) ?? ''
-    setOffsets([...offsets, next])
+    const next = reminderCandidates.find((value) => !offsets.some(o=>Number(o.amount)*minutes[o.unit]===Number(value))) ?? ''
+    setOffsets([...offsets, offset(Number(next))])
     setNotice('')
   }
 
@@ -513,10 +513,10 @@ export function NotificationSettings({csrf}: {csrf: string}) {
     setError('')
     setNotice('')
     try {
-      const reminders = offsets.map((text) => {
+      const reminders = offsets.map(({amount:text,unit}) => {
         const clean = text.trim()
         if (!/^\d+$/.test(clean)) throw Error('Reminder offsets must be whole minutes from 0 to 43,200.')
-        const value = Number(clean)
+        const value = Number(clean)*minutes[unit]
         if (!Number.isInteger(value) || value < 0 || value > 43200) {
           throw Error('Reminder offsets must be whole minutes from 0 to 43,200.')
         }
@@ -534,7 +534,7 @@ export function NotificationSettings({csrf}: {csrf: string}) {
       })
       setData(saved)
       setPrefs(saved.preferences)
-      setOffsets(saved.preferences.reminders.map(String))
+      setOffsets(saved.preferences.reminders.map(offset))
       cache.setQueryData<Session>(['session'], (old) =>
         old ? {...old, account: {...old.account, version: saved.version}} : old,
       )
@@ -760,30 +760,15 @@ export function NotificationSettings({csrf}: {csrf: string}) {
           <fieldset className="noticePrefsGroup">
             <legend>Reminder offsets</legend>
             <p className="noticeNote">
-              Each offset is whole minutes before the deadline. Use 0 for the deadline and up to
-              43,200 minutes (30 days). Add up to three offsets. Missed or already-past offsets do
-              not send a backlog.
+              Up to three reminders, each at most 30 days before the deadline.
             </p>
             <div className="noticeOffsets">
               {offsets.map((value, index) => (
                 <div className="noticeOffset" key={index}>
-                  <label>
-                    Reminder offset {index + 1} (minutes before deadline)
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min="0"
-                      max="43200"
-                      step="1"
-                      value={value}
-                      onChange={(event) => {
-                        const next = [...offsets]
-                        next[index] = event.target.value
-                        setOffsets(next)
-                        setNotice('')
-                      }}
-                    />
-                  </label>
+                  <Duration index={index} value={value} change={next=>{
+                    setOffsets(offsets.map((v,i)=>i===index?next:v))
+                    setNotice('')
+                  }}/>
                   <Button
                     type="button"
                     aria-label={`Remove reminder offset ${index + 1}`}
@@ -854,4 +839,24 @@ export function NotificationSettings({csrf}: {csrf: string}) {
       ) : null}
     </section>
   )
+}
+
+const units = ['At deadline','Minutes','Hours','Days','Weeks']
+const minutes = [0,1,60,1440,10080]
+type Offset = {amount:string; unit:number}
+function offset(value:number):Offset {
+  const unit = value===0 ? 0 : [4,3,2,1].find(i=>value%minutes[i]===0) || 1
+  return {unit, amount:String(unit ? value/minutes[unit] : 0)}
+}
+function Duration({index,value,change}:{index:number;value:Offset;change:(next:Offset)=>void}) {
+  const label='Reminder '+(index+1)
+  return <>
+    {value.unit!==0 && <label>{label} amount<input type="number" min={0}
+      max={Math.floor(43200/minutes[value.unit])} value={value.amount}
+      onChange={e=>change({...value,amount:e.target.value})}/></label>}
+    <label>{label} timing<select value={value.unit} onChange={e=>{
+      const unit=Number(e.target.value)
+      change({unit,amount:unit===0?'0':value.unit===0?'1':value.amount})
+    }}>{units.map((name,i)=><option key={name} value={i}>{name}</option>)}</select></label>
+  </>
 }

@@ -110,6 +110,7 @@ async function postJson<T>(path: string, csrf: string, body: unknown, signal?: A
 
 export function Search({ csrf }: { csrf: string }) {
   const cache = useQueryClient()
+  const [resetKey, reset] = useState(0)
   const [term, setTerm] = useState('')
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
@@ -145,11 +146,6 @@ export function Search({ csrf }: { csrf: string }) {
   const library = libraryQuery.data
   const categories = library?.categories?.length ? library.categories : FALLBACK_CATEGORIES
   const searchCustomers = useMemo(() => customerSearch(csrf), [csrf])
-
-  useEffect(() => {
-    const timer = setTimeout(() => setQuery(term), 180)
-    return () => clearTimeout(timer)
-  }, [term])
 
   useEffect(() => {
     const active = query.trim() !== '' || category !== '' || state !== '' || customer !== null
@@ -282,6 +278,7 @@ export function Search({ csrf }: { csrf: string }) {
   }
 
   function applySaved(entry: SavedSearch) {
+    setAttempt(value=>value+1)
     setTerm(entry.q)
     setQuery(entry.q)
     setCategory(entry.category)
@@ -295,6 +292,8 @@ export function Search({ csrf }: { csrf: string }) {
   }
 
   function clearAll() {
+    seq.current++
+    reset(n=>n+1)
     setTerm('')
     setQuery('')
     setCategory('')
@@ -343,7 +342,7 @@ export function Search({ csrf }: { csrf: string }) {
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setQuery(term)
+    setQuery(term.trim())
     setAttempt((value) => value + 1)
   }
 
@@ -357,10 +356,6 @@ export function Search({ csrf }: { csrf: string }) {
         <div>
           <p className="eyebrow">Discovery</p>
           <h1>Search</h1>
-          <p className="searchIntro">
-            Find records by exact reference, name or identifier. Filters and saved searches use
-            the same business access and keep archived and restricted records clearly marked.
-          </p>
         </div>
       </header>
 
@@ -380,6 +375,7 @@ export function Search({ csrf }: { csrf: string }) {
             placeholder="Name, serial, department, QR or reference"
             onChange={(event) => {
               setTerm(event.target.value)
+              if(!event.target.value.trim()) setQuery('')
               setPageError('')
             }}
           />
@@ -423,7 +419,8 @@ export function Search({ csrf }: { csrf: string }) {
           </label>
           <div className="searchCustomer">
             <RelationshipPicker
-              key={customer?.id ?? 'empty-customer'}
+              key={customer?.id ?? "empty-customer"+resetKey}
+              compact
               label="Linked customer"
               hint="Name or reference"
               render={customerLabel}
@@ -437,8 +434,7 @@ export function Search({ csrf }: { csrf: string }) {
         </div>
         <div className="searchFilterFoot">
           <p>
-            {filterSummary(term, category, state, customer)} · Queries stay on this screen and
-            are not put in the address bar.
+            {filterSummary(query, category, state, customer)}
           </p>
           <div className="searchFilterButtons">
             <Button type="button" onClick={clearAll} disabled={!term && !category && !state && !customer}>

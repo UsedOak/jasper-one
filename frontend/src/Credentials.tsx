@@ -138,7 +138,7 @@ export function Credentials({ csrf }: { csrf: string }) {
   const [optionsAttempt, setOptionsAttempt] = useState(0)
   const deadline = useRef(0)
   const revealTimer = useRef<number | null>(null)
-  const locked = left > 0
+  const unlocked = left > 0
 
   function clearRevealTimer() {
     if (revealTimer.current !== null) {
@@ -171,14 +171,14 @@ export function Credentials({ csrf }: { csrf: string }) {
   }
 
   useEffect(() => {
-    if (!locked) return
+    if (!unlocked) return
     const timer = window.setInterval(() => {
       const remaining = Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000))
       setLeft(remaining)
       if (remaining <= 0) lockLocally('Vault locked. Verify your password again.')
     }, 500)
     return () => window.clearInterval(timer)
-  }, [locked])
+  }, [unlocked])
 
   useEffect(
     () => () => {
@@ -240,6 +240,7 @@ export function Credentials({ csrf }: { csrf: string }) {
       const data = await call<ListData>(csrf, { action: 'list', after })
       if (request !== loadId.current) return
       if (deadline.current <= Date.now() || data.seconds <= 0) return lockLocally()
+      deadline.current = Math.min(deadline.current, Date.now() + data.seconds * 1000)
       setCursor(data.next)
       setItems(previous => after ? [...(previous || []), ...data.items] : data.items)
       setCategories(data.categories)
@@ -658,21 +659,21 @@ export function Credentials({ csrf }: { csrf: string }) {
           <p className="credIntro">
             Encrypted customer credentials, separate from equipment configuration
             archives and provider setup. Secrets stay masked until you reveal or copy
-            one field. Development builds use synthetic values only.
+            one field. Use test credentials only.
           </p>
         </div>
-        {locked && (
+        {unlocked && (
           <Button type="button" onClick={() => void lock()} disabled={busy}>
             Lock vault
           </Button>
         )}
       </header>
 
-      {!locked ? (
+      {!unlocked ? (
         <section className="credPanel panel" aria-labelledby="vault-unlock-title">
           <h2 id="vault-unlock-title">Unlock the vault</h2>
           <p>
-            Confirm your current password. Access lasts 3 minutes for this session
+            Confirm your current password. Access lasts 30 minutes for this session
             only, then locks automatically.
           </p>
           <form className="credUnlock" onSubmit={unlock}>
@@ -686,7 +687,7 @@ export function Credentials({ csrf }: { csrf: string }) {
               maxLength={1024}
             />
             <Button variant="primary" disabled={busy}>
-              {busy ? 'Verifying…' : 'Unlock for 3 minutes'}
+              {busy ? 'Verifying…' : 'Unlock for 30 minutes'}
             </Button>
           </form>
           {error && <p role="alert">{error}</p>}
@@ -696,7 +697,8 @@ export function Credentials({ csrf }: { csrf: string }) {
         <>
           <section className="credPanel panel credStatus" aria-label="Vault status">
             <p role="status">
-              Vault unlocked for this session · locks automatically in {left} seconds
+              Vault unlocked · locks in {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
+              {left <= 60 && <strong role="alert"> Vault locks in less than a minute. Save any changes now.</strong>}
             </p>
             <div className="credActions">
               {!editing && (

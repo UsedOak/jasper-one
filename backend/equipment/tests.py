@@ -135,7 +135,10 @@ class EquipmentTests(TestCase):
         self.assertTrue(detail["url"].startswith("/equipment/"))
         data.pop("asset")
         data.update(label=detail["label"], version=1, customer=self.other.pk)
+        from core.test_accounts import operator
+        self.client.force_login(operator("QR reviewer"))
         self.send("assign", 400, **data)
+        self.client.force_login(self.owner)
         self.send("assign", reason="QA new owner", **data)
         self.send("retireCode", 409, reason="Stale", **data)
         data.update(version=2)

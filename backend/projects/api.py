@@ -1,3 +1,4 @@
+from foundation.policy import justified
 import io, json, re, zipfile, ipaddress
 from datetime import date
 from django.core.serializers.json import DjangoJSONEncoder
@@ -570,7 +571,7 @@ def change(d, actor, action, result=None, *, synthetic=False):
             check(p.archived != (action == "archive"))
             p.archived = action == "archive"
             changed(
-                p, actor, action, words(d, "reason", 500, True), archived=p.archived
+                p, actor, action, words(justified(actor, d), "reason", 500, True), archived=p.archived
             )
             return Response(read(p))
         writable(p, d)

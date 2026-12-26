@@ -8,7 +8,8 @@ from uuid import uuid4
 
 from core.test_accounts import operator
 from customers.models import Customer
-from django.test import TestCase
+from django.contrib.auth.models import User
+from django.test import Client, TestCase
 from django.utils.timezone import now
 from equipment.models import Asset
 from foundation.ledger import verify
@@ -19,6 +20,8 @@ from .models import Event, Record
 
 class ServiceScenario(TestCase):
     def setUp(self):
+        self.admin = Client()
+        self.admin.force_login(User.objects.create_superuser("ConfigOwner"))
         self.staff = operator()
         self.client.force_login(self.staff)
         self.customer = Customer.objects.create(
@@ -38,7 +41,7 @@ class ServiceScenario(TestCase):
         return response.json()
 
     def settings(self, action, code=200, **payload):
-        response = self.client.post(
+        response = self.admin.post(
             "/api/business/settings",
             json.dumps({"action": action, **payload}),
             content_type="application/json",
@@ -257,7 +260,7 @@ class ServiceScenario(TestCase):
             "customer": Customer.objects.get(pk=self.customer.pk).reference,
         }
         document = copy.deepcopy(
-            self.client.get("/api/business/settings", secure=True).json()["document"]
+            self.admin.get("/api/business/settings", secure=True).json()["document"]
         )
         document["defaults"]["terms"] = "Synthetic terms only."
         document["defaults"]["service"]["priority"] = "High"
@@ -269,7 +272,7 @@ class ServiceScenario(TestCase):
             "prefix": "CLX",
             "min_width": 8,
         }
-        base = self.client.get("/api/business/settings", secure=True).json()["version"]
+        base = self.admin.get("/api/business/settings", secure=True).json()["version"]
         reviewed = self.settings("preview", document=document, base_version=base)
         self.settings(
             "save",
