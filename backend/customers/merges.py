@@ -103,6 +103,9 @@ def merge(request, customer_id):
     from service.models import Record
     binding.append([[str(pk), v] for pk, v in Record.objects.filter(customer__in=[target,source]).order_by("pk").values_list("pk","version")])
     binding.append([[str(pk), v] for pk, v in source.inboxitem_set.order_by("pk").values_list("pk","version")])
+    from credentials.models import Entry
+    credentials = list(Entry.objects.select_for_update().filter(customer=source).order_by("pk"))
+    binding.append([[str(entry.pk), entry.version] for entry in credentials])
     preview = plan(target, source)
     if data.get("action") == "preview":
         return Response({**preview, "token": signing.dumps(binding, salt=SALT)})
@@ -145,8 +148,8 @@ def merge(request, customer_id):
     transfer_service(source, target, request.user, reason)
     from core.inbox import transfer as transfer_inbox
     transfer_inbox(source, target, request.user, reason)
-    from credentials.models import Entry
-    Entry.objects.filter(customer=source).update(customer=target)
+    from credentials.api import transfer as transfer_credentials
+    transfer_credentials(credentials, target, request.user)
     Merge.objects.create(source=source, target=target, actor=request.user, reason=reason,
                          snapshot={**preview, "choices": choices})
     audit(source, request.user, target.pk, "Retired into " + target.number, {}, reason)

@@ -327,6 +327,23 @@ def _links(customer, data):
     )
 
 
+@sensitive_variables()
+def transfer(entries, target, actor):
+    """Move locked records inside the customer merge transaction, including archives."""
+    for entry in entries:
+        payload, error = _decrypt(actor, entry)
+        if error:
+            raise ValidationError(error.data["detail"])
+        entry.customer = target
+        entry.actor = actor
+        entry.version += 1
+        entry.sealed, error = _seal(actor, entry, payload)
+        if error:
+            raise ValidationError(error.data["detail"])
+        entry.save(update_fields=["customer", "actor", "version", "sealed", "updated"])
+        _log(actor, "Credential transferred", entry=entry, customer=target, version=entry.version)
+
+
 def _locked_entry(data):
     key = _uid(data.get("id"), "Choose a credential.")
     return get(
@@ -546,6 +563,8 @@ def credentials_endpoint(request):
                 "expiry",
             ),
         )
+        # Match the customer-before-entry lock order used by merge.
+        customer = _customer(data)
         entry = _locked_entry(data)
         expect_version(
             entry.version,
@@ -556,7 +575,6 @@ def credentials_endpoint(request):
         _, error = _decrypt(actor, entry)
         if error:
             return error
-        customer = _customer(data)
         location, project, asset = _links(customer, data)
         payload, expiry = _payload(data)
         previous_expiry = entry.expiry
@@ -600,6 +618,8 @@ def credentials_endpoint(request):
 
     if action in ("archive", "restore"):
         _keys(data, ("action", "id", "version"))
+        # Match the customer-before-entry lock order used by merge.
+        customer = _customer(data)
         entry = _locked_entry(data)
         expect_version(
             entry.version,
