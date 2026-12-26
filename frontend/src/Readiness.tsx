@@ -3,9 +3,9 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { ChevronRight, TriangleAlert } from 'lucide-react'
 import { Button } from './Button'
-import { useBusiness } from './business'
+import { useBusinessDate } from './business'
 import './readiness.css'
-let zone = 'America/New_York'
+
 
 const labels = {
   quote: 'Quote', agreement: 'Service agreement', deposit: 'Deposit',
@@ -28,7 +28,7 @@ type Detail = Row & {
 }
 type View = Kind | 'Billing' | 'Agreements'
 const amount = (cents:number) => (cents/100).toLocaleString('en-US',{style:'currency',currency:'USD'})
-const date = (value:string) => new Date(value).toLocaleString('en-US',{timeZone:zone,timeZoneName:'short'})
+
 const kind = (item:Row):Kind => item.purpose==='agreement' && item.group==='Project acceptance' ? 'acceptance' : item.purpose
 const states:Record<string,string> = {
   partially_paid:'Partially paid', paid:'Paid', accepted:'Accepted', completed:'Signed',
@@ -84,6 +84,7 @@ async function read<T>(url:string,signal:AbortSignal):Promise<T> {
   return response.json()
 }
 function Evidence({id,view,close}:{id:string;view:View;close:()=>void}) {
+  const date = useBusinessDate()
   const dialog=useRef<HTMLDialogElement>(null)
   useEffect(()=>{
     const node=dialog.current!
@@ -120,8 +121,7 @@ function Evidence({id,view,close}:{id:string;view:View;close:()=>void}) {
 }
 
 export function Readiness({id}:{id:string}) {
-  const business = useBusiness()
-  zone = business.calendar?.timezone || 'America/New_York'
+  const date = useBusinessDate()
   const [view,setView]=useState<View>()
   const origin=useRef<HTMLButtonElement|null>(null)
   function open(button:HTMLButtonElement, target:View) {

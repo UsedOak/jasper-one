@@ -1,4 +1,4 @@
-import {createContext, useCallback, useContext, useEffect, useState, type ReactNode} from 'react'
+import {createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode} from 'react'
 
 export type BrandInfo = {
   display_name:string,
@@ -10,7 +10,7 @@ export type CalendarInfo = {timezone:string, label:string}
 type BusinessValue = {
   brand:BrandInfo,
   calendar:CalendarInfo,
-  refreshBrand:()=>Promise<BrandInfo|null>,
+  refreshBusiness:(saved?:CalendarInfo)=>Promise<void>,
 }
 
 const FALLBACK_BRAND:BrandInfo = {
@@ -23,7 +23,7 @@ const FALLBACK_CALENDAR:CalendarInfo = {timezone:'America/New_York', label:'East
 const BusinessContext = createContext<BusinessValue>({
   brand:FALLBACK_BRAND,
   calendar:FALLBACK_CALENDAR,
-  refreshBrand:async()=>null,
+  refreshBusiness:async()=>{},
 })
 
 async function fetchJson<T>(path:string):Promise<T|null> {
@@ -44,9 +44,17 @@ export function BusinessProvider({children}:{children:ReactNode}) {
   const [brand, setBrand] = useState<BrandInfo>(FALLBACK_BRAND)
   const [calendar, setCalendar] = useState<CalendarInfo>(FALLBACK_CALENDAR)
 
-  const refreshBrand = useCallback(async()=>{
+  const generation = useRef(0)
+  const refreshBusiness = useCallback(async(saved?:CalendarInfo)=>{
+    const request = ++generation.current
+    if (saved) setCalendar(saved)
+    else {
+      const current = await fetchJson<CalendarInfo>('/api/business/calendar')
+      if (request !== generation.current) return
+      if (current?.timezone && current.label) setCalendar(current)
+    }
     const data = await fetchJson<BrandInfo>('/api/brand')
-    if(!data || typeof data.display_name !== 'string') return null
+    if(request !== generation.current || !data || typeof data.display_name !== 'string') return
     const next:BrandInfo = {
       display_name:data.display_name || FALLBACK_BRAND.display_name,
       accent:typeof data.accent === 'string' ? data.accent : FALLBACK_BRAND.accent,
@@ -57,25 +65,20 @@ export function BusinessProvider({children}:{children:ReactNode}) {
       logo:typeof data.logo === 'string' && data.logo ? data.logo : null,
     }
     setBrand(next)
-    return next
   }, [])
 
-  useEffect(()=>{
-    void refreshBrand()
-    let active = true
-    void (async()=>{
-      const data = await fetchJson<CalendarInfo>('/api/business/calendar')
-      if(!active || !data) return
-      if(typeof data.timezone === 'string' && typeof data.label === 'string') {
-        setCalendar({timezone:data.timezone || FALLBACK_CALENDAR.timezone, label:data.label || FALLBACK_CALENDAR.label})
-      }
-    })()
-    return ()=>{active = false}
-  }, [refreshBrand])
+  useEffect(()=>{void refreshBusiness()},[refreshBusiness])
 
-  return <BusinessContext.Provider value={{brand, calendar, refreshBrand}}>{children}</BusinessContext.Provider>
+  return <BusinessContext.Provider value={{brand, calendar, refreshBusiness}}>{children}</BusinessContext.Provider>
 }
 
 export function useBusiness() {
   return useContext(BusinessContext)
+}
+
+export function useBusinessDate() {
+  const {calendar} = useBusiness()
+  return (value:string) => new Date(value).toLocaleString('en-US', {
+    timeZone:calendar.timezone, timeZoneName:'short',
+  })
 }

@@ -454,7 +454,7 @@ def _invoice_metric(key, label, cal, amount, freshness, pending):
         "of paid. Only linked Inkvoice invoice totals are used; projects and orders "
         "are never added."
     )
-    basis = "Latest successful provider check per linked invoice"
+    basis = "Oldest successful check among contributing invoice snapshots"
     source = "Linked Inkvoice invoice observations"
     detail = ""
     if pending:
@@ -471,7 +471,7 @@ def _invoice_metric(key, label, cal, amount, freshness, pending):
         freshness,
         tz,
         value=str(amount),
-        display=_usd_display(amount),
+        display=("Partial · " if pending else "") + _usd_display(amount),
         detail=detail,
     )
 
@@ -543,7 +543,7 @@ def _agreement_billing_metrics(cal):
                 )
             )
 
-    invoice_basis = "Latest successful provider check per linked invoice"
+    invoice_basis = "Oldest successful check among contributing invoice snapshots"
     invoice_exclusions = (
         "Draft and voided invoices; links failing current customer or scope checks; "
         "partial payments reduce outstanding; removed or reversed payments net out "
@@ -575,7 +575,8 @@ def _agreement_billing_metrics(cal):
             stream, "invoice", INVOICE_PURPOSES
         )
         invoiced = paid = 0
-        for _, facts, _ in records:
+        freshness = None
+        for _, facts, job in records:
             state = facts.get("state")
             if not isinstance(state, str):
                 raise Unavailable("An invoice state could not be read.")
@@ -592,8 +593,14 @@ def _agreement_billing_metrics(cal):
                 payments += amount
             if payments > total:
                 raise Unavailable("An invoice payment total needs review.")
+            if not job.checked:
+                pending += 1
+                continue
+            freshness = min(freshness, job.checked) if freshness else job.checked
             invoiced += total
             paid += payments
+        if pending and freshness is None:
+            raise Unavailable("Linked invoices are awaiting verification.")
         outstanding = invoiced - paid
         for key, label, amount in (
             ("invoiced_usd", "Invoiced USD", _usd(invoiced)),
@@ -1490,10 +1497,10 @@ def _history_invoices(generated, cal, start_at, end_at):
             if not isinstance(state, str):
                 raise Unavailable("An invoice state could not be read.")
             observed += 1
-            if item is not None and (freshness is None or item.created > freshness):
-                freshness = item.created
             if state in INVOICE_EXCLUDED_STATES:
                 continue
+            if item is not None and (freshness is None or item.created < freshness):
+                freshness = item.created
             total_amount = facts.get("total")
             applied = facts.get("applied")
             if (
@@ -1511,6 +1518,8 @@ def _history_invoices(generated, cal, start_at, end_at):
                 raise Unavailable("An invoice payment total needs review.")
             invoiced += total_amount
             paid += payments
+        if pending and freshness is None:
+            raise Unavailable("Linked invoices are awaiting verification.")
         outstanding = invoiced - paid
         detail = f"{observed} linked invoice observation{'s' if observed != 1 else ''} by range end."
         if pending:
@@ -1526,7 +1535,7 @@ def _history_invoices(generated, cal, start_at, end_at):
                 freshness,
                 tz,
                 value=str(amount),
-                display=_usd_display(amount),
+                display=("Partial · " if pending else "") + _usd_display(amount),
                 detail=detail,
             )
             for (key, label), amount in zip(

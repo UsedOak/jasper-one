@@ -40,7 +40,7 @@ def _key():
 
 def _context(entry_id, version, key_version):
     # Customer ownership is enforced by the API and merge transfer; binding the
-    # entry identity and version keeps merged rows valid without re-encryption.
+    # version requires resealing each transferred entry during merge.
     return f"jo1:credential:{entry_id}:{version}:{key_version}".encode()
 
 

@@ -342,7 +342,13 @@ def transfer(entries, target, actor):
         if error:
             raise ValidationError(error.data["detail"])
         entry.save(update_fields=["customer", "actor", "version", "sealed", "updated"])
-        _log(actor, "Credential transferred", entry=entry, customer=target, version=entry.version)
+        _log(
+            actor,
+            "Credential transferred",
+            entry=entry,
+            customer=target,
+            version=entry.version,
+        )
 
 
 def _locked_entry(data):
@@ -421,7 +427,8 @@ def credentials_endpoint(request):
         if "after" in data:
             cursor = get(Entry.objects.only("created"), pk=_uid(data["after"]))
             rows = rows.filter(
-                Q(created__lt=cursor.created) | Q(created=cursor.created, pk__lt=cursor.pk)
+                Q(created__lt=cursor.created)
+                | Q(created=cursor.created, pk__lt=cursor.pk)
             )
         entries = list(rows.order_by("-created", "-pk")[: MAX_ENTRIES + 1])
         more = len(entries) > MAX_ENTRIES

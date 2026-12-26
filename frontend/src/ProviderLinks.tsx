@@ -1,3 +1,4 @@
+import { useBusinessDate } from './business'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -111,6 +112,7 @@ function Progress({ data }: { data: Data }) {
 }
 
 function Panel({ id, csrf, subject, version, restricted }: Props) {
+  const date = useBusinessDate()
   const url = '/api/provider-links/' + subject + '/' + id
   const cache = useQueryClient()
   const queryKey = ['provider-links', subject, id]
@@ -274,7 +276,7 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
                     Verified Inkvoice customer ID. The billing name differs from Jasper One.
                   </small>
                 )}
-                {item.created && <small>Created {new Date(item.created).toLocaleString()}</small>}
+                {item.created && <small>Created {date(item.created)}</small>}
                 {item.documents
                   ?.filter((name) => name !== item.title)
                   .map((name) => (
@@ -310,18 +312,18 @@ function Panel({ id, csrf, subject, version, restricted }: Props) {
                     <small>No payments recorded at last check.</small>
                   ))}
                 {item.checked && (
-                  <small>Last success {new Date(item.checked).toLocaleString()}</small>
+                  <small>Last success {date(item.checked)}</small>
                 )}
                 {item.problem && <p role="alert">{item.problem}</p>}
                 {item.due && !item.busy && (
-                  <small>Next check due {new Date(item.due).toLocaleString()}</small>
+                  <small>Next check due {date(item.due)}</small>
                 )}
                 {item.history?.length > 0 && (
                   <details>
                     <summary>Recent checks and changes</summary>
                     {item.history.map((event) => (
                       <p key={event.at}>
-                        <small>{new Date(event.at).toLocaleString()}</small>
+                        <small>{date(event.at)}</small>
                         <br />
                         {(event.state && statusName(item.purpose,event.state,item.group)) ||
                           (event.action === 'classify'
@@ -516,6 +518,7 @@ type Agreement = {
   problem: boolean
 }
 export function Agreements({ customer }: { customer: string }) {
+  const date = useBusinessDate()
   const [page, move] = useState(0)
   const result = useQuery<{ items: Agreement[]; more: boolean }>({
     queryKey: ['agreements', customer, page],
@@ -573,7 +576,7 @@ export function Agreements({ customer }: { customer: string }) {
                       {item.subject === 'order' ? 'Work order' : item.subject} · {item.context}
                     </Link>
                     {item.created && (
-                      <small>Created {new Date(item.created).toLocaleString()}</small>
+                      <small>Created {date(item.created)}</small>
                     )}
                     <span>
                       {item.problem
@@ -581,7 +584,7 @@ export function Agreements({ customer }: { customer: string }) {
                         : item.state?.replaceAll('_', ' ') || 'Awaiting sync'}
                     </span>
                     {item.checked && (
-                      <small>Last checked {new Date(item.checked).toLocaleString()}</small>
+                      <small>Last checked {date(item.checked)}</small>
                     )}
                   </article>
                 )

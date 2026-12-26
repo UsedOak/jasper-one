@@ -511,7 +511,7 @@ class Reports(TestCase):
         self.assertEqual(outstanding["value"], "210.00")
         self.assertEqual(outstanding["display"], "USD 210.00")
         self.assertEqual(invoiced["unit"], "USD")
-        self.assertEqual(invoiced["freshness"], reversed_payment.checked.isoformat())
+        self.assertEqual(invoiced["freshness"], partial.checked.isoformat())
         self.assertEqual(invoiced["status"], "available")
         self.assertGreaterEqual(paid.checked, partial.checked)
         self.assertIn("partial payments", invoiced["exclusions"])

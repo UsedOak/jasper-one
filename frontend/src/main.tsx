@@ -260,7 +260,7 @@ function Retry(){
   return <div className="p-10" role="alert">Workspace unavailable. <Button onClick={()=>location.reload()}>Retry</Button></div>
 }
 function App(){
-  const {brand}=useBusiness()
+  const {brand,refreshBusiness}=useBusiness()
   const pwa=usePwaUpdate()
   const [systemDark,detect]=useState(()=>matchMedia('(prefers-color-scheme: dark)').matches)
   const [guest,preview]=useState('system')
@@ -273,6 +273,8 @@ function App(){
     return ()=>{authChannel.onmessage=null;scheme.removeEventListener('change',sync)}
   },[])
   const session=useQuery({queryKey:['session'],queryFn:()=>request<Session>('session')})
+  const signedIn=Boolean(session.data?.user)
+  useEffect(()=>{if(signedIn) void refreshBusiness()},[signedIn,refreshBusiness])
   const theme=session.data?.account?.theme||guest
   const dark=theme==='dark'||theme==='system'&&systemDark
   useEffect(()=>{document.title='Jasper One · '+brand.display_name},[brand.display_name])

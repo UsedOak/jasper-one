@@ -284,12 +284,16 @@ def revision_data(revision):
 
 
 def state():
+    from .calendar import label
+
     head = current()
+    zone = head.document["locale"]["timezone"]
     return {
         "version": head.version,
         "document": head.document,
         "revision": revision_data(head),
         "catalog": catalog(),
+        "calendar": {"timezone": zone, "label": label(zone)},
     }
 
 

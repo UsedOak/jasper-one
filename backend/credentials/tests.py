@@ -424,20 +424,32 @@ class CredentialVaultTests(TestCase):
         )
         self.assertEqual(preview.status_code, 200, preview.content[:200])
         self.assertIn(owner_entry["id"], preview.json()["move"]["credentials"])
-        confirmed = self.client.post(
-            f"/api/customers/{target.id}/merge",
-            {
-                "source": customer.number,
-                "version": target.version,
-                "action": "confirm",
-                "token": preview.json()["token"],
-                "confirmed": True,
-                "reason": "Synthetic vault merge",
-                "choices": {key: "keep" for key in preview.json()["conflicts"]},
-            },
-            secure=True,
-            content_type="application/json",
+
+        def confirm():
+            return self.client.post(
+                f"/api/customers/{target.id}/merge",
+                {
+                    "source": customer.number,
+                    "version": target.version,
+                    "action": "confirm",
+                    "token": preview.json()["token"],
+                    "confirmed": True,
+                    "reason": "Synthetic vault merge",
+                    "choices": {key: "keep" for key in preview.json()["conflicts"]},
+                },
+                secure=True,
+                content_type="application/json",
+            )
+
+        original_key = self.key.read_bytes()
+        self.key.write_bytes(os.urandom(32))
+        self.assertEqual(confirm().status_code, 400)
+        self.assertTrue(
+            Entry.objects.filter(pk=owner_entry["id"], customer=customer).exists()
         )
+        self.assertTrue(Location.objects.filter(pk=site.pk, customer=customer).exists())
+        self.key.write_bytes(original_key)
+        confirmed = confirm()
         self.assertEqual(confirmed.status_code, 200, confirmed.content[:300])
         entry = Entry.objects.get(pk=owner_entry["id"])
         self.assertEqual(entry.customer_id, target.pk)
@@ -450,12 +462,12 @@ class CredentialVaultTests(TestCase):
             self.secret,
         )
 
-        self.post("archive", status=409, id=owner_entry["id"], version=owner_entry["version"])
+        self.post(
+            "archive", status=409, id=owner_entry["id"], version=owner_entry["version"]
+        )
         self.assertEqual(entry.version, owner_entry["version"] + 1)
 
     def test_list_continues_across_archived_and_active_entries(self):
-        from unittest.mock import patch
-
         first = self.create()
         second = self.post("create", status=201, **self.payload()).json()
         self.post("archive", id=second["id"], version=second["version"])

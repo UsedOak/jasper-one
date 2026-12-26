@@ -1,5 +1,6 @@
 import {useEffect, useState, type ChangeEvent} from 'react'
 import {Button} from './Button'
+import {useBusiness, type CalendarInfo} from './business'
 import './settings.css'
 
 type Accent = {key:string, label:string, light:string, dark:string}
@@ -14,7 +15,7 @@ type RevisionMeta = {
   id:string, version:number, source:string, created:string, actor:string,
   reason:string, digest:string, restored_from:string|null
 }
-type State = {version:number, document:BusinessDocument, revision:RevisionMeta, catalog:Catalog}
+type State = {calendar:CalendarInfo, version:number, document:BusinessDocument, revision:RevisionMeta, catalog:Catalog}
 type HistoryEntry = RevisionMeta & {changed:string[], keys:string[]}
 type Definition = {key:string, scope:string, label:string, archived:boolean}
 type Constraints = {max_length?:number, min?:number, max?:number, choices?:string[]}
@@ -395,6 +396,7 @@ function HistorySection({history, error, busy, headVersion, onRestore}:{
 }
 
 export function BusinessSettings({csrf}:{csrf:string}) {
+  const {refreshBusiness} = useBusiness()
   const [state, setState] = useState<State|null>(null)
   const [doc, setDoc] = useState<BusinessDocument|null>(null)
   const [history, setHistory] = useState<HistoryEntry[]>([])
@@ -568,6 +570,7 @@ export function BusinessSettings({csrf}:{csrf:string}) {
       else if(preview.operation === 'restore') body = {action:'restore', restore:preview.restore?.id, ...common}
       else body = {action:'import_apply', data:review.importData, ...common}
       const updated = await send<State>('', csrf, body)
+      void refreshBusiness(updated.calendar)
       setState(updated)
       setDoc(clone(updated.document))
       setReview(null); setConfirm(false); setReason('')
