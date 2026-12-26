@@ -62,6 +62,11 @@ def _task_held(task):
     )
 
 
+def task_runnable(task):
+    """Shared source eligibility for reminders and escalation."""
+    return _task_open(task) and not _task_held(task)
+
+
 def _title(task):
     title = (
         task.config.get("title", "Work item") if isinstance(task.config, dict) else ""
@@ -123,7 +128,7 @@ def task_ready(task, actor=None):
         return []
     if task.config.get("type") != "Action":
         return []
-    if not _task_open(task) or _task_held(task):
+    if not task_runnable(task):
         return []
     lane, _reason, _restricted, _hold = task_lane(task)
     if lane != "actionable":
@@ -148,7 +153,7 @@ def task_ready(task, actor=None):
 
 def task_escalated(task, actor=None):
     """Create one escalation notice per opted-in eligible account."""
-    if not _task_open(task) or _task_held(task):
+    if not task_runnable(task):
         return []
     accounts = [
         account for account in _accounts() if preference_view(account)["escalations"]
@@ -261,9 +266,9 @@ def _schedule_credentials(accounts, at, actor=None, limit=MAX_PASS_CREDENTIALS):
     entries = (
         Entry.objects.select_related("customer")
         .filter(archived=False, expiry__isnull=False, expiry__lte=horizon)
-        .order_by("expiry", "created")[: max(1, min(int(limit), 1000))]
+        .order_by("expiry", "created", "pk")
     )
-    for entry in list(entries):
+    for entry in entries.iterator(chunk_size=max(1, min(int(limit), 1000))):
         if customer_restriction(entry.customer):
             continue
         token = entry.expiry.strftime("%Y%m%d")
@@ -289,7 +294,7 @@ def _schedule_credentials(accounts, at, actor=None, limit=MAX_PASS_CREDENTIALS):
 
 
 def run_notification_pass(at=None, actor=None, limit=MAX_PASS_TASKS):
-    """Bounded reminder, overdue and reconciliation pass for open work."""
+    """Traverse open work in bounded fetches so earlier rows cannot starve later ones."""
     from workflows.models import Task
 
     at = at or now()
@@ -302,12 +307,12 @@ def run_notification_pass(at=None, actor=None, limit=MAX_PASS_TASKS):
         )
         .filter(deadline__isnull=False)
         .exclude(state__in=R.FINAL)
-        .order_by("deadline", "created")[:limit]
+        .order_by("deadline", "created", "pk")
     )
-    for task in list(tasks):
+    for task in tasks.iterator(chunk_size=limit):
         if not isinstance(task.config, dict) or task.config.get("type") != "Action":
             continue
-        if not _task_open(task) or _task_held(task):
+        if not task_runnable(task):
             continue
         if _manual_followup(task):
             recipients = [

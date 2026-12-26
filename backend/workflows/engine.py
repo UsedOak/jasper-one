@@ -379,26 +379,25 @@ def escalate_tasks():
     # fire once only while open (holds pause it), and do not backfill past thresholds
     # after a recipe revision is applied to an existing task.
     at = now()
-    latest_ids = {str(r.series): str(r.pk) for r in latest()}
+    from notifications.schedule import task_escalated, task_runnable
+
+    # A published revision only changes future work. Existing tasks retain their
+    # recipe and calendar until an explicit reviewed update changes them.
     candidates = (
         Task.objects.select_for_update(of=("self",))
-        .select_related("project__customer", "signal__actor", "recipe")
+        .select_related("project__customer__retirement", "service__customer__retirement",
+                        "signal__actor", "recipe")
         .filter(
             escalated__isnull=True,
             state__in=["Pending prerequisites", "Ready", "In progress", "Waiting"],
             recipe__isnull=False,
-            project__archived=False,
+            config__escalation__unit__isnull=False,
         )
-        .exclude(project__customer__status__in=["Archived", "Do Not Engage"])
-        .exclude(project__status__in=["Completed", "Cancelled", "On hold"])
-        .order_by("deadline", "created")[:25]
+        .order_by("deadline", "created", "pk")
     )
-    for t in candidates:
-        if not allowed(t.project):
-            continue
-        if latest_ids.get(str(t.recipe.series)) != str(t.recipe_id):
-            continue
-        if not t.config.get("escalation"):
+    remaining = 25
+    for t in candidates.iterator(chunk_size=25):
+        if not task_runnable(t):
             continue
         calendar = task_calendar(t)
         threshold = R.escalation_due(
@@ -428,9 +427,10 @@ def escalate_tasks():
             escalation=t.config.get("escalation"),
             threshold=threshold,
         )
-        from notifications.schedule import task_escalated
-
         task_escalated(t, t.signal.actor)
+        remaining -= 1
+        if not remaining:
+            break
 
 
 def edit(t, actor, d, reason):
