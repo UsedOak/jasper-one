@@ -399,3 +399,57 @@ class Platform(TestCase):
             directory.unlink()
             Path(root, "unexpected").mkdir()
             self.assertEqual(health.disk()[0], "incomplete scan")
+
+
+class DestinationSetup(TestCase):
+    def test_setup_access_reauthentication_and_audit(self):
+        from .platform import destination
+
+        password = secrets.token_urlsafe(24)
+        owner = User.objects.create_superuser("BackupAdmin", password=password)
+        url = "/api/admin/destination"
+        payload = dict(
+            action="test", password=password, secret=secrets.token_urlsafe(32)
+        )
+
+        def post():
+            return self.client.post(
+                url, payload, content_type="application/json", secure=True
+            )
+
+        with patch.object(
+            destination, "exchange", return_value={"error": True}
+        ) as exchange:
+            for actor in (None, operator("BackupWorker")):
+                if actor:
+                    self.client.force_login(actor)
+                self.assertEqual(self.client.get(url, secure=True).status_code, 403)
+                self.assertEqual(post().status_code, 403)
+            self.client.force_login(owner)
+            payload["password"] = secrets.token_hex(18)
+            self.assertEqual(post().status_code, 403)
+            payload["password"] = password
+            payload["action"] = "transfer"
+            self.assertEqual(post().status_code, 400)
+            exchange.assert_not_called()
+            payload["action"] = "test"
+            self.assertEqual(post().json(), {"error": True})
+            exchange.assert_called_once_with(
+                {"action": "test", "secret": payload["secret"]}
+            )
+            rows = ledger.Audit.objects.filter(action="destination.test")
+            self.assertEqual(rows.count(), 2)
+            self.assertNotIn(payload["secret"], str(list(rows.values())))
+            self.assertFalse(Operation.objects.filter(target="backup").exists())
+
+    def test_activation_waits_for_next_window(self):
+        from .platform import recovery
+
+        User.objects.create_superuser("ScheduleAdmin", password=secrets.token_hex(16))
+        with (
+            TemporaryDirectory() as folder,
+            patch.object(recovery, "MANAGED", Path(folder)),
+        ):
+            recovery.tick()
+            self.assertFalse(Operation.objects.filter(target="backup").exists())
+            self.assertNotEqual(recovery.summary()["status"], "overdue")

@@ -171,11 +171,13 @@ from core.platform import api as platform_api
 from core.platform.maintenance import maintenance
 from core.platform.release import development
 from core.platform.recovery import recovery
+from core.platform.destination import destination
 urlpatterns = [
     path("admin/development", index),
     path("api/admin/development", development),
     path("admin/recovery", index),
     path("api/admin/recovery", recovery),
+    path("api/admin/destination", destination),
     path("admin/maintenance", index),
     path("api/admin/maintenance", maintenance),
     path("admin/audit", index),

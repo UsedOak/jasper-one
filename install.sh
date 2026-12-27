@@ -55,7 +55,10 @@ fi
 python3 backend/core/hosts.py "$bind,jasper-one,localhost" "$hosts"
 if [[ ! -e $app/VERSION ]]; then
     sudo apt-get update -q
-    sudo apt-get install -qy --no-install-recommends python3.14-venv postgresql-18 nodejs npm restic libseccomp2 openssl ca-certificates curl
+    sudo apt-get install -qy --no-install-recommends python3.14-venv postgresql-18 nodejs npm restic openssh-client libseccomp2 openssl ca-certificates curl
+fi
+if ! test -x /usr/bin/ssh-keyscan || ! test -x /usr/bin/sftp; then
+    sudo apt-get install -qy --no-install-recommends openssh-client
 fi
 python3 -c 'import sys; assert sys.version_info[:2] == (3,14)'
 node -e 'let [a,b]=process.versions.node.split(".").map(Number); if(a!==22||b<12) process.exit(1)'
@@ -108,6 +111,7 @@ if [[ -f /etc/systemd/system/jasper-workflows.timer ]]; then
 fi
 if [[ -f /etc/systemd/system/jasper-workflows.service ]]; then
     # An active oneshot normally reports "activating" until its command exits.
+    # shellcheck disable=SC2016 # Evaluate service state inside the bounded child.
     timeout 120 bash -ec 'until [[ $(systemctl show -p ActiveState --value jasper-workflows.service) == inactive ]]; do sleep 1; done' || {
         echo 'Check workflow service state before retrying the same build.' >&2
         exit 1
@@ -144,7 +148,11 @@ sudo install -m 644 "$work/publication.json" "$app/installation.json"
 sudo bash scripts/install-frontend.sh "$app/frontend"
 sudo install -m 644 frontend/package-lock.json "$app/frontend/"
 sudo install -m 750 scripts/manage "$app/manage"
-sudo install -m 644 scripts/independent.py scripts/repository.py "$app/"
+id jasperbackup &>/dev/null || sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin jasperbackup
+sudo install -d -m 711 -o jasperbackup -g jasperbackup /var/lib/jasper-destination
+sudo install -d -m 700 -o jasperbackup -g jasperbackup /var/lib/jasper-destination/scratch
+sudo install -m 644 scripts/jasper-destination.socket scripts/jasper-destination@.service scripts/jasper-transfer.socket scripts/jasper-transfer@.service /etc/systemd/system/
+sudo install -m 644 scripts/destination.py scripts/independent.py scripts/repository.py "$app/"
 sudo install -m 644 scripts/jasper-recovery.service /etc/systemd/system/
 phase migrating
 sudo -u jaspermigrate bash -c 'export JASPER_MODE=development JASPER_HOSTS=localhost JASPER_SECRET="$(openssl rand -hex 40)"; cd /opt/jasper-one; venv/bin/python backend/manage.py migrate --noinput'
@@ -162,16 +170,20 @@ if bytes=$(sudo du -s -B1 /var/log/journal | cut -f1) && [[ $bytes =~ ^[0-9]+$ ]
 fi
 sudo "$app/manage" verifyledger
 sudo systemctl daemon-reload
+sudo systemctl enable --now jasper-destination.socket jasper-transfer.socket
 sudo systemctl enable jasper-one
 sudo systemd-run --quiet --wait --pipe --collect --uid=jasperone --working-directory="$app" \
     -p "EnvironmentFile=$etc/development.env" -p "LoadCredential=vault.key:$etc/vault.key" \
     -p "LoadCredential=push.key:$etc/push.key" "$app/venv/bin/python" backend/manage.py verify_installation
 phase activating
 sudo systemctl restart jasper-one
-curl --retry 6 --retry-connrefused --cacert "$etc/tls.crt" -fsS "https://$bind:8443/healthz"
+bash scripts/ready.sh "$bind" "$etc/tls.crt"
 sudo systemd-run --quiet --wait --pipe --collect --uid=jasperone --working-directory="$app/backend" \
     -p "EnvironmentFile=$etc/development.env" "$app/venv/bin/python" manage.py process_workflows --verify-build "$build"
 sudo systemctl enable --now jasper-workflows.timer
 systemctl is-active --quiet jasper-workflows.timer
 phase verified
-echo 'Use sudo /opt/jasper-one/manage owner USERNAME for initial setup.'
+printf '\nJasper One is ready. Open https://%s:8443/\n' "$bind"
+if [[ $(db -d jasperone -Atc 'SELECT count(*) FROM auth_user WHERE is_superuser') == 0 ]]; then
+    echo 'For initial setup, run sudo /opt/jasper-one/manage owner USERNAME'
+fi

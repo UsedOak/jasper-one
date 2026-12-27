@@ -23,6 +23,18 @@ ENABLED = Path("/etc/jasper-one/independent.enabled")
 SOURCE = UUID("11548f09-1099-4bc6-b807-50b5db543825")
 
 
+MANAGED = Path("/var/lib/jasper-destination/active")
+
+
+def configured():
+    return ENABLED.is_file() or MANAGED.is_dir()
+
+
+def first_run_pending(cutoff):
+    # A new destination must not stop the web service for an earlier missed window.
+    return MANAGED.is_dir() and MANAGED.stat().st_mtime > cutoff.timestamp()
+
+
 def due(day, tz):
     wall = datetime.combine(day, time(2))
     for minutes in range(1440):
@@ -79,7 +91,7 @@ def alert(actor):
 
 @transaction.atomic
 def tick():
-    if not ENABLED.is_file():
+    if not configured():
         return
     admin = (
         Account.objects.select_for_update(of=("self",))
@@ -90,6 +102,8 @@ def tick():
     if not admin or not is_owner(admin.user):
         return
     day, cutoff, _ = schedule(now(), zone())
+    if first_run_pending(cutoff):
+        return
     last = Observation.objects.filter(pk="backup-due").first()
     active = Operation.objects.filter(
         target="backup", state__in=["queued", "running", "uncertain"]
@@ -112,7 +126,7 @@ def tick():
 
 def summary():
     day, cutoff, next_due = schedule(now(), zone())
-    enabled = ENABLED.is_file()
+    enabled = configured()
     last = Observation.objects.filter(pk="backup").first()
     points = RecoveryPoint.objects.order_by("-cutoff")
     point = points.first()
@@ -128,7 +142,11 @@ def summary():
         state = "not configured"
     elif jobs.filter(state__in=["uncertain", "running"]).exists():
         state = "In progress or interrupted · verify locally"
-    elif now() > cutoff + timedelta(hours=2) and (not point or point.cutoff < cutoff):
+    elif (
+        not first_run_pending(cutoff)
+        and now() > cutoff + timedelta(hours=2)
+        and (not point or point.cutoff < cutoff)
+    ):
         state = "overdue"
     history = list(points)
     protected = retain(history, zone())
@@ -165,7 +183,7 @@ def recovery(request):
     account = locked(request)
     if not is_owner(account.user):
         raise PermissionDenied()
-    if not ENABLED.is_file():
+    if not configured():
         raise Conflict("Independent destination not configured.")
     stamp = maintenance.evidence()
     if request.data == {"preview": "backup"}:

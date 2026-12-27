@@ -1,0 +1,11 @@
+[Unit]
+Description=Jasper One local destination setup
+[Socket]
+ListenStream=/run/jasper-destination.sock
+SocketUser=root
+SocketGroup=jasperone
+SocketMode=0660
+Accept=yes
+MaxConnections=4
+[Install]
+WantedBy=sockets.target

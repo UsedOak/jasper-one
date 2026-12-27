@@ -1,3 +1,4 @@
+import {Destination} from "./Destination"
 import {useState,type ReactNode} from 'react'
 import {useQuery} from '@tanstack/react-query'
 import {Link,useSearchParams} from 'react-router-dom'
@@ -161,7 +162,7 @@ export function Recovery({csrf}:{csrf:string}){
   return <Area title="Backup and recovery">
     {q.isError?<Failure retry={()=>q.refetch()}/>:!d?<p>Loading recovery evidence…</p>:<>
     <section className="panel"><h2>Independent backup · {d.status}</h2>
-      {d.enabled&&<p>Last result · {d.attempted?date(d.attempted):'Unknown'}. Mount and repository checks run at capture. Verify physical independence separately.</p>}
+      {d.enabled&&<p>Last result · {d.attempted?date(d.attempted):'Unknown'}. Destination and repository checks run at capture. Verify physical independence separately.</p>}
       <p>Last successful transfer · {d.success?date(d.success):'Unknown'}</p>
       {d.cutoff&&<p>Cutoff {date(d.cutoff)} · Repository {d.repository} · Snapshot {d.snapshot} · {d.size?.toLocaleString()} bytes</p>}
       <p>Full integrity check · {d.verified?date(d.verified.verified)+' · '+d.verified.snapshot.slice(0,12):'No verified snapshot'}</p>
@@ -173,6 +174,7 @@ export function Recovery({csrf}:{csrf:string}){
       </ConfirmOperation>}
       <details><summary>Schedule and retention</summary>Daily at 02:00 business time. Weekly full verification. Keep 7 daily, 4 weekly and 6 monthly points plus protected copies. Preview · Keep {d.retention.keep}, review {d.retention.review}. Automatic pruning is disabled.</details>
     </section>
+    <Destination csrf={csrf} refresh={()=>q.refetch()}/>
     <section className="panel"><h2>Recent requests</h2><Runs rows={d.runs}/></section></>}
   </Area>
 }

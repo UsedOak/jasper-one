@@ -89,7 +89,7 @@ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj /CN=l
 gunicorn --no-control-socket --threads 4 --chdir backend --bind 127.0.0.1:18443 --certfile "$temp/crt" --keyfile "$temp/key" core.wsgi:application &
 pid=$!
 trap 'kill "$pid" || true; rm -f "$temp/key" "$temp/crt"; rm -rf -- "$temp"' EXIT
-curl -kfsS --retry 5 --retry-connrefused https://localhost:18443/healthz
+bash scripts/ready.sh localhost "$temp/crt" 18443
 kill -0 "$pid"
 for ((i=1; i<=$#; i++)); do
     arg="${!i}"

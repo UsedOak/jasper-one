@@ -94,10 +94,13 @@ class Repository:
             timeout=1800,
         ).stdout
 
-    def transfer(self, folder, checkpoint, weekly):
-        fingerprint = manifest(folder, checkpoint)
+    def check_space(self, minimum):
+        require(shutil.disk_usage(self.fd).free > minimum)
+
+    def transfer(self, folder, checkpoint, weekly, fingerprint=None):
+        fingerprint = fingerprint or manifest(folder, checkpoint)
         size = sum(p.stat().st_size for p in folder.iterdir())
-        require(shutil.disk_usage(self.fd).free > size + 64 * 1024**2)
+        self.check_space(size + 64 * 1024**2)
         result = self.run("backup", "--json", "--tag", "jasper-one", ".", cwd=folder)
         snap = json.loads(result.splitlines()[-1])["snapshot_id"]
         require(HEX.fullmatch(snap))
@@ -106,7 +109,9 @@ class Repository:
             == fingerprint
         )
         for name in ("runtime.tar", "database.dump"):
-            with tempfile.TemporaryFile(dir=folder.parent) as out:
+            with tempfile.TemporaryFile(
+                dir=getattr(self, "scratch", folder.parent)
+            ) as out:
                 self.run("dump", snap, "/" + name, stdout=out)
                 out.seek(0)
                 require(

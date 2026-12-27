@@ -1,0 +1,19 @@
+[Unit]
+Description=Jasper One restricted backup transfer
+[Service]
+User=jasperbackup
+Group=jasperbackup
+StandardInput=socket
+StandardOutput=socket
+StandardError=null
+ExecStart=/usr/bin/python3 -Es /opt/jasper-one/destination.py transfer
+RuntimeMaxSec=9600
+ProtectSystem=strict
+ReadWritePaths=/var/lib/jasper-destination/scratch -/mnt/jasper-recovery
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+NoNewPrivileges=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0077

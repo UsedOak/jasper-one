@@ -53,10 +53,40 @@ for(const [width,height] of [[375,812],[440,956],[768,1024],[1440,900]])test('Ad
   await expect(page.locator('summary').first()).toContainText('diagnostic.preview')
   await page.locator('summary').first().click()
   await fit('audit')
+  let profile:Record<string,unknown>={}
+  await page.route('**/api/admin/destination',async route=>{
+    if(route.request().method()==='POST'){
+      const {action,kind,host,path,user,port,independent,fingerprint}=route.request().postDataJSON()
+      if(action==='prepare')profile={kind,host,path,user,port,public:'ssh-ed25519 '+'A'.repeat(68),fingerprint:'SHA256:'+'A'.repeat(42),revision:'1'}
+      if(action==='test'&&fingerprint===profile.fingerprint)profile={...profile,repository:'b'.repeat(64),revision:'2'}
+      if(action==='enable'&&independent)profile={...profile,enabled:true}
+    }
+    await route.fulfill({json:profile})
+  })
   for(const [name,path,content] of [['Maintenance','maintenance','Review database retest'],['Backup & recovery','recovery','No independent restore recorded'],['Development Center','development','Installed manifest']]){
     await page.goto('/admin')
     await page.getByRole('link',{name,exact:true}).click()
     await expect(page.getByText(content,{exact:false}).first()).toBeVisible()
     await fit(path)
+    if(path==='recovery'){
+      await page.getByLabel('Destination type').selectOption('mount')
+      await expect(page.getByText(/grant jasperbackup/)).toBeVisible()
+      await page.getByLabel('Destination type').selectOption('sftp')
+      await page.getByLabel('Hostname or IPv4 address').fill('backup.invalid')
+      await page.getByLabel('SSH username').fill('tester')
+      await page.getByLabel('Existing repository directory').fill('/backup/jasper')
+      const submit=async(name:string)=>{
+        await page.getByLabel('Administrator password',{exact:true}).fill('fixture')
+        await page.getByRole('button',{name,exact:true}).click()
+      }
+      await submit('Prepare destination')
+      await page.getByLabel(/I installed the public key/).check()
+      await fit('fingerprint')
+      await page.getByLabel(/Repository passphrase ·/).fill('synthetic passphrase')
+      await submit('Test existing repository')
+      await page.getByLabel(/I verified storage/).check()
+      await submit('Enable daily backup')
+      await expect(page.getByRole('heading',{name:'Backup destination'})).toBeVisible()
+    }
   }
 })

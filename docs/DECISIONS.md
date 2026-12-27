@@ -295,3 +295,7 @@ Verify the private branding directory and every archived logo hash. Permit a pin
 ### Stage 9 · Admin navigation and integration health
 
 Align Admin links and show dated connection health from existing local evidence. No change to provider schedules or backup destinations. See [implementation assumptions](STAGE-9-TRACKING.md).
+
+### Stage 9 · Backup destinations and installer readiness
+
+Prepare mounted or SFTP storage, verify repository identity and explicitly enable daily encrypted backups. Destination snapshots and deletion protection remain optional. Print the verified HTTPS address after startup. See [implementation assumptions](STAGE-9-TRACKING.md).

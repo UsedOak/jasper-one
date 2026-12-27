@@ -13,3 +13,9 @@
 .identities .adminRoutes nav a{padding:0;margin:0;position:relative;font-weight:700;color:var(--muted);outline-offset:-2px}
 .adminRoutes nav a::before{content:"";position:absolute;left:calc(-.75rem - 1px);width:2px;height:1em;background:var(--muted)}
 .identities .adminRoutes nav a:is(:hover,:focus-visible){color:var(--accent);text-decoration:underline}
+.platform .destination{overflow-wrap:anywhere}
+.destination fieldset{min-inline-size:0;max-width:42rem;border:0;padding:0}
+.destination label,.destination details{display:block;margin:.8rem 0}
+.destination :is(textarea,select,input:not([type=checkbox])){display:block;width:100%;min-height:44px}
+.destination textarea{min-height:6rem}
+.destination input[type=checkbox]{width:1.25rem;height:1.25rem;vertical-align:middle}

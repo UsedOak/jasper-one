@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0-dev.7 · Backup destinations and installer readiness · 2026-12-27
+
+Prepare mounted or SFTP storage, verify repository identity and explicitly enable daily encrypted backups. Destination snapshots and deletion protection remain optional. Print the verified HTTPS address after startup.
+
 ## 0.9.0-dev.6 · Admin navigation and integration health · 2026-12-27
 
 Align Admin links and show dated connection health from existing local evidence. No change to provider schedules or backup destinations.

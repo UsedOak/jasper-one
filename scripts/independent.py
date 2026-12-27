@@ -2,7 +2,11 @@
 
 import os, json, subprocess, tempfile, shutil, sys
 from pathlib import Path
-from repository import Repository, exclusive, require
+import grp
+import socket
+from contextlib import nullcontext
+from repository import Repository, exclusive, require, manifest
+from destination import ACTIVE
 
 APP = Path("/opt/jasper-one")
 ETC = Path("/etc/jasper-one")
@@ -80,6 +84,10 @@ def capture(stage):
                     *UNITS,
                     "jasper-workflows.service",
                     "jasper-recovery.service",
+                    "jasper-transfer.socket",
+                    "jasper-transfer@.service",
+                    "jasper-destination.socket",
+                    "jasper-destination@.service",
                 )
             ],
             "etc/systemd/journald.conf.d/jasper-one.conf",
@@ -97,6 +105,30 @@ def capture(stage):
         require(not failed)
 
 
+def transport(size, stage=None, checkpoint=None):
+    request = dict(size=size)
+    if stage:
+        request.update(
+            stage=str(stage),
+            checkpoint=checkpoint,
+            fingerprint=manifest(stage, checkpoint),
+        )
+        gid = grp.getgrnam("jasperbackup").gr_gid
+        for path in [*stage.iterdir(), stage]:
+            os.chown(path, -1, gid)
+            path.chmod(0o750 if path == stage else 0o640)
+    with socket.socket(socket.AF_UNIX) as client:
+        client.settimeout(9600 if stage else 90)
+        client.connect("/run/jasper-transfer.sock")
+        client.sendall(json.dumps(request).encode())
+        client.shutdown(socket.SHUT_WR)
+        with client.makefile("rb") as response:
+            result = json.loads(response.readline(8193))
+        require(isinstance(result, dict) and not result.get("error"))
+        require(bool(result) == bool(stage))
+        return result
+
+
 def main():
     require(os.geteuid() == 0 and len(sys.argv) == 1)
     os.umask(0o077)
@@ -106,8 +138,11 @@ def main():
             return
         state = "failed"
         try:
-            require(MOUNT.is_mount() and MOUNT.stat().st_dev != APP.stat().st_dev)
-            identity = (ETC / "repository.id").read_text().strip()
+            managed = ACTIVE.is_dir()
+            require(managed != (ETC / "independent.enabled").is_file())
+            if not managed:
+                require(MOUNT.is_mount() and MOUNT.stat().st_dev != APP.stat().st_dev)
+                identity = (ETC / "repository.id").read_text().strip()
             for name in (
                 "secret",
                 "vault.key",
@@ -117,10 +152,17 @@ def main():
                 "development.env",
             ):
                 require((ETC / name).stat().st_size > 0)
-            with Repository(
-                MOUNT / "repository", Path("/etc/jasper-recovery/password"), identity
-            ) as repo:
-                require(os.stat(MOUNT).st_dev == os.fstat(repo.fd).st_dev)
+            with (
+                nullcontext()
+                if managed
+                else Repository(
+                    MOUNT / "repository",
+                    Path("/etc/jasper-recovery/password"),
+                    identity,
+                ) as repo
+            ):
+                if repo:
+                    require(os.stat(MOUNT).st_dev == os.fstat(repo.fd).st_dev)
                 size = sum(
                     int(run("du", "-sb", path).split()[0])
                     for path in (APP, "/var/lib/jasper-one", ETC)
@@ -140,15 +182,21 @@ def main():
                 )
                 require(
                     shutil.disk_usage("/var/cache/jasper-stage").free > size * 3
-                    and shutil.disk_usage(repo.fd).free > size
+                    and (not repo or shutil.disk_usage(repo.fd).free > size)
                 )
+                if managed:
+                    transport(size)
                 state = "uncertain"
                 with tempfile.TemporaryDirectory(
                     prefix="capture-", dir="/var/cache/jasper-stage"
                 ) as tmp:
                     stage = Path(tmp)
                     checkpoint = capture(stage)
-                    point = repo.transfer(stage, checkpoint, checkpoint["weekly"])
+                    point = (
+                        transport(size, stage, checkpoint)
+                        if managed
+                        else repo.transfer(stage, checkpoint, checkpoint["weekly"])
+                    )
             bridge("record", id=job, point=point)
         except Exception:
             bridge("record", id=job, state=state)
