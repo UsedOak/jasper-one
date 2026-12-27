@@ -132,3 +132,35 @@
 .content :is(.gridCards:has(> .customerCard), .svcCards, .eqGrid:has(> .eqCard), .projectGrid:has(> a.projectCard)):has(> :nth-child(2):last-child) {
   max-inline-size: 78rem;
 }
+
+.setupWorkspace {
+  max-width: 74rem;
+  margin-inline: auto;
+}
+.setupWorkspace > header,
+.setupWorkspace > nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem 1rem;
+}
+.setupWorkspace > header {
+  padding-right: 3rem;
+  justify-content: space-between;
+  min-height: 3.5rem;
+}
+.setupWorkspace > nav {
+  margin-block: .75rem 1.5rem;
+  border-bottom: 1px solid var(--edge);
+}
+.setupWorkspace > nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border-bottom: 3px solid transparent;
+  font-weight: 600;
+}
+.setupWorkspace > nav a.active {
+  color: var(--accent);
+  border-color: currentColor;
+}

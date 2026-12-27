@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0-rc.2 · Private installer profiles · 2026-12-27
+
+One package supports development and production setup on separate Ubuntu hosts. The production profile uses prebuilt browser assets, filters backend tests, disables provider and business jobs and restricts routes to setup. No production activation. Browser tabs use a transparent, proportional rendition of the current business logo. New private project overview, screenshots and installation, operator and maintainer guides. See [qualification evidence](docs/STAGE-10.md). Preserve keys, address and profile. Retry the same verified pin on interruption.
+
 ## 1.0.0-rc.1 · Qualification candidate · 2026-12-27
 
 Development environment only. Candidate review covers fictional workflows, recovery controls and operating guidance. Production activation remains disabled.

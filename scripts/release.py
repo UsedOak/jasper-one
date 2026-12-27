@@ -62,13 +62,26 @@ def source(build):
     )
 
 
+def package(build, root=Path(".")):
+    manifest = json.loads((root / "publication.json").read_text())
+    require(
+        re.fullmatch("[0-9a-f]{40}", build)
+        and manifest.get("build") == build
+        and manifest.get("version") == source_version()
+        and (root / "frontend/dist/index.html").is_file()
+        and (root / "frontend/dist/assets").is_dir(),
+        "Package does not match the requested release.",
+    )
+    return manifest
+
+
 def preflight(app, free):
     require(free >= 2 * 1024**3, "Leave at least 2 GiB free.")
     require(not app.is_symlink(), "Invalid application root.")
     if (app / "VERSION").exists():
         prior = (app / "VERSION").read_text().strip()
         require(
-            re.fullmatch(r"0\.8\.0-dev\.17|0\.9\.0-dev\.[1-8]|0\.10\.0-dev\.[1-4]|1\.0\.0-rc\.1", prior),
+            re.fullmatch(r"0\.8\.0-dev\.17|0\.9\.0-dev\.[1-8]|0\.10\.0-dev\.[1-4]|1\.0\.0-rc\.[12]", prior),
             "Unsupported upgrade or downgrade.",
         )
 
@@ -127,6 +140,9 @@ if __name__ == "__main__":
     if sys.argv[1] == "check":
         preflight(app, shutil.disk_usage("/opt").free)
         print(json.dumps(source(sys.argv[2])))
+    elif sys.argv[1] == "package":
+        preflight(app, shutil.disk_usage("/opt").free)
+        print(json.dumps(package(sys.argv[2])))
     elif sys.argv[1] == "resume":
         old = json.loads((app / "activation.json").read_text())
         require(

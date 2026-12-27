@@ -13,7 +13,7 @@ export type Account = {
   theme:string, landing:string, activity:boolean,
   dashboard:DashboardPreference, destinations:Destination[]
 }
-export type Session = {csrf:string, user:string|null, account:Account}
+export type Session = {setup?:boolean, csrf:string, user:string|null, account:Account}
 type Entry = {at:string, actor:string, action:string}
 const time = (s:string|null)=>s?new Date(s).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'Never'
 const operations = {

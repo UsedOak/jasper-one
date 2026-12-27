@@ -96,7 +96,17 @@ class Access:
         from foundation.ledger import record_history
         from .models import Event
         user = request.user
+        from django.conf import settings
         path = request.path
+        if settings.SETUP_ONLY and path not in {
+            "/", "/healthz", "/api/session", "/api/login", "/api/logout", "/api/password",
+            "/api/brand", "/api/brand/logo", "/api/profile", "/api/business/calendar",
+            "/business/settings", "/api/business/settings", "/api/business/settings/logo",
+            "/api/business/settings/history", "/api/business/settings/export",
+            "/admin/recovery", "/api/admin/recovery", "/api/admin/destination",
+            "/admin", "/system", "/api/admin/platform", "/admin/audit", "/api/admin/audit",
+        } and not path.startswith(("/api/business/settings/logo/", "/api/photo/")):
+            return JsonResponse({"detail": "Unavailable during setup."}, status=403)
         if user.is_authenticated:
             if not personal(user) or request.session.get("generation") != user.account.generation:
                 logout(request)

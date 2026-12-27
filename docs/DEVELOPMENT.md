@@ -2,6 +2,10 @@
 
 ## Current development handoff
 
+### 1.0.0-rc.2 · Private installer profiles · 2026-12-27
+
+One package supports development and production setup on separate Ubuntu hosts. The production profile uses prebuilt browser assets, filters backend tests, disables provider and business jobs and restricts routes to setup. No production activation. Browser tabs use a transparent, proportional rendition of the current business logo. New private project overview, screenshots and installation, operator and maintainer guides. See [qualification evidence](STAGE-10.md). Preserve keys, address and profile. Retry the same verified pin on interruption.
+
 **1.0.0-rc.1 · Qualification candidate** · Stage 10 qualification on `codex/stage10-qualification`. Development environment only. Candidate review covers fictional workflows, recovery controls and operating guidance. Production activation remains disabled. [Evidence and remaining gates](STAGE-10.md). Owner controls installation. No production activation.
 
 **0.10.0-dev.4 · Installation qualification** · Stage 10 qualification on `codex/stage10-qualification`. Health checks and application traffic require matching activation version and source identity. Extended clean database, upgrade and reinstall coverage. [Evidence and remaining gates](STAGE-10.md). Owner controls installation. No production activation.

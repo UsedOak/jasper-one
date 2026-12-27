@@ -39,9 +39,9 @@ export function AdminAttention(){
   return q.isError||first?<Link className="backLink" to="/system">System details · {q.isError?'unavailable':first?.name+' '+first?.status}</Link>:null
 }
 
-export function System({csrf,children}:{csrf:string,children:ReactNode}){
+export function System({csrf,children,setup}:{csrf:string,children:ReactNode,setup?:boolean}){
   const recovery=useRecovery()
-  const release=useQuery({queryKey:["development"],queryFn:()=>platform<Release>("development"),retry:false})
+  const release=useQuery({enabled:!setup,queryKey:["development"],queryFn:()=>platform<Release>("development"),retry:false})
   const q=useHealth(), date=useBusinessDate()
   const [preview,show]=useState(''),[busy,wait]=useState(false),[error,fail]=useState('')
   async function run(action:string){
@@ -56,7 +56,7 @@ export function System({csrf,children}:{csrf:string,children:ReactNode}){
   return <Area title="System details">
     {q.isError?<Failure retry={()=>q.refetch()}/>:!d?<p role="status">Loading observations…</p>:<>
     <section className="panel"><h2>Running installation</h2>
-    <p>Installed · {release.data?.installed?.version||"Unknown"} · {release.data?.state}</p>
+    {!setup&&<p>Installed · {release.data?.installed?.version||"Unknown"} · {release.data?.state}</p>}
     <p>Web · {d.web.version} · {d.web.build.slice(0,12)}</p>
     <Link to="/admin/recovery">Last backup · {recovery.data?.success?date(recovery.data.success):"Unknown"} · {recovery.data?.status}</Link>
     <div className="idLine"><Button variant="primary" disabled={busy||d.operation?.state==='queued'} onClick={()=>run('refresh')}>Check again</Button>

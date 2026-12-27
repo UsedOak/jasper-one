@@ -3,11 +3,14 @@ from pathlib import Path
 from .hosts import allowed_hosts
 
 ROOT = Path(__file__).resolve().parents[2]
-if os.environ.get("JASPER_MODE") != "development":
-    raise RuntimeError("This build is restricted to development.")
+MODE = os.environ.get("JASPER_MODE")
+if MODE not in ("development", "production"):
+    raise RuntimeError("Select an explicit Jasper One installation mode.")
+# No production activation path in the qualification build.
+SETUP_ONLY = MODE == "production"
 SECRET_KEY = os.environ["JASPER_SECRET"]
 if len(SECRET_KEY) < 50:
-    raise RuntimeError("Invalid development secret")
+    raise RuntimeError("Invalid application secret")
 ALLOWED_HOSTS = allowed_hosts(os.environ["JASPER_HOSTS"], os.getenv("JASPER_HOSTS_FILE"))
 VERSION = (ROOT / "VERSION").read_text().strip()
 BUILD = os.getenv("JASPER_BUILD", "working tree")

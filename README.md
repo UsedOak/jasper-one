@@ -1,35 +1,54 @@
-# Jasper One
+<p align="center">
+  <img src="docs/assets/jasper-one.png" width="96" height="96" alt="Jasper IT Solutions">
+</p>
 
-**Unified Business & IT Management** — internal software for Jasper IT Solutions.
+<h1 align="center">Jasper One</h1>
+<p align="center"><strong>Business and IT service management on your own server</strong></p>
+<p align="center">
+  <a href="docs/INSTALLATION.md">Installation</a> ·
+  <a href="docs/USER-GUIDE.md">User guide</a> ·
+  <a href="docs/OPERATIONS.md">Administration</a> ·
+  <a href="docs/MAINTAINERS.md">Technical guide</a>
+</p>
 
-> Beautiful is the intention. Functional is the goal.
+Jasper One brings customer relationships, projects, equipment and support requests into one private workspace. Start with a customer, follow an inquiry from quote to delivery, and keep the service history attached to the equipment and site where the work happened.
 
-Jasper One is a private, self-hosted business operating environment, not a generic CRM or point-of-sale product. It connects customers, communications, projects, assets, service history, documents, agreements, financial records and operational tasks in a visually refined, responsive application. Inkvoice and DocuSeal remain specialized external systems; Jasper One brings their eligible records into the business workspace.
+![Customer directory with contact records and relationship filters](docs/assets/customers.png)
 
-## Start here
+## From inquiry to ongoing support
 
-- [AGENTS.md](AGENTS.md) — mandatory instructions for Codex and other contributors.
-- [Current development handoff](docs/DEVELOPMENT.md#current-development-handoff) — source, deployment, verification and open reviews.
-- [Stage 10 qualification evidence](docs/STAGE-10.md) and [candidate field guide](docs/CANDIDATE-GUIDE.md)
-- [Product scope and exclusions](docs/PRODUCT_SCOPE.md)
-- [Architecture and deployment](docs/ARCHITECTURE.md)
-- [Design system and mobile experience](docs/DESIGN_SYSTEM.md)
-- [Business modules](docs/modules/BUSINESS_MODULES.md)
-- [Service tickets and work orders](docs/modules/SERVICE.md)
-- [Administrator integration setup](docs/modules/INTEGRATION-SETUP.md)
-- [Stage 7 integration and synthetic testing plan](docs/STAGE-7.md)
-- [Integration contracts](docs/INTEGRATIONS.md)
-- [Security and recovery](docs/SECURITY_RECOVERY.md)
-- [Development and release gates](docs/ROADMAP.md)
-- [Decisions and unresolved items](docs/DECISIONS.md)
-- [Changelog](CHANGELOG.md)
+- **Customers and opportunities** — Find contacts, locations, quotes and conversations in context.
+- **Projects and workflows** — Track prerequisites, commitments, deadlines and approvals. Review blocked work from Overview.
+- **Service and equipment** — Record tickets, work orders, warranties and configuration history. Scan existing equipment labels in the field.
+- **Files and credentials** — Keep documents with their records and restrict access to protected credentials separately.
+- **Reporting** — Review the pipeline, service activity, equipment and integration status. Inspect how each measure is calculated.
 
-## Development sandbox
+| Service queue | Reporting |
+| --- | --- |
+| ![Service tickets in dark mode](docs/assets/service.png) | ![Pipeline measures in dark mode](docs/assets/reports.png) |
 
-See [VERSION](VERSION) for the source version and the [handoff](docs/DEVELOPMENT.md#current-development-handoff) for the last verified deployment. Owner acceptance and production activation are separate decisions.
+<details>
+<summary>Mobile notifications</summary>
+<p align="center"><img src="docs/assets/notifications.png" width="300" alt="Personal notification inbox on a phone"></p>
+</details>
 
-- [Customers](docs/modules/CUSTOMERS.md), [Files & Forms](docs/modules/FILES.md) and [Equipment](docs/modules/EQUIPMENT.md)
-- [Projects](docs/modules/PROJECTS.md) and [Workflows](docs/modules/WORKFLOWS.md)
-- [User management and personal preferences](docs/modules/ACCOUNTS.md)
+Screenshots show fictional records.
 
-Private/internal project. No public distribution or license grant is implied. Never put credentials, customer records, live configuration backups or production exports in Git. Deployment details and secrets belong in owner-controlled local configuration.
+## How it runs
+
+Jasper One runs on a dedicated Ubuntu Server 26.04 x86-64 host. A Django application serves the responsive React workspace over HTTPS. PostgreSQL, files and credentials stay on the host. Encrypted backups can go to an independent mount or an SFTP destination.
+
+Gmail handles correspondence. Inkvoice remains authoritative for quotes, invoices and payments. DocuSeal remains authoritative for signatures. Provider status and permission to begin work are separate decisions.
+
+## Getting started
+
+Use the [installation guide](docs/INSTALLATION.md) to verify the private package and select an installation profile. The current candidate opens production installations in **Setup Mode**. Business operations and live integrations remain unavailable in that profile.
+
+| I want to… | Guide |
+|---|---|
+| Review work, manage a project or handle a ticket | [Daily workflows](docs/USER-GUIDE.md) |
+| Set access, branding, backup and recovery | [Administrator guide](docs/OPERATIONS.md) |
+| Understand the application and its dependencies | [Technical guide](docs/MAINTAINERS.md) |
+| Check changes between versions | [Release history](CHANGELOG.md) |
+
+Private software by Jasper IT Solutions.

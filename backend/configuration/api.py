@@ -126,6 +126,26 @@ def brand_logo(request):
         data = services.logo_bytes(logo)
     except OSError:
         return HttpResponse(status=404)
+    if "icon" in request.GET:
+        from io import BytesIO
+        from PIL import Image, ImageOps
+
+        if request.GET["icon"] != "64":
+            return HttpResponse(status=400)
+        try:
+            with Image.open(BytesIO(data)) as source:
+                icon = ImageOps.pad(source.convert("RGBA"), (64, 64), method=Image.Resampling.LANCZOS,
+                                    color=(0, 0, 0, 0))
+                icon.info.clear()
+                output = BytesIO()
+                icon.save(output, format="PNG")
+        except (OSError, ValueError):
+            return HttpResponse(status=404)
+        response = HttpResponse(output.getvalue(), content_type="image/png")
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "private, max-age=86400" if request.GET.get("v") == logo.digest else "no-store"
+        response["ETag"] = f'"{logo.digest}-64"'
+        return response
     response = HttpResponse(data, content_type=logo.content_type)
     response["X-Content-Type-Options"] = "nosniff"
     if request.GET.get("v") == logo.digest:

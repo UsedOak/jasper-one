@@ -149,7 +149,7 @@ def main():
                 "push.key",
                 "tls.key",
                 "tls.crt",
-                "development.env",
+                "production.env" if (ETC / "production.env").is_file() else "development.env",
             ):
                 require((ETC / name).stat().st_size > 0)
             with (

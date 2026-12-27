@@ -51,6 +51,20 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 release.source(PIN)
 
+    def test_bundle_requires_matching_pin_version_and_built_assets(self):
+        path = self.app / "publication.json"
+        path.write_text(json.dumps(dict(build=PIN, version=release.source_version())))
+        with self.assertRaises(SystemExit):
+            release.package(PIN, self.app)
+        (self.app / "frontend/dist/assets").mkdir(parents=True)
+        (self.app / "frontend/dist/index.html").touch()
+        self.assertEqual(release.package(PIN, self.app)["build"], PIN)
+        with self.assertRaises(SystemExit):
+            release.package("b" * 40, self.app)
+        path.write_text(json.dumps(dict(build=PIN, version="0.0.0")))
+        with self.assertRaises(SystemExit):
+            release.package(PIN, self.app)
+
     def test_capacity_and_unsupported_prior(self):
         with self.assertRaises(SystemExit):
             release.preflight(self.app, 1)

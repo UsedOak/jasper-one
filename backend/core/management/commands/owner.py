@@ -11,7 +11,7 @@ from core.models import Event
 
 
 class Command(BaseCommand):
-    help = "Create the development owner or explicitly reset the existing password"
+    help = "Create the owner or explicitly reset the existing password"
 
     def add_arguments(self, parser):
         parser.add_argument("username")
@@ -32,7 +32,7 @@ class Command(BaseCommand):
             if User.objects.exists():
                 raise CommandError("Already initialized")
             user = User(username=username, is_staff=True, is_superuser=True)
-        password = getpass.getpass("New development password (14+ characters): ")
+        password = getpass.getpass("New password (14+ characters): ")
         if password != getpass.getpass("Confirm: ") or len(password) > 1024:
             raise CommandError("Passwords differ or exceed 1024 characters")
         try:

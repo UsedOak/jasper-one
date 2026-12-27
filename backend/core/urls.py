@@ -48,7 +48,8 @@ def session(request):
 
 def session_data(request):
     authorized = personal(request.user)
-    return JsonResponse({"csrf": get_token(request),
+    return JsonResponse({**({"setup": True} if settings.SETUP_ONLY else {}),
+                         "csrf": get_token(request),
                          "user": request.user.username if authorized else None,
                          "account": accounts.mine(request.user.account) if authorized else None})
 

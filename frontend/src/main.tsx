@@ -122,6 +122,7 @@ function Login({session}:{session:Session}){
 }
 
 function Releases(){return <section className="panel sectionTitle">
+      <h2>1.0.0-rc.2 · Installation profiles</h2><p>One package supports development and isolated production setup. Browser tabs follow the active business logo.</p>
       <h2>1.0.0-rc.1 · Qualification candidate</h2><p>Development environment only. Candidate review covers fictional workflows, recovery controls and operating guidance. Production activation remains disabled.</p>
       <h2>0.10.0-dev.4 · Installation qualification</h2><p>Health checks and application traffic require matching activation version and source identity. Extended clean database, upgrade and reinstall coverage.</p>
       <h2>0.10.0-dev.3 · Reliability and volume</h2><p>Overview now uses one set of open tasks and one evaluation time for alerts and the action center. Added repeatable synthetic volume checks.</p>
@@ -144,6 +145,37 @@ function Releases(){return <section className="panel sectionTitle">
       <p>Website and infrastructure projects, milestone review, controlled handovers and raw storage totals. Preview provisioning remains disconnected. Development only.</p>
       <p>Pending owner review · Stage 3 physical devices, mobile camera and refinement workflows.</p>
     </details></section>
+}
+
+function Setup({session}:{session:Session}){
+  const [error, setError] = useState(false)
+  async function leave(){
+    try {
+      const response = await fetch('/api/logout', {method:'POST',headers:{'X-CSRFToken':session.csrf}})
+      if (!response.ok) throw Error()
+      location.replace('/')
+    } catch { setError(true) }
+  }
+  return <Administrator.Provider value={session.account.administrator}>
+    <main id="main-content" className="content setupWorkspace">
+      <header><Brand/><Button onClick={leave}>Sign out</Button></header>
+      {error&&<p role="alert">Sign-out failed. Reconnect and try again.</p>}
+      <nav aria-label="Setup">
+        <NavLink end to="/">Setup</NavLink><NavLink end to="/business/settings">Business settings</NavLink>
+        <NavLink end to="/admin/recovery">Backup and recovery</NavLink><NavLink end to="/system">System details</NavLink>
+      </nav>
+      <Routes>
+        <Route path="/business/settings" element={<BusinessSettings csrf={session.csrf}/>}/>
+        <Route path="/admin/recovery" element={<Recovery csrf={session.csrf}/>}/>
+        <Route path="/system" element={<System setup csrf={session.csrf}>{null}</System>}/>
+        <Route path="/admin/audit" element={<Audit/>}/>
+        <Route path="*" element={<section className="panel"><h1>Production setup</h1>
+          <p>Review business settings, configure an independent backup and check system health.</p>
+          <p>Business operations, provider connections and delivery are disabled until activation. This candidate cannot activate production.</p>
+        </section>}/>
+      </Routes>
+    </main>
+  </Administrator.Provider>
 }
 
 function Workspace({session}:{session:Session}){
@@ -331,6 +363,24 @@ function SessionGate(){
   useEffect(()=>{if(signedIn) void refreshBusiness()},[signedIn,refreshBusiness])
   const theme=session.data?.account?.theme||guest
   const dark=theme==='dark'||theme==='system'&&systemDark
+  useEffect(() => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+    if (!link) return
+    const fallback = () => {
+      link.sizes.value = '192x192'
+      link.href = '/icons/icon-192.png'
+    }
+    if (!brand.logo?.startsWith('/api/brand/logo?v=')) return fallback()
+    const src = brand.logo + '&icon=64'
+    const icon = new Image()
+    icon.onload = () => {
+      link.sizes.value = '64x64'
+      link.href = src
+    }
+    icon.onerror = fallback
+    icon.src = src
+    return () => { icon.onload = icon.onerror = null }
+  }, [brand.logo])
   useEffect(()=>{document.title='Jasper One · '+brand.display_name},[brand.display_name])
   const accentStyle={'--accent':dark ? brand.accent_colors.dark : brand.accent_colors.light} as CSSProperties
   async function toggleTheme(){
@@ -362,7 +412,7 @@ function SessionGate(){
     <PwaUpdateNotice waiting={pwa.waiting} apply={pwa.apply} reloading={pwa.reloading}/>
     {!offline && session.isError && session.data && <Retry session retry={()=>void session.refetch()}/>}
     {offline && session.isError?<OfflineShell accountId={getActiveAccount()}/>:session.isError&&!session.data?<Retry session retry={()=>void session.refetch()}/>:!session.data?<p role="status" className="p-10">Connecting…</p>:
-      session.data.account?.required?<Profile session={session.data}/>:session.data.user?<Workspace key={session.data.account.id+':'+session.data.account.administrator} session={session.data}/>:<Login session={session.data}/>}
+      session.data.account?.required?<Profile session={session.data}/>:session.data.user && session.data.setup?<Setup session={session.data}/>:session.data.user?<Workspace key={session.data.account.id+':'+session.data.account.administrator} session={session.data}/>:<Login session={session.data}/>}
   </div>
 }
 createRoot(document.getElementById('root')!).render(<QueryClientProvider client={cache}><BrowserRouter><BusinessProvider><App/></BusinessProvider></BrowserRouter></QueryClientProvider>)

@@ -51,7 +51,8 @@ class Command(BaseCommand):
         from core.platform import recovery
 
         health.pulse()
-        self.cycle()
+        if not settings.SETUP_ONLY:
+            self.cycle()
         maintenance.run()
         health.check()
         recovery.tick()

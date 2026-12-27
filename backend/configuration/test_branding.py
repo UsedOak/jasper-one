@@ -70,6 +70,18 @@ class Branding(TestCase):
         }
         return client.post("/api/business/settings/logo", payload, secure=True)
 
+    def test_public_icon_is_square_and_only_available_for_current_logo(self):
+        anonymous = Client()
+        url = self.upload(self.client, png_bytes(size=(80, 40))).json()["brand"]["logo"] + "&icon=64"
+        result = anonymous.get(url, secure=True)
+        self.assertEqual(result["Content-Type"], "image/png")
+        with Image.open(io.BytesIO(result.content)) as image:
+            self.assertEqual(image.size, (64, 64))
+            self.assertEqual(image.getbbox(), (0, 16, 64, 48))
+        self.assertEqual(anonymous.get(url + "0", secure=True).status_code, 400)
+        self.upload(self.client, png_bytes())
+        self.assertEqual(anonymous.get(url, secure=True).status_code, 404)
+
     def test_brand_fallback_and_calendar_access(self):
         anonymous = Client()
         with patch(
