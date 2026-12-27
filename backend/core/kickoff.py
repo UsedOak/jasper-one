@@ -145,7 +145,7 @@ def source_matches(stream, key, fact):
     return (
         eligibility(
             stream.provider,
-            activation=stream.activation,
+            activation=stream.eligible_from,
             created=fact.created,
             authenticated=fact.authenticated,
             trusted_creation=fact.precise,

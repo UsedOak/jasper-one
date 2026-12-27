@@ -99,7 +99,7 @@ def references(kind, row, stream, utc):
 def discover(kind, stream, utc, intents, fetch):
     """Return exact matches and review count. References assist routing only."""
     validate(
-        stream.activation
+        stream.eligible_from
         and stream.provider == ("docuseal" if kind == "submission" else "inkvoice")
     )
     validate(not utc or stream.provider == "inkvoice")
@@ -110,7 +110,7 @@ def discover(kind, stream, utc, intents, fetch):
     ids = Counter(str(r.get("id")) for r in rows)
     for row in rows:
         try:
-            if timestamp(row.get("created_at"), utc) < stream.activation:
+            if timestamp(row.get("created_at"), utc) < stream.eligible_from:
                 continue
             eligible(row, stream, utc)
             key = row.get("id")

@@ -16,6 +16,19 @@ Keep one protected Administrator. Use the local console command in the installat
 
 In Business settings review the display name, timezone, calendar, service defaults and numbering. Use Branding to upload or replace a transparent logo. The current image is visible before sign-in. Use only artwork intended for public display. The browser tab uses a proportional 64-pixel rendition. Replacing or removing a logo preserves its protected history. Existing cached copies may persist.
 
+## One-time activation
+
+On a clean production installation, **Activate Jasper One** is visible on the first setup screen and at the top of **Admin**. Only the protected Administrator can confirm it. Development installations never offer this action.
+
+1. Review the business identity, timezone and calendar in Business settings. Keep access to the server console and recovery materials.
+2. Configure an independent destination under Backup and recovery. Complete a transfer and check for a successful result. A restore rehearsal is optional.
+3. Open **Admin**, choose **Activate Jasper One** and read the confirmation. Cancel to stay in setup. If the transfer is incomplete or existing provider settings need investigation, the button stays available and shows the reason.
+4. Confirm once. Admin opens with user management. The button disappears, including after sign-out and restarts. Activation enables local business workflows. It does not connect external accounts, import data or grant permission to start a specific job.
+
+The server records the Administrator and permanent UTC start time in history. Inkvoice and DocuSeal records must also meet each connection's own eligibility date. If the browser loses connectivity during activation, reload Admin to check completion. Repeating the request cannot change the date.
+
+Take an independent backup after activation. Preserve the database and ledger together during recovery. A backup made only before activation lacks the cutoff. Do not reactivate from such a copy or connect providers until the original activation history is recovered.
+
 ## Daily checks
 
 Open System details after an update. Compare the running build with the installation pin. Check database migrations, scheduler freshness, storage, ledger and last independent transfer. Use the global audit to follow a failed request. Keep redacted diagnostics private.

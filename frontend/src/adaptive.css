@@ -164,3 +164,13 @@
   color: var(--accent);
   border-color: currentColor;
 }
+
+.productionActivation {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  border-left: 4px solid var(--accent);
+}
+.productionActivation > button { max-width: 19rem }
+.productionActivation > p { max-width: 66ch }
+.productionActivation > [role="alert"] { font-weight: 600 }

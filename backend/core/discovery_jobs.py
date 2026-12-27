@@ -438,7 +438,7 @@ def fetch_batch(cfg, scan):
     problem = ""
     for row in rows:
         try:
-            if sync.timestamp(row.get("created_at"), utc) < stream.activation:
+            if sync.timestamp(row.get("created_at"), utc) < stream.eligible_from:
                 continue
             sync.eligible(row, stream, utc)
             if row.get("deleted_at") or row.get("archived_at"):

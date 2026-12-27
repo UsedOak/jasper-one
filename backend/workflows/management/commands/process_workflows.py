@@ -51,7 +51,8 @@ class Command(BaseCommand):
         from core.platform import recovery
 
         health.pulse()
-        if not settings.SETUP_ONLY:
+        from core.activation import pending
+        if not pending():
             self.cycle()
         maintenance.run()
         health.check()

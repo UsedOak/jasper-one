@@ -6,8 +6,6 @@ ROOT = Path(__file__).resolve().parents[2]
 MODE = os.environ.get("JASPER_MODE")
 if MODE not in ("development", "production"):
     raise RuntimeError("Select an explicit Jasper One installation mode.")
-# No production activation path in the qualification build.
-SETUP_ONLY = MODE == "production"
 SECRET_KEY = os.environ["JASPER_SECRET"]
 if len(SECRET_KEY) < 50:
     raise RuntimeError("Invalid application secret")

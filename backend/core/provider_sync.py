@@ -85,13 +85,13 @@ def enable(provider, payload, actor, utc):
     stream, _ = InboxStream.objects.get_or_create(
         provider=provider, account=account, defaults={"activation": now()}
     )
-    validate(stream.activation)
+    validate(stream.eligible_from)
     payload["monitor"] = {
         "actor": actor.pk,
         "account": account,
         "utc": utc,
         "stream": str(stream.pk),
-        "since": stream.activation.isoformat(),
+        "since": stream.eligible_from.isoformat(),
     }
 
 
@@ -715,7 +715,7 @@ def timestamp(value, utc):
 
 def eligible(row, stream, utc):
     created = timestamp(row.get("created_at"), utc)
-    if not stream.activation or created < stream.activation or created > now():
+    if not stream.eligible_from or created < stream.eligible_from or created > now():
         raise ReviewRequired("Outside the development window. Check the creation time.")
     return created
 

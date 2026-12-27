@@ -98,7 +98,12 @@ class Access:
         user = request.user
         from django.conf import settings
         path = request.path
-        if settings.SETUP_ONLY and path not in {
+        from .activation import pending
+        request.setup_only = path != "/healthz" and pending()
+        if settings.MODE == "production" and not request.setup_only and path in ("/admin/development", "/api/admin/development"):
+            return JsonResponse({"detail": "Unavailable."}, status=404)
+        if request.setup_only and path not in {
+            "/api/admin/activate",
             "/", "/healthz", "/api/session", "/api/login", "/api/logout", "/api/password",
             "/api/brand", "/api/brand/logo", "/api/profile", "/api/business/calendar",
             "/business/settings", "/api/business/settings", "/api/business/settings/logo",

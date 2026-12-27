@@ -2,6 +2,10 @@
 
 ## Current development handoff
 
+### 1.0.0-rc.3 · Administrator activation · 2026-12-27
+
+Production setup opens with a visible Activate Jasper One action on Admin. Confirmation records one protected UTC cutoff and unlocks local business operations. The action disappears permanently after success. Independent transfer required. Provider setup stays separate. No deployment or activation of the owner's installation. Apply core migration 0017 through the same-profile installer. Preserve activation history and retry the same pin if interrupted.
+
 ### 1.0.0-rc.2 · Private installer profiles · 2026-12-27
 
 One package supports development and production setup on separate Ubuntu hosts. The production profile uses prebuilt browser assets, filters backend tests, disables provider and business jobs and restricts routes to setup. No production activation. Browser tabs use a transparent, proportional rendition of the current business logo. New private project overview, screenshots and installation, operator and maintainer guides. See [qualification evidence](STAGE-10.md). Preserve keys, address and profile. Retry the same verified pin on interruption.

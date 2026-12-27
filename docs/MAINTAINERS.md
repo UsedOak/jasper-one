@@ -17,6 +17,10 @@ Use authenticated browser sessions for the internal API. GET /api/session return
 
 PostgreSQL is authoritative. Keep updates transactional, use a version check on edits and write immutable audit evidence in the same transaction. The restricted runtime role uses [explicit grants](../scripts/runtime.sql). Migrations run separately. The workflow timer invokes [a bounded management command](../backend/workflows/management/commands/process_workflows.py). Production setup skips business and provider work while retaining health, maintenance and recovery.
 
+### Production activation
+
+The [activation endpoint](../backend/core/activation.py) is separate from the installer's file-based deployment checkpoint. The one-time event lives in the append-only core event table. A partial unique constraint and owner account lock serialize competing requests. The server writes history in the same transaction. Sessions and workers check persisted state independently of process lifetime. Recovery requires a database containing that event. Never recreate it from a client clock.
+
 ## Local verification
 
 Use a disposable Ubuntu environment with Python 3.14, PostgreSQL 18 and its client and common utilities, Node 22.12+ within major 22, npm, OpenSSL, curl, Git, tar and Bash. Start at the repository root. Isolate browser processes from real providers. The browser harness uses local port 18443. Run database harnesses sequentially to avoid temporary cluster port conflicts.

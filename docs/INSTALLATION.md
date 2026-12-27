@@ -9,7 +9,7 @@ Use a dedicated Ubuntu Server 26.04 x86-64 host, a non-root account with sudo, a
 | `bash install.sh --production` | Uses compiled browser assets. Installs the runtime without Node.js, npm or backend test suites. Opens in Setup Mode. |
 | `bash install.sh --development` | Adds Node.js 22.12+ within major 22 and npm, installs locked frontend dependencies and rebuilds assets. Retains backend tests. Use fictional data. |
 
-**Qualification limit** — This private candidate supports production preparation only. It cannot activate business operations or provider jobs. Keep real data and provider credentials out of both profiles. Never switch an existing instance between profiles. Use a clean host with new keys and an empty database for production.
+**Private release candidate** — Production opens in Setup Mode. The protected Administrator can activate the local workspace once. Never switch profiles or import a development database. Use a clean host with new keys. Keep evaluation hosts isolated from real providers and use fictional data during qualification.
 
 ## Verify and install
 

@@ -13,7 +13,7 @@ export type Account = {
   theme:string, landing:string, activity:boolean,
   dashboard:DashboardPreference, destinations:Destination[]
 }
-export type Session = {setup?:boolean, csrf:string, user:string|null, account:Account}
+export type Session = {setup?:boolean, production?:boolean, csrf:string, user:string|null, account:Account}
 type Entry = {at:string, actor:string, action:string}
 const time = (s:string|null)=>s?new Date(s).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'Never'
 const operations = {
@@ -134,7 +134,7 @@ export function Admin({session}:{session:Session}){
     <div className="idLine adminRoutes">
       <p className="eyebrow">Admin</p>
       <nav aria-label="Administration">
-        <Link to="/admin/development">Development Center</Link>
+        {!session.production&&<Link to="/admin/development">Development Center</Link>}
         <Link to="/admin/recovery">Backup &amp; recovery</Link>
         <Link to="/admin/maintenance">Maintenance</Link>
         <Link to="/admin/audit">Global audit</Link>

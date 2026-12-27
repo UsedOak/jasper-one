@@ -256,7 +256,7 @@ def reconcile(
     if not can_operate(actor):
         raise PermissionDenied()
     stream = InboxStream.objects.select_for_update().get(pk=stream.pk)
-    if stream.provider not in ("inkvoice", "docuseal") or not stream.activation:
+    if stream.provider not in ("inkvoice", "docuseal") or not stream.eligible_from:
         return None
     lock()
     order = Record.objects.select_for_update().filter(pk=order_id, kind="order").first()
@@ -273,7 +273,7 @@ def reconcile(
         except PermissionDenied:
             matched = False
     facts = {
-        "activation": stream.activation,
+        "activation": stream.eligible_from,
         "authenticated": authenticated,
         "trusted_creation": trusted_creation,
         "matched": matched,

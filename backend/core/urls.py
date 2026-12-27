@@ -15,6 +15,7 @@ from django.views.decorators.http import require_GET, require_POST
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from .activation import activate
 from .models import Attempt, Event
 from customers.api import customers, people, search
 from customers.merges import merge
@@ -48,7 +49,7 @@ def session(request):
 
 def session_data(request):
     authorized = personal(request.user)
-    return JsonResponse({**({"setup": True} if settings.SETUP_ONLY else {}),
+    return JsonResponse({**({"production": True, "setup": request.setup_only} if settings.MODE == "production" else {}),
                          "csrf": get_token(request),
                          "user": request.user.username if authorized else None,
                          "account": accounts.mine(request.user.account) if authorized else None})
@@ -171,6 +172,7 @@ from core.platform.release import development
 from core.platform.recovery import recovery
 from core.platform.destination import destination
 urlpatterns = [
+    path("api/admin/activate", activate),
     path("admin/development", index),
     path("api/admin/development", development),
     path("admin/recovery", index),

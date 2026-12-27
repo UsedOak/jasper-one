@@ -1,6 +1,6 @@
 # Working in Jasper One
 
-These workflows describe the operating workspace. The production preparation profile exposes installation settings and recovery only. Use fictional records in the evaluation workspace.
+These workflows describe the operating workspace. Before first use, the Administrator completes [production setup](OPERATIONS.md#one-time-activation). Use fictional records in the evaluation workspace.
 
 ## Start with Overview
 

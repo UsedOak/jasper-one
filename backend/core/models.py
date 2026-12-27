@@ -1,4 +1,6 @@
 import uuid
+from functools import cached_property
+
 from django.db import models
 
 
@@ -8,6 +10,12 @@ class Event(models.Model):
     created = models.DateTimeField(auto_now_add=True, db_index=True)
     action = models.CharField(max_length=32)
     actor = models.PositiveBigIntegerField(null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["action"], condition=models.Q(action="production.activated"),
+                                    name="one_production_activation")
+        ]
 
 
 class Attempt(models.Model):
@@ -75,6 +83,18 @@ class InboxStream(models.Model):
     account = models.UUIDField()
     activation = models.DateTimeField(null=True)
     checkpoint = models.CharField(max_length=256, default="0")
+
+    @cached_property
+    def eligible_from(self):
+        from django.conf import settings
+        if settings.MODE != "production":
+            return self.activation
+        from .activation import cutoff
+        from django.core.exceptions import PermissionDenied
+        start = cutoff()
+        if not start or not self.activation:
+            raise PermissionDenied("Missing activation evidence.")
+        return max(start, self.activation)
 
     class Meta:
         constraints = [

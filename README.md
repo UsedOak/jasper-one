@@ -42,7 +42,7 @@ Gmail handles correspondence. Inkvoice remains authoritative for quotes, invoice
 
 ## Getting started
 
-Use the [installation guide](docs/INSTALLATION.md) to verify the private package and select an installation profile. The current candidate opens production installations in **Setup Mode**. Business operations and live integrations remain unavailable in that profile.
+Use the [installation guide](docs/INSTALLATION.md) to verify the private package and select an installation profile. On a new production host, open **Admin → Activate Jasper One** after reviewing Business settings and completing an independent backup. See [first activation](docs/OPERATIONS.md#one-time-activation).
 
 | I want to… | Guide |
 |---|---|

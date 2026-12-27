@@ -122,6 +122,7 @@ function Login({session}:{session:Session}){
 }
 
 function Releases(){return <section className="panel sectionTitle">
+      <h2>1.0.0-rc.3 · Owner activation</h2><p>Production setup now offers one-time activation from Admin. Connections remain off until configured.</p>
       <h2>1.0.0-rc.2 · Installation profiles</h2><p>One package supports development and isolated production setup. Browser tabs follow the active business logo.</p>
       <h2>1.0.0-rc.1 · Qualification candidate</h2><p>Development environment only. Candidate review covers fictional workflows, recovery controls and operating guidance. Production activation remains disabled.</p>
       <h2>0.10.0-dev.4 · Installation qualification</h2><p>Health checks and application traffic require matching activation version and source identity. Extended clean database, upgrade and reinstall coverage.</p>
@@ -147,6 +148,35 @@ function Releases(){return <section className="panel sectionTitle">
     </details></section>
 }
 
+function ProductionActivation({session}:{session:Session}){
+  const [busy,setBusy] = useState(false)
+  const [problem,setProblem] = useState('')
+  async function activate(){
+    if (busy || !window.confirm('Activate Jasper One permanently? Business operations will open now. Earlier provider records will remain excluded.')) return
+    setBusy(true)
+    setProblem('')
+    try {
+      const result = await request<{activated:string}>("admin/activate",session.csrf,new URLSearchParams({confirm:"activate"}))
+      if (!result.activated) throw Error('Refresh to verify activation.')
+      authChannel.postMessage("changed")
+      location.replace('/admin')
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : 'Refresh to verify activation.')
+      setBusy(false)
+      void cache.invalidateQueries({queryKey:['session']})
+    }
+  }
+  return <section className="panel productionActivation">
+    <h1>Production setup</h1>
+    <p>Review business settings and complete an independent backup before activating.</p>
+    {session.account.administrator && <Button variant="primary" disabled={busy} onClick={activate}>
+      {busy?'Activating…':'Activate Jasper One'}
+    </Button>}
+    {problem && <p role="alert">{problem}</p>}
+    <p>Activation opens the workspace and sets a permanent start time. External integrations stay off until configured.</p>
+  </section>
+}
+
 function Setup({session}:{session:Session}){
   const [error, setError] = useState(false)
   async function leave(){
@@ -161,7 +191,7 @@ function Setup({session}:{session:Session}){
       <header><Brand/><Button onClick={leave}>Sign out</Button></header>
       {error&&<p role="alert">Sign-out failed. Reconnect and try again.</p>}
       <nav aria-label="Setup">
-        <NavLink end to="/">Setup</NavLink><NavLink end to="/business/settings">Business settings</NavLink>
+        <NavLink end to="/admin">Admin</NavLink><NavLink end to="/business/settings">Business settings</NavLink>
         <NavLink end to="/admin/recovery">Backup and recovery</NavLink><NavLink end to="/system">System details</NavLink>
       </nav>
       <Routes>
@@ -169,10 +199,7 @@ function Setup({session}:{session:Session}){
         <Route path="/admin/recovery" element={<Recovery csrf={session.csrf}/>}/>
         <Route path="/system" element={<System setup csrf={session.csrf}>{null}</System>}/>
         <Route path="/admin/audit" element={<Audit/>}/>
-        <Route path="*" element={<section className="panel"><h1>Production setup</h1>
-          <p>Review business settings, configure an independent backup and check system health.</p>
-          <p>Business operations, provider connections and delivery are disabled until activation. This candidate cannot activate production.</p>
-        </section>}/>
+        <Route path="*" element={<ProductionActivation session={session}/>}/>
       </Routes>
     </main>
   </Administrator.Provider>
@@ -308,8 +335,8 @@ function Workspace({session}:{session:Session}){
         {admin&&<Route path="/admin/audit" element={<Audit/>}/>}
         {admin&&<Route path="/admin/maintenance" element={<Maintenance csrf={session.csrf}/>}/>}
         {admin&&<Route path="/admin/recovery" element={<Recovery csrf={session.csrf}/>}/>}
-        {admin&&<Route path="/admin/development" element={<Development><Releases/></Development>}/>}
-        {session.account.administrator&&<Route path="/system" element={<System csrf={session.csrf}><Link to="/admin/development">Development Center</Link></System>}/>}
+        {admin&&!session.production&&<Route path="/admin/development" element={<Development><Releases/></Development>}/>}
+        {session.account.administrator&&<Route path="/system" element={<System setup={session.production} csrf={session.csrf}>{!session.production&&<Link to="/admin/development">Development Center</Link>}</System>}/>}
       </Routes>
     </main>
   </div></Administrator.Provider>

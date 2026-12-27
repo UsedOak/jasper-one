@@ -90,3 +90,41 @@ for(const [width,height] of [[375,812],[440,956],[768,1024],[1440,900]])test('Ad
     }
   }
 })
+
+test('Admin shows one prominent activation action only during production setup',async({page})=>{
+  let setup=true, attempts=0
+  await page.route('**/api/session',async route=>{
+    const response=await route.fetch()
+    await route.fulfill({response,json:{...await response.json(),production:true,setup}})
+  })
+  await page.route('**/api/admin/activate',async route=>{
+    expect(route.request().postData()).toBe('confirm=activate')
+    attempts++
+    if(attempts===1)return route.fulfill({status:409,json:{detail:'Complete an independent backup.'}})
+    setup=false
+    await route.fulfill({json:{activated:new Date().toISOString()}})
+  })
+  await page.goto('/')
+  await page.getByLabel('Username',{exact:true}).fill('operator')
+  await page.getByLabel('Password',{exact:true}).fill(process.env.TEST_PASSWORD!)
+  await page.getByRole('button',{name:'Sign in',exact:true}).click()
+  await page.getByRole('link',{name:'Admin',exact:true}).click()
+  const activate=page.getByRole('button',{name:'Activate Jasper One'})
+  for(const width of [320,390,768,1440]){
+    await page.setViewportSize({width,height:740})
+    await expect(activate).toBeInViewport({ratio:1})
+  }
+  page.once('dialog',dialog=>dialog.dismiss())
+  await activate.click()
+  expect(attempts).toBe(0)
+  page.on('dialog',dialog=>dialog.accept())
+  await activate.click()
+  await expect(page.getByRole('alert')).toContainText('independent backup')
+  await activate.click()
+  await expect(page.getByRole('heading',{name:'User management'})).toBeVisible()
+  await expect(activate).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('heading',{name:'User management'})).toBeVisible()
+  await expect(activate).toHaveCount(0)
+  expect(attempts).toBe(2)
+})
