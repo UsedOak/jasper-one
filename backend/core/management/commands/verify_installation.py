@@ -39,5 +39,5 @@ class Command(BaseCommand):
         ):
             state = health.sample(name, check)
             if state not in ("verified", "orphan objects"):
-                raise CommandError(f"{name} needs verification.")
+                raise CommandError(f"{name} needs verification ({state}).")
         self.stdout.write("Schema, build, storage and journal verified.")

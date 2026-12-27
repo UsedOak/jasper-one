@@ -121,6 +121,7 @@ function Login({session}:{session:Session}){
 }
 
 function Releases(){return <section className="panel sectionTitle">
+      <h2>0.9.0-dev.5 · Storage verification</h2><p>Verify business logo revisions alongside uploaded files during upgrades.</p>
       <h2>0.9.0-dev.4 · Administration and recovery</h2><p>Inspect local health and audit evidence, review fixed maintenance checks, track independent backups and compare builds.</p>
       <h2>0.8.0-dev.17 · Credential access</h2>
       <p>Only the Administrator and individually authorized Power Users can open the credential vault and receive expiry reminders. Manage access in Admin.</p>

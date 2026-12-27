@@ -163,7 +163,7 @@ def disk():
         else None,
         **journal_sample(),
         configuration_logical_bytes=archives,
-        file_bytes=facts["disk"] - facts["thumbnails"] - facts["orphan"],
+        file_bytes=facts["disk"] - facts["thumbnails"] - facts["orphan"] - facts.get("branding_bytes", 0),
         used=facts["capacity"] - facts["free"],
     )
     return (

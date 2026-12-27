@@ -36,6 +36,13 @@ actor=User.objects.create_superuser("Owner")
 Account.objects.create(user=User.objects.create_user("Operator"),display="Example",vault_access=True)
 if not SettingsRevision.objects.exists():
     SettingsRevision.objects.create(actor=actor,version=1,document={},reason="Fixture",source="seed")
+from configuration.services import store_logo
+from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image
+from io import BytesIO
+image=BytesIO()
+Image.new("RGBA",(48,48),(0,64,128,180)).save(image,"PNG")
+store_logo(SimpleUploadedFile("fixture.png",image.getvalue(),"image/png"),actor,"Synthetic upgrade check")
 c=Customer.objects.create(name="Test",kind="Business",status="Client")
 entry=Entry(customer=c,actor=actor)
 entry.sealed=crypto.seal(entry.pk,1,1,{"title":"Fixture"})
@@ -50,7 +57,7 @@ key=hashlib.sha256(raw).hexdigest()
 (Path(os.environ["JASPER_STORAGE"])/key).write_bytes(raw)
 Blob.objects.create(digest=key,size=len(raw),kind="text",pages=1)
 PY
-(cd "$root" && sha256sum -- extra-hosts tls.* *.key objects/* > checks)
+(cd "$root" && { sha256sum -- extra-hosts tls.* *.key; find objects -type f -exec sha256sum {} +; } > checks)
 psql -Xq -d jasperone -c 'CREATE ROLE jasperone'
 for pass in 1 2; do
     mkdir -p "$root/previous-$pass"
@@ -77,6 +84,7 @@ assert crypto.unseal(Entry.objects.get())["title"]=="Fixture"
 assert Task.objects.get().state=="Held" and Task.objects.get().deadline.year==2026
 assert SettingsRevision.objects.count()>0
 assert usage(verify=True)["objects"]==1
+assert usage(verify=True)["branding_bytes"]>0
 assert verify()[0]>=1
 from unittest.mock import patch
 with patch.object(health,"service_state",return_value="active"):

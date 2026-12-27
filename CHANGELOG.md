@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0-dev.5 · Storage verification hotfix · 2026-12-27
+
+Verify the private branding directory and every archived logo hash. Permit a pinned forward repair of the interrupted dev.4 migrated checkpoint. Keep writes paused until verification passes.
+
 ## 0.9.0-dev.4 · Development Center and release verification · 2026-12-27
 
 Keep published, installed and running evidence separate. Install only a pinned source with the owner-run installer and preserve interruption checkpoints.

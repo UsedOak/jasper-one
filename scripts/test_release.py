@@ -18,6 +18,21 @@ class ReleaseTests(unittest.TestCase):
         self.addCleanup(root.cleanup)
         self.app = Path(root.name)
 
+    def test_migrated_dev4_forward_repair(self):
+        (self.app / "VERSION").write_text("0.9.0-dev.4")
+        prior = dict(phase="migrated", build=release.DEV4, version="0.9.0-dev.4")
+        (self.app / "installation.json").write_text(json.dumps(prior))
+        marker = self.app / "activation.json"
+        for phase in ("paused", "migrating", "activating"):
+            marker.write_text(json.dumps(dict(prior, phase=phase)))
+            with self.assertRaises(SystemExit):
+                release.phase(self.app, PIN, "prepared")
+        marker.write_text(json.dumps(prior))
+        with patch.object(release, "source_version", return_value="0.9.0-dev.5"):
+            for phase in release.PHASES:
+                release.phase(self.app, PIN, phase)
+        self.assertEqual(json.loads(marker.read_text())["resumed_from"], release.DEV4)
+
     def test_source(self):
         replies = [PIN, "", "main", "https://github.com/UsedOak/jasper-one.git"]
         with patch.object(

@@ -357,3 +357,45 @@ class Platform(TestCase):
         health.observe("backup", "verified", {})
         self.assertEqual(source_state(notice)["resolution"], "condition_cleared")
         self.assertEqual(RecoveryPoint.objects.count(), 1)
+
+    def test_logo_directory_verification(self):
+        from configuration.models import BrandLogo
+        from files import storage
+
+        with TemporaryDirectory() as root, self.settings(JASPER_STORAGE=root):
+            directory = Path(root, "branding")
+            directory.mkdir(mode=0o700)
+            data = b"synthetic logo"
+            digest = storage.sha(data)
+            logo = directory / (digest + ".png")
+            logo.write_bytes(data)
+            for version in (1, 2):
+                BrandLogo.objects.create(
+                    version=version,
+                    digest=digest,
+                    content_type="image/png",
+                    width=1,
+                    height=1,
+                )
+            state, facts = health.disk()
+            self.assertEqual(state, "verified")
+            self.assertEqual(facts["hashed"], 1)
+            self.assertEqual(facts["file_bytes"], 0)
+            self.assertEqual(
+                storage.usage(clean=True, verify=True)["branding_bytes"],
+                logo.stat().st_blocks * 512,
+            )
+            logo.write_bytes(b"modified")
+            self.assertEqual(health.disk()[1]["corrupt"], 1)
+            logo.unlink()
+            self.assertEqual(health.disk()[1]["missing"], 1)
+            logo.symlink_to("/dev/null")
+            self.assertEqual(health.disk()[0], "incomplete scan")
+            logo.unlink()
+            directory.rmdir()
+            self.assertEqual(health.disk()[1]["missing"], 1)
+            directory.symlink_to(root)
+            self.assertEqual(health.disk()[0], "incomplete scan")
+            directory.unlink()
+            Path(root, "unexpected").mkdir()
+            self.assertEqual(health.disk()[0], "incomplete scan")

@@ -287,3 +287,7 @@ Use the workflow timer for daily requests. An independently configured repositor
 ### Stage 9.4 · Development Center and release verification
 
 Keep published, installed and running evidence separate. Install only a pinned source with the owner-run installer and preserve interruption checkpoints. See [implementation assumptions](STAGE-9-TRACKING.md).
+
+### Stage 9 · Storage verification hotfix
+
+Verify the private branding directory and every archived logo hash. Permit a pinned forward repair of the interrupted dev.4 migrated checkpoint. Keep writes paused until verification passes. See [implementation assumptions](STAGE-9-TRACKING.md).
