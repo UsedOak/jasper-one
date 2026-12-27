@@ -12,9 +12,10 @@ NOTIFICATION_KINDS = (
     "work_escalated",
     "service_followup",
     "vault_expiry",
+    "backup_health",
     "test",
 )
-NOTIFICATION_SOURCE_TYPES = ("task", "website", "service", "credential", "test")
+NOTIFICATION_SOURCE_TYPES = ("task", "website", "service", "credential", "platform", "test")
 NOTIFICATION_RESOLUTIONS = (
     "source_closed",
     "source_cancelled",

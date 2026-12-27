@@ -39,6 +39,7 @@ export function AdminAttention(){
 }
 
 export function System({csrf,children}:{csrf:string,children:ReactNode}){
+  const recovery=useRecovery()
   const q=useHealth(), date=useBusinessDate()
   const [preview,show]=useState(''),[busy,wait]=useState(false),[error,fail]=useState('')
   async function run(action:string){
@@ -54,6 +55,7 @@ export function System({csrf,children}:{csrf:string,children:ReactNode}){
     {q.isError?<Failure retry={()=>q.refetch()}/>:!d?<p role="status">Loading observations…</p>:<>
     <section className="panel"><h2>Running installation</h2>
     <p>Web · {d.web.version} · {d.web.build.slice(0,12)}</p>
+    <Link to="/admin/recovery">Last backup · {recovery.data?.success?date(recovery.data.success):"Unknown"} · {recovery.data?.status}</Link>
     <div className="idLine"><Button variant="primary" disabled={busy||d.operation?.state==='queued'} onClick={()=>run('refresh')}>Check again</Button>
     <Button disabled={busy} onClick={()=>run('preview')}>Preview redacted diagnostics</Button>
     <Link to="/admin/audit">Global audit</Link></div>
@@ -144,5 +146,29 @@ export function Maintenance({csrf}:{csrf:string}){
     {['runtime','os','python','npm'].map(group=><details key={group}><summary>{group} · {items.filter(x=>x.group===group).length}</summary>
       {items.filter(x=>x.group===group).map((x,i)=><p key={i}>{x.name} · Installed {x.installed||'unknown'} · Pin {x.pin||'unknown'}</p>)}
     </details>)}</section></>}
+  </Area>
+}
+
+type RecoveryData={retention:{keep:number,review:number},enabled:boolean,status:string,success:string|null,next:string|null,cutoff:string|null,repository:string|null,snapshot:string|null,size:number|null,verified?:{verified:string,snapshot:string},rehearsal?:{rehearsed:string,snapshot:string},runs:Run[]}
+function useRecovery(){
+  return useQuery({queryKey:['recovery'],queryFn:()=>platform<RecoveryData>('recovery'),retry:false,refetchInterval:60000})
+}
+export function Recovery({csrf}:{csrf:string}){
+  const q=useRecovery(),d=q.data,date=useBusinessDate()
+  return <Area title="Backup and recovery">
+    {q.isError?<Failure retry={()=>q.refetch()}/>:!d?<p>Loading recovery evidence…</p>:<>
+    <section className="panel"><h2>Independent backup · {d.status}</h2>
+      <p>Last successful transfer · {d.success?date(d.success):'Unknown'}</p>
+      {d.cutoff&&<p>Cutoff {date(d.cutoff)} · Repository {d.repository} · Snapshot {d.snapshot} · {d.size?.toLocaleString()} bytes</p>}
+      <p>Full integrity check · {d.verified?date(d.verified.verified)+' · '+d.verified.snapshot.slice(0,12):'No verified snapshot'}</p>
+      <p>Restore rehearsal · {d.rehearsal?date(d.rehearsal.rehearsed)+' · '+d.rehearsal.snapshot.slice(0,12):'No independent restore recorded'}</p>
+      <p>Next backup · {d.next?date(d.next):'Not scheduled'}</p>
+      {!d.enabled?<p role="alert">An owner-configured independent destination is required. Keep the recovery passphrase separately.</p>:
+      <ConfirmOperation path="recovery" target="backup" csrf={csrf} refresh={()=>q.refetch()}>
+        <p>Save your work first. The web service and scheduler pause during capture. Transfer runs after capture. If interrupted, verify service state before retrying.</p>
+      </ConfirmOperation>}
+      <details><summary>Schedule and retention</summary>Daily at 02:00 business time. Weekly full verification. Keep 7 daily, 4 weekly and 6 monthly points plus protected copies. Preview · Keep {d.retention.keep}, review {d.retention.review}. Automatic pruning is disabled.</details>
+    </section>
+    <section className="panel"><h2>Recent requests</h2><Runs rows={d.runs}/></section></>}
   </Area>
 }

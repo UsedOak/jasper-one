@@ -137,3 +137,48 @@ class Platform(TestCase):
         )
         with patch.object(ops, "FEED", Path("/nonexistent/synthetic")):
             self.assertEqual(ops.advisories()[0], "offline")
+
+    def test_backup_schedule_and_retention(self):
+        from .platform import recovery as rec
+        from datetime import date, datetime, UTC
+        from zoneinfo import ZoneInfo
+        from types import SimpleNamespace
+
+        tz = ZoneInfo("America/New_York")
+        self.assertEqual(rec.due(date(2026, 3, 8), tz).astimezone(tz).hour, 3)
+        self.assertEqual(rec.due(date(2026, 11, 1), tz).hour, 7)
+        at = datetime(2026, 12, 26, 13, tzinfo=UTC)
+        points = [
+            SimpleNamespace(
+                snapshot=i,
+                cutoff=at - timedelta(days=i),
+                verified=i == 222,
+                rehearsed=i == 224,
+                held=i == 240,
+            )
+            for i in range(260)
+        ]
+        retained = rec.retain(points, tz)
+        self.assertTrue(set(range(7)) | {222, 224, 240} <= retained)
+        self.assertLessEqual(len(retained), 20)
+        with (
+            patch.object(rec, "now", return_value=at),
+            patch.object(rec, "ENABLED") as flag,
+        ):
+            flag.is_file.return_value = True
+            rec.tick()
+            rec.tick()
+            self.assertEqual(Operation.objects.filter(target="backup").count(), 1)
+            self.assertContains(
+                self.client.get("/api/notifications", secure=True), "Backup health"
+            )
+            self.assertEqual(
+                self.client.get("/api/admin/recovery", secure=True).status_code, 200
+            )
+            self.client.force_login(operator("BackupDenied"))
+            self.assertNotContains(
+                self.client.get("/api/notifications", secure=True), "Backup health"
+            )
+            self.assertEqual(
+                self.client.get("/api/admin/recovery", secure=True).status_code, 403
+            )

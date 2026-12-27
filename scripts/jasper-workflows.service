@@ -1,4 +1,5 @@
 [Unit]
+OnSuccess=jasper-recovery.service
 Description=Jasper One workflow scheduler
 After=network.target postgresql@18-main.service
 Wants=postgresql@18-main.service

@@ -754,6 +754,7 @@ def _process_delivery(pk, token, at, sender, resolver, vapid):
         or account.required
         or not account.user.is_active
         or account.user.is_staff != account.user.is_superuser
+        or (notification.source_type == "platform" and not account.user.is_superuser)
         or (notification.source_type == "credential" and not can_use_vault(account.user))
     ):
         _finish_delivery(

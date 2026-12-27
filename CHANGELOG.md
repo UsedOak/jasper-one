@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0-dev.3 · Backup and recovery · 2026-12-27
+
+Use the workflow timer for daily requests. An independently configured repository is required. Keep restore isolated, with no automatic live changes.
+
 ## 0.9.0-dev.2 · Guided maintenance · 2026-12-27
 
 Only a bounded PostgreSQL retest is authorized. Review dependencies against offline owner-approved evidence. No install, restart or data reset is exposed.

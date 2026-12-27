@@ -37,6 +37,7 @@ KIND_CATEGORY = {
     "work_escalated": "escalations",
     "service_followup": "service_followups",
     "vault_expiry": "reminders",
+    "backup_health": "reminders",
 }
 QUIET_BYPASS_PRIORITY = "Critical"
 QUIET_BYPASS_KINDS = ("overdue", "work_escalated")

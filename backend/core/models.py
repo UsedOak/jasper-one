@@ -253,3 +253,16 @@ class Operation(models.Model):
             fields=["target"], condition=models.Q(state__in=["queued", "running", "uncertain"]),
             name="one_platform_operation"
         )]
+
+
+class RecoveryPoint(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    snapshot = models.CharField(max_length=64, unique=True)
+    manifest = models.CharField(max_length=64)
+    repository = models.CharField(max_length=64)
+    size = models.PositiveBigIntegerField()
+    cutoff = models.DateTimeField(db_index=True)
+    transferred = models.DateTimeField(auto_now_add=True)
+    verified = models.DateTimeField(null=True)
+    rehearsed = models.DateTimeField(null=True)
+    held = models.BooleanField(default=False)

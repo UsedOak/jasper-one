@@ -163,7 +163,10 @@ from configuration import api as configuration
 from configuration import record_api
 from core.platform import api as platform_api
 from core.platform.maintenance import maintenance
+from core.platform.recovery import recovery
 urlpatterns = [
+    path("admin/recovery", index),
+    path("api/admin/recovery", recovery),
     path("admin/maintenance", index),
     path("api/admin/maintenance", maintenance),
     path("admin/audit", index),

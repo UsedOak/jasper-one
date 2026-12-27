@@ -1,0 +1,19 @@
+[Unit]
+Description=Jasper One independent backup dispatcher
+ConditionPathExists=/etc/jasper-one/independent.enabled
+After=jasper-workflows.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/jasper-one
+EnvironmentFile=/etc/jasper-one/development.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+CacheDirectory=jasper-stage
+CacheDirectoryMode=0700
+ExecStopPost=/usr/bin/find /var/cache/jasper-stage -mindepth 1 -delete
+ExecStart=/usr/bin/python3 -E -s /opt/jasper-one/independent.py
+TimeoutStartSec=4h
+UMask=0077
+PrivateTmp=true
+ProtectHome=true
+RestrictAddressFamilies=AF_UNIX

@@ -2,6 +2,8 @@
 
 ## Current development handoff
 
+**0.9.0-dev.3 · Stage 9.3 · Backup and recovery** · Owner-authorized source on `codex/stage9-administration`. Use the workflow timer for daily requests. An independently configured repository is required. Keep restore isolated, with no automatic live changes. [Tests, limitations and recovery](STAGE-9-TRACKING.md). Owner controls installation. Stop before Stage 10.
+
 **0.9.0-dev.2 · Stage 9.2 · Guided maintenance** · Owner-authorized source on `codex/stage9-administration`. Only a bounded PostgreSQL retest is authorized. Review dependencies against offline owner-approved evidence. No install, restart or data reset is exposed. [Tests, limitations and recovery](STAGE-9-TRACKING.md). Owner controls installation. Stop before Stage 10.
 
 **0.9.0-dev.1 · Stage 9.1 · System details and global audit** · Owner-authorized source on `codex/stage9-administration`. Read cached local evidence, queue bounded checks and inspect the private ledger. No provider actions or automatic cleanup. [Tests, limitations and recovery](STAGE-9-TRACKING.md). Owner controls installation. Stop before Stage 10.

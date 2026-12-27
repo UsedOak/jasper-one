@@ -88,6 +88,8 @@ sudo cp -R backend VERSION "$app/"
 sudo bash scripts/install-frontend.sh "$app/frontend"
 sudo install -m 644 frontend/package-lock.json "$app/frontend/"
 sudo install -m 750 scripts/manage "$app/manage"
+sudo install -m 644 scripts/independent.py scripts/repository.py "$app/"
+sudo install -m 644 scripts/jasper-recovery.service /etc/systemd/system/
 sudo -u jaspermigrate bash -c 'export JASPER_MODE=development JASPER_HOSTS=localhost JASPER_SECRET="$(openssl rand -hex 40)"; cd /opt/jasper-one; venv/bin/python backend/manage.py migrate --noinput'
 db -d jasperone < scripts/runtime.sql
 sudo install -m 644 scripts/jasper-workflows.service scripts/jasper-workflows.timer scripts/jasper-one.service /etc/systemd/system/

@@ -22,10 +22,12 @@ class Command(BaseCommand):
     def handle(self, **options):
         from core.platform import health
         from core.platform import maintenance
+        from core.platform import recovery
         health.pulse()
         self.cycle()
         maintenance.run()
         health.check()
+        recovery.tick()
         health.pulse(done=True)
 
     def cycle(self):

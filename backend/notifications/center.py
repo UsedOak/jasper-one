@@ -38,6 +38,7 @@ KIND_LABELS = {
     "work_escalated": "Work escalated",
     "service_followup": "Service follow-up",
     "vault_expiry": "Credential expiry",
+    "backup_health": "Backup health",
     "test": "Test notification",
 }
 RESOLUTION_LABELS = {
@@ -70,7 +71,7 @@ FAILURE_GUIDANCE = {
 }
 ALLOWED_PATH = re.compile(
     r"^/(?:projects/[0-9a-f-]{36}|service/[0-9a-f-]{36}"
-    r"|vault"
+    r"|vault|admin/recovery"
     r"|customers/[0-9a-f-]{36}\?tab=opportunities#[0-9a-f-]{36})$"
 )
 
@@ -203,6 +204,8 @@ def emit(
         ]
     created = []
     for account in recipients:
+        if source_type == "platform" and not account.user.is_superuser:
+            continue
         if source_type == "credential" and not can_use_vault(account.user):
             continue
         try:
@@ -815,6 +818,12 @@ def _valid_path(value):
 def source_state(notification, at=None):
     """Current shared source projection for one notification. Never mutates."""
     at = at or now()
+    if notification.source_type == "platform":
+        from core.models import Observation
+        restored = Observation.objects.filter(name="backup",status="verified",success__gt=notification.created).exists()
+        return dict(resolution="condition_cleared" if restored else "",reason="",
+                    state="Recovered" if restored else "Review required",timing="",urgency="",
+                    nextAction=dict(label="Backup and recovery",url="/admin/recovery",blocked=False,reason=""))
     if notification.source_type == "test":
         reason = "This is a test notification. It does not link to work."
         return {
@@ -959,6 +968,8 @@ def serialize(notification, deliveries=None):
 
 def _account_notifications(account):
     rows = Notification.objects.filter(account=account)
+    if not account.user.is_superuser:
+        rows = rows.exclude(source_type="platform")
     return rows if can_use_vault(account.user) else rows.exclude(source_type="credential")
 
 
