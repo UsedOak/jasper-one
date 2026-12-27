@@ -111,3 +111,12 @@ def justified(actor, data):
         if value != data.get("reason"):
             return {**data, "reason": value}
     return data
+
+
+def can_use_vault(user):
+    return can_operate(user) and (user.is_superuser or user.account.vault_access)
+
+
+class VaultAccess(BasePermission):
+    def has_permission(self, request, view):
+        return can_use_vault(request.user)

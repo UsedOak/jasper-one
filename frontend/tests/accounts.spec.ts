@@ -14,7 +14,7 @@ async function nav(p:Page,admin:boolean){
     if(await menu.isVisible()&&await menu.getAttribute('aria-expanded')==='false')await menu.click()
     const links=p.getByRole('navigation')
     await expect(links.getByText('Workflows')).toBeVisible()
-    for (const path of ['/business/settings','/reports'])
+    for (const path of ['/business/settings','/reports','/vault'])
       await expect(links.locator('a[href="'+path+'"]')).toHaveCount(admin?1:0)
     await expect(links.getByText('Admin',{exact:true})).toHaveCount(admin?1:0)
     expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThan(3)
@@ -53,7 +53,7 @@ test('Protected administration, independent business access and retirement',asyn
   await power.getByRole('button',{name:'Change password'}).click()
   await power.getByText('Recent activity').waitFor()
   await nav(power,false)
-  for(const path of ['/business/settings','/reports']){
+  for(const path of ['/business/settings','/reports','/vault']){
     await power.goto(path)
     await expect(power).toHaveURL('https://localhost:18443/')
     await expect(power.getByRole('heading',{name:'Overview',exact:true})).toBeVisible()
@@ -79,6 +79,17 @@ test('Protected administration, independent business access and retirement',asyn
   await expect(power.getByText('Recent activity')).toHaveCount(0)
   await expect(power.getByLabel('Use light theme')).toBeVisible()
   await page.reload()
+  for(const action of ['Grant vault access','Remove vault access']){
+    await card.getByRole('button',{name:action}).click()
+    await dialog.getByLabel('I confirm this change').check()
+    await dialog.getByRole('button',{name:action}).click()
+    await expect(dialog).not.toBeVisible()
+    await expect(card.getByRole('button',{name:action})).toHaveCount(0)
+    await power.goto('/')
+    await login(power,'exampleTESTER',password)
+    await power.getByText('Action required').waitFor()
+    await expect(power.locator('nav a[href="/vault"]')).toHaveCount(action.startsWith('Grant')?1:0)
+  }
   await card.getByRole('button',{name:'Retire account'}).click()
   await dialog.getByLabel('I confirm this change').check()
   await dialog.getByRole('button',{name:'Retire account'}).click()

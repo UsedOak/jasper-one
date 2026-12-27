@@ -28,7 +28,7 @@ from .models import Account, Event, Attempt
 def summary(a):
     u = a.user
     return dict(id=a.pk, username=u.username, display=a.display, email=u.email,
-                administrator=u.is_superuser, version=a.version, required=a.required,
+                administrator=u.is_superuser, vault_access=u.is_superuser or a.vault_access, version=a.version, required=a.required,
                 photo=bool(a.photo), created=u.date_joined, last=u.last_login,
                 status="Retired" if a.retired else "Active" if u.is_active else "Disabled")
 
@@ -62,7 +62,8 @@ DESTINATIONS = (
 def destinations_for(a):
     if is_owner(a.user):
         return DESTINATIONS
-    return tuple(item for item in DESTINATIONS if item[0] not in {"business-settings", "reports"})
+    return tuple(item for item in DESTINATIONS if item[0] not in {"business-settings", "reports"}
+                 and (item[0] != "vault" or a.vault_access))
 
 
 def dashboard_view(a):
@@ -341,7 +342,7 @@ def manage(request):
         a.user = u
         a.save(force_insert=True)
     else:
-        check(op in ("edit", "disable", "reactivate", "reset", "require", "revoke", "retire"))
+        check(op in ("edit", "disable", "reactivate", "reset", "require", "revoke", "retire", "grant_vault", "remove_vault"))
         fields(request, "action id version " + ("display email photo remove" if op == "edit" else
              "confirm password" if op == "reset" else "confirm"))
         try:
@@ -363,6 +364,11 @@ def manage(request):
             u.save(update_fields=["email"])
         else:
             check(d.get("confirm") == "yes", "Confirm this operation.")
+            if op in ("grant_vault", "remove_vault"):
+                grant = op == "grant_vault"
+                check(not grant or u.is_active, "Reactivate this account first.")
+                check(a.vault_access != grant, "Vault access already matches this request.")
+                a.vault_access = grant
             if op == "reset":
                 credentials(u, d.get("password"))
                 u.save(update_fields=["password"])
@@ -372,12 +378,13 @@ def manage(request):
                 u.is_active = op == "reactivate"
                 if op == "retire":
                     a.retired = True
+                    a.vault_access = False
                     u.set_unusable_password()
                 u.save(update_fields=["is_active", "password"])
             a.generation += 1
         a.version += 1
-        a.save(update_fields=["display", "photo", "retired", "required", "generation", "version"])
-        if op in ("reset", "require", "disable", "retire", "revoke"):
+        a.save(update_fields=["display", "photo", "retired", "required", "generation", "version", "vault_access"])
+        if op in ("reset", "require", "disable", "retire", "revoke", "grant_vault", "remove_vault"):
             from notifications.push import revoke_account_subscriptions
             revoke_account_subscriptions(a, actor=request.user)
     event(request.user, a, "account." + op)

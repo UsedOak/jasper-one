@@ -12,7 +12,7 @@ from django.db.models import Case, Q, When
 from django.shortcuts import get_object_or_404
 from django.utils.timezone import now
 from foundation.ledger import record_history
-from foundation.policy import PersonalAccess, expect_version
+from foundation.policy import PersonalAccess, can_use_vault, expect_version
 from rest_framework.decorators import api_view, parser_classes, permission_classes
 from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import JSONParser
@@ -203,6 +203,8 @@ def emit(
         ]
     created = []
     for account in recipients:
+        if source_type == "credential" and not can_use_vault(account.user):
+            continue
         try:
             with transaction.atomic():
                 row, made = Notification.objects.get_or_create(
@@ -956,7 +958,8 @@ def serialize(notification, deliveries=None):
 
 
 def _account_notifications(account):
-    return Notification.objects.filter(account=account)
+    rows = Notification.objects.filter(account=account)
+    return rows if can_use_vault(account.user) else rows.exclude(source_type="credential")
 
 
 def _counts(account):
@@ -1167,7 +1170,7 @@ def notifications_endpoint(request):
     at = now()
     if action == "read_all":
         rows = list(
-            Notification.objects.select_for_update()
+            _account_notifications(account).select_for_update()
             .filter(account=account, read_at__isnull=True)
             .order_by("created")
         )
@@ -1180,7 +1183,7 @@ def notifications_endpoint(request):
             _cancel_queued([row.pk for row in rows])
         return Response({"updated": len(rows), "summary": _summary(account)})
     notification = get_object_or_404(
-        Notification.objects.select_for_update(),
+        _account_notifications(account).select_for_update(),
         pk=key,
         account=account,
     )

@@ -84,7 +84,7 @@ class Access:
     def __call__(self, request):
         from django.contrib.auth import logout
         from django.http import JsonResponse
-        from foundation.policy import personal, is_owner
+        from foundation.policy import personal, is_owner, can_use_vault
         from foundation.ledger import record_history
         from .models import Event
         user = request.user
@@ -97,7 +97,10 @@ class Access:
                 "/api/session", "/api/logout", "/api/password"
             ):
                 return JsonResponse({"detail": "Change your password first."}, status=403)
-        if path in ("/reports", "/business/settings") and user.is_authenticated and not is_owner(user):
+        if user.is_authenticated and (
+            (path in ("/reports", "/business/settings") and not is_owner(user))
+            or (path == "/vault" and not can_use_vault(user))
+        ):
             from django.http import HttpResponseRedirect
             return HttpResponseRedirect("/")
         if path.startswith(("/admin", "/system", "/api/admin", "/api/files/storage")) and not is_owner(user):

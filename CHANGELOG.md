@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0-dev.17 · Stage 8 closeout · 2026-12-27
+
+- The Administrator retains credential access. Existing and new Power Users start without it. Grant or remove access per person under Admin. Changes end that person's sessions and revoke push registrations.
+- Credential reminders, navigation, saved destinations, direct actions and customer merges involving credential transfers respect the same entitlement. The separate equipment configuration archive is unchanged.
+- Additive migration `core.0014_account_vault_access` and runtime grants. No new dependencies or key changes. See [verification and recovery](docs/STAGE-8-FINAL.md).
+
 ## 0.8.0-dev.16 · Stage 8 owner revision · 2026-12-26
 
 - Administrator audit reasons now default on the server. Power User justification and workflow controls remain. Business Settings and all Reporting Center views and exports require the protected Administrator.

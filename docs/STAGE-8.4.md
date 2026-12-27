@@ -1,6 +1,6 @@
 # Stage 8.4 · Credential vault — technical plan
 
-> Historical plan. [Dev.16](STAGE-8-OWNER-16.md) supersedes the original rules for Administrator justification, access to reporting and settings, and the vault unlock window.
+> Historical plan. [Dev.17](STAGE-8-FINAL.md) sets the final credential access and expiry audience. [Dev.16](STAGE-8-OWNER-16.md) supersedes the original rules for Administrator justification, access to reporting and settings, and the vault unlock window.
 
 **December 26 verification note.** The installation row below records the earlier handoff. The VM's installed VERSION file now reads `0.8.0-dev.14`. This identifies files on disk only. See [Stage 8 remediation](STAGE-8-REMEDIATION.md) for the separate local revision.
 

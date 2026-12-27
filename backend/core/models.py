@@ -23,6 +23,7 @@ class Account(models.Model):
     photo = models.BinaryField(default=bytes)
     retired = models.BooleanField(default=False)
     required = models.BooleanField(default=False)
+    vault_access = models.BooleanField(default=False, db_default=False)
     generation = models.PositiveBigIntegerField(default=1)
     version = models.PositiveBigIntegerField(default=1)
     theme = models.CharField(max_length=8, default="system")

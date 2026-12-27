@@ -2,6 +2,8 @@
 
 ## Current development handoff
 
+**December 27 · 0.8.0-dev.17 · Stage 8 final source** on `codex/stage8-remediation`. [Access decisions, regression evidence, manual install checks and recovery](STAGE-8-FINAL.md). The owner authorized final publication to main. Installed dev.16 was confirmed separately on the development VM. Dev.17 installation is pending. Keep Stage 9 paused until explicit approval. Carry the physical, provider and independent recovery gates forward. Historical entries below describe earlier checkpoints.
+
 **December 26 · 0.8.0-dev.16 · Stage 8 owner revision** on `codex/stage8-remediation`. [Scope, incident evidence, verification and recovery](STAGE-8-OWNER-16.md). Preserve the installed dev.15 until manual installation. No schema or provider changes. Stage 8 acceptance and physical phone checks remain open. Stage 9 is on hold.
 
 **December 26 · 0.8.0-dev.15 · Stage 8 remediation, local review**. Branch `codex/stage8-remediation` starts at `624c4db1fa8faca6aa9b6f08216507d34dd49e95`. The owner authorized corrections using synthetic data. Stage 9 remains on hold. [Scope, verification and recovery](STAGE-8-REMEDIATION.md). Preserve earlier release notes below as history. On December 26 the installed VERSION file read dev.14. The earlier dev.11 statement is superseded. Running process identity was not established. No installation, service changes, provider activity, publication or Stage 8 acceptance in this increment. Next gate is owner review, including the outstanding credential policy and real recovery decisions.

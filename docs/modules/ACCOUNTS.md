@@ -8,6 +8,8 @@ Select your profile in the application header to change display name, email, pho
 
 ## Administrator operations
 
+- **Grant vault access** or **Remove vault access** applies to one Power User and all customer credentials. Confirm the change on the account card. It records the acting Administrator and target in account history, ends that person's sessions and revokes push subscriptions. Sign in again and register push again if desired. Disable suspends access, reactivate restores the assigned permissions, and retirement clears the grant. Access can be removed while disabled.
+
 - Check last successful sign-in, status, creation time and the most recent 100 account events. History starts with targeted events. Legacy audit entries remain intact.
 - Edit a Power User's display details. The username stays fixed to preserve attribution. Changing a display name never changes the assigned account UUID or the username on prior work.
 - **Revoke sessions** signs the selected person out across browsers, including the Administrator when acting on themselves. **Require password change** ends sessions and requires the current password and a different replacement. **Reset password** assigns a temporary replacement with the same first-use requirement. These operations, and a personal password change, revoke the affected account's push subscriptions (disabled as expired) and cancel its queued push deliveries; the account must register devices again after signing in.
@@ -19,6 +21,7 @@ Select your profile in the application header to change display name, email, pho
 | Scope | Authorized capabilities |
 |---|---|
 | Business operations | Both roles may operate customers, sales, files and operational exports, equipment, projects, actions, contextual history and later service, billing, agreements and correspondence. Existing safeguards still apply. |
+| Customer credentials | The Administrator and active, individually authorized Power Users may access the vault and its reminders. Credentials require a separate password unlock. |
 | Business configuration | Both roles may create, simulate, edit, enable, disable, version and apply global workflows. This does not grant access to Business Settings or Reporting Center. |
 | Personal | The authenticated user manages their own preferences and password. Server code selects the subject. Forced change limits access to the session, password change and sign-out. |
 | Administration | Only the Administrator can use Reporting Center (including handover archives) and manage Business Settings, branding, identities, platform configuration, service credentials, worker infrastructure, platform backups, maintenance and global audit visibility. Neither role may rewrite audit history. |

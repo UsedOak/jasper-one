@@ -5,9 +5,9 @@ import re
 from django.core import signing
 from django.db import connection, transaction
 from django.shortcuts import get_object_or_404
-from foundation.policy import DNE, mergeable
+from foundation.policy import DNE, can_use_vault, mergeable
 from rest_framework.decorators import api_view, parser_classes, permission_classes
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 
@@ -107,6 +107,8 @@ def merge(request, customer_id):
     binding.append([[str(pk), v] for pk, v in source.inboxitem_set.order_by("pk").values_list("pk","version")])
     from credentials.models import Entry
     credentials = list(Entry.objects.select_for_update().filter(customer=source).order_by("pk"))
+    if credentials and not can_use_vault(request.user):
+        raise PermissionDenied("Ask the Administrator to review this customer merge.")
     binding.append([[str(entry.pk), entry.version] for entry in credentials])
     preview = plan(target, source)
     if data.get("action") == "preview":

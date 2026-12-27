@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from uuid import UUID
 
 from configuration import calendar as business_calendar
+from core.accounts import locked
 from core.models import Attempt
 from customers.models import Customer, Location
 from django.contrib.auth.hashers import check_password
@@ -17,10 +18,10 @@ from django.utils.crypto import salted_hmac
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from equipment.models import Asset
 from foundation.ledger import record_history
-from foundation.policy import BusinessAccess, expect_version, require_new_business
+from foundation.policy import VaultAccess, can_use_vault, expect_version, require_new_business
 from projects.models import Project
 from rest_framework.decorators import api_view, parser_classes, permission_classes
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 
@@ -370,14 +371,16 @@ def _visible_entry(data):
 @sensitive_post_parameters()
 @sensitive_variables()
 @api_view(["POST"])
-@permission_classes([BusinessAccess])
+@permission_classes([VaultAccess])
 @parser_classes([JSONParser])
 @transaction.atomic
 def credentials_endpoint(request):
     data = request.data
     if not isinstance(data, dict):
         raise ValidationError("Expected an object.")
-    actor = request.user
+    actor = locked(request).user
+    if not can_use_vault(actor):
+        raise PermissionDenied()
     action = data.get("action")
     _check(action in ACTIONS, "Unknown vault action.")
     now = timezone.now()
@@ -673,7 +676,7 @@ def credentials_endpoint(request):
 
 
 @api_view(["GET"])
-@permission_classes([BusinessAccess])
+@permission_classes([VaultAccess])
 def credentials_options(request):
     key = request.query_params.get("customer", "")
     customer = get(Customer, pk=_uid(key, "Choose a customer."))

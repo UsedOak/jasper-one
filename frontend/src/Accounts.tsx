@@ -8,7 +8,7 @@ import {LayoutEditor, storedDashboard, type DashboardPreference, type Destinatio
 import './accounts.css'
 
 export type Account = {
-  id:string, username:string, display:string, email:string, administrator:boolean, photo:boolean,
+  id:string, username:string, display:string, email:string, administrator:boolean, vault_access:boolean, photo:boolean,
   status:string, created:string, last:string|null, version:number, required:boolean,
   theme:string, landing:string, activity:boolean,
   dashboard:DashboardPreference, destinations:Destination[]
@@ -18,6 +18,7 @@ type Entry = {at:string, actor:string, action:string}
 const time = (s:string|null)=>s?new Date(s).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'Never'
 const operations = {
   create:'Create Power User', edit:'Edit account', reset:'Reset password', require:'Require password change',
+  grant_vault:'Grant vault access', remove_vault:'Remove vault access',
   revoke:'Revoke sessions', disable:'Disable account', reactivate:'Reactivate account', retire:'Retire account'
 }
 type Operation = keyof typeof operations
@@ -144,6 +145,10 @@ export function Admin({session}:{session:Session}){
         {a.required&&a.status!=='Retired'&&<p>Password change required at next sign-in.</p>}
         {a.status!=='Retired'&&<div className="idLine">
           {a.administrator&&<Link to="/profile">Manage your profile</Link>}
+          {!a.administrator&&(a.vault_access||a.status==='Active')&&
+            <Button onClick={()=>open(a.vault_access?'remove_vault':'grant_vault',a)}>
+              {a.vault_access?operations.remove_vault:operations.grant_vault}
+            </Button>}
           {(a.administrator?['revoke']:a.status==='Disabled'?['edit','reactivate','retire']:['edit','reset','require','revoke','disable','retire']).map(key=>
             <Button key={key} onClick={()=>open(key as Operation,a)}>{operations[key as Operation]}</Button>)}
         </div>}
@@ -156,7 +161,10 @@ export function Admin({session}:{session:Session}){
         {['create','edit'].includes(operation)&&<Identity a={selected}/>}
         {['create','reset'].includes(operation)&&<NewPassword temporary/>}
         {!['create','edit'].includes(operation)&&<>
-          <p>{operation==='retire'?'Permanently remove access and reserve this username. History is preserved.':operation==='reactivate'?'Restore sign-in access to this account.':'All sessions for this account will end immediately.'}</p>
+          {operation==='grant_vault'&&<p>Allows access to all customer credentials and expiry reminders after signing in. Unlocking requires the account password.</p>}
+          {operation==='remove_vault'&&<p>Removes access to customer credentials and their expiry reminders.</p>}
+          {operation.endsWith('_vault')&&<p>Push notifications will need to be set up again.</p>}
+          <p>{operation==='retire' ?'Permanently remove access and reserve this username. History is preserved.':operation==='reactivate'?'Restore sign-in access to this account.':'All sessions for this account will end immediately.'}</p>
           <label className="tick"><input name="confirm" type="checkbox" required value="yes"/>I confirm this change</label></>}
         {error&&<p role="alert">{error}</p>}
         <div className="idLine"><Button type="button" disabled={busy} onClick={()=>choose(undefined)}>Cancel</Button>

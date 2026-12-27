@@ -69,6 +69,8 @@ Preserve exactly one protected Administrator and any number of explicitly provis
 
 Read docs/modules/ACCOUNTS.md for the account lifecycle and test requirements. Keep immutable evidence, record restrictions, scoped access, stale-write protection and verification rules for both roles. Use synthetic accounts only in isolated test databases. The Stage 5.5 stop was historical. Use the latest explicit owner direction and current handoff for active work.
 
+Customer credential access is narrower than BusinessAccess. Use foundation.policy.VaultAccess for credential APIs and can_use_vault for related projections and transfers. Only the protected Administrator and individually authorized Power Users qualify. Preserve session-bound reauthentication and masked reads. Equipment configuration archives have separate access checks.
+
 ## Stage 8 through production
 
 Read [Stage 8 onward](docs/ROADMAP.md#stage-8-onward) when planning, implementing or reviewing these stages. Expand the authorized increment into a technical plan from the repository, carry forward unresolved gates and report concise evidence. Roadmap entries alone do not start development or release a paused stage.

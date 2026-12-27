@@ -40,6 +40,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 
+from foundation.policy import can_use_vault
 from .center import source_state
 from .models import Notification, NotificationLog, PushDelivery, PushSubscription
 from .preferences import (
@@ -753,6 +754,7 @@ def _process_delivery(pk, token, at, sender, resolver, vapid):
         or account.required
         or not account.user.is_active
         or account.user.is_staff != account.user.is_superuser
+        or (notification.source_type == "credential" and not can_use_vault(account.user))
     ):
         _finish_delivery(
             pk,

@@ -404,6 +404,10 @@ from datetime import date as _vault_date, timedelta as _vault_delta
 from customers.models import Customer as _VaultCustomer
 vault_customer = _VaultCustomer.objects.create(name="Synthetic Vault Runtime", kind="Business", status="Client")
 assert admin.post("/api/credentials", {"action":"list"}, secure=True, content_type="application/json").status_code == 403
+assert employee.post("/api/credentials", {"action":"unlock","password":rotated_password}, secure=True, content_type="application/json").status_code == 403
+worker = Account.objects.get(user__username="SyntheticWorker")
+assert admin.post("/api/admin/manage", dict(action="grant_vault", id=str(worker.pk), version=worker.version, confirm="yes"), secure=True).status_code == 200
+assert employee.post("/api/login",dict(username="syntheticworker",password=rotated_password),secure=True).status_code == 200
 unlocked = employee.post("/api/credentials", {"action":"unlock","password":rotated_password}, secure=True, content_type="application/json")
 assert unlocked.status_code == 200, unlocked.content
 vault_created = employee.post("/api/credentials", {

@@ -45,6 +45,8 @@ Preserve the integrated Stage 5 workflow and Stage 6 Service walkthroughs deferr
 
 ### Stage 8 · Operations
 
+[Final source and qualification boundaries](STAGE-8-FINAL.md) · 0.8.0-dev.17. Includes dev.15 remediation and dev.16 owner revisions. Stage 9 remains on hold.
+
 #### 8.1 Business settings and workflow actions
 
 Technical plan: [Stage 8.1 plan](STAGE-8.1.md).
@@ -77,7 +79,7 @@ Produce branded searchable PDFs, usable spreadsheets, machine-readable exports a
 
 #### 8.4 Credential vault
 
-Technical plan and closeout: [Stage 8.4 plan](STAGE-8.4.md). Stage 8.4 is implemented on source as `0.8.0-dev.14`: encrypted customer credential vault backend with flexible fields, masked billing references, ownership checks, masked reads, audited reveal/copy and key-recovery tests; the `/vault` screen with unlock, auto-lock, masked cards, forms, reveal/copy, archive/restore and responsive/accessibility checks; and expiry reminders through the shared notification pass with resolution on archive, expiry change and customer restriction. Source checks are recorded in the [development handoff](DEVELOPMENT.md#current-development-handoff) and [Stage 8.4 closeout](STAGE-8.4.md#6-closeout-verification). Installation remains the owner's separate step. Provisional choices await owner confirmation.
+Technical plan and closeout: [Stage 8.4 plan](STAGE-8.4.md). Stage 8.4 is implemented on source as `0.8.0-dev.14`: encrypted customer credential vault backend with flexible fields, masked billing references, ownership checks, masked reads, audited reveal/copy and key-recovery tests; the `/vault` screen with unlock, auto-lock, masked cards, forms, reveal/copy, archive/restore and responsive/accessibility checks; and expiry reminders through the shared notification pass with resolution on archive, expiry change and customer restriction. Source checks are recorded in the [development handoff](DEVELOPMENT.md#current-development-handoff) and [Stage 8.4 closeout](STAGE-8.4.md#6-closeout-verification). Installation remains the owner's separate step. The [final vault policy](STAGE-8-FINAL.md) supersedes the original provisional choices.
 
 Keep customer credentials separate from equipment configuration archives and provider setup. Link to customer, site, project and asset with ownership checks. Use established authenticated encryption, protected versioned keys, recent reauthentication, masking, auto-lock, controlled reveal/copy and expiry reminders. Permit masked billing references only. Apply existing secret access restrictions. Audit actions without values. Test denied access, session expiry, cross-customer links, key recovery and absence from logs, search, events, notifications, exports and browser caches using synthetic values.
 
