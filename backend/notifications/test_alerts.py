@@ -160,7 +160,12 @@ class ActionCenter(TestCase):
         )
 
     def test_action_center_groups_and_links(self):
-        view = self.client.get("/api/overview", secure=True)
+        from unittest.mock import patch
+        from . import alerts as projection
+
+        with patch.object(projection, "_open_tasks", wraps=projection._open_tasks) as read:
+            view = self.client.get("/api/overview", secure=True)
+            read.assert_called_once()
         self.assertEqual(view.status_code, 200)
         data = view.json()
         alerts = data["alerts"]

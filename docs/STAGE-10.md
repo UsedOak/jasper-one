@@ -43,3 +43,22 @@ Next steps are synthetic business scenarios, resilience and volume, installation
 New core.test_kickoff.BusinessDay starts at the verified synthetic email parser. Two deliveries create one prospect and opportunity. Exercise the opportunity and project APIs. A planning record is permitted, while a declined quote, 19,999 cents against 20,000 required, duplicate payment, expired agreement or absent document must create zero tasks. After verified evidence, assert three obligations, a 72-hour preview, stable IDs on replay, service follow-up for the same customer, reporting before and after archival and audit verification. Provider transport must remain unused.
 
 Isolated PostgreSQL 18 with python backend/manage.py test core.test_kickoff service.test_stage81 projects.tests --noinput passed 17. This includes reversal after partial completion, competing polls, infrastructure asset ownership, handover, public website checks with mocks and mixed coverage on two orders. The service billing and infrastructure scenarios use separate fixtures. No live inbox, funds, signature or preview publication. Frontend build passed.
+
+## 10.3 · Resilience and volume
+
+The initial full baseline passed 346 Django tests (pg_virtualenv -v 18 bash scripts/test.sh). Installed manifest observed 0.9.0-dev.8 at da3ac7848209f4ac7f5eea20de1e0fb2c8476a77. No services changed.
+
+Q05 medium, corrected. Overview performed two reads of all open tasks. Alerts and lane grouping could observe different state across a concurrent update. Share one per-request task list and timestamp. Regression checks the single read and resulting actionable, blocked and waiting rows. Alert overrides still reread live conditions. The queue and dashboard remain separate projections.
+
+Run `pg_virtualenv -v 18 bash scripts/test-volume.sh` from a verified source checkout. Requires an empty temporary cluster. Bulk synthetic records bypass user workflows to exercise read paths. Count assertions cover 5,000 customers, 10,000 people and contacts, 5,000 opportunities, 25,000 assets, 2,000 projects and signals, 15,000 tickets, 100,000 tasks (100 ready) and 250,000 audit entries. Verify the full synthetic chain and exact serial search target before accepting results. No files or provider traffic. Transaction rolled back and cluster disposed.
+
+An initial mixed working tree failed during a lazy import. Discarded. Separate runs on the VM with concurrent test activity gave these service-function times in ms over 20 samples each. Each cell gives median / p95. Database size 281,141,775 bytes and Python process peak 88,488 KiB on the revised run.
+
+| Source | Serial search | Workflow queue | Overview |
+| --- | --- | --- | --- |
+| 4da063c | 123.7 / 127.9 | 101.1 / 112.6 | 250.8 / 264.3 |
+| Revised | 123.3 / 125.4 | 136.8 / 161.8 | 257.5 / 299.5 |
+
+No failed samples on either completed run. The unchanged queue also varied. Concurrent load prevents attributing latency differences to this change. No performance gain claimed. Browser rendering, peak concurrent users and a backlog of 100,000 simultaneous open actions are outside this measurement.
+
+Isolated Django targets notifications.test_alerts, core.test_provider_contracts, core.test_provider_sync, core.test_mail_sync, core.test_billing_sync, core.test_accounts and credentials passed 62. Build, release tests (8), ShellCheck and fatal Ruff checks passed.

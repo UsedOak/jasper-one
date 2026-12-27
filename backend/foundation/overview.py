@@ -14,7 +14,7 @@ import shutil
 def dashboard():
     from service.operations import attention
     from core.kickoff import attention as website_attention
-    from notifications.alerts import action_center, required_alerts
+    from notifications.alerts import dashboard_actions
     from workflows.engine import overview
     with connection.cursor() as cur:
         cur.execute("SHOW server_version")
@@ -98,11 +98,11 @@ def dashboard():
         )
 
     overdue = dates.filter(expected__lt=today)
-    alerts = required_alerts()
+    alerts, center = dashboard_actions()
     return dict(
         alerts=alerts[:20],
         alertCount=len(alerts),
-        actionCenter=action_center(alerts=alerts),
+        actionCenter=center,
         actions=overview(),
         verification=website_attention(),
         service=attention(),

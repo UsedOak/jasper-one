@@ -2,6 +2,8 @@
 
 ## Current development handoff
 
+**0.10.0-dev.3 · Reliability and volume** · Stage 10 qualification on `codex/stage10-qualification`. Overview now uses one set of open tasks and one evaluation time for alerts and the action center. Added repeatable synthetic volume checks. [Evidence and remaining gates](STAGE-10.md). Owner controls installation. No production activation.
+
 **0.10.0-dev.2 · Fictional business day** · Stage 10 qualification on `codex/stage10-qualification`. Exercise duplicate inquiry handling, evidence checks, project delivery, service follow-up and archival against isolated records. [Evidence and remaining gates](STAGE-10.md). Owner controls installation. No production activation.
 
 **0.10.0-dev.1 · Qualification baseline** · Stage 10 qualification on `codex/stage10-qualification`. Release comparisons check activation identity, worker freshness and prerelease order. Qualification uses fictional records and isolated services. [Evidence and remaining gates](STAGE-10.md). Owner controls installation. No production activation.

@@ -193,9 +193,9 @@ def _task_row(task, at):
     }
 
 
-def _task_alerts(at):
+def _task_alerts(at, tasks):
     alerts = []
-    for task in _open_tasks(at):
+    for task in tasks:
         urgent = (
             task.config.get("priority") == "Critical"
             or (task.deadline is not None and task.deadline <= at)
@@ -354,10 +354,12 @@ def _order(alerts):
     return sorted(alerts, key=rank)
 
 
-def projected_alerts(at=None):
+def projected_alerts(at=None, *, tasks=None):
     """All current alerts with an overridden flag for the matching fingerprint."""
     at = at or now()
-    alerts = _task_alerts(at) + _website_alerts() + _service_alerts()
+    if tasks is None:
+        tasks = _open_tasks(at)
+    alerts = _task_alerts(at, tasks) + _website_alerts() + _service_alerts()
     current = {alert["key"]: alert for alert in alerts}
     if current:
         stored = {
@@ -373,21 +375,27 @@ def projected_alerts(at=None):
     return _order(alerts)
 
 
-def required_alerts(at=None):
-    return [alert for alert in projected_alerts(at) if not alert["overridden"]]
+def required_alerts(at=None, *, tasks=None):
+    return [alert for alert in projected_alerts(at, tasks=tasks) if not alert["overridden"]]
 
 
-def action_center(at=None, alerts=None):
+def dashboard_actions():
+    """Use one open-task snapshot and evaluation time for both projections."""
+    at = now()
+    tasks = _open_tasks(at)
+    alerts = required_alerts(at, tasks=tasks)
+    return alerts, _action_center(at, tasks, alerts)
+
+
+def _action_center(at, tasks, active):
     """Urgent alerts plus waiting and blocked open work, grouped for Overview."""
-    at = at or now()
-    active = required_alerts(at) if alerts is None else alerts
     rows = {lane: [] for lane in LANES}
     seen = set()
     for alert in active:
         row = {k: v for k, v in alert.items() if k not in ("overridden", "condition")}
         rows[alert["lane"]].append(row)
         seen.add(alert["sourceType"] + ":" + alert["sourceId"])
-    for task in _open_tasks(at):
+    for task in tasks:
         if "task:" + str(task.id) in seen:
             continue
         lane, reason, _restricted, _hold = _task_lane(task)

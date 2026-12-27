@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0-dev.3 · Reliability and volume · 2026-12-27
+
+Overview now uses one set of open tasks and one evaluation time for alerts and the action center. Added repeatable synthetic volume checks.
+
 ## 0.10.0-dev.2 · Fictional business day · 2026-12-27
 
 Exercise duplicate inquiry handling, evidence checks, project delivery, service follow-up and archival against isolated records.
