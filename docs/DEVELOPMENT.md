@@ -2,6 +2,8 @@
 
 ## Current development handoff
 
+**1.0.0-rc.1 · Qualification candidate** · Stage 10 qualification on `codex/stage10-qualification`. Development environment only. Candidate review covers fictional workflows, recovery controls and operating guidance. Production activation remains disabled. [Evidence and remaining gates](STAGE-10.md). Owner controls installation. No production activation.
+
 **0.10.0-dev.4 · Installation qualification** · Stage 10 qualification on `codex/stage10-qualification`. Health checks and application traffic require matching activation version and source identity. Extended clean database, upgrade and reinstall coverage. [Evidence and remaining gates](STAGE-10.md). Owner controls installation. No production activation.
 
 **0.10.0-dev.3 · Reliability and volume** · Stage 10 qualification on `codex/stage10-qualification`. Overview now uses one set of open tasks and one evaluation time for alerts and the action center. Added repeatable synthetic volume checks. [Evidence and remaining gates](STAGE-10.md). Owner controls installation. No production activation.

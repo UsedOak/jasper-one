@@ -36,7 +36,7 @@ Confirmed Q01 with a failing regression before correction. Isolated PostgreSQL 1
 
 ## Progress and rollback
 
-Next steps are synthetic business scenarios, resilience and volume, installation qualification and final regression. Use the development installer only on owner instruction. Preserve all keys, records and installer evidence. Retry an interrupted revision at the identical pin. For source regressions publish a reviewed forward fix, without resetting data or bypassing activation checks.
+The entries below track source qualification. Installed acceptance and production remain separate. Use the development installer only on owner instruction. Preserve all keys, records and installer evidence. Retry an interrupted revision at the identical pin. For source regressions publish a reviewed forward fix, without resetting data or bypassing activation checks.
 
 ## 10.2 · Fictional business day
 
@@ -71,3 +71,37 @@ Q06 high, corrected. The startup probe and request gate checked the build pin bu
 - core.test_platform and core.test_identity passed 20. core.test_qualification passed with 76 HTTP 403 responses for anonymous and Power User GET and POST against 19 administration, business settings, reports and export paths. No operations queued or business events emitted. Existing role tests cover valid requests.
 - python scripts/test_release.py passed 9. python scripts/test_destination.py passed 5 including local SFTP fixture. ShellCheck passed on the installer, readiness and upgrade scripts. pip check reported no broken requirements.
 - Clean tracked frontend build and WebKit owner16.spec.ts, platform.spec.ts and wide.spec.ts passed 12. This covers release labels, route widths, permissions and phone and tablet emulation.
+
+## 10.5 · 1.0.0-rc.1 qualification evidence
+
+Development candidate only. See the [field guide](CANDIDATE-GUIDE.md) for operator, installation, API, recovery and troubleshooting procedures. Tested on the development VM with Python 3.14.4, PostgreSQL 18.7, Node 22.22.1, synthetic fixtures and disposable databases. The SHA for the candidate is the commit introducing this entry. Resolve it with `git log -1 --format=%H -S '1.0.0-rc.1' -- VERSION`. The four prior published qualification revisions are ef68e09, 4da063c, 9e3ee45 and 03446f0. Never install an abbreviated pin.
+
+### Regression
+
+- `pg_virtualenv -v 18 bash scripts/test.sh` passed 349 tests, application checks, migration consistency and installer syntax. The earlier baseline and focused suites overlap this count. Do not sum them.
+- `npm --prefix frontend run build` passed on clean tracked copies. TypeScript completed and Vite retained the existing module directive and large chunk warnings. Chromium with REFINEMENT_CAPTURE enabled passed 60 cases in the accounts through projects group and 47 cases in the qa through workspace group. No skips. Both groups used `pg_virtualenv -v 18 bash scripts/browser.sh` with independent temporary source copies, local ports and databases. The final ledger checks verified 424 and 208 events respectively.
+- `pg_virtualenv -v 18 bash scripts/test-integration-deliveries.sh current 2` accounted for 40 synthetic inputs across 200 attempts. Six routed, two linked, 14 needed review, 12 were suppressed, two were unmatched, two malformed and two were thread events. The fixture verified 38 ledger entries. This is local replay evidence.
+- Focused WebKit passed 20 cases across owner16, platform, wide, search, reports and credentials using emulated devices. Physical device verification remains open.
+- Candidate fresh, stage8 and stage9 upgrade harnesses passed twice per path under the restricted role. One temporary PostgreSQL port collision occurred before the stage8 run. A fresh cluster succeeded. Release tests passed 9, destination tests passed 5. No live changes.
+- In a fresh migrated database Django found 0 pending migrations and 0 conflicting dependencies. All 30 pinned Python requirements matched installed distributions. All 16 direct frontend dependencies matched the lockfile. No new dependencies. This verifies consistency only. It does not establish an absence of upstream advisories.
+- `python backend/manage.py check --deploy` emitted security.W004. HSTS is explicitly disabled for self-signed LAN development. Resolve trusted certificate and transport policy before production. Do not switch this development build to a production environment.
+
+### Engineering review
+
+| Boundary | Evidence and residual risk |
+| --- | --- |
+| Application identity | Session generation, account provisioning and protected Administrator policy are distinct from staff membership. The global API default is Administration. Review new routes against the explicit operational, configuration, personal and vault policies. The route inventory counted 64 API patterns. The negative matrix directly exercises the 19 restricted patterns described above. |
+| Transaction and data integrity | The service layer uses the existing database, domain locks, version checks and history writers. Replay, concurrent polls, service conflicts, ledger verification, linked file ownership and migration tests are stronger evidence than model counts. No migration or change to historical authority was required. |
+| Provider truth | Separate automatic mail, discovery, customer sync and website evidence tests cover retries, missing associations and payment-first versus signature-first delivery. Tests use fixtures and do not attest to current provider contracts. No manual status, stale poll or successful connection check should unlock work. |
+| Operations | Overview shares one open task read. Aggregate costs still depend on the open backlog. Measure with representative real data only under subsequent authorization. Keep current architecture until measurements justify changing search or queue storage. |
+| Release | Candidate comparison and both readiness paths now validate identity. The development installer remains owner-run and the runtime refuses production mode. Restricted database exercises cannot prove systemd, first host provisioning or independent recovery. |
+
+### Decision and remaining checks
+
+The candidate is ready for owner evaluation on the disposable development VM. Keep Stage 10 open and retain main at the Stage 9 baseline pending resolution or explicit deferral of qualification gaps. No stable release, production ingestion or public distribution.
+
+1. Owner review on the target desktop, iPhone and iPad with trusted HTTPS, camera, sharing, print/PDF, offline recovery and OS push. Check the newly installed SHA, scheduler and storage. No developer deployment.
+2. Verify the privileged clean VM install and reinstall on a separately authorized disposable host. Record host permissions, service state and interruption recovery.
+3. With separate authorization qualify the actual intake producer and external contracts using controlled test accounts. Confirm association, signers, agreement coverage, payment and settlement evidence. No live traffic was generated by this qualification.
+4. Confirm any remaining provisional project and service lifecycle terms and whether blocked preview provisioning stays deferred. The operator guide keeps existing behavior. This candidate does not implement a preview host.
+5. Independent recovery and post-restore replay remain unverified by owner decision. Preserve recovery materials separately. No rehearsal is part of this handoff.

@@ -303,3 +303,9 @@ Prepare mounted or SFTP storage, verify repository identity and explicitly enabl
 ### Stage 9 · Adaptive workspaces
 
 Center each workspace beside navigation and size it to its task. Compact required alerts, pair Search with its library, group workflow controls, and keep project photos while reducing placeholder art. No schema or permission changes. See [implementation assumptions](STAGE-9-TRACKING.md).
+
+### Stage 10 · Qualification through a candidate
+
+The owner authorized all five qualification increments through a private release candidate. Installation, adoption of real records, provider activation and public distribution remain separate. The owner declined a recovery rehearsal. Do not infer recovery success. Keep destination snapshots and deletion protection optional.
+
+Hold final acceptance for the physical workflow review and remaining external and host evidence in [the ledger](STAGE-10.md). Preserve the present project and service lifecycles and ticket-linked orders while confirming the outstanding O03 terms. Keep O06 preview hosting unprovisioned. A local preview request cannot be described as a public deployment.

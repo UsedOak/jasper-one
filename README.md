@@ -10,6 +10,7 @@ Jasper One is a private, self-hosted business operating environment, not a gener
 
 - [AGENTS.md](AGENTS.md) — mandatory instructions for Codex and other contributors.
 - [Current development handoff](docs/DEVELOPMENT.md#current-development-handoff) — source, deployment, verification and open reviews.
+- [Stage 10 qualification evidence](docs/STAGE-10.md) and [candidate field guide](docs/CANDIDATE-GUIDE.md)
 - [Product scope and exclusions](docs/PRODUCT_SCOPE.md)
 - [Architecture and deployment](docs/ARCHITECTURE.md)
 - [Design system and mobile experience](docs/DESIGN_SYSTEM.md)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0-rc.1 · Qualification candidate · 2026-12-27
+
+Development environment only. Candidate review covers fictional workflows, recovery controls and operating guidance. Production activation remains disabled.
+
 ## 0.10.0-dev.4 · Installation qualification · 2026-12-27
 
 Health checks and application traffic require matching activation version and source identity. Extended clean database, upgrade and reinstall coverage.
