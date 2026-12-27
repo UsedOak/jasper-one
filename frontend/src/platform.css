@@ -7,3 +7,9 @@
 .platform input,.platform label,.platform .panel{min-width:0;max-width:100%}
 .platform button{width:auto;white-space:normal}
 .adminRoutes>p{margin-right:auto}
+
+.identities .adminRoutes>p:first-child{flex:0 0 auto}
+.adminRoutes nav{margin:0;display:flex;flex-wrap:wrap;column-gap:1.5rem;min-width:0;overflow:clip;padding-block:4px}
+.identities .adminRoutes nav a{padding:0;margin:0;position:relative;font-weight:700;color:var(--muted);outline-offset:-2px}
+.adminRoutes nav a::before{content:"";position:absolute;left:calc(-.75rem - 1px);width:2px;height:1em;background:var(--muted)}
+.identities .adminRoutes nav a:is(:hover,:focus-visible){color:var(--accent);text-decoration:underline}

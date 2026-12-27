@@ -556,3 +556,37 @@ test('Project exposes no synthetic execution controls', async ({ page }) => {
   await expect(page.getByRole('button',{name:'Enable automated execution'})).toHaveCount(0)
   await expect(page.getByRole('button',{name:'Add action',exact:true})).toBeVisible()
 })
+
+test('Admin links and provider health at phone, tablet and desktop widths', async ({page}) => {
+  await page.goto('/')
+  await page.getByLabel('Username',{exact:true}).fill('operator')
+  await page.getByLabel('Password',{exact:true}).fill(process.env.TEST_PASSWORD!)
+  await page.getByRole('button',{name:'Sign in',exact:true}).click()
+  await page.getByText('Recent activity').waitFor()
+  await page.goto('/admin')
+  const links=page.getByRole('navigation',{name:'Administration'})
+  await expect(links.getByRole('link')).toHaveCount(6)
+  await expect(links.locator('svg')).toHaveCount(0)
+  async function widths(screen:string){
+    for(const width of [375,768,1440]){
+      await page.setViewportSize({width,height:900})
+      await page.evaluate(()=>document.fonts.ready)
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThan(2)
+      if(process.env.ADMIN_SHOTS)await page.screenshot({path:process.env.ADMIN_SHOTS+'/'+screen+width+'.png'})
+    }
+  }
+  await widths('links')
+  await page.route('**/api/admin/integrations',async route=>{
+    const response=await route.fetch()
+    const rows=await response.json()
+    const health=[['healthy','Recently connected'],['warning','Sync needs attention'],['offline','Connection failed']]
+    await route.fulfill({response,json:rows.map((r:any,i:number)=>({...r,health:{tone:health[i][0],label:health[i][1]}}))})
+  })
+  await links.getByRole('link',{name:'Integrations'}).click()
+  for(const tone of ['healthy','warning','offline']){
+    const badge=page.locator('[data-health="'+tone+'"]')
+    await expect(badge).toBeVisible()
+    expect(await badge.evaluate(e=>getComputedStyle(e,'::before').width)).not.toEqual('0px')
+  }
+  await widths('health')
+})

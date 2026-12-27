@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState, type FormEvent} from 'react'
 import {Link} from 'react-router-dom'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
-import {ShieldCheck, UserPlus, ChevronRight, UserRound} from 'lucide-react'
+import {ShieldCheck, UserPlus, UserRound} from 'lucide-react'
 import { Button } from './Button'
 import { InstallPanel } from './Pwa'
 import {LayoutEditor, storedDashboard, type DashboardPreference, type Destination} from './DashboardSettings'
@@ -131,7 +131,17 @@ export function Admin({session}:{session:Session}){
     }catch(ex){fail((ex as Error).message)}finally{setBusy(false)}
   }
   return <section className="identities">
-    <div className="idLine adminRoutes"><p className="eyebrow">Admin</p><Link to="/admin/development">Development Center</Link><Link to="/admin/recovery">Backup &amp; recovery</Link><Link to="/admin/maintenance">Maintenance</Link><Link to="/admin/audit">Global audit</Link><Link to="/admin/integrations">Integrations <ChevronRight size={16}/></Link><Link to="/system">System details <ChevronRight size={16}/></Link></div>
+    <div className="idLine adminRoutes">
+      <p className="eyebrow">Admin</p>
+      <nav aria-label="Administration">
+        <Link to="/admin/development">Development Center</Link>
+        <Link to="/admin/recovery">Backup &amp; recovery</Link>
+        <Link to="/admin/maintenance">Maintenance</Link>
+        <Link to="/admin/audit">Global audit</Link>
+        <Link to="/admin/integrations">Integrations</Link>
+        <Link to="/system">System details</Link>
+      </nav>
+    </div>
     <h1>User management</h1>
     <div className="idLine"><p>Power Users can manage business records and global workflows.</p>
       <Button variant="primary" onClick={()=>open('create')}><UserPlus/>Create Power User</Button></div>

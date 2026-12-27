@@ -39,6 +39,7 @@ type Profile = {
   saved: boolean
   readable: boolean
   updated: string | null
+  health?: { tone: "healthy" | "warning" | "offline" | "neutral"; label: string }
   verified: string | null
   pending: boolean
   authorized: boolean
@@ -53,6 +54,7 @@ type Profile = {
     since: string
     count: number
     issues: number
+    billingIssues?: number
     checked: string | null
   } | null
   schedule?: {
@@ -231,18 +233,8 @@ export function Integrations({ csrf }: { csrf: string }) {
                   <p className="eyebrow">
                     <p.icon size={20} aria-hidden /> {p.method}
                   </p>
-                  <strong className="idStatus">
-                    {!row.readable
-                      ? 'Storage unavailable'
-                      : row.failure
-                        ? 'Check failed'
-                        : row.pending
-                          ? 'Consent pending'
-                          : row.verified
-                            ? 'Access verified'
-                            : row.saved
-                              ? 'Saved · Unverified'
-                              : 'Not configured'}
+                  <strong className="connectionHealth" data-health={row.health?.tone ?? "neutral"}>
+                    {row.health?.label ?? "Health unknown"}
                   </strong>
                 </div>
                 <div>
@@ -316,6 +308,7 @@ export function Integrations({ csrf }: { csrf: string }) {
                           </small>
                           <span>
                             {row.monitor.count} linked · {row.monitor.issues} need review
+                            {!!row.monitor.billingIssues && ` · ${row.monitor.billingIssues} customer sync issues`}
                           </span>
                           {row.provider === 'inkvoice' && (
                             <small>

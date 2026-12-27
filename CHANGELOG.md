@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0-dev.6 · Admin navigation and integration health · 2026-12-27
+
+Align Admin links and show dated connection health from existing local evidence. No change to provider schedules or backup destinations.
+
 ## 0.9.0-dev.5 · Storage verification hotfix · 2026-12-27
 
 Verify the private branding directory and every archived logo hash. Permit a pinned forward repair of the interrupted dev.4 migrated checkpoint. Keep writes paused until verification passes.

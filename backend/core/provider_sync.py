@@ -132,12 +132,16 @@ def confirm_utc(payload, actor, reason):
 
 def health(payload):
     from .discovery_jobs import health as discovery_health
+    from .models import BillingSync
 
     monitor = payload.get("monitor")
     if not monitor:
         return None
     jobs = ProviderLink.objects.filter(stream_id=monitor["stream"], active=True)
+    billing = BillingSync.objects.filter(stream_id=monitor["stream"]).exclude(problem="")
     return {
+        "unreachable": any(group.filter(problem="Provider connection failed.").exists() for group in (jobs, billing)),
+        "billingIssues": billing.count(),
         "since": monitor["since"],
         "utc": monitor.get("utc", False),
         "discovery": discovery_health(monitor),

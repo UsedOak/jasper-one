@@ -291,3 +291,7 @@ Keep published, installed and running evidence separate. Install only a pinned s
 ### Stage 9 · Storage verification hotfix
 
 Verify the private branding directory and every archived logo hash. Permit a pinned forward repair of the interrupted dev.4 migrated checkpoint. Keep writes paused until verification passes. See [implementation assumptions](STAGE-9-TRACKING.md).
+
+### Stage 9 · Admin navigation and integration health
+
+Align Admin links and show dated connection health from existing local evidence. No change to provider schedules or backup destinations. See [implementation assumptions](STAGE-9-TRACKING.md).

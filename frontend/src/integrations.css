@@ -73,3 +73,9 @@
   margin-top: 0.1rem;
   accent-color: var(--accent);
 }
+
+.connectionHealth {display:inline-flex;align-items:center;gap:.45rem;font-size:.9rem}
+.connectionHealth::before {content:"";width:.7rem;height:.7rem;border-radius:50%;background:var(--muted);flex:none}
+.connectionHealth[data-health="healthy"]::before {background:#159558}
+.connectionHealth[data-health="warning"]::before {background:#d9960b}
+.connectionHealth[data-health="offline"]::before {background:#e64747}

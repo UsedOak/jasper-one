@@ -159,3 +159,37 @@ class IntegrationSetup(TestCase):
         )
         self.send(provider="docuseal")
         self.assertEqual(IntegrationSetting.objects.count(), 2)
+
+class ConnectionHealth(TestCase):
+    def test_recent_success_and_errors(self):
+        from django.utils import timezone
+        from datetime import timedelta
+        from .integrations import connection_health
+
+        stamp = timezone.now()
+        old = (stamp - timedelta(days=5)).isoformat()
+        row = dict(readable=True, saved=True, verified=old)
+        self.assertEqual(connection_health(row)["label"], "Check overdue")
+        row["schedule"] = dict(checked=stamp)
+        self.assertEqual(connection_health(row)["tone"], "healthy")
+        row["schedule"]["problem"] = "Provider rate limit reached."
+        self.assertEqual(connection_health(row)["tone"], "warning")
+        row["schedule"]["problem"] = "Provider connection failed."
+        self.assertEqual(connection_health(row)["tone"], "offline")
+        self.assertEqual(connection_health(dict(row, readable=False))["label"], "Storage unavailable")
+
+    def test_stopped_discovery_overrides_access(self):
+        from .integrations import connection_health
+        from django.utils import timezone
+        stamp = timezone.now()
+        scan = dict(checked=stamp, due=None, problem="Provider temporarily unavailable.")
+        monitor = dict(discovery=dict(scans=[scan]))
+        row = dict(readable=True, saved=True, verified=stamp.isoformat(), monitor=monitor)
+        self.assertEqual(connection_health(row)["tone"], "warning")
+        scan.update(problem="Provider connection failed.")
+        self.assertEqual(connection_health(row)["tone"], "offline")
+        scan.update(problem="", due=stamp)
+        self.assertEqual(connection_health(row)["tone"], "healthy")
+        monitor["issues"] = 1
+        self.assertEqual(connection_health(row)["tone"], "warning")
+        self.assertEqual(connection_health(dict(readable=True, saved=False))["tone"], "neutral")

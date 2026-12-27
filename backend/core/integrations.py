@@ -5,7 +5,7 @@ import json
 import os
 import secrets
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta
 from urllib.parse import urlsplit
 
 from cryptography.exceptions import InvalidTag
@@ -58,7 +58,7 @@ def profile(row):
             configured = bool(payload["settings"])
         except (KeyError, InvalidTag, OSError, ValueError):
             readable = False
-    return {
+    result = {
         "provider": row.provider,
         "version": row.version,
         "saved": configured,
@@ -81,6 +81,66 @@ def profile(row):
         if row.provider != "gmail"
         else connections.REDIRECT,
     }
+    result["health"] = connection_health(result)
+    return result
+
+
+def connection_health(row):
+    """Use stored observations only. An old manual grant cannot clear a current sync error."""
+
+    def badge(tone, label):
+        return {"tone": tone, "label": label}
+
+    if not row["readable"]:
+        return badge("warning", "Storage unavailable")
+    monitor = row.get("monitor") or {}
+    schedule = row.get("schedule") or {}
+    scans = (monitor.get("discovery") or {}).get("scans", [])
+    sources = [schedule, *scans]
+    errors = [row.get("failure"), *(s.get("problem") for s in sources)]
+    if monitor.get("unreachable") or any(
+        e
+        in (
+            "Provider connection failed.",
+            "Mailbox request timed out. Checkpoint retained.",
+        )
+        for e in errors
+    ):
+        return badge("offline", "Connection failed")
+    if row.get("failure"):
+        return badge("warning", "Check failed")
+    if (
+        any(errors)
+        or monitor.get("issues")
+        or monitor.get("billingIssues")
+        or any(not s.get("due") for s in scans)
+    ):
+        return badge("warning", "Sync needs attention")
+    if row.get("pending"):
+        return badge("warning", "Consent pending")
+    if not row.get("saved"):
+        return badge("neutral", "Not configured")
+    if not row.get("verified"):
+        return badge("neutral", "Saved · Unverified")
+    now = timezone.now()
+    cutoff = now - timedelta(minutes=15)
+    if any(s.get("due") and s["due"] < cutoff for s in sources):
+        return badge("warning", "Sync overdue")
+    checks = [
+        row["verified"],
+        row.get("synced"),
+        monitor.get("checked"),
+        *(s.get("checked") for s in sources),
+    ]
+    for checked in checks:
+        if isinstance(checked, str):
+            try:
+                checked = datetime.fromisoformat(checked)
+            except ValueError:
+                continue
+        if checked and timezone.is_aware(checked) and cutoff <= checked <= now:
+            return badge("healthy", "Recently connected")
+    return badge("warning", "Check overdue")
 
 
 @sensitive_variables()
