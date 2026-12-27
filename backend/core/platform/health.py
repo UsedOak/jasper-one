@@ -1,6 +1,8 @@
 """Local observations only. GET requests never run checks."""
 
 import re
+import json
+import subprocess
 from datetime import timedelta
 from time import monotonic
 
@@ -115,6 +117,30 @@ def provider(name):
     )
 
 
+def journal_sample():
+    # The owner installer measures the whole dedicated journal. Never read log entries here.
+    try:
+        path = settings.ROOT / "journal-size.json"
+        if path.stat().st_size <= 256:
+            raw = json.loads(path.read_text())
+            if (
+                type(raw["bytes"]) is int
+                and 0 <= raw["bytes"] < 2**63
+                and type(raw["epoch"]) is int
+            ):
+                from datetime import datetime, UTC
+
+                stamp = datetime.fromtimestamp(raw["epoch"], UTC)
+                if stamp <= now():
+                    return {
+                        "host_journal_bytes": raw["bytes"],
+                        "journal_measured": stamp.isoformat(),
+                    }
+    except (OSError, ValueError, TypeError, KeyError, OverflowError):
+        pass
+    return {"host_journal_bytes": None}
+
+
 def disk():
     storage.lock()
     with connection.cursor() as cur:
@@ -126,7 +152,16 @@ def disk():
         facts = storage.usage(verify=True, inspect_until=monotonic() + 15)
     except OSError:
         return "incomplete scan", {"configuration_logical_bytes": archives}
+    assets = settings.ROOT / "frontend/dist"
     facts.update(
+        generated_assets_bytes=sum(
+            p.stat().st_size
+            for p in assets.rglob("*")
+            if not p.is_symlink() and p.is_file()
+        )
+        if assets.is_dir()
+        else None,
+        **journal_sample(),
         configuration_logical_bytes=archives,
         file_bytes=facts["disk"] - facts["thumbnails"] - facts["orphan"],
         used=facts["capacity"] - facts["free"],
@@ -204,14 +239,42 @@ def finish(job, state):
     ledger.platform_event(job.actor, job.pk, job.target, state)
 
 
+def service_state(unit):
+    if settings.BUILD == "working tree":
+        return "unobserved"
+    try:
+        state = subprocess.check_output(
+            ["/usr/bin/systemctl", "show", "-p", "ActiveState", "--value", unit],
+            timeout=2,
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+        if state in ("active", "inactive", "failed", "activating", "deactivating"):
+            return state
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return "unknown"
+
+
 def pulse(done=False):
     oldest = Signal.objects.filter(processed=None).aggregate(t=Min("created"))["t"]
     age = max(0, int((now() - oldest).total_seconds())) if oldest else 0
+    services = {}
+    status = "running"
+    if done:
+        services = dict(
+            web_service=service_state("jasper-one.service"),
+            timer=service_state("jasper-workflows.timer"),
+        )
+        status = "stalled" if age > 600 else "verified"
+        if set(services.values()) - {"active", "unobserved"}:
+            status = "service needs review"
     observe(
         "scheduler",
-        ("stalled" if age > 600 else "verified") if done else "running",
+        status,
         dict(
             **build(),
+            **services,
             oldest_seconds=age,
             next_due=(now() + timedelta(minutes=1)).isoformat() if done else None,
         ),
@@ -230,7 +293,12 @@ def report():
             if not current(row, minutes)
             else row.status
         )
-        if name == "scheduler" and row and row.facts.get("build") and row.facts.get("build") != build()["build"]:
+        if (
+            name == "scheduler"
+            and row
+            and row.facts.get("build")
+            and row.facts.get("build") != build()["build"]
+        ):
             state = "build mismatch"
         checks.append(
             dict(

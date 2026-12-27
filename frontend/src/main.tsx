@@ -1,4 +1,4 @@
-import {System,Audit,AdminAttention,Maintenance,Recovery} from './Platform'
+import {System,Audit,AdminAttention,Maintenance,Recovery,Development} from './Platform'
 import {Integrations} from './Integrations'
 import {Service} from "./Service"
 import {Wrench} from "lucide-react"
@@ -11,7 +11,7 @@ import {Workflow, SlidersHorizontal} from 'lucide-react'
 import {useState, useEffect, type FormEvent, type CSSProperties} from 'react'
 import {Administrator, BusinessProvider, useBusiness} from './business'
 import {createRoot} from 'react-dom/client'
-import {BrowserRouter, Navigate, Routes, Route, NavLink, useLocation} from 'react-router-dom'
+import {BrowserRouter, Navigate, Routes, Route, NavLink, Link, useLocation} from 'react-router-dom'
 import {QueryClient, QueryClientProvider, useQuery} from '@tanstack/react-query'
 import {ArrowRight, Eye, EyeOff, Moon, Sun, LayoutDashboard, LogOut,
   KeyRound, UserRound, ShieldCheck, Layers3} from 'lucide-react'
@@ -121,6 +121,7 @@ function Login({session}:{session:Session}){
 }
 
 function Releases(){return <section className="panel sectionTitle">
+      <h2>0.9.0-dev.4 · Administration and recovery</h2><p>Inspect local health and audit evidence, review fixed maintenance checks, track independent backups and compare builds.</p>
       <h2>0.8.0-dev.17 · Credential access</h2>
       <p>Only the Administrator and individually authorized Power Users can open the credential vault and receive expiry reminders. Manage access in Admin.</p>
       <details><summary>Previous releases</summary><h2>0.8.0-dev.16 · Daily work and access</h2>
@@ -267,7 +268,8 @@ function Workspace({session}:{session:Session}){
         {admin&&<Route path="/admin/audit" element={<Audit/>}/>}
         {admin&&<Route path="/admin/maintenance" element={<Maintenance csrf={session.csrf}/>}/>}
         {admin&&<Route path="/admin/recovery" element={<Recovery csrf={session.csrf}/>}/>}
-        {session.account.administrator&&<Route path="/system" element={<System csrf={session.csrf}><Releases/></System>}/>}
+        {admin&&<Route path="/admin/development" element={<Development><Releases/></Development>}/>}
+        {session.account.administrator&&<Route path="/system" element={<System csrf={session.csrf}><Link to="/admin/development">Development Center</Link></System>}/>}
       </Routes>
     </main>
   </div></Administrator.Provider>

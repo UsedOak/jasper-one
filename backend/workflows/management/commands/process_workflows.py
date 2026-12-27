@@ -19,10 +19,37 @@ def check(provider):
 class Command(BaseCommand):
     help = "Process bounded workflow and provider jobs."
 
+    def add_arguments(self, parser):
+        parser.add_argument("--verify-build")
+
     def handle(self, **options):
+        from core.platform.release import ready, read
+        from django.conf import settings
+
+        if options.get("verify_build") is not None:
+            from django.core.management.base import CommandError
+
+            installed = read("installation.json") or {}
+            if (
+                installed.get("build") != settings.BUILD
+                or installed.get("version") != settings.VERSION
+                or settings.BUILD != options["verify_build"]
+            ):
+                raise CommandError("Worker build mismatch.")
+            return
+        if not ready():
+            # The timer can fire immediately on enable. Probe identity without processing work.
+            phase = read("activation.json") or {}
+            if (
+                phase.get("phase") == "activating"
+                and phase.get("build") == settings.BUILD
+            ):
+                return
+            raise RuntimeError("Activation incomplete")
         from core.platform import health
         from core.platform import maintenance
         from core.platform import recovery
+
         health.pulse()
         self.cycle()
         maintenance.run()

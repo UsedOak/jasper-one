@@ -52,6 +52,14 @@ def fixture(seed, base):
     event = synthetic(uuid.UUID(int=8899))
     if seed:
         actor = User.objects.create_superuser("FixtureOwner")
+        if not SettingsRevision.objects.exists():
+            SettingsRevision.objects.create(
+                actor=actor,
+                version=1,
+                document={"fixture": True},
+                reason="Fixture",
+                source="seed",
+            )
         for name, access in [("Granted", True), ("Revoked", False)]:
             Account.objects.create(
                 user=User.objects.create_user(name),
@@ -194,6 +202,22 @@ def fixture(seed, base):
         expected.write_text(state())
     else:
         require(state() == expected.read_text())
+        from unittest import TestCase
+
+        with (
+            patch.object(ledger, "signature", return_value="0" * 64),
+            TestCase().assertRaises(ValueError),
+        ):
+            ledger.verify()
+        obj = Path(os.environ["JASPER_STORAGE"]) / Blob.objects.first().digest
+        original = obj.read_bytes()
+        obj.write_bytes(b"corrupt")
+        try:
+            with TestCase().assertRaises((OSError, ValueError)):
+                usage(verify=True)
+        finally:
+            obj.write_bytes(original)
+        require(usage(verify=True)["objects"] == 2)
         with patch.dict(os.environ, {"CREDENTIALS_DIRECTORY": str(base / "missing")}):
             try:
                 crypto.unseal(Entry.objects.get())
@@ -265,6 +289,32 @@ def run(base):
         cmd("psql", "-At", "-d", "postgres", "-c", "SHOW data_directory").startswith(
             b"/tmp/pg_virtualenv."
         )
+    )
+    for item in (
+        "VERSION",
+        "scripts/jasper-workflows.timer",
+        "scripts/jasper-one.service",
+        "scripts/jasper-workflows.service",
+        "scripts/jasper-recovery.service",
+    ):
+        (runtime / Path(item).name).write_bytes((ROOT / item).read_bytes())
+    cmd(
+        "openssl",
+        "req",
+        "-nodes",
+        "-newkey",
+        "ec",
+        "-pkeyopt",
+        "ec_paramgen_curve:P-256",
+        "-x509",
+        "-days",
+        "1",
+        "-subj",
+        "/CN=localhost",
+        "-keyout",
+        runtime / "tls.key",
+        "-out",
+        runtime / "tls.crt",
     )
     cmd("createdb", "jasperone")
     cmd(sys.executable, "backend/manage.py", "migrate", "--noinput")
@@ -338,6 +388,9 @@ def run(base):
         with tarfile.open(out / "runtime.tar") as tar:
             require(all(m.isfile() or m.isdir() for m in tar))
             tar.extractall(out, filter="data")
+        for f in runtime.iterdir():
+            if f.is_file():
+                require(digest(f) == digest(out / "runtime" / f.name))
         setup(out / "runtime")
         cmd(
             "psql",

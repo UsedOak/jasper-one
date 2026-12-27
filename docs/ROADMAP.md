@@ -45,7 +45,7 @@ Preserve the integrated Stage 5 workflow and Stage 6 Service walkthroughs deferr
 
 ### Stage 8 · Operations
 
-[Final source and qualification boundaries](STAGE-8-FINAL.md) · 0.8.0-dev.17. Includes dev.15 remediation and dev.16 owner revisions. Stage 9 remains on hold.
+[Final source and qualification boundaries](STAGE-8-FINAL.md) · 0.8.0-dev.17. Includes dev.15 remediation and dev.16 owner revisions. The owner closed Stage 8 and authorized Stage 9.
 
 #### 8.1 Business settings and workflow actions
 
@@ -84,6 +84,8 @@ Technical plan and closeout: [Stage 8.4 plan](STAGE-8.4.md). Stage 8.4 is implem
 Keep customer credentials separate from equipment configuration archives and provider setup. Link to customer, site, project and asset with ownership checks. Use established authenticated encryption, protected versioned keys, recent reauthentication, masking, auto-lock, controlled reveal/copy and expiry reminders. Permit masked billing references only. Apply existing secret access restrictions. Audit actions without values. Test denied access, session expiry, cross-customer links, key recovery and absence from logs, search, events, notifications, exports and browser caches using synthetic values.
 
 ### Stage 9 · Administration and recovery
+
+[Authorized plan](STAGE-9.md) · [Source checks, feedback and owner recovery](STAGE-9-TRACKING.md). Installation and independent recovery remain separate. Stage 10 awaits explicit authorization.
 
 1. **Navigation and diagnostics.** Track open feedback JO-F001 through JO-F003. Group forward links to Integrations and System details at upper right and return to Admin at upper left. Show observed build, worker and scheduler state, database and migration health, storage by category, integrity, integration queues, last successful checks and stale or unknown results. Provide redacted diagnostics and a global Administrator audit explorer with filters and record links. Retain contextual business history for both roles.
 2. **Guided recovery.** Separate read-only checks from approved corrective actions. Explain impact and recovery before confirmation. Restrict operations to predefined authorized services, record outcomes and prevent duplicate execution. Never expose a shell. Surface stable dependency and security updates separately from Jasper One versions. Keep automatic installation and unapproved repairs disabled. Test unavailable services, insufficient storage, failed checks and Power User denial.

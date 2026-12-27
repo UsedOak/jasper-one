@@ -1384,6 +1384,8 @@ export function Projects({ csrf }: Props) {
     },
   })
   function save(p: Detail) {
+    // A detail read begun before this save cannot replace its newer version.
+    void cache.cancelQueries({ queryKey: ['project', p.id], exact: true })
     cache.setQueryData(['project', p.id], p)
     for (const key of ['projects', 'overview', 'projectOptions', 'equipment', 'asset'])
       void cache.invalidateQueries({ queryKey: [key] })

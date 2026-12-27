@@ -40,6 +40,7 @@ export function AdminAttention(){
 
 export function System({csrf,children}:{csrf:string,children:ReactNode}){
   const recovery=useRecovery()
+  const release=useQuery({queryKey:["development"],queryFn:()=>platform<Release>("development"),retry:false})
   const q=useHealth(), date=useBusinessDate()
   const [preview,show]=useState(''),[busy,wait]=useState(false),[error,fail]=useState('')
   async function run(action:string){
@@ -54,6 +55,7 @@ export function System({csrf,children}:{csrf:string,children:ReactNode}){
   return <Area title="System details">
     {q.isError?<Failure retry={()=>q.refetch()}/>:!d?<p role="status">Loading observations…</p>:<>
     <section className="panel"><h2>Running installation</h2>
+    <p>Installed · {release.data?.installed?.version||"Unknown"} · {release.data?.state}</p>
     <p>Web · {d.web.version} · {d.web.build.slice(0,12)}</p>
     <Link to="/admin/recovery">Last backup · {recovery.data?.success?date(recovery.data.success):"Unknown"} · {recovery.data?.status}</Link>
     <div className="idLine"><Button variant="primary" disabled={busy||d.operation?.state==='queued'} onClick={()=>run('refresh')}>Check again</Button>
@@ -68,6 +70,7 @@ export function System({csrf,children}:{csrf:string,children:ReactNode}){
       <summary><strong>{r.name} · {r.status}</strong> {r.at&&date(r.at)}</summary>
       <p>Last success · {r.success?date(r.success):'Unknown'} · Fresh for {r.minutes} minutes</p>
       {issue(r)&&<p role="alert">{r.name==='integrity'||r.name==='storage'?'Avoid cleanup. Verify the last recovery point before repairs.':r.name==='scheduler'?'Work may be delayed. Check the workflow timer and worker.':r.name==='database'?'Check PostgreSQL locally before attempting an upgrade.':'Provider status is uncertain. Review Integrations before retrying.'}</p>}
+      {r.name==='storage'&&<p>Configuration sizes are logical and included in PostgreSQL. Journal size is a dated host measurement. Other disk usage is unclassified.</p>}
       {Object.entries(r.facts).map(([k,v])=><p key={k}>{k.replaceAll('_',' ')} · {v==null?'Unknown':typeof v==='string'&&/^\d{4}-\d\d-\d\dT/.test(v)?date(v):String(v)}</p>)}
     </details>)}</section></>}
     {children}
@@ -149,7 +152,7 @@ export function Maintenance({csrf}:{csrf:string}){
   </Area>
 }
 
-type RecoveryData={retention:{keep:number,review:number},enabled:boolean,status:string,success:string|null,next:string|null,cutoff:string|null,repository:string|null,snapshot:string|null,size:number|null,verified?:{verified:string,snapshot:string},rehearsal?:{rehearsed:string,snapshot:string},runs:Run[]}
+type RecoveryData={attempted?:string,retention:{keep:number,review:number},enabled:boolean,status:string,success:string|null,next:string|null,cutoff:string|null,repository:string|null,snapshot:string|null,size:number|null,verified?:{verified:string,snapshot:string},rehearsal?:{rehearsed:string,snapshot:string},runs:Run[]}
 function useRecovery(){
   return useQuery({queryKey:['recovery'],queryFn:()=>platform<RecoveryData>('recovery'),retry:false,refetchInterval:60000})
 }
@@ -158,6 +161,7 @@ export function Recovery({csrf}:{csrf:string}){
   return <Area title="Backup and recovery">
     {q.isError?<Failure retry={()=>q.refetch()}/>:!d?<p>Loading recovery evidence…</p>:<>
     <section className="panel"><h2>Independent backup · {d.status}</h2>
+      {d.enabled&&<p>Last result · {d.attempted?date(d.attempted):'Unknown'}. Mount and repository checks run at capture. Verify physical independence separately.</p>}
       <p>Last successful transfer · {d.success?date(d.success):'Unknown'}</p>
       {d.cutoff&&<p>Cutoff {date(d.cutoff)} · Repository {d.repository} · Snapshot {d.snapshot} · {d.size?.toLocaleString()} bytes</p>}
       <p>Full integrity check · {d.verified?date(d.verified.verified)+' · '+d.verified.snapshot.slice(0,12):'No verified snapshot'}</p>
@@ -171,4 +175,32 @@ export function Recovery({csrf}:{csrf:string}){
     </section>
     <section className="panel"><h2>Recent requests</h2><Runs rows={d.runs}/></section></>}
   </Area>
+}
+
+type Evidence={at:string,branch?:string,version?:string,build?:string,main?:string,phase?:string,tests?:string,acceptance?:string}
+type Release={state:string,installed?:Evidence,published?:Evidence,worker?:Evidence,web:Evidence,activation?:Evidence,workerFresh:boolean}
+export function Development({children}:{children:ReactNode}){
+ const q=useQuery({queryKey:['development'],queryFn:()=>platform<Release>('development'),retry:false,refetchInterval:60000})
+ const d=q.data,date=useBusinessDate()
+ function row(label:string,value?:Evidence){
+   return <details><summary>{label} · {value?.version||'Unknown'} {value?.phase}</summary>
+     {value?<><p>{date(value.at)} · {value.branch||'Branch unknown'}</p><p>Revision · {value.build||'Unknown'}</p>
+       {value.main&&<p>Observed main · {value.main}</p>}</>:<p>No local evidence.</p>}</details>
+ }
+ return <Area title="Development Center">
+   {q.isError?<Failure retry={()=>q.refetch()}/>:!d?<p>Reading local evidence…</p>:<>
+     <section className="panel"><h2>{d.state}</h2>
+       {row('Installed manifest',d.installed)}{row('Web process',d.web)}
+       {row(d.workerFresh?'Worker':'Worker · stale or missing',d.worker)}
+       {row('Publication record',d.published)}{row('Installer',d.activation)}
+       <p>Owner acceptance · {d.installed?.acceptance||'Unknown'}</p>
+       <Link to="/system">System details</Link>
+     </section>
+     <section className="panel"><details><summary>Verification and recovery</summary>
+       <p>Published test count · {d.published?.tests||'Unknown'}. Installation checks verify migrations, protected storage and the audit chain. Review the source verification register for browser scope and outstanding device checks.</p>
+       <p>Stage 9 adds system checks, operation history, recovery points and backup notifications. An incomplete upgrade must stay paused. Use the same pinned build for a forward repair after reviewing the recorded step.</p>
+       <Link to="/admin/recovery">Review recovery points</Link></details></section>
+   </>}
+   {children}
+ </Area>
 }

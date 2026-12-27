@@ -61,10 +61,25 @@ test('project workflows and exact drive totals', async ({ page }) => {
   await page.getByLabel('Milestone name').fill('Review mockups')
   await page.getByLabel('Expected date').fill('2026-01-01')
   await sweep('website-form')
+  // Hold the detail refetch that follows creation until after the first preview change.
+  let release!: () => void
+  const held = new Promise<void>((resolve) => { release = resolve })
+  let waiting = false
+  await page.route('**/api/projects', async (route) => {
+    if (waiting || route.request().postDataJSON()?.action !== 'detail') return route.continue()
+    const old = await route.fetch()
+    waiting = true
+    await held
+    await route.fulfill({response: old})
+  })
   await button('Create project').tap()
+  await expect.poll(() => waiting).toBe(true)
   await button('Website').click()
   await button('Publish').click()
   await expect(page.getByText(/Last request/)).toContainText('Blocked')
+  const received = page.waitForResponse(r => r.url().endsWith('/api/projects') && r.request().postDataJSON()?.action === 'detail')
+  release()
+  await received
   await button('Remove Preview').click()
   await expect(page.getByText(/Last request/)).toContainText('remove')
   await expect(button('Test')).toBeDisabled()

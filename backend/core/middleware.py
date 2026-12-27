@@ -20,6 +20,14 @@ class Headers:
     def __call__(self, request):
         # Validate Host before static files or upload limits can short-circuit CommonMiddleware.
         request.get_host()
+        from core.platform.release import ready
+        if request.path != "/healthz" and not ready():
+            from django.http import JsonResponse
+            return JsonResponse({"detail":"Installation verification pending."},status=503)
+        if request.path.startswith("/api/admin/") and request.path.rsplit("/",1)[-1] in ("maintenance","recovery","platform"):
+            size=request.META.get("CONTENT_LENGTH") or "0"
+            if not size.isdigit() or len(size)>5 or int(size)>8192:
+                return self._early("Operation request exceeds 8 KiB.")
         if request.path in ("/api/profile", "/api/password", "/api/admin/manage"):
             size = request.META.get("CONTENT_LENGTH") or "0"
             if not size.isdigit() or len(size)>9 or int(size)>5*1024*1024:

@@ -10,7 +10,7 @@ EnvironmentFile=/etc/jasper-one/development.env
 Environment=PYTHONDONTWRITEBYTECODE=1
 CacheDirectory=jasper-stage
 CacheDirectoryMode=0700
-ExecStopPost=/usr/bin/find /var/cache/jasper-stage -mindepth 1 -delete
+ExecStopPost=/usr/bin/find /var/cache/jasper-stage -mindepth 1 -maxdepth 1 -type d -name capture-* -exec /usr/bin/rm -rf -- {} +
 ExecStart=/usr/bin/python3 -E -s /opt/jasper-one/independent.py
 TimeoutStartSec=4h
 UMask=0077

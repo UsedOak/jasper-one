@@ -38,14 +38,9 @@ def inventory():
         items.append(dict(group=group, name=name, pin=pin, installed=installed))
 
     add("runtime", "Python", "3.14", sys.version.split()[0])
-    add(
-        "runtime",
-        "PostgreSQL",
-        "18",
-        connection.info.server_version
-        if hasattr(connection, "info")
-        else str(connection.pg_version),
-    )
+    with connection.cursor() as cursor:
+        cursor.execute("SHOW server_version")
+        add("runtime", "PostgreSQL", "18", cursor.fetchone()[0].split()[0])
     root = settings.ROOT
     for line in (root / "backend/requirements.txt").read_text().splitlines():
         if "==" not in line or line.startswith("#"):
@@ -135,7 +130,9 @@ def evidence():
 
 def queue(account, data, target, stamp):
     if (
-        set(data) != {"confirmation", "ticket", "password"}
+        not isinstance(data, dict)
+        or set(data) != {"confirmation", "ticket", "password"}
+        or not all(isinstance(v, str) for v in data.values())
         or data["confirmation"] != target
     ):
         raise ValidationError("Confirm the exact operation.")

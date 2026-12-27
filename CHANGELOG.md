@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0-dev.4 · Development Center and release verification · 2026-12-27
+
+Keep published, installed and running evidence separate. Install only a pinned source with the owner-run installer and preserve interruption checkpoints.
+
 ## 0.9.0-dev.3 · Backup and recovery · 2026-12-27
 
 Use the workflow timer for daily requests. An independently configured repository is required. Keep restore isolated, with no automatic live changes.

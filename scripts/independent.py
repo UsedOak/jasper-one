@@ -87,9 +87,14 @@ def capture(stage):
         )
         return checkpoint
     finally:
+        failed = False
         for unit in reversed(stopped):
-            run("systemctl", "start", unit)
-            require(active(unit) == "active")
+            try:
+                run("systemctl", "start", unit)
+                require(active(unit) == "active")
+            except (OSError, subprocess.SubprocessError, ValueError):
+                failed = True
+        require(not failed)
 
 
 def main():
@@ -138,7 +143,9 @@ def main():
                     and shutil.disk_usage(repo.fd).free > size
                 )
                 state = "uncertain"
-                with tempfile.TemporaryDirectory(dir="/var/cache/jasper-stage") as tmp:
+                with tempfile.TemporaryDirectory(
+                    prefix="capture-", dir="/var/cache/jasper-stage"
+                ) as tmp:
                     stage = Path(tmp)
                     checkpoint = capture(stage)
                     point = repo.transfer(stage, checkpoint, checkpoint["weekly"])

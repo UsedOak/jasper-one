@@ -7,7 +7,6 @@ import json
 import hashlib
 import shutil
 import subprocess
-from pathlib import Path
 from datetime import datetime, UTC
 from contextlib import contextmanager
 import fcntl

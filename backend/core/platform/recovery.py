@@ -117,7 +117,13 @@ def summary():
     points = RecoveryPoint.objects.order_by("-cutoff")
     point = points.first()
     jobs = Operation.objects.filter(target="backup").order_by("-created")
-    state = last.status if last else "unknown"
+    state = (
+        "transferred"
+        if last and last.status == "verified"
+        else last.status
+        if last
+        else "unknown"
+    )
     if not enabled:
         state = "not configured"
     elif jobs.filter(state__in=["uncertain", "running"]).exists():
@@ -130,6 +136,7 @@ def summary():
         retention=dict(keep=len(protected), review=len(history) - len(protected)),
         enabled=enabled,
         status=state,
+        attempted=last and last.attempted,
         next=next_due if enabled else None,
         success=point and point.transferred,
         size=point and point.size,

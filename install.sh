@@ -8,11 +8,44 @@ source /etc/os-release
    ( ${1:-} == --development || ${1:-} == --backup-confirmed ) ]] || { echo 'Expected dedicated Jasper One development VM'; exit 1; }
 bind=${2:?Supply the assigned development IPv4 address}
 [[ $bind =~ ^[0-9.]+$ ]] && hostname -I | tr ' ' '\n' | grep -Fxq "$bind" || exit 1
-build=${3:-$(git rev-parse HEAD)}
-[[ $build =~ ^[0-9a-f]{40}$ || $build =~ ^candidate-[0-9a-f]{12}$ ]] || exit 1
+build=${3:?Supply the verified full commit SHA}
 app=/opt/jasper-one
 etc=/etc/jasper-one
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+python3 -I scripts/release.py check "$build" > "$work/publication.json"
+mkdir "$work/source"
+git archive "$build" | tar xf - -C "$work/source"
+cd "$work/source"
 sudo -v
+sudo touch /run/jasper-maintenance.lock
+sudo chmod 644 /run/jasper-maintenance.lock
+exec 9</run/jasper-maintenance.lock
+flock -n 9 || { echo 'Maintenance is already active.' >&2; exit 1; }
+if [[ -e $app/VERSION ]]; then
+    for name in secret push.key vault.key tls.key tls.crt development.env; do
+        sudo test -s "$etc/$name" || { echo "Recover missing $name before upgrade." >&2; exit 1; }
+    done
+    if sudo test -f "$etc/independent.enabled"; then
+        sudo test -x /usr/bin/restic
+        sudo test -s /etc/jasper-recovery/password
+        sudo test -s "$etc/repository.id"
+    fi
+    sudo test -f "$etc/extra-hosts"
+    sudo test -d /var/lib/jasper-one/objects
+    sudo test -x "$app/venv/bin/python"
+    sudo test ! -L "$app/backend"
+    sudo test ! -L "$app/venv"
+    sudo grep -Fxq "JASPER_BIND=$bind" "$etc/development.env"
+    sudo bash -ec 'cmp <(openssl pkey -in /etc/jasper-one/tls.key -pubout) <(openssl x509 -in /etc/jasper-one/tls.crt -pubkey -noout)'
+    if ! sudo -u postgres psql -XAt -v ON_ERROR_STOP=1 jasperone -c "SELECT count(*) FROM django_migrations WHERE app='core' AND name='0014_account_vault_access'" | grep -qx 1; then
+        sudo python3 -I scripts/release.py resume "$build"
+    fi
+    if [[ $(sudo -u postgres psql -XAt jasperone -c "SELECT to_regclass('public.core_operation') IS NOT NULL") == t ]]; then
+        sudo -u postgres psql -XAt -v ON_ERROR_STOP=1 jasperone -c "SELECT count(*) FROM core_operation WHERE state IN ('running','uncertain') OR (target='backup' AND state='queued')" | grep -qx 0
+    fi
+fi
+phase() { sudo python3 -I scripts/release.py "$1" "$build"; }
 # Keep operator-managed additions independent of the regenerated service environment.
 hosts="$etc/extra-hosts"
 sudo install -d -m 755 "$etc"
@@ -20,8 +53,10 @@ if ! sudo test -e "$hosts"; then
     sudo install -o root -g root -m 644 scripts/extra-hosts "$hosts"
 fi
 python3 backend/core/hosts.py "$bind,jasper-one,localhost" "$hosts"
-sudo apt-get update -q
-sudo apt-get install -qy --no-install-recommends python3.14-venv postgresql-18 nodejs npm restic libseccomp2 openssl ca-certificates curl
+if [[ ! -e $app/VERSION ]]; then
+    sudo apt-get update -q
+    sudo apt-get install -qy --no-install-recommends python3.14-venv postgresql-18 nodejs npm restic libseccomp2 openssl ca-certificates curl
+fi
 python3 -c 'import sys; assert sys.version_info[:2] == (3,14)'
 node -e 'let [a,b]=process.versions.node.split(".").map(Number); if(a!==22||b<12) process.exit(1)'
 sudo systemctl enable --now postgresql@18-main
@@ -67,6 +102,19 @@ fi
 sudo test -s "$etc/push.key"
 sudo install -d -m 755 "$app" "$app/frontend" "$etc"
 sudo install -d -o jasperone -g jasperone -m 700 /var/lib/jasper-one /var/lib/jasper-one/objects
+phase prepared
+if [[ -f /etc/systemd/system/jasper-workflows.timer ]]; then
+    sudo systemctl stop jasper-workflows.timer
+fi
+if [[ -f /etc/systemd/system/jasper-workflows.service ]]; then
+    # An active oneshot normally reports "activating" until its command exits.
+    timeout 120 bash -ec 'until [[ $(systemctl show -p ActiveState --value jasper-workflows.service) == inactive ]]; do sleep 1; done' || {
+        echo 'Check workflow service state before retrying the same build.' >&2
+        exit 1
+    }
+fi
+if [[ -f /etc/systemd/system/jasper-one.service ]]; then sudo systemctl stop jasper-one.service; fi
+phase paused
 sudo python3.14 -m venv "$app/venv"
 sudo "$app/venv/bin/pip" install --only-binary=:all: -r backend/requirements.txt
 sudo "$app/venv/bin/pip" check
@@ -82,25 +130,48 @@ if ! sudo test -f "$etc/tls.crt"; then
     sudo openssl req -x509 -key "$etc/tls.key" -days 365 -subj /CN=jasper-one -addext "subjectAltName=IP:$bind,DNS:jasper-one" -out "$etc/tls.crt"
 fi
 openssl x509 -in "$etc/tls.crt" -noout -fingerprint -sha256
-if systemctl is-active -q jasper-workflows.timer; then sudo systemctl stop jasper-workflows.timer jasper-workflows.service; fi
-if systemctl is-active -q jasper-one.service; then sudo systemctl stop jasper-one.service; fi
-sudo cp -R backend VERSION "$app/"
+previous=$(sudo mktemp -d "$app/.previous.XXXXXXXX")
+sudo cp -R backend "$previous/backend"
+sudo chmod -R u=rwX,go=rX "$previous/backend"
+if sudo test -d "$app/backend"; then
+    sudo mv -T --exchange "$previous/backend" "$app/backend"
+else
+    sudo mv "$previous/backend" "$app/backend"
+fi
+sudo install -m 644 VERSION "$app/"
+sudo install -m 644 "$work/publication.json" "$app/publication.json"
+sudo install -m 644 "$work/publication.json" "$app/installation.json"
 sudo bash scripts/install-frontend.sh "$app/frontend"
 sudo install -m 644 frontend/package-lock.json "$app/frontend/"
 sudo install -m 750 scripts/manage "$app/manage"
 sudo install -m 644 scripts/independent.py scripts/repository.py "$app/"
 sudo install -m 644 scripts/jasper-recovery.service /etc/systemd/system/
+phase migrating
 sudo -u jaspermigrate bash -c 'export JASPER_MODE=development JASPER_HOSTS=localhost JASPER_SECRET="$(openssl rand -hex 40)"; cd /opt/jasper-one; venv/bin/python backend/manage.py migrate --noinput'
 db -d jasperone < scripts/runtime.sql
+phase migrated
 sudo install -m 644 scripts/jasper-workflows.service scripts/jasper-workflows.timer scripts/jasper-one.service /etc/systemd/system/
 # Owner-confirmed O08 operational retention (2026-12-25): keep redacted system logs 30 days with a size cap.
 sudo install -d -m 755 /etc/systemd/journald.conf.d
 sudo install -m 644 scripts/journald-jasper-one.conf /etc/systemd/journald.conf.d/jasper-one.conf
 sudo systemctl restart systemd-journald
+# Only the measurement and observation time are readable by the service.
+if bytes=$(sudo du -s -B1 /var/log/journal | cut -f1) && [[ $bytes =~ ^[0-9]+$ ]]; then
+    printf '{"bytes":%s,"epoch":%s}\n' "$bytes" "$(date +%s)" > "$work/journal-size.json"
+    sudo install -m 644 "$work/journal-size.json" "$app/"
+fi
 sudo "$app/manage" verifyledger
 sudo systemctl daemon-reload
 sudo systemctl enable jasper-one
+sudo systemd-run --quiet --wait --pipe --collect --uid=jasperone --working-directory="$app" \
+    -p "EnvironmentFile=$etc/development.env" -p "LoadCredential=vault.key:$etc/vault.key" \
+    -p "LoadCredential=push.key:$etc/push.key" "$app/venv/bin/python" backend/manage.py verify_installation
+phase activating
 sudo systemctl restart jasper-one
-sudo systemctl enable --now jasper-workflows.timer
 curl --retry 6 --retry-connrefused --cacert "$etc/tls.crt" -fsS "https://$bind:8443/healthz"
+sudo systemd-run --quiet --wait --pipe --collect --uid=jasperone --working-directory="$app/backend" \
+    -p "EnvironmentFile=$etc/development.env" "$app/venv/bin/python" manage.py process_workflows --verify-build "$build"
+sudo systemctl enable --now jasper-workflows.timer
+systemctl is-active --quiet jasper-workflows.timer
+phase verified
 echo 'Use sudo /opt/jasper-one/manage owner USERNAME for initial setup.'

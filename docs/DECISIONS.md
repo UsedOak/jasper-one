@@ -283,3 +283,7 @@ Only a bounded PostgreSQL retest is authorized. Review dependencies against offl
 ### Stage 9.3 · Backup and recovery
 
 Use the workflow timer for daily requests. An independently configured repository is required. Keep restore isolated, with no automatic live changes. See [implementation assumptions](STAGE-9-TRACKING.md).
+
+### Stage 9.4 · Development Center and release verification
+
+Keep published, installed and running evidence separate. Install only a pinned source with the owner-run installer and preserve interruption checkpoints. See [implementation assumptions](STAGE-9-TRACKING.md).

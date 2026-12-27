@@ -56,7 +56,7 @@ assert employee.post("/api/login",dict(username="syntheticworker",password=initi
 assert employee.get("/api/overview",secure=True).status_code == 403
 rotated_password = secrets.token_urlsafe(32)
 assert employee.post("/api/password",dict(current=initial,password=rotated_password),secure=True).status_code == 200
-for path in ("/admin","/system","/api/admin/accounts","/api/admin/platform","/api/admin/audit","/api/files/storage","/admin/integrations","/api/admin/integrations"):
+for path in ("/admin","/system","/api/admin/accounts","/api/admin/platform","/api/admin/audit","/api/admin/recovery","/api/admin/maintenance","/api/admin/development","/api/files/storage","/admin/integrations","/api/admin/integrations"):
     assert employee.get(path,secure=True).status_code == 403
 assert employee.post("/api/admin/integrations",{},secure=True).status_code==403
 assert employee.get("/api/business/settings",secure=True).status_code==403

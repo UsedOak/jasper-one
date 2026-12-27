@@ -1,0 +1,121 @@
+"""Disposable release and service-drain failure tests. No host services or remote access."""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch, call
+
+import independent
+import release
+
+PIN = "a" * 40
+
+
+class ReleaseTests(unittest.TestCase):
+    def setUp(self):
+        root = tempfile.TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        self.app = Path(root.name)
+
+    def test_source(self):
+        replies = [PIN, "", "main", "https://github.com/UsedOak/jasper-one.git"]
+        with patch.object(
+            release, "git", side_effect=[*replies, PIN + " refs/heads/main"]
+        ):
+            self.assertEqual(release.source(PIN)["main"], PIN)
+        with patch.object(release, "git", side_effect=[*replies, OSError("offline")]):
+            with self.assertRaises(OSError):
+                release.source(PIN)
+        with patch.object(
+            release, "git", side_effect=[*replies, "b" * 40 + " refs/heads/main"]
+        ):
+            with self.assertRaises(SystemExit):
+                release.source(PIN)
+        with patch.object(release, "git", return_value="b" * 40):
+            with self.assertRaises(SystemExit):
+                release.source(PIN)
+
+    def test_capacity_and_unsupported_prior(self):
+        with self.assertRaises(SystemExit):
+            release.preflight(self.app, 1)
+        (self.app / "VERSION").write_text("0.10.0")
+        with self.assertRaises(SystemExit):
+            release.preflight(self.app, 10**10)
+        (self.app / "VERSION").write_text("0.8.0-dev.17")
+        release.preflight(self.app, 10**10)
+
+    def test_interrupt_and_resume_same_build_only(self):
+        for stop in ["paused", "migrating", "migrated", "activating"]:
+            for step in release.PHASES:
+                release.phase(self.app, PIN, step)
+                if step == stop:
+                    break
+            with self.assertRaises(SystemExit):
+                release.phase(self.app, "b" * 40, "prepared")
+            self.assertEqual(
+                json.loads((self.app / "activation.json").read_text())["phase"], stop
+            )
+            for step in release.PHASES:
+                release.phase(self.app, PIN, step)
+
+    def test_failed_activation_write_preserves_phase(self):
+        release.phase(self.app, PIN, "prepared")
+        with (
+            patch.object(release.os, "replace", side_effect=OSError),
+            self.assertRaises(OSError),
+        ):
+            release.phase(self.app, PIN, "paused")
+        self.assertEqual(
+            json.loads((self.app / "activation.json").read_text())["phase"], "prepared"
+        )
+
+    def test_interrupted_capture_preserves_inactive_timer(self):
+        with (
+            patch.object(
+                independent,
+                "active",
+                side_effect=[
+                    "active",
+                    "inactive",
+                    "inactive",
+                    "inactive",
+                    "inactive",
+                    "active",
+                ],
+            ),
+            patch.object(independent, "run") as run,
+            patch.object(independent, "bridge", side_effect=ValueError),
+        ):
+            with self.assertRaises(ValueError):
+                independent.capture(self.app)
+            self.assertEqual(
+                run.call_args_list,
+                [call("systemctl", v, "jasper-one.service") for v in ("stop", "start")],
+            )
+
+    def test_failed_web_restart_still_resumes_timer(self):
+        with (
+            patch.object(
+                independent,
+                "active",
+                side_effect=[
+                    "active",
+                    "active",
+                    "inactive",
+                    "inactive",
+                    "inactive",
+                    "inactive",
+                    "active",
+                ],
+            ),
+            patch.object(independent, "run") as run,
+            patch.object(independent, "bridge", side_effect=ValueError),
+        ):
+            with self.assertRaises(ValueError):
+                independent.capture(self.app)
+            run.assert_called_with("systemctl", "start", "jasper-workflows.timer")
+
+
+if __name__ == "__main__":
+    unittest.main()

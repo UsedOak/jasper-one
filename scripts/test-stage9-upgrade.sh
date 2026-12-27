@@ -1,0 +1,89 @@
+#!/bin/bash
+# Isolated upgrade with a pinned baseline, no host services.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[[ $(psql -At -d postgres -c 'SHOW data_directory') == /tmp/pg_virtualenv.*/data/18/regress ]]
+root=$(mktemp -d)
+trap 'rm -rf -- "$root"' EXIT
+umask 077
+git archive 2d786dfcc822bf64568b047258aa79cafcbac4bb | tar -xf - -C "$root"
+export JASPER_MODE=development JASPER_HOSTS=localhost CREDENTIALS_DIRECTORY="$root" JASPER_STORAGE="$root/objects"
+JASPER_SECRET=$(openssl rand -hex 40)
+export JASPER_SECRET
+mkdir "$JASPER_STORAGE"
+openssl rand 32 >"$root/vault.key"
+openssl rand 32 >"$root/push.key"
+openssl req -nodes -newkey ec -pkeyopt ec_paramgen_curve:P-256 -x509 -days 1 -subj /CN=localhost -keyout "$root/tls.key" -out "$root/tls.crt"
+echo localhost >"$root/extra-hosts"
+createdb jasperone
+python "$root/backend/manage.py" migrate --noinput >/dev/null
+python "$root/backend/manage.py" shell <<'PY'
+from django.contrib.auth.models import User
+from core.models import Account
+import uuid,hashlib,os
+from pathlib import Path
+from datetime import datetime,UTC
+from credentials import crypto
+from credentials.models import Entry
+from customers.models import Customer
+from projects.models import Project
+from workflows.models import Task,Signal
+from foundation.ledger import record_history
+from core.models import Event
+from files.models import Blob
+from configuration.models import SettingsRevision
+actor=User.objects.create_superuser("Owner")
+Account.objects.create(user=User.objects.create_user("Operator"),display="Example",vault_access=True)
+if not SettingsRevision.objects.exists():
+    SettingsRevision.objects.create(actor=actor,version=1,document={},reason="Fixture",source="seed")
+c=Customer.objects.create(name="Test",kind="Business",status="Client")
+entry=Entry(customer=c,actor=actor)
+entry.sealed=crypto.seal(entry.pk,1,1,{"title":"Fixture"})
+entry.save()
+p=Project.objects.create(customer=c,name="Synthetic",kind="Infrastructure",status="Planning")
+stamp=datetime(2026,1,1,tzinfo=UTC)
+signal=Signal.objects.create(token="test",project=p,actor=actor,occurred=stamp,context={},recipes=[],chain=[],processed=stamp)
+Task.objects.create(project=p,signal=signal,slot="1",config={},state="Held",deadline=stamp)
+record_history(Event,actor=actor.pk,action="login")
+raw=b"Test"
+key=hashlib.sha256(raw).hexdigest()
+(Path(os.environ["JASPER_STORAGE"])/key).write_bytes(raw)
+Blob.objects.create(digest=key,size=len(raw),kind="text",pages=1)
+PY
+(cd "$root" && sha256sum -- extra-hosts tls.* *.key objects/* > checks)
+psql -Xq -d jasperone -c 'CREATE ROLE jasperone'
+for pass in 1 2; do
+    mkdir -p "$root/previous-$pass"
+    mv "$root/backend" "$root/previous-$pass/"
+    cp -R backend VERSION "$root/"
+    python "$root/backend/manage.py" migrate --noinput
+    python "$root/backend/manage.py" migrate --check
+    export JASPER_BUILD=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    printf '{"build":"%s","version":"%s","at":"2026-01-01T00:00:00+00:00"}' "$JASPER_BUILD" "$(cat VERSION)" >"$root/installation.json"
+    psql -Xq -v ON_ERROR_STOP=1 -d jasperone -f scripts/runtime.sql
+    PGOPTIONS="-c role=jasperone" python "$root/backend/manage.py" verify_installation
+    PGOPTIONS="-c role=jasperone" python "$root/backend/manage.py" process_workflows --verify-build "$JASPER_BUILD"
+    PGOPTIONS="-c role=jasperone" python "$root/backend/manage.py" shell <<'PY'
+from core.models import Account
+from credentials import crypto
+from credentials.models import Entry
+from files.storage import usage
+from foundation.ledger import verify
+from workflows.models import Task
+from configuration.models import SettingsRevision
+from core.platform import health
+assert Account.objects.get(user__username="Operator").vault_access
+assert crypto.unseal(Entry.objects.get())["title"]=="Fixture"
+assert Task.objects.get().state=="Held" and Task.objects.get().deadline.year==2026
+assert SettingsRevision.objects.count()>0
+assert usage(verify=True)["objects"]==1
+assert verify()[0]>=1
+from unittest.mock import patch
+with patch.object(health,"service_state",return_value="active"):
+    health.pulse(True)
+health.check()
+assert health.database()[0]=="verified"
+print("Upgrade and role verified")
+PY
+    (cd "$root" && sha256sum -c checks >/dev/null)
+done

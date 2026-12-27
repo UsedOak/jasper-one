@@ -31,6 +31,12 @@ def index(request):
 
 @require_GET
 def health(request):
+    from core.platform.release import read
+    from django.conf import settings
+    if settings.BUILD!="working tree":
+        phase=read("activation.json") or {}
+        if phase.get("build")!=settings.BUILD or phase.get("phase") not in ("activating","verified"):
+            return JsonResponse({"ready":False},status=503)
     try:
         Event.objects.exists()
     except DatabaseError:
@@ -163,8 +169,11 @@ from configuration import api as configuration
 from configuration import record_api
 from core.platform import api as platform_api
 from core.platform.maintenance import maintenance
+from core.platform.release import development
 from core.platform.recovery import recovery
 urlpatterns = [
+    path("admin/development", index),
+    path("api/admin/development", development),
     path("admin/recovery", index),
     path("api/admin/recovery", recovery),
     path("admin/maintenance", index),

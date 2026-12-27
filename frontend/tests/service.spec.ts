@@ -18,6 +18,8 @@ for (const width of [390, 820, 1440, 320, 430]) {
     await button('Sign in').click()
     await expect(page.getByRole('link', { name: 'New ticket' })).toBeVisible()
     await page.goto('/service')
+    await expect(page.getByRole('button', { name: /^All [0-9]+$/ })).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
     await page.getByRole('link', { name: 'New ticket' }).click()
     const title = 'Synthetic network issue ' + width
     await label('Issue summary').fill(title)
