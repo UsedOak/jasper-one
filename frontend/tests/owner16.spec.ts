@@ -55,7 +55,13 @@ test('build labeling, mobile logo and report scope stay in the page',async({page
   await page.setViewportSize({width:430,height:920})
   await page.goto('/')
   const version=readFileSync('../VERSION','utf8').trim()
-  await expect(page.getByText('Internal access · Development Build '+version)).toBeVisible()
+  const label=version.includes('-rc.')?'Release Candidate':version.includes('-dev.')?'Development Build':'Version'
+  await expect(page.getByText('Internal access · '+label+' '+version)).toBeVisible()
+  for(const [sample,caption] of [['0.10.0-dev.4','Development Build'],['1.0.0-rc.1','Release Candidate']]){
+    await page.route('**/api/brand',route=>route.fulfill({json:{display_name:'Synthetic',version:sample}}),{times:1})
+    await page.reload()
+    await expect(page.getByText('Internal access · '+caption+' '+sample)).toBeVisible()
+  }
   await page.route('**/api/brand',route=>route.fulfill({json:{display_name:'Synthetic',version:'1.0.0',logo:'/mock-logo.svg'}}))
   await page.route('**/mock-logo.svg',route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><circle r="20"/></svg>'}))
   await page.reload()

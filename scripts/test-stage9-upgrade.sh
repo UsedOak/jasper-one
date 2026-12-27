@@ -6,7 +6,12 @@ cd "$(dirname "$0")/.."
 root=$(mktemp -d)
 trap 'rm -rf -- "$root"' EXIT
 umask 077
-git archive 2d786dfcc822bf64568b047258aa79cafcbac4bb | tar -xf - -C "$root"
+case "${1:-stage8}" in
+    stage8) git archive 2d786dfcc822bf64568b047258aa79cafcbac4bb | tar -xf - -C "$root" ;;
+    stage9) git archive da3ac7848209f4ac7f5eea20de1e0fb2c8476a77 | tar -xf - -C "$root" ;;
+    fresh) cp -R backend VERSION "$root/" ;;
+    *) echo 'Choose stage8, stage9 or fresh' >&2; exit 1 ;;
+esac
 export JASPER_MODE=development JASPER_HOSTS=localhost CREDENTIALS_DIRECTORY="$root" JASPER_STORAGE="$root/objects"
 JASPER_SECRET=$(openssl rand -hex 40)
 export JASPER_SECRET

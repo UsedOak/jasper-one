@@ -31,12 +31,9 @@ def index(request):
 
 @require_GET
 def health(request):
-    from core.platform.release import read
-    from django.conf import settings
-    if settings.BUILD!="working tree":
-        phase=read("activation.json") or {}
-        if phase.get("build")!=settings.BUILD or phase.get("phase") not in ("activating","verified"):
-            return JsonResponse({"ready":False},status=503)
+    from core.platform.release import ready
+    if not ready(probe=True):
+        return JsonResponse({"ready": False}, status=503)
     try:
         Event.objects.exists()
     except DatabaseError:

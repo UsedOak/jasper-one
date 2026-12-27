@@ -62,3 +62,12 @@ An initial mixed working tree failed during a lazy import. Discarded. Separate r
 No failed samples on either completed run. The unchanged queue also varied. Concurrent load prevents attributing latency differences to this change. No performance gain claimed. Browser rendering, peak concurrent users and a backlog of 100,000 simultaneous open actions are outside this measurement.
 
 Isolated Django targets notifications.test_alerts, core.test_provider_contracts, core.test_provider_sync, core.test_mail_sync, core.test_billing_sync, core.test_accounts and credentials passed 62. Build, release tests (8), ShellCheck and fatal Ruff checks passed.
+
+## 10.4 · Installation, permissions and devices
+
+Q06 high, corrected. The startup probe and request gate checked the build pin but ignored a conflicting activation version. Both now check the same identity and version. Only the local readiness path may respond during activating. Normal requests still require verified state. No change to development working trees or owner control.
+
+- Run `pg_virtualenv -v 18 bash scripts/test-stage9-upgrade.sh MODE` with fresh, stage8 or stage9. All three passed with two application passes each. Stage 8 uses 2d786df and Stage 9 uses da3ac78. The fresh case starts with an empty disposable database and the current schema. Each then seeds synthetic state, applies migrations, verifies role grants, worker identity, encryption, audit, branding, storage and deadline continuity, and compares host fixture hashes. Host service state is simulated. No privileged install or external restore.
+- core.test_platform and core.test_identity passed 20. core.test_qualification passed with 76 HTTP 403 responses for anonymous and Power User GET and POST against 19 administration, business settings, reports and export paths. No operations queued or business events emitted. Existing role tests cover valid requests.
+- python scripts/test_release.py passed 9. python scripts/test_destination.py passed 5 including local SFTP fixture. ShellCheck passed on the installer, readiness and upgrade scripts. pip check reported no broken requirements.
+- Clean tracked frontend build and WebKit owner16.spec.ts, platform.spec.ts and wide.spec.ts passed 12. This covers release labels, route widths, permissions and phone and tablet emulation.

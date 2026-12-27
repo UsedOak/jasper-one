@@ -122,6 +122,7 @@ function Login({session}:{session:Session}){
 }
 
 function Releases(){return <section className="panel sectionTitle">
+      <h2>0.10.0-dev.4 · Installation qualification</h2><p>Health checks and application traffic require matching activation version and source identity. Extended clean database, upgrade and reinstall coverage.</p>
       <h2>0.10.0-dev.3 · Reliability and volume</h2><p>Overview now uses one set of open tasks and one evaluation time for alerts and the action center. Added repeatable synthetic volume checks.</p>
       <h2>0.10.0-dev.2 · Fictional business day</h2><p>Exercise duplicate inquiry handling, evidence checks, project delivery, service follow-up and archival against isolated records.</p>
       <h2>0.10.0-dev.1 · Qualification baseline</h2><p>Release comparisons check activation identity, worker freshness and prerelease order. Qualification uses fictional records and isolated services.</p>

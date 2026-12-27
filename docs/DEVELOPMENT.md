@@ -2,6 +2,8 @@
 
 ## Current development handoff
 
+**0.10.0-dev.4 · Installation qualification** · Stage 10 qualification on `codex/stage10-qualification`. Health checks and application traffic require matching activation version and source identity. Extended clean database, upgrade and reinstall coverage. [Evidence and remaining gates](STAGE-10.md). Owner controls installation. No production activation.
+
 **0.10.0-dev.3 · Reliability and volume** · Stage 10 qualification on `codex/stage10-qualification`. Overview now uses one set of open tasks and one evaluation time for alerts and the action center. Added repeatable synthetic volume checks. [Evidence and remaining gates](STAGE-10.md). Owner controls installation. No production activation.
 
 **0.10.0-dev.2 · Fictional business day** · Stage 10 qualification on `codex/stage10-qualification`. Exercise duplicate inquiry handling, evidence checks, project delivery, service follow-up and archival against isolated records. [Evidence and remaining gates](STAGE-10.md). Owner controls installation. No production activation.

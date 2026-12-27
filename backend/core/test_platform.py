@@ -223,7 +223,7 @@ class Platform(TestCase):
         )
         with (
             TemporaryDirectory() as root,
-            self.settings(ROOT=Path(root), BUILD=new["build"]),
+            self.settings(ROOT=Path(root), BUILD=new["build"], VERSION=new["version"]),
         ):
             for phase in (
                 "prepared",
@@ -238,6 +238,15 @@ class Platform(TestCase):
                     json.dumps(dict(**new, at=now().isoformat(), phase=phase))
                 )
                 self.assertEqual(ready(), phase == "verified")
+                self.assertEqual(ready(probe=True), phase in ("activating", "verified"))
+            with self.settings(VERSION=old["version"]):
+                self.assertFalse(ready())
+                self.assertEqual(
+                    self.client.get("/healthz", secure=True).status_code, 503
+                )
+                self.assertEqual(
+                    self.client.get("/api/session", secure=True).status_code, 503
+                )
             (Path(root) / "publication.json").write_text(
                 json.dumps(dict(**new, at=now().isoformat(), extra="PRIVATE_SENTINEL"))
             )

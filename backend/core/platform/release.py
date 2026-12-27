@@ -78,14 +78,18 @@ def status(installed, published, web, worker, progress):
     return "Publication comparison unavailable"
 
 
-def ready():
+def ready(*, probe=False):
     if settings.BUILD == "working tree":
         return True
     progress = read("activation.json")
     return bool(
         progress
-        and progress.get("phase") == "verified"
+        and (
+            progress.get("phase") == "verified"
+            or (probe and progress.get("phase") == "activating")
+        )
         and progress.get("build") == settings.BUILD
+        and progress.get("version") == settings.VERSION
     )
 
 

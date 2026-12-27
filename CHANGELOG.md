@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0-dev.4 · Installation qualification · 2026-12-27
+
+Health checks and application traffic require matching activation version and source identity. Extended clean database, upgrade and reinstall coverage.
+
 ## 0.10.0-dev.3 · Reliability and volume · 2026-12-27
 
 Overview now uses one set of open tasks and one evaluation time for alerts and the action center. Added repeatable synthetic volume checks.

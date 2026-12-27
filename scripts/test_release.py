@@ -68,6 +68,15 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             release.preflight(self.app, 10**10)
 
+    def test_qualification_reinstall(self):
+        release.preflight(self.app, 10**10)
+        (self.app / "VERSION").write_text(release.source_version())
+        release.preflight(self.app, 10**10)
+        for version in ("1.0.0", "0.10.0-dev.99", "1.0.0-rc.999"):
+            (self.app / "VERSION").write_text(version)
+            with self.assertRaises(SystemExit):
+                release.preflight(self.app, 10**10)
+
     def test_interrupt_and_resume_same_build_only(self):
         for stop in ["paused", "migrating", "migrated", "activating"]:
             for step in release.PHASES:
