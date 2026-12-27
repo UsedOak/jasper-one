@@ -93,3 +93,56 @@ export function Audit(){
     </section>}
   </Area>
 }
+
+type Run={id:string,updated:string,state:string}
+type Package={group:string,name:string,pin:string|null,installed:string|null,notice?:string,candidate?:string,severity?:string}
+type Packages={items?:Package[],observed?:string}
+export function ConfirmOperation({csrf,path,target,refresh,children}:{csrf:string,path:string,target:string,refresh:()=>void,children:ReactNode}){
+  const [ticket,set]=useState(''), [busy,wait]=useState(false),[message,say]=useState('')
+  async function send(password?:string){
+    wait(true);say('')
+    try{
+      const result=await platform<{ticket?:string,id:string}>(path,csrf,password===undefined?{preview:target}:{ticket,password,confirmation:target})
+      set(result.ticket||'')
+      if(result.id){say('Requested · '+result.id);refresh()}
+    }catch{set('');say('Request could not be confirmed. Check the password, current evidence and operation history before retrying.')}
+    finally{wait(false)}
+  }
+  return <>
+    {!ticket?<Button disabled={busy} onClick={()=>send()}>Review {target.replaceAll('-',' ')}</Button>:
+    <form onSubmit={e=>{e.preventDefault();const password=String(new FormData(e.currentTarget).get('password'));e.currentTarget.reset();void send(password)}}>
+      {children}
+      <label>Current Administrator password<input type="password" name="password" autoComplete="current-password" maxLength={1024} required/></label>
+      <Button type="button" disabled={busy} onClick={()=>set('')}>Cancel</Button>
+      <Button variant="primary" disabled={busy}>Confirm {target.replaceAll('-',' ')}</Button>
+    </form>}
+    {message&&<p role="status">{message}</p>}
+  </>
+}
+export function Runs({rows}:{rows:Run[]}){
+  const date=useBusinessDate()
+  return rows.length?<>{rows.map(r=><p key={r.id}><Link to={'/admin/audit?operation='+r.id}>{r.state} · {date(r.updated)}</Link></p>)}</>:<p>No requests recorded.</p>
+}
+export function Maintenance({csrf}:{csrf:string}){
+  const q=useQuery({queryKey:['maintenance'],queryFn:()=>platform<{status:string,success?:string,runs:Run[],inventory:Packages,cached:Packages}>('maintenance'),refetchInterval:15000,retry:false})
+  const d=q.data,date=useBusinessDate()
+  const items=d?.inventory.items||[]
+  const candidates=(list:Package[])=>list.filter(x=>x.notice).map(x=><p key={x.name+x.notice}>{x.name} · {x.severity} · {x.notice} · Review {x.candidate}</p>)
+  return <Area title="Maintenance">
+    {q.isError?<Failure retry={()=>q.refetch()}/>:!d?<p>Loading evidence…</p>:<>
+    <section className="panel"><h2>PostgreSQL</h2><Link to="/system">Review current system checks</Link>
+    <p>A retest requires evidence from the last 15 minutes. Restarts and restores require separate owner approval.</p>
+    <ConfirmOperation path="maintenance" csrf={csrf} target="database-retest" refresh={()=>q.refetch()}>
+      <p>Run a connection probe and verify migrations on the next cycle. No interruption or changes to business records. If verification fails, inspect PostgreSQL locally.</p>
+    </ConfirmOperation>
+    <Runs rows={d.runs}/></section>
+    <section className="panel"><h2>Dependency advisories · {d.status}</h2>
+    <p>Last successful check · {d.success?date(d.success):'Unknown'}</p>
+    <p>Coverage is unknown without an exact reviewed match. Pinned versions describe the source.</p>
+    {candidates(items)}
+    {d.cached.observed&&<details><summary>Previous evidence · {date(d.cached.observed)}</summary>{candidates(d.cached.items||[])}</details>}
+    {['runtime','os','python','npm'].map(group=><details key={group}><summary>{group} · {items.filter(x=>x.group===group).length}</summary>
+      {items.filter(x=>x.group===group).map((x,i)=><p key={i}>{x.name} · Installed {x.installed||'unknown'} · Pin {x.pin||'unknown'}</p>)}
+    </details>)}</section></>}
+  </Area>
+}

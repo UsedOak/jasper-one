@@ -2,6 +2,8 @@
 
 ## Current development handoff
 
+**0.9.0-dev.2 · Stage 9.2 · Guided maintenance** · Owner-authorized source on `codex/stage9-administration`. Only a bounded PostgreSQL retest is authorized. Review dependencies against offline owner-approved evidence. No install, restart or data reset is exposed. [Tests, limitations and recovery](STAGE-9-TRACKING.md). Owner controls installation. Stop before Stage 10.
+
 **0.9.0-dev.1 · Stage 9.1 · System details and global audit** · Owner-authorized source on `codex/stage9-administration`. Read cached local evidence, queue bounded checks and inspect the private ledger. No provider actions or automatic cleanup. [Tests, limitations and recovery](STAGE-9-TRACKING.md). Owner controls installation. Stop before Stage 10.
 
 **December 27 · 0.8.0-dev.17 · Stage 8 final source** on `codex/stage8-remediation`. [Access decisions, regression evidence, manual install checks and recovery](STAGE-8-FINAL.md). The owner authorized final publication to main. Installed dev.16 was confirmed separately on the development VM. Dev.17 installation is pending. Keep Stage 9 paused until explicit approval. Carry the physical, provider and independent recovery gates forward. Historical entries below describe earlier checkpoints.

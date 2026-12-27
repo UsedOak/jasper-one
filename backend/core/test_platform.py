@@ -86,3 +86,54 @@ class Platform(TestCase):
         self.assertEqual(
             len({e["position"] for e in page["entries"] + more["entries"]}), 43
         )
+
+    def test_maintenance(self):
+        from .platform import maintenance as ops
+
+        self.url = "/api/admin/maintenance"
+        health.observe("database", "verified", {})
+
+        def prepare():
+            return dict(
+                confirmation=ops.TARGET,
+                password=self.password,
+                ticket=self.post({"preview": ops.TARGET}).json()["ticket"],
+            )
+
+        self.assertEqual(self.post({"preview": "restart"}).status_code, 400)
+        data = prepare()
+        self.assertEqual(self.post(data).status_code, 202)
+        self.assertEqual(self.post(data).status_code, 409)
+        with (
+            patch.object(ops, "retest", side_effect=TimeoutError),
+            patch.object(ops, "advisories", return_value=("offline", {})),
+        ):
+            ops.run()
+        self.assertEqual(Operation.objects.get().state, "uncertain")
+        self.assertEqual(self.post(prepare()).status_code, 409)
+        data = prepare()
+        health.observe("database", "failed", {})
+        self.assertEqual(self.post(data).status_code, 409)
+        ledger.verify()
+
+    def test_advisories(self):
+        from .platform import maintenance as ops
+
+        item = dict(group="python", name="example", installed="1", pin="1")
+        row = dict(
+            group="python",
+            name="example",
+            source="python",
+            version="1",
+            candidate="2.0rc1",
+            compatible=True,
+            stable=True,
+            severity="high",
+            notice="PYSEC-2026-1",
+        )
+        self.assertNotIn("candidate", ops.evaluate([item], [row])[0])
+        self.assertIn(
+            "candidate", ops.evaluate([item], [dict(row, candidate="2.0")])[0]
+        )
+        with patch.object(ops, "FEED", Path("/nonexistent/synthetic")):
+            self.assertEqual(ops.advisories()[0], "offline")

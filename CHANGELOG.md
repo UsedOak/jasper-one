@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0-dev.2 · Guided maintenance · 2026-12-27
+
+Only a bounded PostgreSQL retest is authorized. Review dependencies against offline owner-approved evidence. No install, restart or data reset is exposed.
+
 ## 0.9.0-dev.1 · System details and global audit · 2026-12-27
 
 Read cached local evidence, queue bounded checks and inspect the private ledger. No provider actions or automatic cleanup.

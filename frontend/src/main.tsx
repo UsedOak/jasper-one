@@ -1,4 +1,4 @@
-import {System,Audit,AdminAttention} from './Platform'
+import {System,Audit,AdminAttention,Maintenance} from './Platform'
 import {Integrations} from './Integrations'
 import {Service} from "./Service"
 import {Wrench} from "lucide-react"
@@ -265,6 +265,7 @@ function Workspace({session}:{session:Session}){
         {session.account.administrator&&<Route path="/admin" element={<Admin session={session}/>}/>}
         {session.account.administrator&&<Route path="/admin/integrations" element={<Integrations csrf={session.csrf}/>}/>}
         {admin&&<Route path="/admin/audit" element={<Audit/>}/>}
+        {admin&&<Route path="/admin/maintenance" element={<Maintenance csrf={session.csrf}/>}/>}
         {session.account.administrator&&<Route path="/system" element={<System csrf={session.csrf}><Releases/></System>}/>}
       </Routes>
     </main>

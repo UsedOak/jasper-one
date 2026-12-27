@@ -275,3 +275,7 @@ Supersedes the December 25 provisional vault decisions. Keep Account, Network, S
 ### Stage 9.1 · System details and global audit
 
 Read cached local evidence, queue bounded checks and inspect the private ledger. No provider actions or automatic cleanup. See [implementation assumptions](STAGE-9-TRACKING.md).
+
+### Stage 9.2 · Guided maintenance
+
+Only a bounded PostgreSQL retest is authorized. Review dependencies against offline owner-approved evidence. No install, restart or data reset is exposed. See [implementation assumptions](STAGE-9-TRACKING.md).

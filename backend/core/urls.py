@@ -162,7 +162,10 @@ from service.api import endpoint as service_endpoint
 from configuration import api as configuration
 from configuration import record_api
 from core.platform import api as platform_api
+from core.platform.maintenance import maintenance
 urlpatterns = [
+    path("admin/maintenance", index),
+    path("api/admin/maintenance", maintenance),
     path("admin/audit", index),
     path("api/admin/platform", platform_api.diagnostics),
     path("api/admin/audit", platform_api.audit),

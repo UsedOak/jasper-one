@@ -21,8 +21,10 @@ class Command(BaseCommand):
 
     def handle(self, **options):
         from core.platform import health
+        from core.platform import maintenance
         health.pulse()
         self.cycle()
+        maintenance.run()
         health.check()
         health.pulse(done=True)
 
