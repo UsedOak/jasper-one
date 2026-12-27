@@ -156,7 +156,7 @@ export function AlertBanner({
     <section className="alertBanner" role="region" aria-label="Required alerts">
       {result && <p role="status">{result}</p>}
       <details>
-        <summary>{alerts.length} required alert{alerts.length===1?'':'s'} · {critical.length} critical · {lead.summary}</summary>
+        <summary>{alerts.length} required alert{alerts.length===1?'':'s'}{critical.length ? ` · ${critical.length} critical` : ''} · {lead.summary}</summary>
         <p>Overrides hide this condition for everyone. Work stays open. Personal dismissals are in Notifications.</p>
         {admin && <div className="alertBannerHead">
           <label>Bulk reason (optional)<input maxLength={500} value={bulkReason} disabled={busy}

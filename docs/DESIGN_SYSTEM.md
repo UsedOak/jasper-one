@@ -59,3 +59,19 @@ Keep the desktop navigation sticky with independent overflow and the main docume
 ## Stage 5.5 identity and navigation
 
 Show the personal profile beside search for both roles. Place Admin after business destinations only for the Administrator. Use a protected Administrator label, plain-language status and sign-in information. Keep account changes in focused native dialogs with explicit confirmation for access changes. Allow vertical scrolling on small screens and preserve keyboard focus. Omit unauthorized destinations and unavailable modules. Personal theme and activity visibility follow the signed-in profile.
+
+## Option B · Adaptive workspaces
+
+The shared shell centers each task in the space left by navigation. The account row and required alerts use the same edges. Grow fluidly up to these content widths, excluding gutters.
+
+| Task | Maximum | Examples |
+| --- | ---: | --- |
+| Dashboard | 1800px | Overview |
+| Directory | 1600px | Customers, Projects, Service, Equipment, Files |
+| Standard | 1440px | Record details, Workflows, Reports, Admin |
+| Settings and inbox | 1120px | Business settings, Notifications, Profile |
+| Focused task within a workspace | 560px | Locked vault |
+
+Use the standard size by default. Keep one common layout decision in workspaceSize. Local limits remain appropriate for text, short fields and individual cards. Center a focused form as a group and keep its labels left aligned. Give remaining space to related work where it helps, such as the Search library or backup destination. Preserve DOM and keyboard order when columns stack. Keep real photos legible and use small icons for records without photos. Check zero, one, two and many records before widening grids.
+
+Use the browser harness with wide.spec.ts for route sizing and overflow checks. Set WIDE_CAPTURE to an absolute path outside source for synthetic 2560px screenshots.

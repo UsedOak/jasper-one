@@ -39,6 +39,7 @@ import {clearAccountDrafts, clearFieldCaches, getActiveAccount, pendingDraftCoun
 import {syncAccountDrafts} from './field/sync'
 import './accessibility.css'
 import './field.css'
+import './adaptive.css'
 const authChannel=new BroadcastChannel('jasper-auth')
 const cache = new QueryClient({defaultOptions:{queries:{retry:false, staleTime:0}}})
 const access = new EventTarget()
@@ -121,7 +122,7 @@ function Login({session}:{session:Session}){
 }
 
 function Releases(){return <section className="panel sectionTitle">
-      <h2>0.9.0-dev.7 · Backup destinations</h2><p>Set up encrypted backups to a dedicated mount or SFTP server. Verify the destination before enabling scheduled capture. The installer prints the HTTPS address once ready.</p><h2>0.9.0-dev.6 · Administration</h2><p>Consistent Admin links and connection indicators reflect recent sync results, failures and overdue checks.</p>
+      <h2>0.9.0-dev.8 · Adaptive workspaces</h2><p>Centered pages, compact alerts and responsive layouts for search, directories, workflows and settings.</p><h2>0.9.0-dev.7 · Backup destinations</h2><p>Set up encrypted backups to a dedicated mount or SFTP server. Verify the destination before enabling scheduled capture. The installer prints the HTTPS address once ready.</p><h2>0.9.0-dev.6 · Administration</h2><p>Consistent Admin links and connection indicators reflect recent sync results, failures and overdue checks.</p>
       <h2>0.9.0-dev.5 · Storage verification</h2><p>Verify business logo revisions alongside uploaded files during upgrades.</p>
       <h2>0.9.0-dev.4 · Administration and recovery</h2><p>Inspect local health and audit evidence, review fixed maintenance checks, track independent backups and compare builds.</p>
       <h2>0.8.0-dev.17 · Credential access</h2>
@@ -289,6 +290,13 @@ async function readSession(){
   return fresh
 }
 
+function workspaceSize(path: string) {
+  if (path === '/') return 'overview'
+  if (['/customers','/opportunities','/projects','/service','/equipment','/files','/forms'].includes(path)) return 'directory'
+  if (['/business/settings','/notifications','/notifications/settings','/profile','/admin/maintenance','/admin/development'].includes(path)) return 'settings'
+  return 'standard'
+}
+
 function App(){
   const [revoked,revoke]=useState(false)
   useEffect(()=>{
@@ -300,6 +308,7 @@ function App(){
 }
 
 function SessionGate(){
+  const layout = workspaceSize(useLocation().pathname.replace(/\/$/, "") || "/")
   const {brand,refreshBusiness}=useBusiness()
   const pwa=usePwaUpdate()
   const [systemDark,detect]=useState(()=>matchMedia('(prefers-color-scheme: dark)').matches)
@@ -340,7 +349,7 @@ function SessionGate(){
     window.addEventListener('online',update)
     return ()=>{window.removeEventListener('offline',update);window.removeEventListener('online',update)}
   },[])
-  return <div className={dark?'dark app':'app'} style={accentStyle}>
+  return <div className={dark?'dark app':'app'} style={accentStyle} data-layout={layout}>
     {session.data?.user&&<a className="skipLink" href="#main-content">Skip to main content</a>}
     {!session.data?.account?.required&&<div className="theme"><Button disabled={saving} aria-label={dark?'Use light theme':'Use dark theme'} onClick={toggleTheme}>{dark?<Sun/>:<Moon/>}</Button></div>}
     {themeError&&<p role="alert">Theme could not be saved.</p>}

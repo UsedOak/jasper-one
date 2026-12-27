@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0-dev.8 · Adaptive workspaces · 2026-12-27
+
+Center each workspace beside navigation and size it to its task. Compact required alerts, pair Search with its library, group workflow controls, and keep project photos while reducing placeholder art. No schema or permission changes.
+
 ## 0.9.0-dev.7 · Backup destinations and installer readiness · 2026-12-27
 
 Prepare mounted or SFTP storage, verify repository identity and explicitly enable daily encrypted backups. Destination snapshots and deletion protection remain optional. Print the verified HTTPS address after startup.

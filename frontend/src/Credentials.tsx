@@ -657,9 +657,7 @@ export function Credentials({ csrf }: { csrf: string }) {
           <p className="eyebrow">Secure vault</p>
           <h1>Credential vault</h1>
           <p className="credIntro">
-            Encrypted customer credentials, separate from equipment configuration
-            archives and provider setup. Secrets stay masked until you reveal or copy
-            one field. Use test credentials only.
+            Secrets stay masked until you reveal or copy a field. Use test credentials only.
           </p>
         </div>
         {unlocked && (

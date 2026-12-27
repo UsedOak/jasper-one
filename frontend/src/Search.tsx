@@ -359,372 +359,371 @@ export function Search({ csrf }: { csrf: string }) {
         </div>
       </header>
 
-      {actionError && <p role="alert">{actionError}</p>}
-      {notice && <p role="status" className="searchNotice">{notice}</p>}
+      <div className="searchPrimary">
+        {actionError && <p role="alert">{actionError}</p>}
+        {notice && <p role="status" className="searchNotice">{notice}</p>}
 
-      <form className="searchForm panel" role="search" onSubmit={submitSearch}>
-        <label htmlFor="search-page-q">Search records</label>
-        <div className="searchInputWrap">
-          <SearchIcon aria-hidden />
-          <input
-            id="search-page-q"
-            type="search"
-            autoComplete="off"
-            maxLength={512}
-            value={term}
-            placeholder="Name, serial, department, QR or reference"
-            onChange={(event) => {
-              setTerm(event.target.value)
-              if(!event.target.value.trim()) setQuery('')
-              setPageError('')
-            }}
-          />
-          {term && (
-            <Button
-              type="button"
-              aria-label="Clear search text"
-              onClick={() => {
-                setTerm('')
-                setQuery('')
-              }}
-            >
-              <X />
-            </Button>
-          )}
-          <Button type="submit" variant="primary" className="searchSubmit">
-            Search
-          </Button>
-        </div>
-        <div className="searchFilterGrid">
-          <label>
-            Record type
-            <select value={category} onChange={(event) => setCategory(event.target.value)}>
-              <option value="">All record types</option>
-              {categories.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Record state
-            <select value={state} onChange={(event) => setState(event.target.value)}>
-              {STATE_OPTIONS.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="searchCustomer">
-            <RelationshipPicker
-              key={customer?.id ?? "empty-customer"+resetKey}
-              compact
-              label="Linked customer"
-              hint="Name or reference"
-              render={customerLabel}
-              search={searchCustomers}
-              selected={customer}
-              onSelect={(value) => {
-                setCustomer(value)
-              }}
-            />
-          </div>
-        </div>
-        <div className="searchFilterFoot">
-          <p>
-            {filterSummary(query, category, state, customer)}
-          </p>
-          <div className="searchFilterButtons">
-            <Button type="button" onClick={clearAll} disabled={!term && !category && !state && !customer}>
-              <RotateCcw />
-              Clear search and filters
-            </Button>
-            <Button
-              type="button"
-              onClick={() => {
-                setSaveOpen(true)
-                setSaveName('')
-                setSaveError('')
-              }}
-              disabled={!canSave}
-            >
-              <Save />
-              Save search
-            </Button>
-          </div>
-        </div>
-      </form>
-
-      {saveOpen && (
-        <form className="searchSaveForm panel" onSubmit={saveSearch} aria-label="Save this search">
-          <label>
-            Saved search name
+        <form className="searchForm panel" role="search" onSubmit={submitSearch}>
+          <label htmlFor="search-page-q">Search records</label>
+          <div className="searchInputWrap">
+            <SearchIcon aria-hidden />
             <input
-              type="text"
-              autoFocus
-              maxLength={80}
-              value={saveName}
-              placeholder="Example: Open Quartz projects"
-              onChange={(event) => setSaveName(event.target.value)}
-            />
-          </label>
-          <p>{filterSummary(term, category, state, customer)}</p>
-          {saveError && <p role="alert">{saveError}</p>}
-          <div className="searchSaveButtons">
-            <Button variant="primary" disabled={saveBusy || !saveName.trim()}>
-              {saveBusy ? 'Saving…' : 'Save search'}
-            </Button>
-            <Button
-              type="button"
-              onClick={() => {
-                setSaveOpen(false)
-                setSaveError('')
+              id="search-page-q"
+              type="search"
+              autoComplete="off"
+              maxLength={512}
+              value={term}
+              placeholder="Name, serial, department, QR or reference"
+              onChange={(event) => {
+                setTerm(event.target.value)
+                if(!event.target.value.trim()) setQuery('')
+                setPageError('')
               }}
-            >
-              Cancel
+            />
+            {term && (
+              <Button
+                type="button"
+                aria-label="Clear search text"
+                onClick={() => {
+                  setTerm('')
+                  setQuery('')
+                }}
+              >
+                <X />
+              </Button>
+            )}
+            <Button type="submit" variant="primary" className="searchSubmit">
+              Search
             </Button>
+          </div>
+          <div className="searchFilterGrid">
+            <label>
+              Record type
+              <select value={category} onChange={(event) => setCategory(event.target.value)}>
+                <option value="">All record types</option>
+                {categories.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Record state
+              <select value={state} onChange={(event) => setState(event.target.value)}>
+                {STATE_OPTIONS.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="searchCustomer">
+              <RelationshipPicker
+                key={customer?.id ?? "empty-customer"+resetKey}
+                compact
+                label="Linked customer"
+                hint="Name or reference"
+                render={customerLabel}
+                search={searchCustomers}
+                selected={customer}
+                onSelect={(value) => {
+                  setCustomer(value)
+                }}
+              />
+            </div>
+          </div>
+          <div className="searchFilterFoot">
+            <p>
+              {filterSummary(query, category, state, customer)}
+            </p>
+            <div className="searchFilterButtons">
+              <Button type="button" onClick={clearAll} disabled={!term && !category && !state && !customer}>
+                <RotateCcw />
+                Clear search and filters
+              </Button>
+              <Button
+                type="button"
+                onClick={() => {
+                  setSaveOpen(true)
+                  setSaveName('')
+                  setSaveError('')
+                }}
+                disabled={!canSave}
+              >
+                <Save />
+                Save search
+              </Button>
+            </div>
           </div>
         </form>
-      )}
 
-      {hasSearch ? (
-        <section className="searchResultsArea" aria-label="Search results" aria-busy={searching}>
-          <div className="searchResultsHead">
-            <h2>Results</h2>
-            <p role="status" className="searchStatus">
-              {searching
-                ? 'Searching…'
-                : searchError
-                  ? ''
-                  : groups
-                    ? `${groups.reduce((total, group) => total + group.items.length, 0)} shown across ${groups.length} record ${groups.length === 1 ? 'type' : 'types'}`
-                    : ''}
-            </p>
-          </div>
-          {searchError ? (
-            <p role="alert">
-              {searchError}{' '}
-              <Button type="button" onClick={() => setAttempt((value) => value + 1)}>
-                Retry
+        {saveOpen && (
+          <form className="searchSaveForm panel" onSubmit={saveSearch} aria-label="Save this search">
+            <label>
+              Saved search name
+              <input
+                type="text"
+                autoFocus
+                maxLength={80}
+                value={saveName}
+                placeholder="Example: Open Quartz projects"
+                onChange={(event) => setSaveName(event.target.value)}
+              />
+            </label>
+            <p>{filterSummary(term, category, state, customer)}</p>
+            {saveError && <p role="alert">{saveError}</p>}
+            <div className="searchSaveButtons">
+              <Button variant="primary" disabled={saveBusy || !saveName.trim()}>
+                {saveBusy ? 'Saving…' : 'Save search'}
               </Button>
-            </p>
-          ) : searching && !groups ? null : !groups ? null : groups.length === 0 ? (
-            <p className="searchEmpty" role="status">
-              No matches. Try another name, reference or filter.
-            </p>
-          ) : (
-            <>
-              {pageError && <p role="alert">{pageError}</p>}
-              {groups.map((group) => (
-                <section key={group.category} className="searchGroup" aria-label={group.category}>
-                  <h2>{group.category}</h2>
-                  <ul className="searchResultList">
-                    {group.items.map((item) => {
-                      const saved = bookmarked.has(`${group.category}:${item.id}`)
-                      return (
-                        <li key={item.id} className="searchResult">
-                          <Link
-                            className="searchOpen"
-                            to={item.url}
-                            onClick={() => recordRecent(group.category, item.id)}
-                          >
-                            <span className="searchMain">
-                              <b>{item.name}</b>
-                              {item.context && <small>{item.context}</small>}
-                              {item.why && !item.why.endsWith(': ' + item.name) && (
-                                <small className="searchWhy">{item.why}</small>
-                              )}
-                            </span>
-                            <strong className={item.status.includes('Do Not Engage') ? 'dangerText' : 'searchStatusText'}>
-                              {item.status}
-                            </strong>
-                          </Link>
-                          <Button
-                            type="button"
-                            className="searchBookmarkButton"
-                            aria-label={`${saved ? 'Remove bookmark' : 'Bookmark'} ${item.name}`}
-                            aria-pressed={saved}
-                            onClick={() => toggleBookmark(group.category, item.id, saved)}
-                          >
-                            {saved ? <BookmarkCheck /> : <Bookmark />}
-                          </Button>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                  {group.more && (
-                    <Button
-                      type="button"
-                      disabled={paging === group.category}
-                      onClick={() => more(group)}
-                    >
-                      {paging === group.category ? 'Loading…' : `More ${group.category}`}
-                    </Button>
-                  )}
-                </section>
-              ))}
-            </>
-          )}
-        </section>
-      ) : (
-        <div className="searchLibrary">
-          {libraryQuery.isError ? (
-            <section className="panel searchLibraryError" role="alert">
-              <p>Saved searches, recent items and bookmarks are unavailable.</p>
-              <Button type="button" onClick={() => libraryQuery.refetch()}>
-                Retry
+              <Button
+                type="button"
+                onClick={() => {
+                  setSaveOpen(false)
+                  setSaveError('')
+                }}
+              >
+                Cancel
               </Button>
+            </div>
+          </form>
+        )}
+
+        {hasSearch && (
+          <section className="searchResultsArea" aria-label="Search results" aria-busy={searching}>
+            <div className="searchResultsHead">
+              <h2>Results</h2>
+              <p role="status" className="searchStatus">
+                {searching
+                  ? 'Searching…'
+                  : searchError
+                    ? ''
+                    : groups
+                      ? `${groups.reduce((total, group) => total + group.items.length, 0)} shown across ${groups.length} record ${groups.length === 1 ? 'type' : 'types'}`
+                      : ''}
+              </p>
+            </div>
+            {searchError ? (
+              <p role="alert">
+                {searchError}{' '}
+                <Button type="button" onClick={() => setAttempt((value) => value + 1)}>
+                  Retry
+                </Button>
+              </p>
+            ) : searching && !groups ? null : !groups ? null : groups.length === 0 ? (
+              <p className="searchEmpty" role="status">
+                No matches. Try another name, reference or filter.
+              </p>
+            ) : (
+              <>
+                {pageError && <p role="alert">{pageError}</p>}
+                {groups.map((group) => (
+                  <section key={group.category} className="searchGroup" aria-label={group.category}>
+                    <h2>{group.category}</h2>
+                    <ul className="searchResultList">
+                      {group.items.map((item) => {
+                        const saved = bookmarked.has(`${group.category}:${item.id}`)
+                        return (
+                          <li key={item.id} className="searchResult">
+                            <Link
+                              className="searchOpen"
+                              to={item.url}
+                              onClick={() => recordRecent(group.category, item.id)}
+                            >
+                              <span className="searchMain">
+                                <b>{item.name}</b>
+                                {item.context && <small>{item.context}</small>}
+                                {item.why && !item.why.endsWith(': ' + item.name) && (
+                                  <small className="searchWhy">{item.why}</small>
+                                )}
+                              </span>
+                              <strong className={item.status.includes('Do Not Engage') ? 'dangerText' : 'searchStatusText'}>
+                                {item.status}
+                              </strong>
+                            </Link>
+                            <Button
+                              type="button"
+                              className="searchBookmarkButton"
+                              aria-label={`${saved ? 'Remove bookmark' : 'Bookmark'} ${item.name}`}
+                              aria-pressed={saved}
+                              onClick={() => toggleBookmark(group.category, item.id, saved)}
+                            >
+                              {saved ? <BookmarkCheck /> : <Bookmark />}
+                            </Button>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                    {group.more && (
+                      <Button
+                        type="button"
+                        disabled={paging === group.category}
+                        onClick={() => more(group)}
+                      >
+                        {paging === group.category ? 'Loading…' : `More ${group.category}`}
+                      </Button>
+                    )}
+                  </section>
+                ))}
+              </>
+            )}
+          </section>
+        )}
+      </div>
+      <div className="searchLibrary">
+        {libraryQuery.isError ? (
+          <section className="panel searchLibraryError" role="alert">
+            <p>Saved searches, recent items and bookmarks are unavailable.</p>
+            <Button type="button" onClick={() => libraryQuery.refetch()}>
+              Retry
+            </Button>
+          </section>
+        ) : !library ? (
+          <p role="status">Loading saved searches and recent items…</p>
+        ) : (
+          <>
+            <section className="panel searchLibrarySection" aria-label="Recent items">
+              <header className="searchSectionHead">
+                <h2>
+                  <Clock aria-hidden /> Recent items
+                </h2>
+                {library.recent.length > 0 && (
+                  <Button type="button" onClick={clearRecent}>
+                    Clear recent
+                  </Button>
+                )}
+              </header>
+              {library.recent.length === 0 ? (
+                <p>Records you open from search results appear here.</p>
+              ) : (
+                <ul className="searchLibraryList">
+                  {library.recent.map((item) => (
+                    <li key={`${item.category}-${item.id}`} className="searchLibraryRow">
+                      <Link
+                        className="searchOpen"
+                        to={item.url}
+                        onClick={() => recordRecent(item.category, item.id)}
+                      >
+                        <span className="searchMain">
+                          <b>{item.name}</b>
+                          <small>
+                            {item.category}
+                            {item.context ? ` · ${item.context}` : ''}
+                          </small>
+                        </span>
+                        <strong className={item.status.includes('Do Not Engage') ? 'dangerText' : 'searchStatusText'}>
+                          {item.status}
+                        </strong>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </section>
-          ) : !library ? (
-            <p role="status">Loading saved searches and recent items…</p>
-          ) : (
-            <>
-              <section className="panel searchLibrarySection" aria-label="Recent items">
-                <header className="searchSectionHead">
-                  <h2>
-                    <Clock aria-hidden /> Recent items
-                  </h2>
-                  {library.recent.length > 0 && (
-                    <Button type="button" onClick={clearRecent}>
-                      Clear recent
-                    </Button>
-                  )}
-                </header>
-                {library.recent.length === 0 ? (
-                  <p>Records you open from search results appear here.</p>
-                ) : (
-                  <ul className="searchLibraryList">
-                    {library.recent.map((item) => (
-                      <li key={`${item.category}-${item.id}`} className="searchLibraryRow">
+            <section className="panel searchLibrarySection" aria-label="Saved searches">
+              <header className="searchSectionHead">
+                <h2>
+                  <Save aria-hidden /> Saved searches
+                </h2>
+                <small>
+                  {library.saved.length} of {library.limits.saved}
+                </small>
+              </header>
+              {library.saved.length === 0 ? (
+                <p>Save a search or a set of filters to run it again with one step.</p>
+              ) : (
+                <ul className="searchLibraryList">
+                  {library.saved.map((entry) => (
+                    <li key={entry.id} className="searchLibraryRow searchSavedRow">
+                      <Button
+                        type="button"
+                        className="searchApply"
+                        aria-label={`Apply saved search ${entry.name}`}
+                        onClick={() => applySaved(entry)}
+                      >
+                        <span className="searchMain">
+                          <b>{entry.name}</b>
+                          <small>{filterSummary(entry.q, entry.category, entry.state, entry.customer)}</small>
+                        </span>
+                      </Button>
+                      <Button
+                        type="button"
+                        className="searchRowAction"
+                        aria-label={`Delete saved search ${entry.name}`}
+                        onClick={() => deleteSaved(entry)}
+                      >
+                        <Trash2 />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <section className="panel searchLibrarySection" aria-label="Bookmarks">
+              <header className="searchSectionHead">
+                <h2>
+                  <BookmarkCheck aria-hidden /> Bookmarks
+                </h2>
+                <small>
+                  {library.bookmarks.length} of {library.limits.bookmarks}
+                </small>
+              </header>
+              {library.bookmarks.length === 0 ? (
+                <p>Use Bookmark on a search result to keep a record here.</p>
+              ) : (
+                <ul className="searchLibraryList">
+                  {library.bookmarks.map((entry) => (
+                    <li
+                      key={`${entry.category}-${entry.id}`}
+                      className={`searchLibraryRow${entry.available === false ? ' searchStale' : ''}`}
+                    >
+                      {entry.available === false ? (
+                        <div className="searchStaleBody">
+                          <span className="searchMain">
+                            <b>{entry.name}</b>
+                            <small>
+                              {entry.category}
+                              {entry.context ? ` · ${entry.context}` : ''}
+                            </small>
+                            <small>{entry.reason}</small>
+                          </span>
+                          <strong className="searchStatusText">Unavailable</strong>
+                        </div>
+                      ) : (
                         <Link
                           className="searchOpen"
-                          to={item.url}
-                          onClick={() => recordRecent(item.category, item.id)}
-                        >
-                          <span className="searchMain">
-                            <b>{item.name}</b>
-                            <small>
-                              {item.category}
-                              {item.context ? ` · ${item.context}` : ''}
-                            </small>
-                          </span>
-                          <strong className={item.status.includes('Do Not Engage') ? 'dangerText' : 'searchStatusText'}>
-                            {item.status}
-                          </strong>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-
-              <section className="panel searchLibrarySection" aria-label="Saved searches">
-                <header className="searchSectionHead">
-                  <h2>
-                    <Save aria-hidden /> Saved searches
-                  </h2>
-                  <small>
-                    {library.saved.length} of {library.limits.saved}
-                  </small>
-                </header>
-                {library.saved.length === 0 ? (
-                  <p>Save a search or a set of filters to run it again with one step.</p>
-                ) : (
-                  <ul className="searchLibraryList">
-                    {library.saved.map((entry) => (
-                      <li key={entry.id} className="searchLibraryRow searchSavedRow">
-                        <Button
-                          type="button"
-                          className="searchApply"
-                          aria-label={`Apply saved search ${entry.name}`}
-                          onClick={() => applySaved(entry)}
+                          to={entry.url}
+                          onClick={() => recordRecent(entry.category, entry.id)}
                         >
                           <span className="searchMain">
                             <b>{entry.name}</b>
-                            <small>{filterSummary(entry.q, entry.category, entry.state, entry.customer)}</small>
+                            <small>
+                              {entry.category}
+                              {entry.context ? ` · ${entry.context}` : ''}
+                            </small>
                           </span>
-                        </Button>
-                        <Button
-                          type="button"
-                          className="searchRowAction"
-                          aria-label={`Delete saved search ${entry.name}`}
-                          onClick={() => deleteSaved(entry)}
-                        >
-                          <Trash2 />
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-
-              <section className="panel searchLibrarySection" aria-label="Bookmarks">
-                <header className="searchSectionHead">
-                  <h2>
-                    <BookmarkCheck aria-hidden /> Bookmarks
-                  </h2>
-                  <small>
-                    {library.bookmarks.length} of {library.limits.bookmarks}
-                  </small>
-                </header>
-                {library.bookmarks.length === 0 ? (
-                  <p>Use Bookmark on a search result to keep a record here.</p>
-                ) : (
-                  <ul className="searchLibraryList">
-                    {library.bookmarks.map((entry) => (
-                      <li
-                        key={`${entry.category}-${entry.id}`}
-                        className={`searchLibraryRow${entry.available === false ? ' searchStale' : ''}`}
+                          <strong className={entry.status.includes('Do Not Engage') ? 'dangerText' : 'searchStatusText'}>
+                            {entry.status}
+                          </strong>
+                        </Link>
+                      )}
+                      <Button
+                        type="button"
+                        className="searchRowAction"
+                        aria-label={`Remove bookmark ${entry.name}`}
+                        onClick={() => removeBookmark(entry)}
                       >
-                        {entry.available === false ? (
-                          <div className="searchStaleBody">
-                            <span className="searchMain">
-                              <b>{entry.name}</b>
-                              <small>
-                                {entry.category}
-                                {entry.context ? ` · ${entry.context}` : ''}
-                              </small>
-                              <small>{entry.reason}</small>
-                            </span>
-                            <strong className="searchStatusText">Unavailable</strong>
-                          </div>
-                        ) : (
-                          <Link
-                            className="searchOpen"
-                            to={entry.url}
-                            onClick={() => recordRecent(entry.category, entry.id)}
-                          >
-                            <span className="searchMain">
-                              <b>{entry.name}</b>
-                              <small>
-                                {entry.category}
-                                {entry.context ? ` · ${entry.context}` : ''}
-                              </small>
-                            </span>
-                            <strong className={entry.status.includes('Do Not Engage') ? 'dangerText' : 'searchStatusText'}>
-                              {entry.status}
-                            </strong>
-                          </Link>
-                        )}
-                        <Button
-                          type="button"
-                          className="searchRowAction"
-                          aria-label={`Remove bookmark ${entry.name}`}
-                          onClick={() => removeBookmark(entry)}
-                        >
-                          <X />
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            </>
-          )}
-        </div>
-      )}
+                        <X />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </>
+        )}
+      </div>
     </div>
   )
 }

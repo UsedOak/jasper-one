@@ -52,7 +52,7 @@ test('search screen filters, saved searches, bookmarks, recent items and respons
   expect(new URL(page.url()).search).toBe('')
   await page.getByRole('button', {name: `Bookmark ${name}`, exact: true}).click()
   await expect(page.getByRole('status').filter({hasText: 'Bookmark added.'})).toBeVisible()
-  await expect(page.getByRole('button', {name: `Remove bookmark ${name}`, exact: true})).toHaveAttribute(
+  await expect(page.locator(".searchResult").getByRole('button', {name: `Remove bookmark ${name}`, exact: true})).toHaveAttribute(
     'aria-pressed',
     'true',
   )

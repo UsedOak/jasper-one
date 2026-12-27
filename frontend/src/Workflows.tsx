@@ -144,7 +144,7 @@ function menuAction(event:MouseEvent<HTMLButtonElement>,action:()=>void){
  action()
 }
 
-function Directory({c,active,params,update,edit,newDraft}:{c:Catalog;active:ActiveResult;params:URLSearchParams;update:Update;edit:(r:Definition)=>void;newDraft:(template:boolean)=>void}){
+function Directory({c,active,params,update,edit}:{c:Catalog;active:ActiveResult;params:URLSearchParams;update:Update;edit:(r:Definition)=>void}){
  const q=(params.get('q')||'').trim().toLowerCase()
  const status=params.get('status')||'all'
  const kind=params.get('type')||'all'
@@ -162,8 +162,6 @@ function Directory({c,active,params,update,edit,newDraft}:{c:Catalog;active:Acti
  const history=params.get('history')||''
  function clear(){update({q:undefined,status:undefined,type:undefined})}
  return <>
-  <div className="projectLine flowHeading"><Button variant="primary" onClick={()=>newDraft(false)}>New workflow</Button>
-   </div>
   <div className="projectFields wfFilters">
    <label>Search workflows<input type="search" aria-label="Search workflows" placeholder="Name, trigger or scope" value={params.get('q')||''} onChange={e=>update({q:e.target.value||undefined})}/></label>
    <label>State<select aria-label="Workflow state filter" value={status} onChange={e=>update({status:e.target.value==='all'?undefined:e.target.value})}><option value="all">All states</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option></select></label>
@@ -375,14 +373,16 @@ export function Business({csrf}:{csrf:string}){
   return query?'?'+query:''
  }
  return <section className="projectArea flow">
-  <p className="eyebrow">Workflows workspace</p>
-  <h1>{heading}</h1>
+  <div className="projectLine flowHeading">
+   <h1>{heading}</h1>
+   {!builder&&view==='workflows'&&<Button variant="primary" onClick={()=>openBuilder({template:false})}>New workflow</Button>}
+  </div>
   {builder?<Builder template={builder.template} c={c} csrf={csrf} initial={builder.initial} close={()=>openBuilder(null)}/>:<>
    <nav className="flowNav" aria-label="Workflow workspace">
     {([['workflows','Workflows','Configured rules'],['active','Active work','Needs attention']] as const).map(([key,label,note])=>
      <Link key={key} to={navSearch(key)} aria-label={label} aria-current={view===key?'page':undefined}>{label}<small>{note}</small></Link>)}
    </nav>
-   {view==='workflows'&&<Directory c={c} active={active} params={params} update={update} edit={definition=>openBuilder({template:false,initial:definition})} newDraft={template=>openBuilder({template})}/>}
+   {view==='workflows'&&<Directory c={c} active={active} params={params} update={update} edit={definition=>openBuilder({template:false,initial:definition})}/>}
    {view==='active'&&<ActiveView c={c} active={active} params={params} update={update}/>}
   </>}
  </section>

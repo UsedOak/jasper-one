@@ -2,6 +2,8 @@
 
 ## Current development handoff
 
+**0.9.0-dev.8 · Stage 9 · Adaptive workspaces** · Owner-authorized source on `codex/stage9-administration`. Center each workspace beside navigation and size it to its task. Compact required alerts, pair Search with its library, group workflow controls, and keep project photos while reducing placeholder art. No schema or permission changes. [Tests, limitations and recovery](STAGE-9-TRACKING.md). Owner controls installation. Stop before Stage 10.
+
 **0.9.0-dev.7 · Stage 9 · Backup destinations and installer readiness** · Owner-authorized source on `codex/stage9-administration`. Prepare mounted or SFTP storage, verify repository identity and explicitly enable daily encrypted backups. Destination snapshots and deletion protection remain optional. Print the verified HTTPS address after startup. [Tests, limitations and recovery](STAGE-9-TRACKING.md). Owner controls installation. Stop before Stage 10.
 
 **0.9.0-dev.6 · Stage 9 · Admin navigation and integration health** · Owner-authorized source on `codex/stage9-administration`. Align Admin links and show dated connection health from existing local evidence. No change to provider schedules or backup destinations. [Tests, limitations and recovery](STAGE-9-TRACKING.md). Owner controls installation. Stop before Stage 10.

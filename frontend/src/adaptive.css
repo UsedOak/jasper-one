@@ -1,0 +1,134 @@
+/* Center the working area in the remaining shell column, including its header. */
+.app {
+  --workspace-width: 1440px;
+  --workspace-gutter: clamp(16px, 3vw, 64px);
+}
+.app[data-layout="overview"] { --workspace-width: 1800px }
+.app[data-layout="directory"] { --workspace-width: 1600px }
+.app[data-layout="settings"] { --workspace-width: 1120px }
+.shell > .content {
+  margin-inline: auto;
+  max-inline-size: calc(var(--workspace-width) + 2 * var(--workspace-gutter));
+  padding-inline: var(--workspace-gutter);
+}
+@media screen and (min-width: 1081px) {
+  .app:has(.shell) > .theme {
+    right: max(var(--workspace-gutter), (100% - 244px - var(--workspace-width)) / 2);
+  }
+}
+.content > :is(.searchPage, .reportsPage, .credentialsPage, .identities, .svc, .settingsPage, .notificationsPage),
+.settingsPage :is(.settingsPanel, .settingsReview) {
+  max-inline-size: none;
+}
+.content :is(.searchHead, .credHead, .reportHead, .settingsHead, .flowHeading) h1 {
+  margin-block: 4px 8px;
+}
+
+/* One line when space permits. Expanded controls use the whole row. */
+.content .alertBanner {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 5px 16px;
+  gap: 0 16px;
+}
+.alertBanner > :is(details[open], p) { grid-column: 1 / -1 }
+.content .alertBanner > details {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.alertBanner > details > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  list-style: none;
+}
+.alertBanner > details > summary::-webkit-details-marker { display: none }
+.alertBanner > details > summary::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+.alertBanner > details[open] > summary::before { transform: rotate(45deg) }
+@container workspace (max-width: 38rem) {
+  .content .alertBanner { grid-template-columns: minmax(0, 1fr); padding-inline: 12px }
+}
+
+.searchPrimary, .recoveryColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-width: 0;
+  gap: 16px;
+}
+.searchLibrary .searchLibrarySection { padding: 16px; gap: 6px }
+.searchLibrarySection > p { margin: 0 }
+.content > .credentialsPage:has(.credUnlock) {
+  margin-inline: auto;
+  max-inline-size: 560px;
+}
+.credentialsPage .credUnlock { max-inline-size: none }
+@container workspace (min-width: 64rem) {
+  .searchPage {
+    grid-template-columns: minmax(0, 2fr) minmax(20rem, 1fr);
+    align-items: start;
+  }
+  .searchHead { grid-column: 1 / -1 }
+  .recoveryColumns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .noticeFilters { grid-template-columns: 1.6fr repeat(3, minmax(0, 1fr)) }
+  .reportGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+}
+
+.flow .flowNav { margin-block: 0 14px; padding-block: 6px }
+.flow .workflowList .wfActions { margin-top: auto }
+@container projects (min-width: 64rem) {
+  .flow .workflowList { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .flow .projectFields.wfFilters { grid-template-columns: 2fr 1fr 1fr }
+}
+
+/* Keep photographic previews. Icon-only records need less space. */
+.projectArea .projectGrid:has(> a.projectCard) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+}
+.projectGrid > a.projectCard:only-child { max-inline-size: 38rem }
+.projectGrid > a.projectCard > small:empty { display: none }
+.projectGrid > a.projectCard .projectArt:not(:has(img)) {
+  width: 52px;
+  height: 52px;
+}
+.projectGrid > a.projectCard .projectArt svg { width: 28px; height: 28px }
+@container projects (min-width: 50rem) {
+  .projectGrid > a.projectCard:has(> .projectArt > svg) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: start;
+    align-items: start;
+    column-gap: 16px;
+  }
+  .projectGrid > a.projectCard > .projectArt:has(svg) { grid-row: 1 / span 6 }
+  .projectGrid > a.projectCard:has(> .projectArt > svg) > :not(.projectArt) {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+/* Sparse directories get room for names without turning one record into a banner. */
+.content .crm .gridCards:has(> .customerCard),
+.content .svc .svcCards,
+.content .eq .eqGrid:has(> .eqCard) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+}
+.content :is(.gridCards > .customerCard, .svcCards > *, .eqGrid > .eqCard):only-child {
+  max-inline-size: 38rem;
+}
+.content :is(.gridCards:has(> .customerCard), .svcCards, .eqGrid:has(> .eqCard), .projectGrid:has(> a.projectCard)):has(> :nth-child(2):last-child) {
+  max-inline-size: 78rem;
+}

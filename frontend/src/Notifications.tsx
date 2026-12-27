@@ -319,8 +319,7 @@ export function Notifications({
           <p className="eyebrow">Workspace</p>
           <h1>Notifications</h1>
           <p className="noticeIntro">
-            Your personal inbox. Reading or dismissing a notification does not close work. Resolved
-            comes from the source record closing or the condition ending.
+            Reading or dismissing a notification does not close work.
           </p>
         </div>
         <div className="noticeHeadActions">

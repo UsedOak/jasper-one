@@ -60,6 +60,14 @@ class ReleaseTests(unittest.TestCase):
         (self.app / "VERSION").write_text("0.8.0-dev.17")
         release.preflight(self.app, 10**10)
 
+    def test_adaptive_release_upgrade_and_retry(self):
+        for prior in ("0.9.0-dev.7", "0.9.0-dev.8"):
+            (self.app / "VERSION").write_text(prior)
+            release.preflight(self.app, 10**10)
+        (self.app / "VERSION").write_text("0.9.0-dev.9")
+        with self.assertRaises(SystemExit):
+            release.preflight(self.app, 10**10)
+
     def test_interrupt_and_resume_same_build_only(self):
         for stop in ["paused", "migrating", "migrated", "activating"]:
             for step in release.PHASES:

@@ -299,3 +299,7 @@ Align Admin links and show dated connection health from existing local evidence.
 ### Stage 9 · Backup destinations and installer readiness
 
 Prepare mounted or SFTP storage, verify repository identity and explicitly enable daily encrypted backups. Destination snapshots and deletion protection remain optional. Print the verified HTTPS address after startup. See [implementation assumptions](STAGE-9-TRACKING.md).
+
+### Stage 9 · Adaptive workspaces
+
+Center each workspace beside navigation and size it to its task. Compact required alerts, pair Search with its library, group workflow controls, and keep project photos while reducing placeholder art. No schema or permission changes. See [implementation assumptions](STAGE-9-TRACKING.md).
