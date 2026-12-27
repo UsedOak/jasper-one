@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0-dev.2 · Fictional business day · 2026-12-27
+
+Exercise duplicate inquiry handling, evidence checks, project delivery, service follow-up and archival against isolated records.
+
 ## 0.10.0-dev.1 · Qualification baseline · 2026-12-27
 
 Release comparisons check activation identity, worker freshness and prerelease order. Qualification uses fictional records and isolated services.

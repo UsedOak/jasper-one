@@ -22,15 +22,10 @@ from .provider_contracts import ReviewRequired
 from .test_connections import Protected
 
 
-class Kickoff(Protected):
+class WebsiteFixture(Protected):
     def setUp(self):
         super().setUp()
-        self.customer = Customer.objects.create(
-            name="Garden", kind="Business", status="Prospect"
-        )
-        self.opp = Opportunity.objects.create(
-            customer=self.customer, name="Website", stage="Accepted"
-        )
+        self.make_opportunity()
         start = now() - timedelta(days=7)
         ink, doc = [
             InboxStream.objects.create(provider=name, account=uuid4(), activation=start)
@@ -154,6 +149,16 @@ class Kickoff(Protected):
         self.assertFalse(InboxStream.objects.filter(provider="gmail").exists())
         self.transport.assert_not_called()
         verify()
+
+
+class Kickoff(WebsiteFixture):
+    def make_opportunity(self):
+        self.customer = Customer.objects.create(
+            name="Garden", kind="Business", status="Prospect"
+        )
+        self.opp = Opportunity.objects.create(
+            customer=self.customer, name="Website", stage="Accepted"
+        )
 
     def test_paid_first_then_convert_and_replay(self):
         self.poll(a=replace(self.agreement, parties=self.agreement.parties[:1]))
@@ -378,3 +383,103 @@ class CompetingPolls(TransactionTestCase):
                 sorted(f.result(timeout=20) for f in futures), ["committed", "refetch"]
             )
         case.check_tasks()
+
+
+class BusinessDay(WebsiteFixture):
+    """Follow one verified fictional inquiry across module boundaries."""
+
+    def make_opportunity(self):
+        from service.intake import receive
+        from service.tests import synthetic
+
+        raw = synthetic(uuid4(), "Garden website", channel="Project", business="Garden")
+        inquiry = receive(raw, self.owner, verified=True, delivery=uuid4())
+        self.assertEqual(
+            receive(raw, self.owner, verified=True, delivery=uuid4()).pk, inquiry.pk
+        )
+        self.assertEqual(Opportunity.objects.count(), 1)
+        self.customer = inquiry.customer
+        self.opp = inquiry.opportunity
+        self.assertEqual(self.opp.stage, "New Inquiry")
+        path = f"/api/customers/{self.customer.pk}"
+        version = self.client.get(path, secure=True).json()["version"]
+        result = self.client.patch(
+            f"{path}/opportunities/{self.opp.pk}",
+            {"version": version, "data": {"stage": "Accepted"}},
+            content_type="application/json",
+            secure=True,
+        )
+        self.assertEqual(result.status_code, 200)
+        self.opp.refresh_from_db()
+        self.assertEqual(self.opp.stage, "Accepted")
+
+    def active_projects(self):
+        response = self.client.get("/api/reports?scope=work", secure=True)
+        self.assertEqual(response.status_code, 200)
+        return next(
+            metric["value"]
+            for group in response.json()["groups"]
+            for metric in group["metrics"]
+            if metric["key"] == "active_projects"
+        )
+
+    def test_inquiry_to_archive(self):
+        from projects.models import Project
+        from service.intake import receive
+        from service.tests import synthetic
+
+        self.convert()
+        project = Project.objects.get(origin=self.opp)
+        self.assertEqual(project.customer_id, self.customer.pk)
+        self.assertEqual(self.active_projects(), 1)
+        for evidence in [
+            {"q": replace(self.quote, state="declined")},
+            {"i": replace(self.invoice, applied=(("partial", 19999),))},
+            {"i": replace(self.invoice, applied=(("same", 10000), ("same", 10000)))},
+            {"a": replace(self.agreement, state="expired")},
+            {"document": None},
+        ]:
+            self.poll(**evidence)
+            engine.drain()
+            self.assertFalse(Task.objects.filter(project=project).exists())
+        self.poll()
+        engine.drain()
+        self.check_tasks()
+        identities = set(Task.objects.values_list("pk", flat=True))
+        for task in Task.objects.filter(project=project):
+            engine.finish(task, self.owner, "Fictional delivery checked", now())
+        self.poll()
+        engine.drain()
+        self.assertSetEqual(
+            set(
+                Task.objects.filter(project=project, state="Completed").values_list(
+                    "pk", flat=True
+                )
+            ),
+            identities,
+        )
+        ticket = receive(
+            synthetic(uuid4(), business="Garden", method="Remote", location="Studio"),
+            self.owner,
+            verified=True,
+        )
+        self.assertEqual(ticket.ticket.customer_id, project.customer_id)
+        project.refresh_from_db()
+        result = self.client.post(
+            "/api/projects",
+            {
+                "action": "archive",
+                "id": str(project.pk),
+                "version": project.version,
+                "reason": "Fictional handover",
+            },
+            content_type="application/json",
+            secure=True,
+        )
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(self.active_projects(), 0)
+        self.assertEqual(
+            Task.objects.filter(project=project, state="Completed").count(), 3
+        )
+        self.transport.assert_not_called()
+        verify()

@@ -122,6 +122,7 @@ function Login({session}:{session:Session}){
 }
 
 function Releases(){return <section className="panel sectionTitle">
+      <h2>0.10.0-dev.2 · Fictional business day</h2><p>Exercise duplicate inquiry handling, evidence checks, project delivery, service follow-up and archival against isolated records.</p>
       <h2>0.10.0-dev.1 · Qualification baseline</h2><p>Release comparisons check activation identity, worker freshness and prerelease order. Qualification uses fictional records and isolated services.</p>
       <h2>0.9.0-dev.8 · Adaptive workspaces</h2><p>Centered pages, compact alerts and responsive layouts for search, directories, workflows and settings.</p><h2>0.9.0-dev.7 · Backup destinations</h2><p>Set up encrypted backups to a dedicated mount or SFTP server. Verify the destination before enabling scheduled capture. The installer prints the HTTPS address once ready.</p><h2>0.9.0-dev.6 · Administration</h2><p>Consistent Admin links and connection indicators reflect recent sync results, failures and overdue checks.</p>
       <h2>0.9.0-dev.5 · Storage verification</h2><p>Verify business logo revisions alongside uploaded files during upgrades.</p>

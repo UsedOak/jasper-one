@@ -37,3 +37,9 @@ Confirmed Q01 with a failing regression before correction. Isolated PostgreSQL 1
 ## Progress and rollback
 
 Next steps are synthetic business scenarios, resilience and volume, installation qualification and final regression. Use the development installer only on owner instruction. Preserve all keys, records and installer evidence. Retry an interrupted revision at the identical pin. For source regressions publish a reviewed forward fix, without resetting data or bypassing activation checks.
+
+## 10.2 · Fictional business day
+
+New core.test_kickoff.BusinessDay starts at the verified synthetic email parser. Two deliveries create one prospect and opportunity. Exercise the opportunity and project APIs. A planning record is permitted, while a declined quote, 19,999 cents against 20,000 required, duplicate payment, expired agreement or absent document must create zero tasks. After verified evidence, assert three obligations, a 72-hour preview, stable IDs on replay, service follow-up for the same customer, reporting before and after archival and audit verification. Provider transport must remain unused.
+
+Isolated PostgreSQL 18 with python backend/manage.py test core.test_kickoff service.test_stage81 projects.tests --noinput passed 17. This includes reversal after partial completion, competing polls, infrastructure asset ownership, handover, public website checks with mocks and mixed coverage on two orders. The service billing and infrastructure scenarios use separate fixtures. No live inbox, funds, signature or preview publication. Frontend build passed.

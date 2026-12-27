@@ -2,6 +2,8 @@
 
 ## Current development handoff
 
+**0.10.0-dev.2 · Fictional business day** · Stage 10 qualification on `codex/stage10-qualification`. Exercise duplicate inquiry handling, evidence checks, project delivery, service follow-up and archival against isolated records. [Evidence and remaining gates](STAGE-10.md). Owner controls installation. No production activation.
+
 **0.10.0-dev.1 · Qualification baseline** · Stage 10 qualification on `codex/stage10-qualification`. Release comparisons check activation identity, worker freshness and prerelease order. Qualification uses fictional records and isolated services. [Evidence and remaining gates](STAGE-10.md). Owner controls installation. No production activation.
 
 **0.9.0-dev.8 · Stage 9 · Adaptive workspaces** · Owner-authorized source on `codex/stage9-administration`. Center each workspace beside navigation and size it to its task. Compact required alerts, pair Search with its library, group workflow controls, and keep project photos while reducing placeholder art. No schema or permission changes. [Tests, limitations and recovery](STAGE-9-TRACKING.md). Owner controls installation. Stop before Stage 10.
