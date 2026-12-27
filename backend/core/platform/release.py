@@ -23,7 +23,7 @@ def read(name):
             return None
         result = {"at": stamp}
         for key, pattern in {
-            "version": r"\d+\.\d+\.\d+(-dev\.\d+)?",
+            "version": r"\d{1,9}\.\d{1,9}\.\d{1,9}(-(dev|rc)\.\d{1,9})?",
             "build": "[a-f0-9]{40}",
             "main": "[a-f0-9]{40}",
             "branch": "[A-Za-z0-9._/-]{1,100}",
@@ -39,8 +39,12 @@ def read(name):
 
 
 def number(version):
-    stable, _, dev = version.partition("-dev.")
-    return tuple(map(int, stable.split("."))) + (int(dev) if dev else 10**12,)
+    stable, _, suffix = version.partition("-")
+    stage, _, serial = suffix.partition(".")
+    return tuple(map(int, stable.split("."))) + (
+        {"dev": 0, "rc": 1, "": 2}[stage],
+        int(serial or 0),
+    )
 
 
 def status(installed, published, web, worker, progress):
@@ -48,6 +52,8 @@ def status(installed, published, web, worker, progress):
         return "Activation incomplete"
     if not installed or not installed.get("build") or not installed.get("version"):
         return "Installed manifest unknown"
+    if progress and any(progress.get(k) != installed[k] for k in ("build", "version")):
+        return "Activation incomplete"
     if any(
         r
         and (
@@ -62,7 +68,12 @@ def status(installed, published, web, worker, progress):
     if published and published.get("version") and published.get("build"):
         if number(published["version"]) > number(installed["version"]):
             return "Update available"
-        if published["build"] == installed["build"]:
+        if (
+            published["build"] == installed["build"]
+            and published["version"] == installed["version"]
+        ):
+            if not progress or not web:
+                return "Activation unverified"
             return "Builds match"
     return "Publication comparison unavailable"
 

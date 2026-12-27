@@ -187,6 +187,29 @@ class Platform(TestCase):
                 self.client.get("/api/admin/recovery", secure=True).status_code, 403
             )
 
+    def test_release_evidence_must_agree(self):
+        from .platform.release import status, number
+
+        build = dict(version="0.9.0-dev.8", build="a" * 40)
+        verified = dict(**build, phase="verified")
+        for progress in (None, {"phase": "verified"}, {**verified, "build": "b" * 40}):
+            self.assertNotEqual(
+                status(build, build, build, build, progress), "Builds match"
+            )
+        self.assertEqual(status(build, build, build, build, verified), "Builds match")
+        self.assertFalse(
+            health.current(Observation(attempted=now() + timedelta(hours=1)), 3)
+        )
+        ordered = [
+            "0.9.0-dev.8",
+            "0.10.0-dev.1",
+            "1.0.0-dev.9",
+            "1.0.0-rc.1",
+            "1.0.0-rc.10",
+            "1.0.0",
+        ]
+        self.assertEqual(sorted(reversed(ordered), key=number), ordered)
+
     def test_release_and_activation(self):
         from .platform.release import status, ready
         import json

@@ -1,0 +1,39 @@
+# Stage 10 · Qualification ledger
+
+Owner authorized qualification through a candidate on 2026-12-27. The Stage 9 baseline is [dev.8](https://github.com/UsedOak/jasper-one/commit/da3ac7848209f4ac7f5eea20de1e0fb2c8476a77) on both main and codex/stage9-administration. The owner accepted the visual direction. Installation identity remains a separate observation. No live provider activity, production setup or activation. Freeze new features.
+
+## Requirements and evidence map
+
+The [roadmap](ROADMAP.md), [scope](PRODUCT_SCOPE.md), [decisions](DECISIONS.md) and individual module contracts remain authoritative. These are test targets. Only the execution entries below report results.
+
+| Stage | Required outcome | Automated evidence to run | Remaining boundary |
+| --- | --- | --- | --- |
+| 0–1 | Native deployment, identity, sessions, audit and branded login | scripts/test.sh, core.test_identity, foundation, accounts and foundation browser tests | Host installation, TLS |
+| 2 | Stable references, contact and location ownership, pipeline, merge and archive | customers, foundation.test_acceptance, workspace browser tests | Owner workflow |
+| 3 | File versions, relationships, previews, private access, forms | files, files and exports browser tests | Sharing and printing |
+| 4 | Equipment, warranties, configuration access, assignment and QR conflict | equipment, projects.tests, equipment browser tests | Physical camera |
+| 5 | Conversion, project closure, website checks, workflow versions and deadlines | projects, workflows, core.test_kickoff, refinement browser tests | Review preview provisioning against O06, no publishing |
+| 5.5 | Protected owner, operational access, revocation, stale edits | core.test_accounts, accounts, policies and credentials browser tests | Physical sessions |
+| 6 | Verified inquiry, ticket, order, coverage, completion and billing review | service, service browser tests | Reconcile historical O03 with later decisions |
+| 7 | Cutoffs, association, authority, reconciliation, duplicates and outages | core.test_mail_sync, test_billing_sync, test_provider_contracts, test_provider_discovery, test_provider_sync | Live contract and external delivery |
+| 7.5 | Responsive hierarchy, keyboard, touch and error states | review, qa, wide and workspace browser tests | Real devices |
+| 8.1 | Settings, portability, branching, deadlines and escalation | configuration, workflows, settings browser tests | Reviewed configuration only |
+| 8.2 | Alerts, reminders, quiet hours, read versus completion, offline drafts | notifications, field and notification browser tests | Real OS push and offline camera |
+| 8.3 | Search privacy, evidence, reports, exports and handover | foundation, core.test_reports, test_exports, test_stage83_closeout | Printed output |
+| 8.4 | Masking, vault grants, expiry and transfers | credentials, credentials browser tests | Owner key custody |
+| 9 | Administration, recovery, audit, upgrades and process identity | core.test_platform, release, destination and upgrade scripts | Privileged installation and independent restore |
+
+## Defects and risks
+
+- Q01 medium, corrected. Development Center could report matching builds with missing or inconsistent activation. Require verified matching evidence and reject future worker dates. Show unavailable evidence conservatively. Preserve a separate update notification.
+- Q02 medium, corrected. Release evidence rejected candidate versions and ordering only handled development builds. Compare numeric components and prerelease order. Login distinguishes candidates. Production remains disabled.
+- Q03 open. Real provider, physical and privileged host checks require separate evidence. Never infer a production pass from mocks or a verified source SHA.
+- Q04 owner declined a recovery rehearsal. Independent restoration and replay after restore remain unverified. Destination snapshots and deletion protection remain recommendations. Preserve separate keys and the last known good copy.
+
+## 10.1 · Engineering baseline
+
+Confirmed Q01 with a failing regression before correction. Isolated PostgreSQL 18 core.test_platform passed 16 after correction. python scripts/test_release.py passed 8. npm --prefix frontend run build passed with existing bundle warnings. No schema changes. Scope is a risk-based review of the named controls. It does not certify every source line or operating environment.
+
+## Progress and rollback
+
+Next steps are synthetic business scenarios, resilience and volume, installation qualification and final regression. Use the development installer only on owner instruction. Preserve all keys, records and installer evidence. Retry an interrupted revision at the identical pin. For source regressions publish a reviewed forward fix, without resetting data or bypassing activation checks.

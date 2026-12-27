@@ -85,7 +85,7 @@ Keep customer credentials separate from equipment configuration archives and pro
 
 ### Stage 9 · Administration and recovery
 
-[Authorized plan](STAGE-9.md) · [Source checks, feedback and owner recovery](STAGE-9-TRACKING.md). Installation and independent recovery remain separate. Stage 10 awaits explicit authorization.
+[Authorized plan](STAGE-9.md) · [Source checks, feedback and owner recovery](STAGE-9-TRACKING.md). Installation and independent recovery remain separate. Stage 10 qualification is authorized. See the [qualification ledger](STAGE-10.md).
 
 1. **Navigation and diagnostics.** Track open feedback JO-F001 through JO-F003. Group forward links to Integrations and System details at upper right and return to Admin at upper left. Show observed build, worker and scheduler state, database and migration health, storage by category, integrity, integration queues, last successful checks and stale or unknown results. Provide redacted diagnostics and a global Administrator audit explorer with filters and record links. Retain contextual business history for both roles.
 2. **Guided recovery.** Separate read-only checks from approved corrective actions. Explain impact and recovery before confirmation. Restrict operations to predefined authorized services, record outcomes and prevent duplicate execution. Never expose a shell. Surface stable dependency and security updates separately from Jasper One versions. Keep automatic installation and unapproved repairs disabled. Test unavailable services, insufficient storage, failed checks and Power User denial.

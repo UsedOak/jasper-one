@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0-dev.1 · Qualification baseline · 2026-12-27
+
+Release comparisons check activation identity, worker freshness and prerelease order. Qualification uses fictional records and isolated services.
+
 ## 0.9.0-dev.8 · Adaptive workspaces · 2026-12-27
 
 Center each workspace beside navigation and size it to its task. Compact required alerts, pair Search with its library, group workflow controls, and keep project photos while reducing placeholder art. No schema or permission changes.

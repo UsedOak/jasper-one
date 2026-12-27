@@ -37,7 +37,7 @@ def source(build):
     )
     branch = git("branch", "--show-current")
     require(
-        branch in ("main", "codex/stage9-administration"), "Unsupported release branch."
+        branch in ("main", "codex/stage10-qualification"), "Unsupported release branch."
     )
     require(
         git("remote", "get-url", "origin").removesuffix(".git")
@@ -68,7 +68,7 @@ def preflight(app, free):
     if (app / "VERSION").exists():
         prior = (app / "VERSION").read_text().strip()
         require(
-            re.fullmatch(r"0\.8\.0-dev\.17|0\.9\.0-dev\.[1-8]", prior),
+            re.fullmatch(r"0\.8\.0-dev\.17|0\.9\.0-dev\.[1-8]|0\.10\.0-dev\.1", prior),
             "Unsupported upgrade or downgrade.",
         )
 

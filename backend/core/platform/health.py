@@ -199,7 +199,7 @@ def sample(name, probe):
 
 
 def current(row, minutes):
-    return row and now() - row.attempted < timedelta(minutes=minutes)
+    return row and timedelta(0) <= now() - row.attempted < timedelta(minutes=minutes)
 
 
 def check():
