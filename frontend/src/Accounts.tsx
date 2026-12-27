@@ -131,7 +131,7 @@ export function Admin({session}:{session:Session}){
     }catch(ex){fail((ex as Error).message)}finally{setBusy(false)}
   }
   return <section className="identities">
-    <div className="idLine"><p className="eyebrow">Admin</p><Link to="/admin/integrations">Integrations <ChevronRight size={16}/></Link><Link to="/system">System details <ChevronRight size={16}/></Link></div>
+    <div className="idLine adminRoutes"><p className="eyebrow">Admin</p><Link to="/admin/audit">Global audit</Link><Link to="/admin/integrations">Integrations <ChevronRight size={16}/></Link><Link to="/system">System details <ChevronRight size={16}/></Link></div>
     <h1>User management</h1>
     <div className="idLine"><p>Power Users can manage business records and global workflows.</p>
       <Button variant="primary" onClick={()=>open('create')}><UserPlus/>Create Power User</Button></div>

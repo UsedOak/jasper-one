@@ -271,3 +271,7 @@ Provisional choices for owner confirmation. They implement the Stage 8.4 roadmap
 ## Stage 8 final owner approval · 2026-12-27
 
 Supersedes the December 25 provisional vault decisions. Keep Account, Network, Service, Billing and Other, masked billing references only, a fixed 30-minute unlock and one reminder within 30 days plus one after expiry. Limit access and reminders to the Administrator and individually authorized Power Users. Retain synthetic testing only until independent recovery and device qualification. [Closeout record](STAGE-8-FINAL.md). Stage 9 requires separate authorization.
+
+### Stage 9.1 · System details and global audit
+
+Read cached local evidence, queue bounded checks and inspect the private ledger. No provider actions or automatic cleanup. See [implementation assumptions](STAGE-9-TRACKING.md).

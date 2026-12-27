@@ -2,6 +2,8 @@
 
 ## Current development handoff
 
+**0.9.0-dev.1 · Stage 9.1 · System details and global audit** · Owner-authorized source on `codex/stage9-administration`. Read cached local evidence, queue bounded checks and inspect the private ledger. No provider actions or automatic cleanup. [Tests, limitations and recovery](STAGE-9-TRACKING.md). Owner controls installation. Stop before Stage 10.
+
 **December 27 · 0.8.0-dev.17 · Stage 8 final source** on `codex/stage8-remediation`. [Access decisions, regression evidence, manual install checks and recovery](STAGE-8-FINAL.md). The owner authorized final publication to main. Installed dev.16 was confirmed separately on the development VM. Dev.17 installation is pending. Keep Stage 9 paused until explicit approval. Carry the physical, provider and independent recovery gates forward. Historical entries below describe earlier checkpoints.
 
 **December 26 · 0.8.0-dev.16 · Stage 8 owner revision** on `codex/stage8-remediation`. [Scope, incident evidence, verification and recovery](STAGE-8-OWNER-16.md). Preserve the installed dev.15 until manual installation. No schema or provider changes. Stage 8 acceptance and physical phone checks remain open. Stage 9 is on hold.

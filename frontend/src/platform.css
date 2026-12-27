@@ -1,0 +1,9 @@
+.platform{display:grid;gap:1rem;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.platform summary{padding:.8rem 0;cursor:pointer;min-height:44px}
+.platform details+details{border-top:1px solid var(--edge)}
+.platform pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow:auto}
+.platformFields{display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));margin-bottom:1rem}
+.platformFields label::first-letter,.platform summary strong{text-transform:capitalize}
+.platform input,.platform label,.platform .panel{min-width:0;max-width:100%}
+.platform button{width:auto;white-space:normal}
+.adminRoutes>p{margin-right:auto}

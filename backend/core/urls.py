@@ -161,7 +161,11 @@ from workflows.api import endpoint
 from service.api import endpoint as service_endpoint
 from configuration import api as configuration
 from configuration import record_api
+from core.platform import api as platform_api
 urlpatterns = [
+    path("admin/audit", index),
+    path("api/admin/platform", platform_api.diagnostics),
+    path("api/admin/audit", platform_api.audit),
     path("service", index),
     path("service/new", index),
     path("service/<uuid:record_id>", lambda request, record_id: index(request)),

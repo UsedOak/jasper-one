@@ -1,3 +1,4 @@
+import {System,Audit,AdminAttention} from './Platform'
 import {Integrations} from './Integrations'
 import {Service} from "./Service"
 import {Wrench} from "lucide-react"
@@ -10,9 +11,9 @@ import {Workflow, SlidersHorizontal} from 'lucide-react'
 import {useState, useEffect, type FormEvent, type CSSProperties} from 'react'
 import {Administrator, BusinessProvider, useBusiness} from './business'
 import {createRoot} from 'react-dom/client'
-import {BrowserRouter, Navigate, Routes, Route, NavLink, Link, useLocation} from 'react-router-dom'
+import {BrowserRouter, Navigate, Routes, Route, NavLink, useLocation} from 'react-router-dom'
 import {QueryClient, QueryClientProvider, useQuery} from '@tanstack/react-query'
-import {ArrowRight, ArrowLeft, Eye, EyeOff, Moon, Sun, LayoutDashboard, Cpu, LogOut,
+import {ArrowRight, Eye, EyeOff, Moon, Sun, LayoutDashboard, LogOut,
   KeyRound, UserRound, ShieldCheck, Layers3} from 'lucide-react'
 import '@fontsource-variable/inter/index.css'
 import './style.css'
@@ -119,15 +120,7 @@ function Login({session}:{session:Session}){
   </main>
 }
 
-function System({data}:{data:Data}){
-  return <div className="systemPage"><Link className="backLink" to="/admin"><ArrowLeft aria-hidden size={17}/> Admin</Link><p className="eyebrow">Development Center</p><h1>System details</h1>
-    <div className="systemGrid"><section className="panel"><h2>Running installation</h2>
-      <dl>{Object.entries({Environment:data.mode,Version:data.version,Build:data.build,
-        'Active files':data.fileCount,'Object storage':(data.bytes/1048576).toFixed(1)+' MiB','Available space':data.free==null?'Unavailable':(data.free/1073741824).toFixed(1)+' GiB',PostgreSQL:data.database,'Authentication events':data.events,
-        Integrations:'Disabled','Backup monitoring':'Not configured'}).map(([key,value])=>
-        <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
-    </section>
-    <section className="panel sectionTitle">
+function Releases(){return <section className="panel sectionTitle">
       <h2>0.8.0-dev.17 · Credential access</h2>
       <p>Only the Administrator and individually authorized Power Users can open the credential vault and receive expiry reminders. Manage access in Admin.</p>
       <details><summary>Previous releases</summary><h2>0.8.0-dev.16 · Daily work and access</h2>
@@ -141,7 +134,7 @@ function System({data}:{data:Data}){
       <h2>Owner review · 0.5.5-dev.1</h2><p>Protected Administrator, Power Users, account history and personal settings.</p><h2>0.5.0-dev.2</h2><p>Business workflows, independent deadlines, action history, network documentation and project refinements.</p><h2>0.5.0-dev.1</h2>
       <p>Website and infrastructure projects, milestone review, controlled handovers and raw storage totals. Preview provisioning remains disconnected. Development only.</p>
       <p>Pending owner review · Stage 3 physical devices, mobile camera and refinement workflows.</p>
-    </details></section></div></div>
+    </details></section>
 }
 
 function Workspace({session}:{session:Session}){
@@ -219,9 +212,10 @@ function Workspace({session}:{session:Session}){
     } catch {setFailed(true)}
   }
   const admin = session.account.administrator
-  const overview = (system=false) => <>
+  const overview = () => <>
+    {admin&&<AdminAttention/>}
     {info.isError && <Retry stale={!!info.data} retry={()=>void info.refetch()}/>}
-    {info.data ? (system ? <System data={info.data}/> : <Dashboard data={info.data} session={session}/>) :
+    {info.data ? <Dashboard data={info.data} session={session}/> :
       !info.isError && <p role="status">Loading overview…</p>}
   </>
   return <Administrator.Provider value={admin}><div className="shell">
@@ -270,7 +264,8 @@ function Workspace({session}:{session:Session}){
         <Route path="/profile" element={<Profile session={session}/>}/>
         {session.account.administrator&&<Route path="/admin" element={<Admin session={session}/>}/>}
         {session.account.administrator&&<Route path="/admin/integrations" element={<Integrations csrf={session.csrf}/>}/>}
-        {session.account.administrator&&<Route path="/system" element={overview(true)}/>}
+        {admin&&<Route path="/admin/audit" element={<Audit/>}/>}
+        {session.account.administrator&&<Route path="/system" element={<System csrf={session.csrf}><Releases/></System>}/>}
       </Routes>
     </main>
   </div></Administrator.Provider>

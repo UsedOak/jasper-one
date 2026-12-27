@@ -1,0 +1,88 @@
+from datetime import timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from uuid import uuid4
+import secrets
+
+from django.contrib.auth.models import User
+from django.test import TestCase
+from django.utils.timezone import now
+from files.models import Blob
+from foundation import ledger
+from .models import Operation, Observation
+from .platform import health
+from .test_accounts import operator
+
+
+class Platform(TestCase):
+    def setUp(self):
+        self.password = secrets.token_urlsafe(24)
+        self.owner = User.objects.create_superuser("Owner", password=self.password)
+        self.client.force_login(self.owner)
+        self.url = "/api/admin/platform"
+
+    def post(self, data):
+        return self.client.post(
+            self.url, data, content_type="application/json", secure=True
+        )
+
+    def test_denied(self):
+        for user in (
+            operator("Worker"),
+            User.objects.create_user("Bare", is_staff=True),
+        ):
+            if not user.is_staff:
+                user.account.vault_access = True
+                user.account.save()
+            self.client.force_login(user)
+            for path in [self.url, "/api/admin/audit", "/admin/audit", "/system"]:
+                self.assertEqual(self.client.get(path, secure=True).status_code, 403)
+            self.assertEqual(self.post({"action": "preview"}).status_code, 403)
+        self.client.force_login(self.owner)
+        a = self.owner.account
+        a.generation += 1
+        a.save()
+        self.assertEqual(self.post({"action": "preview"}).status_code, 403)
+
+    def test_cached_refresh(self):
+        with patch.object(health, "check") as run:
+            self.assertEqual(self.client.get(self.url, secure=True).status_code, 200)
+            run.assert_not_called()
+        self.assertEqual(
+            self.post({"action": "refresh", "id": str(uuid4())}).status_code, 202
+        )
+        self.assertEqual(
+            self.post({"action": "refresh", "id": str(uuid4())}).status_code, 409
+        )
+        with TemporaryDirectory() as root, self.settings(JASPER_STORAGE=root):
+            health.pulse(True)
+            health.check()
+            self.assertEqual(Operation.objects.get().state, "verified")
+            Blob.objects.create(digest="a" * 64, size=2, kind="test", pages=1)
+            self.assertEqual(health.disk()[1]["missing"], 1)
+            Path(root, "a" * 64).write_bytes(b"no")
+            self.assertEqual(health.disk()[0], "broken objects")
+        health.observe("scheduler", "failed", {"error": "PRIVATE_SENTINEL"})
+        response = self.post({"action": "preview"})
+        self.assertNotContains(response, "PRIVATE_SENTINEL")
+        self.assertIsNotNone(Observation.objects.get(pk="scheduler").success)
+        Observation.objects.update(attempted=now() - timedelta(days=3))
+        self.assertTrue(all(r["status"] == "stale" for r in health.report()["checks"]))
+        self.assertEqual(health.sample("database", lambda: 1 / 0), "unavailable")
+        ledger.verify()
+
+    def test_cursor(self):
+        with patch("foundation.ledger.timezone.now", return_value=now()):
+            for _ in range(43):
+                ledger.platform_event(
+                    self.owner, uuid4(), "diagnostic.preview", "generated"
+                )
+        url = "/api/admin/audit?actor=Owner&outcome=generated"
+        page = self.client.get(url, secure=True).json()
+        more = self.client.get(
+            url + "&before=" + str(page["before"]), secure=True
+        ).json()
+        self.assertEqual(
+            len({e["position"] for e in page["entries"] + more["entries"]}), 43
+        )

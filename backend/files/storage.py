@@ -137,7 +137,9 @@ def publish(data, thumb, kind, pages):
     return blob
 
 
-def usage(clean=False, verify=False):
+def usage(clean=False, verify=False, *, inspect_until=None):
+    from time import monotonic
+    checked = corrupt = orphan_count = 0
     expected = {}
     for blob in Blob.objects.all():
         expected[blob.digest] = blob.digest
@@ -146,22 +148,33 @@ def usage(clean=False, verify=False):
     result = dict(disk=0, thumbnails=0, orphan=0, objects=Blob.objects.count())
     with root() as fd:
         for key in os.listdir(fd):
+            if inspect_until and monotonic() >= inspect_until:
+                raise TimeoutError()
             info = os.stat(key, dir_fd=fd, follow_symlinks=False)
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
                 raise OSError()
             untracked = key not in expected
             if untracked:
+                orphan_count += 1
                 if clean and re.fullmatch(r"\.part-[a-f0-9]{32}|[a-f0-9]{64}(\.thumb)?", key):
                     os.unlink(key, dir_fd=fd)
                     continue
                 result["orphan"] += info.st_blocks * 512
             elif verify:
-                read_at(fd, key, expected[key])
+                try:
+                    read_at(fd, key, expected[key])
+                    checked += 1
+                except OSError:
+                    if not inspect_until:
+                        raise
+                    corrupt += 1
             expected.pop(key, None)
             result["disk"] += info.st_blocks * 512
             if key.endswith(".thumb") and not untracked:
                 result["thumbnails"] += info.st_blocks * 512
-        if expected:
+        if inspect_until:
+            result.update(hashed=checked, corrupt=corrupt, missing=len(expected), orphan_count=orphan_count)
+        elif expected:
             raise OSError()
         fs = os.fstatvfs(fd)
         result["capacity"] = fs.f_blocks * fs.f_frsize

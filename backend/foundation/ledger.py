@@ -410,3 +410,15 @@ def record_audit_event(*, actor, action, metadata, customer=None):
     row.digest = signature(row, None)
     row.save(force_insert=True)
     return row
+
+
+@transaction.atomic
+def platform_event(actor, target, action, outcome):
+    """Append a platform checkpoint without a business projection."""
+    position, previous = next_link()
+    identifier = uuid4()
+    row = Audit(id=identifier, origin=f"platform:{identifier}", source="core.platform",
+                action=action, actor=actor, entity="platform", subject=target,
+                previous=previous, position=position, metadata={"outcome": outcome})
+    row.digest = signature(row, None)
+    row.save(force_insert=True)

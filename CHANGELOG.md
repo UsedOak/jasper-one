@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0-dev.1 · System details and global audit · 2026-12-27
+
+Read cached local evidence, queue bounded checks and inspect the private ledger. No provider actions or automatic cleanup.
+
 ## 0.8.0-dev.17 · Stage 8 closeout · 2026-12-27
 
 - The Administrator retains credential access. Existing and new Power Users start without it. Grant or remove access per person under Admin. Changes end that person's sessions and revoke push registrations.

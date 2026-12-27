@@ -67,3 +67,6 @@ GRANT SELECT, INSERT ON configuration_categorydefinition, configuration_tagdefin
 GRANT SELECT, INSERT, UPDATE (type) ON configuration_fielddefinition TO jasperone;
 GRANT SELECT, INSERT, UPDATE, DELETE ON configuration_recordclassification, configuration_typedfieldvalue TO jasperone;
 GRANT SELECT, INSERT ON configuration_brandlogo TO jasperone;
+GRANT SELECT, INSERT, UPDATE (attempted,success,status,facts,reliable) ON core_observation TO jasperone;
+GRANT SELECT, INSERT, UPDATE (state,updated) ON core_operation TO jasperone;
+GRANT SELECT ON django_migrations TO jasperone;

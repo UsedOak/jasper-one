@@ -44,6 +44,11 @@ from workflows.models import Task
 admin = Client(HTTP_HOST="localhost")
 employee = Client(HTTP_HOST="localhost")
 admin.force_login(User.objects.get(is_superuser=True))
+from core.platform import health
+health.pulse(True)
+health.check()
+assert admin.get("/api/admin/platform",secure=True).status_code==200
+assert admin.get("/api/admin/audit",secure=True).status_code==200
 initial = secrets.token_urlsafe(30)
 data = dict(action="create", username="SyntheticWorker", display="Synthetic", password=initial)
 assert admin.post("/api/admin/manage",data,secure=True).status_code == 200
@@ -51,7 +56,7 @@ assert employee.post("/api/login",dict(username="syntheticworker",password=initi
 assert employee.get("/api/overview",secure=True).status_code == 403
 rotated_password = secrets.token_urlsafe(32)
 assert employee.post("/api/password",dict(current=initial,password=rotated_password),secure=True).status_code == 200
-for path in ("/admin","/system","/api/admin/accounts","/api/files/storage","/admin/integrations","/api/admin/integrations"):
+for path in ("/admin","/system","/api/admin/accounts","/api/admin/platform","/api/admin/audit","/api/files/storage","/admin/integrations","/api/admin/integrations"):
     assert employee.get(path,secure=True).status_code == 403
 assert employee.post("/api/admin/integrations",{},secure=True).status_code==403
 assert employee.get("/api/business/settings",secure=True).status_code==403

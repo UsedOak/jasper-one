@@ -1,0 +1,95 @@
+import {useState,type ReactNode} from 'react'
+import {useQuery} from '@tanstack/react-query'
+import {Link,useSearchParams} from 'react-router-dom'
+import {ArrowLeft} from 'lucide-react'
+import {Button} from './Button'
+import {useBusinessDate} from './business'
+import './platform.css'
+
+type Check={name:string,status:string,at:string|null,success:string|null,minutes:number,facts:Record<string,string|number|null>}
+type Report={web:{version:string,build:string},checks:Check[],operation?:{id:string,state:string}}
+type Entry={position:number,at:string,area:string,actor:string,action:string,outcome:string,record:string,reference:string,link:string}
+
+export async function platform<T>(path:string,csrf?:string,data?:object):Promise<T>{
+  const r=await fetch('/api/admin/'+path,{cache:'no-store',signal:AbortSignal.timeout(12000),
+    method:csrf?'POST':'GET',headers:csrf?{'X-CSRFToken':csrf,'Content-Type':'application/json'}:{},
+    body:data?JSON.stringify(data):undefined})
+  if(!r.ok) throw Error(r.status===403?'Administrator access required.':r.status===409?'Request changed or already active. Review current status.':'Request unavailable. Check the selection and retry.')
+  return r.json()
+}
+
+export function Area({title,children}:{title:string,children:ReactNode}){
+  return <section className="systemPage identities platform">
+    <Link className="backLink" to="/admin"><ArrowLeft aria-hidden size={17}/> Admin</Link>
+    <h1>{title}</h1>{children}
+  </section>
+}
+export function Failure({retry}:{retry:()=>void}){
+  return <p role="alert">Evidence unavailable. Check access or use the local recovery guide. <Button onClick={retry}>Retry</Button></p>
+}
+function useHealth(){
+  return useQuery({queryKey:['platform'],queryFn:()=>platform<Report>('platform'),retry:false,
+    refetchInterval:q=>q.state.data?.operation?.state==='queued'?5000:60000})
+}
+const issue=(row:Check)=>!['verified','running','unconfigured'].includes(row.status)
+export function AdminAttention(){
+  const q=useHealth()
+  const first=q.data?.checks.find(issue)
+  return q.isError||first?<Link className="backLink" to="/system">System details · {q.isError?'unavailable':first?.name+' '+first?.status}</Link>:null
+}
+
+export function System({csrf,children}:{csrf:string,children:ReactNode}){
+  const q=useHealth(), date=useBusinessDate()
+  const [preview,show]=useState(''),[busy,wait]=useState(false),[error,fail]=useState('')
+  async function run(action:string){
+    wait(true);fail('');show('')
+    try{
+      const data=await platform('platform',csrf,action==='preview'?{action}:{action,id:crypto.randomUUID()})
+      if(action==='preview')show(JSON.stringify(data,null,2))
+      else await q.refetch()
+    }catch(e){fail((e as Error).message)}finally{wait(false)}
+  }
+  const d=q.data
+  return <Area title="System details">
+    {q.isError?<Failure retry={()=>q.refetch()}/>:!d?<p role="status">Loading observations…</p>:<>
+    <section className="panel"><h2>Running installation</h2>
+    <p>Web · {d.web.version} · {d.web.build.slice(0,12)}</p>
+    <div className="idLine"><Button variant="primary" disabled={busy||d.operation?.state==='queued'} onClick={()=>run('refresh')}>Check again</Button>
+    <Button disabled={busy} onClick={()=>run('preview')}>Preview redacted diagnostics</Button>
+    <Link to="/admin/audit">Global audit</Link></div>
+    {d.operation&&<Link to={'/admin/audit?operation='+d.operation.id}>Last request · {d.operation.state}</Link>}
+    {error&&<p role="alert">{error}</p>}
+    {preview&&<pre aria-label="Redacted diagnostics">{preview}</pre>}
+    </section>
+    <section className="panel"><h2>Local evidence</h2>
+    {[...d.checks].sort((a,b)=>Number(issue(b))-Number(issue(a))).map(r=><details key={r.name}>
+      <summary><strong>{r.name} · {r.status}</strong> {r.at&&date(r.at)}</summary>
+      <p>Last success · {r.success?date(r.success):'Unknown'} · Fresh for {r.minutes} minutes</p>
+      {issue(r)&&<p role="alert">{r.name==='integrity'||r.name==='storage'?'Avoid cleanup. Verify the last recovery point before repairs.':r.name==='scheduler'?'Work may be delayed. Check the workflow timer and worker.':r.name==='database'?'Check PostgreSQL locally before attempting an upgrade.':'Provider status is uncertain. Review Integrations before retrying.'}</p>}
+      {Object.entries(r.facts).map(([k,v])=><p key={k}>{k.replaceAll('_',' ')} · {v==null?'Unknown':typeof v==='string'&&/^\d{4}-\d\d-\d\dT/.test(v)?date(v):String(v)}</p>)}
+    </details>)}</section></>}
+    {children}
+  </Area>
+}
+
+export function Audit(){
+  const [params,set]=useSearchParams(), date=useBusinessDate()
+  const q=useQuery({queryKey:['audit',params.toString()],queryFn:()=>platform<{entries:Entry[],before:number|null}>('audit?'+params),retry:false})
+  return <Area title="Global audit">
+    <form key={params.toString()} className="panel" onSubmit={e=>{
+      e.preventDefault();const next=new URLSearchParams()
+      new FormData(e.currentTarget).forEach((value,k)=>{if(String(value).trim())next.set(k,String(value).trim())});set(next)
+    }}>
+    <div className="platformFields">{['from','to','actor','area','action','outcome','reference','operation'].map(k=>
+      <label key={k}>{k==='reference'?'Customer reference or record ID':k==='operation'?'Operation ID':k}
+        <input name={k} type={['from','to'].includes(k)?'date':'text'} defaultValue={params.get(k)||''}/></label>)}</div>
+    <Button variant="primary">Filter audit</Button><Button type="button" onClick={()=>set({})}>Clear</Button></form>
+    {q.isError?<Failure retry={()=>q.refetch()}/>:!q.data?<p>Loading history…</p>:<section className="panel">
+    {!q.data.entries.length&&<p>No matching events.</p>}
+    {q.data.entries.map(e=><details key={e.position}><summary>{e.action} · {e.actor} · {date(e.at)}</summary>
+      <p>#{e.position} · {e.area} · Outcome {e.outcome}</p><p>{e.record}</p>
+      {e.link?<Link to={e.link}>{e.reference}</Link>:<p>No available record link</p>}</details>)}
+    {q.data.before&&<Button onClick={()=>set({...Object.fromEntries(params),before:String(q.data!.before)})}>Older events</Button>}
+    </section>}
+  </Area>
+}

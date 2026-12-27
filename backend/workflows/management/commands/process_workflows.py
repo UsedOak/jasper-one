@@ -20,6 +20,13 @@ class Command(BaseCommand):
     help = "Process bounded workflow and provider jobs."
 
     def handle(self, **options):
+        from core.platform import health
+        health.pulse()
+        self.cycle()
+        health.check()
+        health.pulse(done=True)
+
+    def cycle(self):
         drain()
         # Transactional callers must see their own uncommitted changes.
         if connection.in_atomic_block:

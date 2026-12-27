@@ -227,3 +227,29 @@ class BillingSync(models.Model):
             models.UniqueConstraint(fields=["stream", "customer"], name="billing_assignment"),
             models.UniqueConstraint(fields=["stream", "identity"], name="billing_identity"),
         ]
+
+
+class Observation(models.Model):
+    name = models.CharField(primary_key=True, max_length=40)
+    attempted = models.DateTimeField()
+    success = models.DateTimeField(null=True)
+    status = models.CharField(max_length=32)
+    facts = models.JSONField(default=dict)
+    reliable = models.JSONField(default=dict)
+
+
+class Operation(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    actor = models.ForeignKey("auth.User", on_delete=models.PROTECT)
+    generation = models.PositiveBigIntegerField()
+    target = models.CharField(max_length=32)
+    state = models.CharField(max_length=24, default="queued")
+    created = models.DateTimeField(auto_now_add=True)
+    updated = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["state", "created"], name="operation_queue")]
+        constraints = [models.UniqueConstraint(
+            fields=["target"], condition=models.Q(state__in=["queued", "running", "uncertain"]),
+            name="one_platform_operation"
+        )]
