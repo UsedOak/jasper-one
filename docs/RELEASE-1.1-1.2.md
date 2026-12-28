@@ -52,3 +52,7 @@ Open work includes protected document and credential relationships, role and lif
 projects.0007 pins existing authorized customer revisions independently of project materials. Gallery screenshots use the latest active link. credentials.0002 adds an optional protected website relation. Credential selection, scoped lists and masked reads remain inside VaultAccess and existing session unlock. No credential content or link counts are projected by website APIs. Ordinary documents are unsuitable for price-bearing evidence.
 
 python backend/manage.py test projects foundation.test_search_library workflows credentials files --noinput passed 68 tests in the isolated setup. No pending model changes. The frontend production build passed. Chromium website-registry.spec.ts and credentials.spec.ts passed three scenarios and verified 30 audit entries under runtime permissions. New columns are additive. Preserve pinned revisions and vault associations on retry. Do not use a previous writer after creating new relationships.
+
+### Renewal contention and diagnostics
+
+System details → scheduler now records the last successful item processing time, next retry and open failure count. No provider or customer details are included. The isolated PostgreSQL run of python backend/manage.py test projects.test_renewals --noinput passed 12 tests including competing registration, concurrent scheduler workers, daylight saving, malformed first row and recovery over multiple limited batches. No schema change. Reverting this diagnostic increment leaves decision records intact.

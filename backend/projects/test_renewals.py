@@ -141,3 +141,82 @@ class TermsTests(TestCase):
         self.assertEqual(service.coverage_set.filter(ended=None).get().site_id,self.site.pk)
         self.assertEqual(RenewalDecision.objects.get(coverage=None).pk,provider.pk)
         self.assertEqual(Notification.objects.filter(source_id=provider.pk).count(),1)
+
+
+from django.test import TransactionTestCase
+
+
+class ConcurrentRenewals(TransactionTestCase):
+    def concurrent(self, call):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from django.db import connections
+        barrier = Barrier(2)
+        def invoke(index):
+            try:
+                barrier.wait(timeout=10)
+                return call(index)
+            finally:
+                connections.close_all()
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            return list(workers.map(invoke,range(2)))
+
+    def test_registration_and_scheduler_races(self):
+        from .api import manage_site
+        from foundation.policy import Conflict
+        from .models import RenewalCheckpoint, Coverage
+
+        actor = User.objects.create_superuser("owner")
+        customer = Customer.objects.create(name="Studio",kind="Business",status="Client")
+        def register(i):
+            data = dict(customer=str(customer.pk),intent=str(uuid4()),domain=["Example.org","example.org"][i],
+                        siteName="Studio",platform="Static")
+            try:
+                manage_site(data,actor,"registerSite")
+                return True
+            except Conflict:
+                return False
+        self.assertEqual(sum(self.concurrent(register)),1)
+        service = ProviderService.objects.create(category="Hosting",resource="Plan",state="Active")
+        Coverage.objects.create(service=service,site=Website.objects.get())
+        RenewalDecision.objects.create(service=service,cycle=1,due=today(),next_check=today())
+        self.concurrent(lambda i:run())
+        self.assertEqual(RenewalCheckpoint.objects.count(),1)
+        self.assertEqual(Notification.objects.filter(source_type="renewal").count(),1)
+
+
+class SchedulerRecovery(TestCase):
+    def test_multiple_batches_and_retry(self):
+        from .models import Coverage, RenewalCheckpoint
+        from core.platform.health import renewal_facts
+        site = Website.objects.create(customer=Customer.objects.create(
+            name="One",kind="Business",status="Client"),name="One",domain="one.example.org",platform="Static")
+        for i in range(5):
+            service = ProviderService.objects.create(category="Hosting",resource="Plan",state="Active")
+            if i:
+                Coverage.objects.create(service=service,site=site)
+            RenewalDecision.objects.create(service=service,cycle=1,due=today(),next_check=today()-timedelta(days=5-i))
+        for _ in range(3):
+            run(limit=2)
+        self.assertEqual(RenewalCheckpoint.objects.count(),4)
+        self.assertEqual(renewal_facts()["renewal_failures"],1)
+        failed = RenewalDecision.objects.get(failures=1)
+        Coverage.objects.create(service=failed.service, site=site)
+        run(failed.retry_at+timedelta(seconds=1))
+        self.assertEqual(renewal_facts()["renewal_failures"],0)
+        self.assertEqual(RenewalCheckpoint.objects.count(),5)
+
+    def test_dst_local_days(self):
+        from datetime import datetime, UTC
+        from zoneinfo import ZoneInfo
+        from unittest.mock import patch
+        from .models import Coverage, RenewalCheckpoint
+        site = Website.objects.create(customer=Customer.objects.create(
+            name="One",kind="Business",status="Client"),name="One",domain="one.example.org",platform="Static")
+        service = ProviderService.objects.create(category="Hosting",resource="Plan",state="Active")
+        Coverage.objects.create(service=service,site=site)
+        RenewalDecision.objects.create(service=service,cycle=1,due=date(2027,3,14),next_check=date(2027,3,13))
+        with patch("projects.renewals.zone",return_value=ZoneInfo("America/New_York")):
+            for day,hour in [(14,4),(14,5),(14,7),(15,3),(15,4)]:
+                run(datetime(2027,3,day,hour,tzinfo=UTC))
+        self.assertEqual(list(RenewalCheckpoint.objects.order_by("created").values_list("band",flat=True)),[7,0,-1])

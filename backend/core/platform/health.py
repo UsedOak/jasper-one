@@ -256,6 +256,17 @@ def service_state(unit):
     return "unknown"
 
 
+def renewal_facts():
+    from projects.models import RenewalDecision
+    active = RenewalDecision.objects.exclude(state="Resolved")
+    failures = active.filter(failures__gt=0)
+    retry = failures.aggregate(t=Min("retry_at"))["t"]
+    success = RenewalDecision.objects.aggregate(t=Max("checked"))["t"]
+    return dict(renewal_failures=failures.count(),
+                renewal_next_retry=retry.isoformat() if retry else None,
+                renewal_last_processed=success.isoformat() if success else None)
+
+
 def pulse(done=False):
     oldest = Signal.objects.filter(processed=None).aggregate(t=Min("created"))["t"]
     age = max(0, int((now() - oldest).total_seconds())) if oldest else 0
@@ -275,6 +286,7 @@ def pulse(done=False):
         dict(
             **build(),
             **services,
+            **renewal_facts(),
             oldest_seconds=age,
             next_due=(now() + timedelta(minutes=1)).isoformat() if done else None,
         ),
