@@ -18,7 +18,7 @@ type Term = {
   effective:string;renewal:string;expires:string;cancellation:string;included_through:string
   notes:string;agreement:string
 }
-type List = {administrator:boolean;items:Term[]}
+type List = {administrator:boolean;items:Term[];today:string;bands:number[]}
 type Props = {csrf:string;site:Site;disabled:boolean}
 type Edit = {setup?:string;ending?:boolean;term?:Term;decision?:Decision}
 const roles = ['Unknown','Jasper','Customer','Other','Not applicable']
@@ -38,7 +38,7 @@ export function WebsiteServices({csrf,site,disabled}:Props) {
   if(query.isError)return <p role="alert">Services unavailable. <Button onClick={()=>query.refetch()}>Retry</Button></p>
   if(!query.data)return <p role="status">Loading services…</p>
   const {items,administrator} = query.data
-  if(editing)return <ServiceForm {...editing} site={site} csrf={csrf} administrator={administrator} close={()=>edit(undefined)}/>
+  if(editing)return <ServiceForm timing={query.data} {...editing} site={site} csrf={csrf} administrator={administrator} close={()=>edit(undefined)}/>
   return <section className="websiteServices">
     <div className="projectLine"><h2>Hosting and services</h2>
       {administrator&&!disabled&&<Button onClick={()=>edit({setup})}>{setup?'Add '+setup.toLowerCase()+' service':'Add service'}</Button>}
@@ -71,7 +71,7 @@ export function WebsiteServices({csrf,site,disabled}:Props) {
   </section>
 }
 
-function ServiceForm({csrf,site,term:t,decision,administrator,close,ending,setup}:Omit<Props,'disabled'>&Edit&{administrator:boolean;close:()=>void}) {
+function ServiceForm({csrf,site,term:t,decision,administrator,close,ending,setup,timing}:Omit<Props,'disabled'>&Edit&{administrator:boolean;close:()=>void;timing:List}) {
   const cache = useQueryClient()
   const task = useTask()
   const [intent] = useState(()=>crypto.randomUUID())
@@ -86,7 +86,7 @@ function ServiceForm({csrf,site,term:t,decision,administrator,close,ending,setup
   return <form className="panel projectForm" onChange={()=>show(undefined)} onSubmit={e=>{
     e.preventDefault()
     const data = Object.fromEntries(new FormData(e.currentTarget)) as Record<string,string>
-    if(!preview){show(data);return}
+    if(!preview||JSON.stringify(data)!==JSON.stringify(preview)){show(data);return}
     task.run(async()=>{
       const result = await request<List>(csrf,{...data,site:site.id,service:t?.id,version:t?.version,intent,
         sites:sites.map(s=>({id:s.id,included_through:data['through'+s.id]||''})),
@@ -134,9 +134,32 @@ function ServiceForm({csrf,site,term:t,decision,administrator,close,ending,setup
         render={s=>s.siteName+' · '+s.domain} onSelect={s=>{if(s&&!sites.some(x=>x.id===s.id)){show(undefined);setSites([...sites,{id:s.id,name:s.siteName}])}}}/>
     </>}
     <label>Reason<AuditReason maxLength={500}/></label>
-    {preview&&<p role="status">{outcome||'Confirm coverage'} · {Object.entries(preview).filter(([k,v])=>v&&(['renewal','expires','cancellation','included_through'].includes(k)||k.startsWith('through'))).map(([,v])=>readable(v)).join(' · ')}. No provider changes or payments will be made.</p>}
+    {preview&&<section role="status">
+      <h3>{outcome||'Confirm coverage'}</h3>
+      {('renewal' in preview)&&<ReminderPlan label="First provider decision" timing={timing}
+        day={[preview.renewal,preview.expires,preview.cancellation].filter(Boolean).sort()[0]}/>}
+      {('included_through' in preview)&&<ReminderPlan label="Customer included through" day={preview.included_through} timing={timing}/>}
+      {sites.map(s=>'through'+s.id in preview&&<ReminderPlan key={s.id} label={s.name+' included through'}
+        day={preview['through'+s.id]} timing={timing}/>)}
+      {decision?.purpose==='Provider'&&<p>Customer promises stay unchanged.</p>}
+      {decision?.purpose==='Coverage'&&<p>Provider dates stay unchanged.</p>}
+      <p>No provider changes or payments will be made.</p>
+    </section>}
     {task.error&&<p role="alert">{task.error}</p>}
     <div className="projectLine"><Button type="button" disabled={task.busy} onClick={()=>{if(confirm('Discard changes?'))close()}}>Cancel</Button>
       <Button variant="primary" disabled={task.busy}>{task.busy?'Saving…':preview?'Confirm and save':'Preview changes'}</Button></div>
   </form>
+}
+
+function ReminderPlan({label,day,timing}:{label:string;day:string;timing:List}) {
+  if(!day)return <p>{label} · Unknown. No scheduled reminder.</p>
+  const dates = timing.bands.map(b=>{
+    const date = new Date(day+'T12:00:00Z')
+    date.setUTCDate(date.getUTCDate()-b)
+    return date.toISOString().slice(0,10)
+  })
+  const upcoming = dates.filter(d=>d>timing.today)
+  return <div><p>{label} · {readable(day)}</p>
+    <small>Reminder dates · {[...(upcoming.length<dates.length?['Current checkpoint']:[]),
+      ...upcoming.map(readable)].join(', ')}</small></div>
 }

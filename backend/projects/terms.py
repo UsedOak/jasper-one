@@ -19,7 +19,7 @@ from notifications.center import _resolve_rows
 from notifications.models import Notification
 from .api import check, day, uid, words
 from .models import Coverage, ProviderService, RenewalDecision, TermRevision, Website
-from .renewals import coverage_gap, provider_deadline, decisions, process
+from .renewals import BANDS, coverage_gap, provider_deadline, decisions, process
 from configuration.calendar import zone
 
 PARTIES = ("Unknown","Jasper","Customer","Other","Not applicable")
@@ -39,10 +39,14 @@ def parse_date(data, key):
 
 def view(site, actor):
     owner = is_owner(actor)
-    links = Coverage.objects.filter(site=site, ended=None).select_related("service").prefetch_related(
-        Prefetch("service__termrevision_set", queryset=TermRevision.objects.only(
-            "service_id","action","created","version","reason","evidence").order_by("-version")[:20],
-            to_attr="recent_revisions"),
+    links = Coverage.objects.filter(site=site, ended=None).select_related("service")
+    if owner:
+        links = links.prefetch_related(Prefetch("service__termrevision_set",
+            queryset=TermRevision.objects.only("service_id","action","created","version","reason","evidence")
+                    .order_by("-version")[:20], to_attr="recent_revisions"))
+    else:
+        links = links.defer("service__notes","service__expected_cents","service__agreement")
+    links = links.prefetch_related(
         Prefetch("service__renewaldecision_set", queryset=RenewalDecision.objects.exclude(state="Resolved")),
         Prefetch("service__coverage_set", queryset=Coverage.objects.filter(ended=None).select_related("site"))
     ).order_by("created","pk")
@@ -71,7 +75,8 @@ def view(site, actor):
             row["history"] = [dict(action=h.action,created=h.created,version=h.version,
                                    reason=h.reason,evidence=h.evidence) for h in s.recent_revisions]
         rows.append(row)
-    return Response(dict(items=rows, administrator=owner))
+    return Response(dict(items=rows, administrator=owner,
+                         today=timezone.now().astimezone(zone()).date(), bands=BANDS))
 
 
 def configure(s, d, site):
@@ -190,10 +195,12 @@ def endpoint(d, actor):
             for key in ("renewal","expires","cancellation"):
                 if getattr(s,key) and parse_date(d,key) != getattr(s,key):
                     check(evidence, "Record evidence for corrected provider dates.")
-            for item in d.get("sites",[]) if isinstance(d.get("sites"),list) else []:
+            check(isinstance(d.get("sites"),list) and 1 <= len(d["sites"]) <= 100)
+            prior_dates = dict(s.coverage_set.filter(ended=None).values_list("site_id","included_through"))
+            for item in d["sites"]:
                 check(isinstance(item,dict))
-                old = s.coverage_set.filter(ended=None,site_id=uid(item.get("id"))).first()
-                if old and old.included_through and parse_date(item,"included_through") != old.included_through:
+                old = prior_dates.get(uid(item.get("id")))
+                if old and parse_date(item,"included_through") != old:
                     check(evidence, "Record evidence for corrected coverage.")
         action = "Terms confirmed"
         configure(s,d,site)

@@ -5,6 +5,14 @@ import uuid
 from django.db import migrations, models
 
 
+def guard_reverse(apps, schema_editor):
+    from django.db.migrations.exceptions import IrreversibleError
+
+    for name in ['SiteMaterial']:
+        if apps.get_model("projects", name).objects.using(schema_editor.connection.alias).exists():
+            raise IrreversibleError("Preserve existing website records. Use a compatible forward migration.")
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -26,4 +34,5 @@ class Migration(migrations.Migration):
                 'constraints': [models.UniqueConstraint(fields=('site', 'revision', 'role'), name='site_revision_role'), models.CheckConstraint(condition=models.Q(('role__in', ('Document', 'Screenshot'))), name='site_material_role')],
             },
         ),
+        migrations.RunPython(migrations.RunPython.noop, guard_reverse),
     ]

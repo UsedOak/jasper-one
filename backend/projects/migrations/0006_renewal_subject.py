@@ -33,6 +33,14 @@ def drafts(apps, schema_editor):
     print(f"Coverage drafts: {count}, invalid dates retained for review: {ambiguous}")
 
 
+def guard_reverse(apps, schema_editor):
+    from django.db.migrations.exceptions import IrreversibleError
+
+    for name in ['ProviderService']:
+        if apps.get_model("projects", name).objects.using(schema_editor.connection.alias).exists():
+            raise IrreversibleError("Preserve existing website records. Use a compatible forward migration.")
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -141,5 +149,5 @@ class Migration(migrations.Migration):
             model_name='termrevision',
             constraint=models.UniqueConstraint(fields=('service', 'version'), name='service_term_version'),
         ),
-        migrations.RunPython(drafts),
+        migrations.RunPython(drafts, guard_reverse),
     ]

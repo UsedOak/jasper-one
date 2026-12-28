@@ -20,6 +20,14 @@ def seed_domains(apps, schema_editor):
           f"{Website.objects.filter(domain_review=True).count()} for review")
 
 
+def guard_reverse(apps, schema_editor):
+    from django.db.migrations.exceptions import IrreversibleError
+
+    for name in ['Website', 'SiteDomain', 'SiteEvent']:
+        if apps.get_model("projects", name).objects.using(schema_editor.connection.alias).exists():
+            raise IrreversibleError("Preserve existing website records. Use a compatible forward migration.")
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -71,5 +79,5 @@ class Migration(migrations.Migration):
                 'constraints': [models.UniqueConstraint(fields=('site', 'version'), name='website_revision')],
             },
         ),
-        migrations.RunPython(seed_domains),
+        migrations.RunPython(seed_domains, guard_reverse),
     ]

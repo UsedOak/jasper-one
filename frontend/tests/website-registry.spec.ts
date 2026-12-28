@@ -3,6 +3,17 @@ import {test, expect} from '@playwright/test'
 test.use({baseURL:'https://localhost:18443', ignoreHTTPSErrors:true, hasTouch:true})
 test('register and retrieve a website without a project',async({page,browserName})=>{
   test.setTimeout(90000)
+  async function layout(screen:string,zoom=false) {
+    if(zoom)await page.evaluate(()=>document.documentElement.style.fontSize='200%')
+    for(const [width,height] of [[320,700],[390,844],[430,900],[440,900],[844,390],[820,1100],[1440,900],[2560,1440]]) {
+      await page.setViewportSize({width,height})
+      await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),
+        {message:screen+' '+width+' zoom='+zoom}).toBeLessThanOrEqual(1)
+      if(process.env.CAPTURE && [390,1440].includes(width))
+        await page.screenshot({path:process.env.CAPTURE+'/'+browserName+'-'+screen+'-'+width+'-'+zoom+'.png',fullPage:true})
+    }
+    if(zoom)await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'))
+  }
   await page.goto('/')
   await page.getByLabel('Username').fill('operator')
   await page.getByLabel('Password',{exact:true}).fill(process.env.TEST_PASSWORD!)
@@ -16,12 +27,13 @@ test('register and retrieve a website without a project',async({page,browserName
   await page.locator('[name=domain]').fill('meadow.example.org')
   await page.locator('[name=lifecycle]').selectOption('Live')
   await page.locator('[name=aliases]').fill('a'.repeat(60)+'.example.org')
+  await layout('registration')
   await page.getByRole('button',{name:'Register website'}).click()
   await expect(page.getByRole('heading',{name:'Meadow studio'})).toBeVisible()
   const button = (name:string)=>page.getByRole('button',{name,exact:true})
   await button('Add service').click()
   await page.locator('[name=category]').selectOption('Hosting')
-  await page.locator('[name=provider]').fill('Synthetic host')
+  await page.locator('[name=provider]').fill('Synthetic host '+ 'A'.repeat(120))
   await page.locator('[name=payer]').selectOption('Jasper')
   await page.locator('[name=renewer]').selectOption('Jasper')
   await page.locator('[name=cost]').fill('48.00')
@@ -29,15 +41,14 @@ test('register and retrieve a website without a project',async({page,browserName
   await page.locator('[name=expires]').fill('2028-01-15')
   await page.locator('[name^=through]').fill('2028-01-31')
   await button('Preview changes').click()
+  await layout('service')
   await button('Confirm and save').click()
   await expect(page.getByText(/16 days before/)).toBeVisible()
   await expect(button('Review renewal')).toHaveCount(2)
-  for(const [width,height] of [[320,700],[390,844],[430,900],[440,900],[844,390],[820,1100],[1440,900]]) {
-    await page.setViewportSize({width,height})
-    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1)
-    if(process.env.CAPTURE && [390,1440].includes(width))
-      await page.screenshot({path:process.env.CAPTURE+'/'+browserName+'-'+width+'.png',fullPage:true})
-  }
+  await layout('detail')
+  const theme = page.getByLabel('Use dark theme')
+  if(await theme.isVisible())await theme.click()
+  await layout('detail-dark',true)
   await page.locator('.projectLine').filter({hasText:'Provider ·'}).getByRole('button',{name:'Review renewal'}).click()
   await page.locator('[name=outcome]').selectOption('Renewed')
   await page.locator('[name=renewal]').fill('2030-01-15')

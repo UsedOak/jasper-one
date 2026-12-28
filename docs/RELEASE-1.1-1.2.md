@@ -60,3 +60,11 @@ System details → scheduler now records the last successful item processing tim
 ### Workflow shortcuts and gallery return
 
 Project actions with Needs domain or Needs hosting conditions link to service review with a suggested category, provider and legacy renewal date. The user must confirm the service separately. Returning from a gallery card restores the in-memory query, filters, page, scroll position and focus. The Chromium registry test passed its return assertions and verified 10 ledger entries. python backend/manage.py test core.test_platform projects workflows --noinput passed 56 tests and npm run build passed. No schema change.
+
+### Upgrade hardening and reminder preview
+
+The first full run had one error in 378 tests. The numbering backfill fixture could not reverse the new empty tables. Reverse guards now reject populated website, service, document and credential-link removal. Empty reversal passed in configuration.test_numbering.NumberingBackfill alongside projects.test_renewals (13 tests). The interrupted migration script now verifies refusal of populated reversal. pg_virtualenv -v 18 bash scripts/test-stage9-upgrade.sh baseline and fresh each passed two migration and verification passes with the runtime role. The baseline is 31ee783. pg_virtualenv -v 18 bash scripts/test-setup.sh passed on the stripped runtime. These tests use isolated Postgres and local object directories, without changing host services.
+
+Preview uses server business date and checkpoint bands. Operational requests defer price fields and exclude private history. Chromium accounts, projects, search, notification-center and website-registry ran eight passes and one 9-second timeout waiting for an account grant response. The unchanged accounts.spec.ts passed on its own with 22 ledger entries verified.
+
+Chromium and WebKit each passed the expanded standalone website browser scenario including form and detail widths from 320 to 2560, landscape, long names, a dark detail view at 200% root font size, preview and an early renewal. Each verified 11 ledger entries. Inspected rendered Chromium desktop and mobile, plus WebKit mobile dark with enlarged text. These are emulated browsers, not physical device checks.

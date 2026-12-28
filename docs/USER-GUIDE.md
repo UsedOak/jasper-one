@@ -16,6 +16,15 @@ Use Ctrl+K or ⌘K to search. Enter a name, serial number or reference, choose a
 4. Review the project workspace. Check outstanding prerequisites, due dates and holds. Complete actions with evidence. Reschedule deliberately and review dependent commitments.
 5. Record equipment, files and remaining obligations before archival. Use history to reconstruct changes. Preserve the original references.
 
+## Websites and renewals
+
+1. Open **Projects → Websites**. Search by name or alias, or choose **Overdue**, **Due within 90 days** or **Missing setup**. Register an existing website without a project. For a redesign, select the existing website when creating the project.
+2. Open the website. Verify the customer, primary domain, aliases and operational status. A domain change clears the previous HTTPS result. It does not change hosting, DNS or live deployments. Use the project’s manual test only with authorization.
+3. An Administrator can **Review existing coverage** or **Add service**. Enter each provider commitment once. For shared hosting add each covered site to the same service and record each customer’s included-through date. Leave unknown dates blank. Check who pays, who renews and who decides separately. Store credentials in the vault. Ordinary attachments must be suitable for business users.
+4. Compare the earliest provider decision with promised coverage. A January 8 cancellation deadline can require a decision before a January 15 expiration. A customer covered through January 31 has 16 days at risk. None of these dates establishes a customer payment obligation.
+5. Choose **Review renewal** on the provider or customer row as appropriate. Waiting and holds leave the decision open. Verify actual renewal evidence, including auto-renewals. Enter the next verified dates, preview the reminders and confirm. Customer coverage stays independent. No purchases, DNS updates, customer messages or payments occur.
+6. To end a shared association, resolve that site's remaining customer promise first. Use **End site coverage** for the departing website. Confirm any remaining provider decision before ending the final association. Resolve responsibilities before retirement or customer archival.
+
 ## Service and field work
 
 Confirm the requester and location. Scan an existing equipment identifier or search by serial. Verify the customer before attaching equipment. Check warranty, coverage, approval and billing for each work order separately. Closing the ticket does not settle the invoice.

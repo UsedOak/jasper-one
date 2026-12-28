@@ -4,6 +4,14 @@ import django.db.models.deletion
 from django.db import migrations, models
 
 
+def guard_reverse(apps, schema_editor):
+    from django.db.migrations.exceptions import IrreversibleError
+
+    entries = apps.get_model("credentials", "Entry").objects.using(schema_editor.connection.alias)
+    if entries.filter(website_id__isnull=False).exists():
+        raise IrreversibleError("Preserve website credential associations.")
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -17,4 +25,5 @@ class Migration(migrations.Migration):
             name='website',
             field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='+', to='projects.website'),
         ),
+        migrations.RunPython(migrations.RunPython.noop, guard_reverse),
     ]

@@ -33,5 +33,15 @@ from projects.models import ProviderService, RenewalDecision
 assert ProviderService.objects.filter(state="Draft", renewal="2028-01-15", expires=None, payer="Unknown").count()==3
 assert not RenewalDecision.objects.exists()
 assert Website.objects.filter(wordpress=True, metadata__domainRenewal="2028-01-15").count() == 3
-print("Website upgrade, collision review, interruption and repeat passed")
+from django.db import connection, transaction
+from django.db.migrations.executor import MigrationExecutor
+from django.db.migrations.exceptions import IrreversibleError
+try:
+    with transaction.atomic():
+        MigrationExecutor(connection).migrate([("projects","0004_reference")])
+        raise AssertionError("Unexpected rollback of populated service terms")
+except IrreversibleError:
+    pass
+assert ProviderService.objects.count()==3
+print("Website upgrade, collision review, interruption, repeat and rollback guard passed")
 PY
