@@ -134,6 +134,7 @@ from foundation.suggestions import suggest
 from foundation.search import search as universal
 from foundation.search_library import search_library
 from foundation.overview import dashboard
+from finance import api as finance_api
 from foundation.reporting import report_endpoint, report_history_endpoint
 from foundation.exporting import export_preview_endpoint, export_download_endpoint
 from foundation.policy import BusinessAccess, personal, is_owner
@@ -207,6 +208,9 @@ urlpatterns = [
     path("search", index),
     path("api/search/library", search_library),
     path("reports", index),
+    path("api/finance", finance_api.finance),
+    path("api/finance/receipt", finance_api.upload),
+    path("api/finance/receipt/<uuid:revision>", finance_api.receipt),
     path("api/reports", report_endpoint),
     path("api/reports/history", report_history_endpoint),
     path("api/exports/preview", export_preview_endpoint),

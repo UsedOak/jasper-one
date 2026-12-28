@@ -61,6 +61,8 @@ class Command(BaseCommand):
 
     def cycle(self):
         drain()
+        from finance.writes import periods
+        periods()
         # Transactional callers must see their own uncommitted changes.
         if connection.in_atomic_block:
             for provider in PROVIDERS:

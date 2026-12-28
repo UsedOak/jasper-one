@@ -325,7 +325,7 @@ class NumberedReferences(TestCase):
 
 class NumberingBackfill(TransactionTestCase):
     def test_existing_references_backfilled(self):
-        owned = {"customers", "equipment", "projects", "service", "credentials"}
+        owned = {"customers", "equipment", "projects", "service", "credentials", "finance"}
         old = [
             ("customers", "0003_acceptance"),
             ("equipment", "0002_acceptance"),

@@ -60,7 +60,7 @@ class Headers:
             size = request.META.get("CONTENT_LENGTH") or ""
             if not size.isdigit() or len(size) > 5 or int(size) > 8192:
                 return self._early("Export requests are limited to 8 KiB.")
-        if request.path == "/api/files/upload":
+        if request.path in ("/api/files/upload","/api/finance/receipt"):
             size = request.META.get("CONTENT_LENGTH") or ""
             if not size.isdigit() or len(size) > 9 or int(size) > 65 << 20:
                 return self._early("Upload requires a length and a file up to 64 MiB.")

@@ -43,7 +43,7 @@ def view(site, actor, page=1, focus=None):
     links = Coverage.objects.filter(site=site, ended=None).select_related("service")
     if owner:
         links = links.prefetch_related(Prefetch("service__termrevision_set",
-            queryset=TermRevision.objects.only("service_id","action","created","version","reason","evidence")
+            queryset=TermRevision.objects.only("service_id","action","created","version","reason","evidence","snapshot")
                     .order_by("-version")[:20], to_attr="recent_revisions"))
     else:
         links = links.defer("service__notes","service__expected_cents","service__agreement")
@@ -79,10 +79,22 @@ def view(site, actor, page=1, focus=None):
                             if r.coverage_id == link.pk or not r.coverage_id]
         if owner:
             row["history"] = [dict(action=h.action,created=h.created,version=h.version,
-                                   reason=h.reason,evidence=h.evidence) for h in s.recent_revisions]
+                                   reason=h.reason,evidence=h.evidence,
+                                   renewal=expense_source(h)) for h in s.recent_revisions]
         rows.append(row)
     return Response(dict(items=rows, more=len(page_links)>25, administrator=owner,
                          today=timezone.now().astimezone(zone()).date(), bands=BANDS))
+
+
+def expense_source(revision):
+    if revision.action!="Renewed":
+        return None
+    reviewed=revision.snapshot.get("reviewed")
+    service=revision.snapshot["service"]
+    if not reviewed or reviewed["coverage"] or service["payer"]!="Jasper":
+        return None
+    return dict(id=reviewed["id"],provider=service["provider"],category=service["category"],
+                expected_cents=service["expected_cents"])
 
 
 def configure(s, d, site):

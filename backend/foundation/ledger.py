@@ -96,6 +96,13 @@ def project(row):
             "jo.service", json.dumps(row.snapshot, sort_keys=True), algorithm="sha256"
         ).hexdigest()
         event = "service." + action
+    elif source == "finance.revision":
+        entity = "internal_record"
+        subject = row.subject
+        safe["revision_mac"] = salted_hmac(
+            "jo.finance", json.dumps([row.snapshot,row.reason,row.fingerprint,row.result],sort_keys=True),
+            algorithm="sha256"
+        ).hexdigest()
     elif source == "projects.termrevision":
         entity = "website_service"
         subject = row.service_id
