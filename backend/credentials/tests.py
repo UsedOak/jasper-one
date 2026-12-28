@@ -325,6 +325,20 @@ class CredentialVaultTests(TestCase):
         )
         self.assertEqual(ending.json()["fields"][0]["masked"], "Bank ending 9087")
 
+    def test_website_scope_requires_unlock_and_same_customer(self):
+        from projects.models import Website
+        site = Website.objects.create(customer=self.customer, name="Studio", domain="example.org", platform="Static")
+        other = Website.objects.create(customer=self.other, name="Shop", domain="example.net", platform="Static")
+        self.post("list", website=str(site.pk), status=403)
+        self.unlock()
+        self.post("create", status=400, **self.payload(website=str(other.pk)))
+        entry = self.post("create", status=201, **self.payload(website=str(site.pk))).json()
+        self.assertEqual(entry["website"]["name"], "Studio")
+        self.assertFalse(self.post("list",website=str(other.pk)).json()["items"])
+        scoped = self.post("list",website=str(site.pk)).json()["items"]
+        self.assertEqual([item["id"] for item in scoped], [entry["id"]])
+        self.assertNotIn("website", self.post("list").json()["items"][0]["fields"][0])
+
     def test_ownership_stale_writes_archive_merge_and_links(self):
         self.unlock()
         self.post(

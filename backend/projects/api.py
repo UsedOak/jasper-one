@@ -5,7 +5,7 @@ from datetime import date
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 from django.db.models.functions import Lower
-from .models import SiteEvent, SiteDomain, LIFECYCLES
+from .models import SiteEvent, SiteDomain, SiteMaterial, LIFECYCLES
 from django.db.models import Q, F, OuterRef, Subquery
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404 as get
@@ -496,6 +496,10 @@ def site_detail(site):
     return Response(dict(
         **site_data(site), customer=customer_info(site.customer),
         aliases=aliases(site), lifecycle=site.lifecycle, review=site.domain_review,
+        materials=[dict(**file_info(m.revision),role=m.role)
+                   for m in site.sitematerial_set.filter(
+                       revision__node__link__customer=site.customer,revision__node__state="active"
+                   ).select_related("revision__node","revision__blob").order_by("-created")[:100]],
         history=[dict(action=e.action, created=e.created, domain=e.snapshot["domain"],
                       aliases=e.snapshot["aliases"], lifecycle=e.snapshot["lifecycle"])
                  for e in events],
@@ -518,6 +522,24 @@ def manage_site(d, actor, action):
         customer = get(Customer.objects.select_for_update(), pk=uid(d.get("customer")))
         return site_detail(save_site(d, actor, customer, intent=intent, fingerprint=fingerprint))
     site = get(Website.objects.select_for_update(), pk=uid(d.get("id")))
+    if action == "siteMaterial":
+        require_new_business(site.customer)
+        expect_version(site.version, d.get("siteVersion"))
+        revision = get(Revision, node_id=uid(d.get("node")),node__link__customer=site.customer,
+                       node__state="active",number=F("node__current"))
+        expect_version(revision.number, d.get("number"))
+        role = words(d,"role",24,True)
+        check(role in ("Document","Screenshot"))
+        check(role != "Screenshot" or file_info(revision)["photo"], "Choose an image.")
+        check(SiteMaterial.objects.get_or_create(site=site,revision=revision,role=role)[1],
+              "This revision is already linked.")
+        site.version += 1
+        site.save(update_fields=["version"])
+        record_history(SiteEvent,actor=actor,customer=site.customer,site=site,
+                       version=site.version,action="file linked",intent=intent,fingerprint=fingerprint,
+                       snapshot=dict(domain=site.domain,aliases=aliases(site),lifecycle=site.lifecycle,
+                                     revision=str(revision.identity),role=role))
+        return site_detail(site)
     return site_detail(save_site(d, actor, site.customer, site, intent=intent, fingerprint=fingerprint))
 
 
@@ -570,13 +592,19 @@ def websites(d):
     elif d.get("attention") == "missing":
         rows = rows.filter(Q(draft=True)|Q(deadline=None)|Q(domain_review=True))
     rows = rows.order_by(F("deadline").asc(nulls_last=True),"name","pk")
-    cover = Material.objects.filter(
-        project__site=OuterRef("pk"), role="Screenshot"
-    ).order_by("-created")
-    rows = rows.annotate(
-        photo=Subquery(cover.values("revision__node_id")[:1]),
-        edition=Subquery(cover.values("revision__number")[:1]),
-    )
+    def latest(field):
+        filters = dict(role="Screenshot",revision__node__state="active",
+                       revision__node__link__customer_id=OuterRef("customer_id"))
+        direct = SiteMaterial.objects.filter(site_id=OuterRef("pk"),**filters)
+        projects = Material.objects.filter(project__site_id=OuterRef("pk"),**filters)
+        from django.db.models import Case, When
+        old = projects.order_by("-created","pk")
+        new = direct.order_by("-created","pk")
+        from django.db.models.lookups import GreaterThanOrEqual
+        recent = GreaterThanOrEqual(Subquery(new.values("created")[:1]), Subquery(old.values("created")[:1]))
+        return Case(When(recent | ~Exists(old),then=Subquery(new.values(field)[:1])),
+                    default=Subquery(old.values(field)[:1]))
+    rows = rows.annotate(photo=latest("revision__node_id"),edition=latest("revision__number"))
     page = d.get("page", 1)
     check(type(page) is int and 1 <= page <= 100000)
     return dict(
@@ -842,7 +870,7 @@ def projects(request):
         return endpoint(d, actor)
     if action == "siteDetail":
         return site_detail(get(Website.objects.select_related("customer"), pk=uid(d.get("id"))))
-    if action in ("registerSite", "updateSite"):
+    if action in ("registerSite", "updateSite", "siteMaterial"):
         return manage_site(d, actor, action)
     if action == "websites":
         return Response(websites(d))

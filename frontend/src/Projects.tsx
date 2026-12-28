@@ -1458,12 +1458,13 @@ export function Projects({ csrf }: Props) {
 
 const lifecycles = ['Planned', 'Live', 'Suspended', 'Handed over', 'Retired']
 type ManagedSite = Site & {
+  materials: (Doc & {role:string})[]
   customer: CustomerOption
   aliases: string[]
   history: {created:string; domain:string; aliases:string[]; lifecycle:string; action:string}[]
 }
 
-export function WebsiteWorkspace({csrf}: Props) {
+export function WebsiteWorkspace({csrf,vault}: Props & {vault?:boolean}) {
   const {id} = useParams()
   const nav = useNavigate()
   const cache = useQueryClient()
@@ -1526,6 +1527,8 @@ export function WebsiteWorkspace({csrf}: Props) {
       <p>{s.customer.name} · {s.platform} · {s.lifecycle||'Status unknown'}</p>
       {s.aliases.length>0&&<p>Additional domains · {s.aliases.join(', ')}</p>}
       <Link to={'/projects?site='+s.id}>Associated projects</Link>
+      {vault&&<Link to={'/vault?website='+s.id}>Website credentials</Link>}
+      <SiteDocuments key={s.id} site={s} csrf={csrf}/>
     <details><summary>Ownership and renewal</summary>
       {Object.entries(siteFields).map(([k,label])=>s.metadata[k]&&<p key={k}>{label} · {s.metadata[k]}</p>)}
       {!Object.values(s.metadata).some(Boolean)&&<p>No service details recorded.</p>}
@@ -1536,4 +1539,51 @@ export function WebsiteWorkspace({csrf}: Props) {
     </details>
     </section>
   </div>
+}
+
+function SiteDocuments({site,csrf}:Props&{site:ManagedSite}) {
+  const [open,setOpen] = useState(false)
+  const [manage,setManage] = useState(false)
+  const [filter,search] = useState('')
+  const [intent,renew] = useState(()=>crypto.randomUUID())
+  const task = useTask()
+  const cache = useQueryClient()
+  const docs = useQuery({queryKey:['projectFiles',site.customer.id],
+    enabled:open&&!manage&&!blocked(site.customer),
+    queryFn:()=>post<Options>(csrf,{action:'options',customer:site.customer.id})})
+  return <details onToggle={e=>setOpen(e.currentTarget.open)}>
+    <summary>Documents and screenshots</summary>
+    {site.materials.length===0&&<p>No linked documents or screenshots.</p>}
+    {site.materials.map(m=><a className="opRow" key={m.id+m.number+m.role}
+      href={m.download+'?customer='+site.customer.id}>
+      {m.photo&&<img width="74" src={m.photo+'?customer='+site.customer.id} alt=""/>}
+      {m.name} · {m.role} · v{m.number}</a>)}
+    <Button onClick={()=>setManage(!manage)}>{manage?'Back to website files':'Manage customer files'}</Button>
+    {manage&&open?<Files customer={site.customer} csrf={csrf}/>:!blocked(site.customer)&&open&&
+      <form className="projectForm" onSubmit={e=>{
+        e.preventDefault()
+        const data = new FormData(e.currentTarget)
+        const doc = docs.data?.files.find(f=>f.id===data.get('node'))
+        if(!doc)return
+        task.run(async()=>{
+          const result = await request<ManagedSite>(csrf,{action:'siteMaterial',id:site.id,siteVersion:site.version,
+            intent,node:doc.id,number:doc.number,role:data.get('role')})
+          cache.setQueryData(['managedSite',site.id],result)
+          for(const key of ['projects','project'])cache.invalidateQueries({queryKey:[key]})
+          renew(crypto.randomUUID())
+        })
+      }}>
+        <p>Use customer files for ordinary documentation only. Keep pricing and credentials private.</p>
+        <label>Find customer file<input type="search" value={filter} onChange={e=>search(e.target.value)}/></label>
+        {docs.isError?<Button type="button" onClick={()=>docs.refetch()}>Retry loading files</Button>:
+          !docs.data?<p>Loading files…</p>:<label>File revision<Select name="node" required>
+            <option value="">Choose a file</option>
+            {docs.data.files.filter(f=>f.name.toLowerCase().includes(filter.toLowerCase())).map(f=>
+              <option value={f.id} key={f.id}>{f.name} · v{f.number}</option>)}
+          </Select></label>}
+        <label>Use as<Select name="role"><option>Document</option><option>Screenshot</option></Select></label>
+        {task.error&&<p role="alert">{task.error}</p>}
+        <Button disabled={!docs.data||task.busy}>Link revision</Button>
+      </form>}
+  </details>
 }

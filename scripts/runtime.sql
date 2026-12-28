@@ -9,7 +9,7 @@ GRANT UPDATE (status, not_before, attempts, next_attempt, lease_owner, lease_exp
 GRANT USAGE ON SEQUENCE equipment_number_seq TO jasperone;
 GRANT SELECT, INSERT ON equipment_attachment, equipment_event, equipment_backup TO jasperone;
 GRANT SELECT, INSERT ON credentials_event TO jasperone;
-GRANT SELECT, INSERT, UPDATE (customer_id, location_id, project_id, asset_id, expiry, archived, actor_id, version, key_version, sealed, updated)
+GRANT SELECT, INSERT, UPDATE (customer_id, location_id, project_id, website_id, asset_id, expiry, archived, actor_id, version, key_version, sealed, updated)
     ON credentials_entry TO jasperone;
 GRANT SELECT, INSERT, UPDATE ON equipment_warranty, equipment_label TO jasperone;
 GRANT SELECT, INSERT, UPDATE ON equipment_asset TO jasperone;
@@ -27,7 +27,7 @@ GRANT SELECT, INSERT ON customers_merge TO jasperone;
 GRANT SELECT, INSERT ON files_blob, files_revision, files_event TO jasperone;
 GRANT SELECT, INSERT, UPDATE ON files_node TO jasperone;
 GRANT SELECT, INSERT, UPDATE, DELETE ON files_link TO jasperone;
-GRANT SELECT, INSERT ON projects_siteevent TO jasperone;
+GRANT SELECT, INSERT ON projects_siteevent, projects_sitematerial TO jasperone;
 GRANT SELECT, INSERT, UPDATE (ended) ON projects_sitedomain TO jasperone;
 GRANT USAGE ON SEQUENCE projects_number_seq TO jasperone;
 GRANT SELECT, INSERT ON projects_event, projects_configuration, projects_material, projects_deployment TO jasperone;

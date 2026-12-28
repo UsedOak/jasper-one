@@ -249,3 +249,15 @@ class RenewalCheckpoint(Identity):
         constraints = [
             m.UniqueConstraint(fields=["decision","due","band"], name="one_renewal_checkpoint")
         ]
+
+
+class SiteMaterial(Identity):
+    site = ref(Website)
+    revision = ref(Revision)
+    role = m.CharField(max_length=24)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["site","revision","role"], name="site_revision_role"),
+            m.CheckConstraint(condition=m.Q(role__in=("Document","Screenshot")),name="site_material_role"),
+        ]

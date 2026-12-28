@@ -345,12 +345,12 @@ function Workspace({session}:{session:Session}){
         <Route path="/customers" element={<Customers csrf={session.csrf}/>}/>
         <Route path="/customers/:id" element={<Customers csrf={session.csrf}/>}/>
         <Route path="/projects/websites/new" element={<WebsiteWorkspace key="new" csrf={session.csrf}/>}/>
-        <Route path="/projects/websites/:id" element={<WebsiteWorkspace csrf={session.csrf}/>}/>
+        <Route path="/projects/websites/:id" element={<WebsiteWorkspace vault={session.account.vault_access} csrf={session.csrf}/>}/>
         <Route path="/projects/:id?" element={<Projects csrf={session.csrf}/>}/>
         <Route path="/service/:id?" element={<Service csrf={session.csrf} user={session.user!} accountId={accountId}/>}/>
         <Route path="/equipment" element={<Equipment csrf={session.csrf}/>}/>
         <Route path="/equipment/:id" element={<Equipment csrf={session.csrf}/>}/>
-        <Route path="/vault" element={session.account.vault_access?<Credentials csrf={session.csrf}/>:<Navigate to="/" replace/>}/>
+        <Route path="/vault" element={session.account.vault_access?<Credentials key={window.location.search} csrf={session.csrf}/>:<Navigate to="/" replace/>}/>
         <Route path="/files" element={<Files administrator={session.account.administrator} key="files" csrf={session.csrf}/>}/>
         <Route path="/forms" element={<Files key="forms" forms csrf={session.csrf}/>}/>
         <Route path="/business" element={<Business csrf={session.csrf}/>}/>

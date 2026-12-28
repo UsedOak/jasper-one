@@ -19,7 +19,7 @@ from django.views.decorators.debug import sensitive_post_parameters, sensitive_v
 from equipment.models import Asset
 from foundation.ledger import record_history
 from foundation.policy import VaultAccess, can_use_vault, expect_version, require_new_business
-from projects.models import Project
+from projects.models import Project, Website
 from rest_framework.decorators import api_view, parser_classes, permission_classes
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import JSONParser
@@ -189,6 +189,8 @@ def _describe(entry, payload, today):
             if entry.location_id
             else None
         ),
+        "website": ({"id":str(entry.website_id), "name":entry.website.name}
+                    if entry.website_id and entry.website.customer_id == entry.customer_id else None),
         "project": (
             {
                 "id": str(entry.project_id),
@@ -323,6 +325,7 @@ def _links(customer, data):
     return (
         one("location", Location, "site"),
         one("project", Project, "project"),
+        one("website", Website, "website"),
         one("asset", Asset, "equipment"),
     )
 
@@ -354,7 +357,7 @@ def _locked_entry(data):
     key = _uid(data.get("id"), "Choose a credential.")
     return get(
         Entry.objects.select_for_update(of=("self",)).select_related(
-            "customer", "location", "project", "asset"
+            "customer", "location", "project", "website", "asset"
         ),
         pk=key,
     )
@@ -363,7 +366,7 @@ def _locked_entry(data):
 def _visible_entry(data):
     key = _uid(data.get("id"), "Choose a credential.")
     return get(
-        Entry.objects.select_related("customer", "location", "project", "asset"),
+        Entry.objects.select_related("customer", "location", "project", "website", "asset"),
         pk=key,
     )
 
@@ -423,10 +426,13 @@ def credentials_endpoint(request):
         return Response({"detail": "Verify your password again."}, status=403)
 
     if action == "list":
-        _keys(data, ("action", "after"))
-        rows = Entry.objects.select_related("customer", "location", "project", "asset")
+        _keys(data, ("action", "after", "website"))
+        rows = Entry.objects.select_related("customer", "location", "project", "website", "asset")
+        if "website" in data:
+            key = _uid(data["website"], "Choose a website.")
+            rows = rows.filter(website_id=key, customer_id=get(Website.objects.only("customer_id"), pk=key).customer_id)
         if "after" in data:
-            cursor = get(Entry.objects.only("created"), pk=_uid(data["after"]))
+            cursor = get(rows.select_related(None).only("created"), pk=_uid(data["after"]))
             rows = rows.filter(
                 Q(created__lt=cursor.created)
                 | Q(created=cursor.created, pk__lt=cursor.pk)
@@ -523,6 +529,7 @@ def credentials_endpoint(request):
                 "customer",
                 "location",
                 "project",
+                "website",
                 "asset",
                 "title",
                 "category",
@@ -532,12 +539,13 @@ def credentials_endpoint(request):
         )
         customer = _lock_customer(data)
         require_new_business(customer)
-        location, project, asset = _links(customer, data)
+        location, project, website, asset = _links(customer, data)
         payload, expiry = _payload(data)
         entry = Entry(
             customer=customer,
             location=location,
             project=project,
+            website=website,
             asset=asset,
             expiry=expiry,
             archived=False,
@@ -572,6 +580,7 @@ def credentials_endpoint(request):
                 "customer",
                 "location",
                 "project",
+                "website",
                 "asset",
                 "title",
                 "category",
@@ -592,11 +601,15 @@ def credentials_endpoint(request):
         _, error = _decrypt(actor, entry)
         if error:
             return error
-        location, project, asset = _links(customer, data)
+        location, project, website, asset = _links(customer, data)
         payload, expiry = _payload(data)
         previous_expiry = entry.expiry
         entry.customer = customer
         entry.location = location
+        if "website" not in data and entry.website_id:
+            _check(entry.website.customer_id == customer.pk, "Review the linked website before moving.")
+            website = entry.website
+        entry.website = website
         entry.project = project
         entry.asset = asset
         entry.expiry = expiry
@@ -611,6 +624,7 @@ def credentials_endpoint(request):
                 "customer",
                 "location",
                 "project",
+                "website",
                 "asset",
                 "expiry",
                 "actor",
@@ -693,6 +707,10 @@ def credentials_options(request):
                 for row in Location.objects.filter(
                     customer=customer, archived=False
                 ).order_by("name")
+            ],
+            "websites": [
+                {"id":str(row.pk),"name":row.name,"code":row.domain}
+                for row in Website.objects.filter(customer=customer).order_by("name","pk")
             ],
             "projects": [
                 {

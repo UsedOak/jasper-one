@@ -46,3 +46,9 @@ projects.0006 stores provider terms, coverage links, immutable runtime revisions
 - Retry with the same source and runtime grants. Do not run older application workers against active renewal data. Roll forward or restore a consistent pre-upgrade set. Neither migration has run on the installation.
 
 Open work includes protected document and credential relationships, role and lifecycle edge cases, shared decision routing and diagnostics, migration and concurrency stress, full visual and regression suites, and installer qualification. No release publication yet.
+
+### Documents and vault increment
+
+projects.0007 pins existing authorized customer revisions independently of project materials. Gallery screenshots use the latest active link. credentials.0002 adds an optional protected website relation. Credential selection, scoped lists and masked reads remain inside VaultAccess and existing session unlock. No credential content or link counts are projected by website APIs. Ordinary documents are unsuitable for price-bearing evidence.
+
+python backend/manage.py test projects foundation.test_search_library workflows credentials files --noinput passed 68 tests in the isolated setup. No pending model changes. The frontend production build passed. Chromium website-registry.spec.ts and credentials.spec.ts passed three scenarios and verified 30 audit entries under runtime permissions. New columns are additive. Preserve pinned revisions and vault associations on retry. Do not use a previous writer after creating new relationships.

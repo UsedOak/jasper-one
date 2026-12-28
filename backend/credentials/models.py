@@ -13,6 +13,9 @@ class Entry(Identity):
     location = m.ForeignKey(
         Location, on_delete=m.PROTECT, null=True, blank=True, related_name="+"
     )
+    website = m.ForeignKey(
+        "projects.Website", on_delete=m.PROTECT, null=True, blank=True, related_name="+"
+    )
     project = m.ForeignKey(
         "projects.Project", on_delete=m.PROTECT, null=True, blank=True, related_name="+"
     )

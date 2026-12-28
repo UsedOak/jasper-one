@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from './Button'
 import {
   RelationshipPicker,
@@ -40,6 +40,7 @@ type Entry = {
   updated: string
   customer: Customer
   location: EntryRef | null
+  website: EntryRef | null
   project: EntryRef | null
   asset: EntryRef | null
   title: string
@@ -65,6 +66,7 @@ type ListData = {
 type Options = {
   customer: { id: string; name: string; number: string; status: string }
   locations: EntryRef[]
+  websites: EntryRef[]
   projects: EntryRef[]
   assets: EntryRef[]
 }
@@ -76,6 +78,7 @@ type Editing = {
   version: number
   customer: CustomerOption | null
   location: string
+  website: string
   project: string
   asset: string
   title: string
@@ -121,6 +124,8 @@ function isLockedMessage(message: string) {
 }
 
 export function Credentials({ csrf }: { csrf: string }) {
+  const [params] = useSearchParams()
+  const website = params.get('website') || undefined
   const [left, setLeft] = useState(0)
   const [cursor, setCursor] = useState<string | null>(null)
   const loadId = useRef(0)
@@ -237,7 +242,7 @@ export function Credentials({ csrf }: { csrf: string }) {
     setBusy(true)
     setError('')
     try {
-      const data = await call<ListData>(csrf, { action: 'list', after })
+      const data = await call<ListData>(csrf, { action: 'list', after, website })
       if (request !== loadId.current) return
       if (deadline.current <= Date.now() || data.seconds <= 0) return lockLocally()
       deadline.current = Math.min(deadline.current, Date.now() + data.seconds * 1000)
@@ -355,7 +360,7 @@ export function Credentials({ csrf }: { csrf: string }) {
       version: 1,
       customer: null,
       location: '',
-      project: '',
+      website: '', project: '',
       asset: '',
       title: '',
       category: 'Account',
@@ -387,6 +392,7 @@ export function Credentials({ csrf }: { csrf: string }) {
         version: data.version,
         customer: data.customer,
         location: data.location?.id || '',
+        website: data.website?.id || '',
         project: data.project?.id || '',
         asset: data.asset?.id || '',
         title: data.title,
@@ -464,6 +470,7 @@ export function Credentials({ csrf }: { csrf: string }) {
         : { action: 'create' }),
       customer: editing.customer.id,
       location: editing.location || null,
+      website: editing.website || null,
       project: editing.project || null,
       asset: editing.asset || null,
       title: editing.title.trim(),
@@ -573,6 +580,9 @@ export function Credentials({ csrf }: { csrf: string }) {
               <dd>{entry.location.name}</dd>
             </div>
           )}
+          {entry.website && <div><dt>Website</dt><dd>
+            <Link to={'/projects/websites/'+entry.website.id}>{entry.website.name}</Link>
+          </dd></div>}
           {entry.project && (
             <div>
               <dt>Project</dt>
@@ -656,6 +666,7 @@ export function Credentials({ csrf }: { csrf: string }) {
         <div>
           <p className="eyebrow">Secure vault</p>
           <h1>Credential vault</h1>
+          {website&&<p>Filtered to this website · <Link to="/vault">All credentials</Link></p>}
           <p className="credIntro">
             Secrets stay masked until you reveal or copy a field. Use test credentials only.
           </p>
@@ -774,7 +785,7 @@ export function Credentials({ csrf }: { csrf: string }) {
                               ...current,
                               customer,
                               location: '',
-                              project: '',
+                              website: '', project: '',
                               asset: '',
                               options: null,
                             }
@@ -812,6 +823,14 @@ export function Credentials({ csrf }: { csrf: string }) {
                             {option.name}
                           </option>
                         ))}
+                      </Select>
+                    </div>
+                    <div className="credLinkField">
+                      <label htmlFor="cred-website">Website</label>
+                      <Select id="cred-website" value={editing.website}
+                        onChange={event=>setEditing({...editing,website:event.target.value})}>
+                        <option value="">No website</option>
+                        {(editing.options?.websites||[]).map(x=><option key={x.id} value={x.id}>{x.name} · {x.code}</option>)}
                       </Select>
                     </div>
                     <div className="credLinkField">

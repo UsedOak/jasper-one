@@ -263,6 +263,22 @@ class Projects(TestCase):
             )
             tls.sendall.assert_called_once()
 
+    def test_standalone_screenshot(self):
+        site = self.post(dict(self.site,action="registerSite",intent=str(uuid4())))
+        node = Node.objects.create(name="Screenshot",current=1)
+        blob = Blob.objects.create(digest="a"*64,size=4,kind="PNG",pages=1)
+        Revision.objects.create(node=node,number=1,actor=self.user,blob=blob,original="screen.png")
+        data = dict(action="siteMaterial",node=str(node.pk),number=1,role="Screenshot",
+                    id=site["id"],siteVersion=1,intent=str(uuid4()))
+        self.post(data,404)
+        Link.objects.create(node=node,customer=self.c)
+        self.assertEqual(self.post(data)["materials"][0]["number"],1)
+        self.assertEqual(self.post(data)["version"],2)
+        self.assertIn(str(node.pk), self.post(dict(action="websites"))["items"][0]["photo"])
+        node.state = "trash"
+        node.save()
+        self.assertFalse(self.post(dict(action="websites"))["items"][0]["photo"])
+
     def test_handover(self):
         p = self.post(dict(self.site, action="create", notes="Private"))
         node = Node.objects.create(name="Logo", current=1)
