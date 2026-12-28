@@ -48,4 +48,8 @@ test('register and retrieve a website without a project',async({page,browserName
   await page.getByRole('link',{name:'Websites',exact:true}).click()
   await page.getByLabel('Search websites').fill('aaaaaaa')
   await expect(page.getByText('Meadow studio')).toBeVisible()
+  await page.getByText('Meadow studio').click()
+  await page.getByRole('link',{name:'Websites',exact:true}).click()
+  await expect(page.getByLabel('Search websites')).toHaveValue('aaaaaaa')
+  await expect(page.getByRole('link',{name:/Meadow studio/})).toBeFocused()
 })

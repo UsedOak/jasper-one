@@ -3,8 +3,8 @@ import {AuditReason} from './AuditReason'
 import {ProviderLinks} from './ProviderLinks'
 import {WorkPanel,useProjectBoard} from './Workflows'
 import {requirementStatus} from './Readiness'
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useEffect, useRef, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Globe, Network, Plus, ArrowLeft, FileText, ArrowUpRight } from 'lucide-react'
 import { Suggest } from './Suggest'
@@ -142,18 +142,33 @@ function DirectoryEmpty({name,exists,clear,customer}:{name:string,exists:boolean
  <Link to={'/projects?new=1'+(customer?'&customer='+customer:'')}>{name==='websites'?'Create your first website project':'Create your first project'}</Link></>}</div>
 }
 function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
-  const [q, find] = useState(''),
-    [page, turn] = useState(1),
-    [all, include] = useState(false)
-  const [lifecycle, filter] = useState('')
-  const [attention, setAttention] = useState('')
-  const [responsibility, setResponsibility] = useState('')
+  const route = useLocation()
+  const cache = useQueryClient()
+  const key = ['siteGalleryState',route.key,customer]
+  type Gallery = {q:string;page:number;all:boolean;lifecycle:string;attention:string;responsibility:string;focus:string;scroll:number}
+  const restored = useRef(cache.getQueryData<Gallery>(key))
+  const [q,find] = useState(restored.current?.q||'')
+  const [page,turn] = useState(restored.current?.page||1)
+  const [all,include] = useState(restored.current?.all||false)
+  const [lifecycle,filter] = useState(restored.current?.lifecycle||'')
+  const [attention,setAttention] = useState(restored.current?.attention||'')
+  const [responsibility,setResponsibility] = useState(restored.current?.responsibility||'')
+  function remember(focus:string) {
+    cache.setQueryData<Gallery>(key,{q,page,all,lifecycle,attention,responsibility,focus,scroll:window.scrollY})
+  }
   const args = { action: 'websites', q, customer, page, all, lifecycle, attention, responsibility }
   const list = useQuery({
     queryKey: ['projects', args],
     queryFn: () =>
       request<{ exists:boolean; count: number; items: (Site & { customer: CustomerOption; photo: string })[] }>(csrf, args),
   })
+  useEffect(()=>{
+    if(!list.data||!restored.current)return
+    const saved = restored.current
+    restored.current = undefined
+    document.getElementById('site-'+saved.focus)?.focus({preventScroll:true})
+    window.scrollTo(0,saved.scroll)
+  },[list.data])
   return (
     <>
       <div className="projectFields">
@@ -202,7 +217,8 @@ function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
           )}
           <div className="projectGrid">
             {list.data.items.map((s) => (
-              <Link className="panel projectCard" key={s.id} to={'/projects/websites/' + s.id}>
+              <Link className="panel projectCard" key={s.id} id={'site-'+s.id}
+                state={{gallery:true}} onClick={()=>remember(s.id)} to={'/projects/websites/' + s.id}>
                 <div className="projectArt">{s.photo ? <img src={s.photo} alt="" /> : <Globe />}</div>
                 <h2>{s.siteName}</h2>
                 <b>{s.domain}</b>
@@ -1285,7 +1301,7 @@ function Workspace({ csrf, p, save, reload }: { p: Detail; save: (p: Detail) => 
       />
       {task.error && <p role="alert">{task.error}</p>}
       {task.busy && <p role="status">Working…</p>}
-      {tab==='summary'&&<><WorkPanel key={p.id} version={p.version} project={p.id} csrf={csrf}/><RecordExtras scope="project" id={p.id} version={p.version} csrf={csrf} disabled={!write} onSaved={reload}/></>}
+      {tab==='summary'&&<><WorkPanel website={p.website?.id} key={p.id} version={p.version} project={p.id} csrf={csrf}/><RecordExtras scope="project" id={p.id} version={p.version} csrf={csrf} disabled={!write} onSaved={reload}/></>}
       {tab === 'summary' && (
         <div className="projectGrid rich">
           <ProjectCloseout csrf={csrf} p={p} restricted={!write} test={test}/>
@@ -1478,7 +1494,10 @@ export function WebsiteWorkspace({csrf,vault}: Props & {vault?:boolean}) {
     queryFn:()=>request<ManagedSite>(csrf,{action:'siteDetail',id}),
   })
   const s = record.data
-  const back = <Link to="/projects?websites=1">Websites</Link>
+  const route = useLocation()
+  const back = <Link to="/projects?websites=1" onClick={e=>{
+    if(route.state?.gallery && !e.metaKey && !e.ctrlKey){e.preventDefault();nav(-1)}
+  }}>Websites</Link>
   if (!id || draft) return <div className="projectArea">
     <h1>{draft ? 'Edit website' : 'Register website'}</h1>
     <form className="panel projectForm" onSubmit={e=>{
@@ -1490,7 +1509,7 @@ export function WebsiteWorkspace({csrf,vault}: Props & {vault?:boolean}) {
         cache.setQueryData(['managedSite',result.id],result)
         for(const key of ['projects','project','projectOptions']) cache.invalidateQueries({queryKey:[key]})
         edit(undefined)
-        nav('/projects/websites/'+result.id,{replace:true})
+        nav('/projects/websites/'+result.id,{replace:true,state:route.state})
       })
     }}>
       {draft ? <strong>{draft.customer.name}</strong> :

@@ -56,3 +56,7 @@ python backend/manage.py test projects foundation.test_search_library workflows 
 ### Renewal contention and diagnostics
 
 System details → scheduler now records the last successful item processing time, next retry and open failure count. No provider or customer details are included. The isolated PostgreSQL run of python backend/manage.py test projects.test_renewals --noinput passed 12 tests including competing registration, concurrent scheduler workers, daylight saving, malformed first row and recovery over multiple limited batches. No schema change. Reverting this diagnostic increment leaves decision records intact.
+
+### Workflow shortcuts and gallery return
+
+Project actions with Needs domain or Needs hosting conditions link to service review with a suggested category, provider and legacy renewal date. The user must confirm the service separately. Returning from a gallery card restores the in-memory query, filters, page, scroll position and focus. The Chromium registry test passed its return assertions and verified 10 ledger entries. python backend/manage.py test core.test_platform projects workflows --noinput passed 56 tests and npm run build passed. No schema change.

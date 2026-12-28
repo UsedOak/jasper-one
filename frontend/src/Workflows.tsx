@@ -16,7 +16,7 @@ type Row={key:string,title:string,type:string,condition:string,unit:string,amoun
 type Spec={kickoff?:{percent:number,platform:string},name:string,description:string,trigger:string,module:string,category:string,classification:string,completedName:string,condition:string,enabled:boolean,holidays:string[],rows:Row[],calendar?:unknown}
 type Definition={id:string,series:string,version:number,spec:Spec,actor:string,at:string}
 type Catalog={serviceTriggers:string[],recipes:Definition[],manual:string[],events:string[],triggers:string[],criteria:string[],conditions:string[],units:string[],priorities:string[],parties:string[],states:string[],timezone:string,timezoneLabel?:string,escalationUnits?:string[],escalationAnchors?:string[],depositPercent?:number|null}
-export type Work={id:string,title:string,project:string,projectName:string,priority:string,party:string,state:string,timing:string,deadline:string,original:string,completed:string,activated:string,occurred:string,event:string,origin:string,series:string,revision:number,version:number,criteria:string,type:string,signal:string,waitingFor?:string[],dependents?:string[],hold?:{kind:string,reason:string}|null,mode?:string,manual?:boolean,source?:TaskSource|null,nextAction?:NextAction|null,escalated?:string|null,escalation?:Escalation|null}
+export type Work={serviceSetup?:string,id:string,title:string,project:string,projectName:string,priority:string,party:string,state:string,timing:string,deadline:string,original:string,completed:string,activated:string,occurred:string,event:string,origin:string,series:string,revision:number,version:number,criteria:string,type:string,signal:string,waitingFor?:string[],dependents?:string[],hold?:{kind:string,reason:string}|null,mode?:string,manual?:boolean,source?:TaskSource|null,nextAction?:NextAction|null,escalated?:string|null,escalation?:Escalation|null}
 type History={id:string,subject:string,actor:string,action:string,reason:string,event:string,origin:string,at:string,before?:Work,after?:Work}
 type Execution={status:string,version:number,enabled:boolean,paused:boolean,held:boolean,issues:string[],change:boolean,approval:boolean}
 type Board={execution?:Execution|null,test?:boolean,projectStatus?:string,editable:boolean,tasks:Work[],history:History[],failures:{id:string,name:string,failures:number,retry:string}[]}
@@ -388,7 +388,7 @@ export function Business({csrf}:{csrf:string}){
  </section>
 }
 
-export function WorkPanel({csrf,project,version}:{csrf:string,project:string,version?:number}){
+export function WorkPanel({csrf,project,version,website}:{csrf:string,project:string,version?:number,website?:string}){
  const {data:c,isError}=useCatalog(csrf),cache=useQueryClient(),task=useTask()
  const queryKey=['work',project]
  const {data:b,isError:failed}=useProjectBoard(csrf,project)
@@ -459,6 +459,7 @@ export function WorkPanel({csrf,project,version}:{csrf:string,project:string,ver
  {(reason||x.timing==='Overdue'&&(holdFor(x)||blocked.includes(x)))&&<p className="reasonLine">{reasonText(x)} · Responsible: {x.party}</p>}
  {x.nextAction&&<p className="nextActionLine">{x.nextAction.url?<Link to={x.nextAction.url}>{x.nextAction.label||'Open next action'}</Link>:x.nextAction.reason||x.nextAction.label}</p>}
  <small>{x.event} · {x.origin} {x.revision&&' · v'+x.revision} · {x.type==='Event'?'Internal event':x.criteria} · {taskSource(x)} · Original due {clock(x.original)}{x.waitingFor?.length?` · Waiting for ${x.waitingFor.join(', ')}`:''}{x.escalation&&!x.escalated?` · ${escalationFact(x.escalation,x.escalated)}`:''}</small></div>
+ {website&&x.serviceSetup&&editable&&<Link to={'/projects/websites/'+website+'?setup='+x.serviceSetup}>Review {x.serviceSetup.toLowerCase()} coverage</Link>}
  {editable&&!closed(x)&&<Button id={'work-manage-'+x.id} onClick={()=>open('edit',x)}>Manage</Button>}
  </div>)}</section>:null
  }

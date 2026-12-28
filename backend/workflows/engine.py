@@ -614,6 +614,8 @@ def task_data(t, at):
         party="Prerequisite" if t.state == "Pending prerequisites" else t.config["party"],
         type=t.config["type"],
         criteria=t.config["criteria"],
+        serviceSetup=({"Needs domain":"Domain", "Needs hosting":"Hosting"}.get(t.config.get("condition"))
+                      if t.project_id and t.project.site_id and t.config["type"]=="Action" else None),
         project=t.project_id,
         projectName=t.project.name if t.project_id else "",
         event=t.signal.name,

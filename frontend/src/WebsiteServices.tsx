@@ -7,7 +7,7 @@ import {RelationshipPicker,Select} from './Selection'
 import {useTask,when} from './equipmentApi'
 import {request} from './Projects'
 
-type Site = {id:string;siteName:string;domain:string}
+type Site = {id:string;siteName:string;domain:string;metadata:Record<string,string>}
 type Link = {id:string;name:string;included_through?:string}
 type Decision = {id:string;due:string;purpose:string;state:string}
 type Term = {
@@ -20,7 +20,7 @@ type Term = {
 }
 type List = {administrator:boolean;items:Term[]}
 type Props = {csrf:string;site:Site;disabled:boolean}
-type Edit = {ending?:boolean;term?:Term;decision?:Decision}
+type Edit = {setup?:string;ending?:boolean;term?:Term;decision?:Decision}
 const roles = ['Unknown','Jasper','Customer','Other','Not applicable']
 const providerDates = {cancellation:'Decision or cancellation deadline',renewal:'Renewal date',expires:'Expiration date'}
 const money = (n:number)=>Math.trunc(n/100)+'.'+String(n%100).padStart(2,'0')
@@ -31,6 +31,7 @@ function readable(day:string) {
 export function WebsiteServices({csrf,site,disabled}:Props) {
   const [params] = useSearchParams()
   const focus = params.get('decision')
+  const setup = ['Domain','Hosting'].find(k=>k===params.get('setup'))
   const [editing,edit] = useState<Edit>()
   const query = useQuery({queryKey:['websiteTerms',site.id],
     queryFn:()=>request<List>(csrf,{action:'terms',site:site.id}), retry:false})
@@ -40,7 +41,7 @@ export function WebsiteServices({csrf,site,disabled}:Props) {
   if(editing)return <ServiceForm {...editing} site={site} csrf={csrf} administrator={administrator} close={()=>edit(undefined)}/>
   return <section className="websiteServices">
     <div className="projectLine"><h2>Hosting and services</h2>
-      {administrator&&!disabled&&<Button onClick={()=>edit({})}>Add service</Button>}
+      {administrator&&!disabled&&<Button onClick={()=>edit({setup})}>{setup?'Add '+setup.toLowerCase()+' service':'Add service'}</Button>}
     </div>
     {!items.length&&<p>No services recorded.</p>}
     {focus&&!items.some(t=>t.decisions.some(r=>r.id===focus))&&<p role="status">This decision is no longer open.</p>}
@@ -70,7 +71,7 @@ export function WebsiteServices({csrf,site,disabled}:Props) {
   </section>
 }
 
-function ServiceForm({csrf,site,term:t,decision,administrator,close,ending}:Omit<Props,'disabled'>&Edit&{administrator:boolean;close:()=>void}) {
+function ServiceForm({csrf,site,term:t,decision,administrator,close,ending,setup}:Omit<Props,'disabled'>&Edit&{administrator:boolean;close:()=>void}) {
   const cache = useQueryClient()
   const task = useTask()
   const [intent] = useState(()=>crypto.randomUUID())
@@ -79,7 +80,7 @@ function ServiceForm({csrf,site,term:t,decision,administrator,close,ending}:Omit
   const [preview,show] = useState<Record<string,string>>()
   const search = useMemo(()=>(q:string,page:number)=>request<{items:Site[];count:number}>(csrf,{action:'websites',q,page}),[csrf])
   const dates = Object.entries(providerDates).map(([key,label])=><label key={key}>{label}
-    <input name={key} type="date" defaultValue={decision&&outcome==='Renewed'?'':t?.[key as keyof typeof providerDates]||''}/></label>)
+    <input name={key} type="date" defaultValue={decision&&outcome==='Renewed'?'':t?.[key as keyof typeof providerDates]||(!t&&setup&&key==='renewal'?site.metadata[setup==='Domain'?'domainRenewal':'hostingRenewal']:'')}/></label>)
   const next = ['Renewed','Corrected','Rescheduled'].includes(outcome)
   const evidence = next||['Transferred','Discontinued'].includes(outcome)
   return <form className="panel projectForm" onChange={()=>show(undefined)} onSubmit={e=>{
@@ -91,7 +92,7 @@ function ServiceForm({csrf,site,term:t,decision,administrator,close,ending}:Omit
         sites:sites.map(s=>({id:s.id,included_through:data['through'+s.id]||''})),
         action:ending?'endCoverage':decision?'reviewRenewal':'saveTerm',decision:decision?.id})
       cache.setQueryData(['websiteTerms',site.id],result)
-      for(const k of ['websiteTerms','projects','overview','notifications']) cache.invalidateQueries({queryKey:[k]})
+      for(const k of ['websiteTerms','projects','overview','notifications','alerts','notificationSummary']) cache.invalidateQueries({queryKey:[k]})
       close()
     })
   }}>
@@ -111,8 +112,8 @@ function ServiceForm({csrf,site,term:t,decision,administrator,close,ending}:Omit
       {evidence&&<label>Evidence and actual outcome<textarea name="evidence" maxLength={1000} required/></label>}
     </>:<>
       <div className="projectFields">
-        <label>Service<Select name="category" defaultValue={t?.category}>{['Domain','Hosting','SSL','Maintenance','Other'].map(x=><option key={x}>{x}</option>)}</Select></label>
-        <label>Provider<input name="provider" maxLength={180} defaultValue={t?.provider}/></label>
+        <label>Service<Select name="category" defaultValue={t?.category||setup}>{['Domain','Hosting','SSL','Maintenance','Other'].map(x=><option key={x}>{x}</option>)}</Select></label>
+        <label>Provider<input name="provider" maxLength={180} defaultValue={t?.provider??(setup==='Hosting'?site.metadata.hosting:setup==='Domain'?site.metadata.registrar:'')}/></label>
         <label>Covered resource<input name="resource" required defaultValue={t?.resource||site.domain}/></label>
         <label>Effective date<input name="effective" type="date" defaultValue={t?.effective||''}/></label>
         {dates}
