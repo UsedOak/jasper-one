@@ -1,3 +1,4 @@
+import {NetworkAccess} from './Network'
 import {System,Audit,AdminAttention,Maintenance,Recovery,Development} from './Platform'
 import {Integrations} from './Integrations'
 import {Service} from "./Service"
@@ -122,6 +123,7 @@ function Login({session}:{session:Session}){
 }
 
 function Releases(){return <section className="panel sectionTitle">
+      <h2>1.0.2 · Network access</h2><p>Administrators can add or remove custom domains before or after activation. Initial installation also accepts an optional hostname.</p>
       <h2>1.0.1 · Consistent workspace width</h2><p>Search, profile and theme controls stay aligned across modules and when a scrollbar appears.</p>
       <h2>1.0.0 · Owner-controlled activation</h2><p>Administrators can accept the risk of activating without a current independent backup.</p>
       <h2>1.0.0-rc.3 · Owner activation</h2><p>Production setup now offers one-time activation from Admin. Connections remain off until configured.</p>
@@ -215,10 +217,12 @@ function Setup({session}:{session:Session}){
       {error&&<p role="alert">Sign-out failed. Reconnect and try again.</p>}
       <nav aria-label="Setup">
         <NavLink end to="/admin">Admin</NavLink><NavLink end to="/business/settings">Business settings</NavLink>
+        <NavLink end to="/admin/network">Network access</NavLink>
         <NavLink end to="/admin/recovery">Backup and recovery</NavLink><NavLink end to="/system">System details</NavLink>
       </nav>
       <Routes>
         <Route path="/business/settings" element={<BusinessSettings csrf={session.csrf}/>}/>
+        <Route path="/admin/network" element={<NetworkAccess csrf={session.csrf}/>}/>
         <Route path="/admin/recovery" element={<Recovery csrf={session.csrf}/>}/>
         <Route path="/system" element={<System setup csrf={session.csrf}>{null}</System>}/>
         <Route path="/admin/audit" element={<Audit/>}/>
@@ -357,6 +361,7 @@ function Workspace({session}:{session:Session}){
         {session.account.administrator&&<Route path="/admin/integrations" element={<Integrations csrf={session.csrf}/>}/>}
         {admin&&<Route path="/admin/audit" element={<Audit/>}/>}
         {admin&&<Route path="/admin/maintenance" element={<Maintenance csrf={session.csrf}/>}/>}
+        {admin&&<Route path="/admin/network" element={<NetworkAccess csrf={session.csrf}/>}/>}
         {admin&&<Route path="/admin/recovery" element={<Recovery csrf={session.csrf}/>}/>}
         {admin&&!session.production&&<Route path="/admin/development" element={<Development><Releases/></Development>}/>}
         {session.account.administrator&&<Route path="/system" element={<System setup={session.production} csrf={session.csrf}>{!session.production&&<Link to="/admin/development">Development Center</Link>}</System>}/>}

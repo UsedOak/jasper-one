@@ -58,7 +58,7 @@ test('Protected administration, independent business access and retirement',asyn
     await expect(power).toHaveURL('https://localhost:18443/')
     await expect(power.getByRole('heading',{name:'Overview',exact:true})).toBeVisible()
   }
-  for(const path of ['/admin','/system','/api/admin/accounts','/api/files/storage']){
+  for(const path of ['/admin','/system','/admin/network','/api/admin/network','/api/admin/accounts','/api/files/storage']){
     expect((await power.request.get(path)).status()).toBe(403)
   }
   for(const path of ['customers','opportunities','equipment','files','forms','projects','business']){
@@ -82,7 +82,9 @@ test('Protected administration, independent business access and retirement',asyn
   for(const action of ['Grant vault access','Remove vault access']){
     await card.getByRole('button',{name:action}).click()
     await dialog.getByLabel('I confirm this change').check()
+    const saved=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/admin/manage' && r.request().method()==='POST')
     await dialog.getByRole('button',{name:action}).click()
+    expect((await saved).status()).toBe(200)
     await expect(dialog).not.toBeVisible()
     await expect(card.getByRole('button',{name:action})).toHaveCount(0)
     await power.goto('/')

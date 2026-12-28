@@ -36,6 +36,22 @@ else
     git archive "$build" | tar xf - -C "$work/source"
     cd "$work/source"
 fi
+initial_domain=""
+if [[ ! -e $app/VERSION ]]; then
+    initial_domain=${JASPER_INITIAL_DOMAIN:-}
+    if [[ -t 0 && ! -v JASPER_INITIAL_DOMAIN ]]; then
+        read -r -p 'Optional custom domain (office.example.com, Enter for LAN only): ' initial_domain
+    fi
+    if [[ -n $initial_domain ]]; then
+        python3 -I - "$initial_domain" <<'PYDOMAIN'
+import runpy, sys
+try:
+    runpy.run_path("backend/core/hosts.py")["domain_name"](sys.argv[1])
+except ValueError:
+    sys.exit("Enter a single ASCII hostname without https://, ports, paths or wildcards.")
+PYDOMAIN
+    fi
+fi
 sudo -v
 sudo touch /run/jasper-maintenance.lock
 sudo chmod 644 /run/jasper-maintenance.lock
@@ -201,6 +217,10 @@ sudo install -m 644 "$units/jasper-recovery.service" /etc/systemd/system/
 phase migrating
 sudo -u jaspermigrate env JASPER_MODE="$mode" bash -c 'export JASPER_HOSTS=localhost JASPER_SECRET="$(openssl rand -hex 40)"; cd /opt/jasper-one; venv/bin/python backend/manage.py migrate --noinput'
 db -d jasperone < scripts/runtime.sql
+if [[ -n $initial_domain ]]; then
+    sudo -u jaspermigrate env JASPER_MODE="$mode" JASPER_HOSTS=localhost JASPER_SECRET="$(openssl rand -hex 40)" \
+        "$app/venv/bin/python" "$app/backend/manage.py" initial_domain "$initial_domain"
+fi
 phase migrated
 sudo install -m 644 "$units/jasper-workflows.service" scripts/jasper-workflows.timer "$units/jasper-one.service" /etc/systemd/system/
 # Owner-confirmed O08 operational retention (2026-12-25): keep redacted system logs 30 days with a size cap.
@@ -228,6 +248,7 @@ sudo systemctl enable --now jasper-workflows.timer
 systemctl is-active --quiet jasper-workflows.timer
 phase verified
 printf '\nJasper One is ready. Open https://%s:8443/\n' "$bind"
+echo 'Manage custom domains in Admin > Network access. Configure DNS and HTTPS separately.'
 if [[ $(db -d jasperone -Atc 'SELECT count(*) FROM auth_user WHERE is_superuser') == 0 ]]; then
     echo 'For initial setup, run sudo /opt/jasper-one/manage owner USERNAME'
 fi

@@ -2,6 +2,12 @@
 
 [Installation](INSTALLATION.md) · [Daily work](USER-GUIDE.md) · [Recovery](SECURITY_RECOVERY.md)
 
+## Network access
+
+Only the Administrator can manage domains, including during setup. Use **Admin → Network access** and review the exact hostname before applying. Changes take effect on subsequent requests without restarting services. A failed local check rolls back the change. Open the external URL separately to test routing. See [custom domains](INSTALLATION.md#custom-domains).
+
+To remove an address, sign in through a different approved address, preferably the LAN IP. Select **Remove** beside the old domain and confirm. Remove any obsolete DNS and tunnel routes separately. Server-managed addresses are read-only here. Existing operator entries in `/etc/jasper-one/extra-hosts` continue to work. Keep this file in the configuration backup. Managed domains and revision history are stored in PostgreSQL. Review restored addresses before reconnecting a recovered system to an external proxy.
+
 ## Access and branding
 
 Keep one protected Administrator. Use the local console command in the installation guide for initial setup. For a lost password use `sudo /opt/jasper-one/manage owner USERNAME --reset` with the existing owner name on the server. Never send a password as an argument. For ordinary users, use Admin to provision individual Power Users. Deactivate accounts when access ends. Confirm session revocation and audit history.

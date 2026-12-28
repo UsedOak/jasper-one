@@ -565,7 +565,8 @@ test('Admin links and provider health at phone, tablet and desktop widths', asyn
   await page.getByText('Recent activity').waitFor()
   await page.goto('/admin')
   const links=page.getByRole('navigation',{name:'Administration'})
-  await expect(links.getByRole('link')).toHaveCount(6)
+  await expect(links.getByRole('link')).toHaveCount(7)
+  await expect(links.getByRole('link',{name:'Network access'})).toHaveAttribute('href','/admin/network')
   await expect(links.locator('svg')).toHaveCount(0)
   async function widths(screen:string){
     for(const width of [375,768,1440]){

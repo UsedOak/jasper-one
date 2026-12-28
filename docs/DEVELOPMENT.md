@@ -2,6 +2,14 @@
 
 ## Current development handoff
 
+### 1.0.2 · Custom domains
+
+Fresh installations accept an optional hostname. Administrators can add and remove exact custom domains in Admin → Network access before or after activation. Local health checks run before changes commit. LAN access and existing server-managed hosts are preserved. DNS, HTTPS and tunnel configuration remain operator-managed. Gmail consent now uses the initiating approved HTTPS origin. Register the exact redirect URI shown in Integrations and restart any unfinished consent flow after upgrading.
+
+Use the matching installer profile and address for upgrades. Core migration 0018 adds an append-only domain history. Keep a consistent backup and retry an interrupted install with the same build. Use the LAN address to correct routing mistakes.
+
+1.0.2 verification covered the isolated production setup and 1.0.1 database upgrade, operator and runtime grants, exact hostname checks, rollback, audit continuity, the frontend build and Chromium domain management at 320, 390, 768 and 3840 pixels. Privileged installation and external proxy routing remain operator checks.
+
 ### 1.0.1 · Consistent workspace width
 
 Search, profile and theme controls stay aligned when switching modules. All modules share a centered workspace up to 1,800 pixels wide. The layout reserves room for a scrollbar when moving between short and long pages. Focused forms retain their own width limits.
@@ -490,7 +498,7 @@ On a disposable test cluster the browser script generates artwork and PDFs only 
 
 The owner manages the existing HTTPS tunnel. Use https://one.jasperitfl.com or the original LAN endpoint https://192.168.0.140:8443. The origin must receive HTTPS and the original Host. No public routing, forwarding-header trust, DNS, certificate, bind or production-mode changes are made by the hostname configuration. The LAN certificate remains local. An allowed hostname alone does not restrict who can reach the login page.
 
-The installer regenerates the LAN base (assigned IP, jasper-one and localhost) and sets JASPER_HOSTS_FILE to /etc/jasper-one/extra-hosts. On first installation only, it copies scripts/extra-hosts containing one.jasperitfl.com. Subsequent updates and reinstalls keep the operator file intact. Include that file in the independent configuration backup and restore it on a replacement disk. Do not edit development.env for persistent additions.
+The installer regenerates the LAN base (assigned IP, jasper-one and localhost) and sets JASPER_HOSTS_FILE to /etc/jasper-one/extra-hosts. Current installers create an empty operator file. Use Admin → Network access for owner-managed domains. Subsequent updates and reinstalls keep the operator file intact. Include that file in the independent configuration backup and restore it on a replacement disk. Do not edit development.env for persistent additions.
 
 To change the list, use sudoedit /etc/jasper-one/extra-hosts. Keep root ownership and mode 0644. Use one exact ASCII hostname per line. Blank lines and whole-line # comments are ignored. No wildcards, leading dots, ports, paths, URLs or shell syntax. An empty file leaves LAN access only. Validate before restart with the following command on this VM.
 
@@ -501,7 +509,7 @@ sudo systemctl restart jasper-one
 
 Run the restart only if validation succeeds. A missing configured file or invalid entry fails startup. To roll back, restore the last valid file and revalidate. Recheck LAN and remote /api/session, login, authenticated overview and logout. Browser cookies are Secure, HttpOnly, SameSite Strict and host-only. Separate sign-in is expected for each origin. Never share session cookies between origins or broaden CSRF trusted origins to fix a Host error.
 
-Future System Administration should reuse core.hosts.allowed_hosts, display the immutable LAN base separately, and require audited owner review before a narrowly privileged, atomic configuration update with validation, restart, health verification and rollback. The current runtime cannot edit the file. No generic shell or network controls are exposed.
+Historical design proposal (superseded by 1.0.2). Future System Administration should reuse core.hosts.allowed_hosts, display the immutable LAN base separately, and require audited owner review before a narrowly privileged, atomic configuration update with validation, restart, health verification and rollback. The current runtime cannot edit the file. No generic shell or network controls are exposed.
 
 ## Stage 4 · 0.4.0-dev.1
 

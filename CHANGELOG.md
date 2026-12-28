@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 · Custom domains
+
+Fresh installations accept an optional hostname. Administrators can add and remove exact custom domains in Admin → Network access before or after activation. Local health checks run before changes commit. LAN access and existing server-managed hosts are preserved. DNS, HTTPS and tunnel configuration remain operator-managed. Gmail consent now uses the initiating approved HTTPS origin. Register the exact redirect URI shown in Integrations and restart any unfinished consent flow after upgrading.
+
+Use the matching installer profile and address for upgrades. Core migration 0018 adds an append-only domain history. Keep a consistent backup and retry an interrupted install with the same build. Use the LAN address to correct routing mistakes.
+
 ## 1.0.1 · Consistent workspace width
 
 Search, profile and theme controls stay aligned when switching modules. All modules share a centered workspace up to 1,800 pixels wide. The layout reserves room for a scrollbar when moving between short and long pages. Focused forms retain their own width limits.

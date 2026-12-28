@@ -9,18 +9,17 @@ from django.test import Client, TestCase, override_settings
 
 from .hosts import allowed_hosts
 
-REMOTE = "one.jasperitfl.com"
+REMOTE = "desk.example.test"
 LAN = "192.168.0.140"
 BASE = LAN + ",jasper-one,localhost"
-DEFAULT = Path(__file__).resolve().parents[2] / "scripts/extra-hosts"
 
 
-@override_settings(ALLOWED_HOSTS=allowed_hosts(BASE, DEFAULT))
+@override_settings(ALLOWED_HOSTS=allowed_hosts(BASE + "," + REMOTE))
 class HostTests(TestCase):
     def test_persistent_configuration(self):
         with TemporaryDirectory() as folder:
             extra = Path(folder) / "hosts"
-            extra.write_text("# Test\n\nONE.jasperitfl.com\nlocalhost\nextra.example.test\n")
+            extra.write_text("# Test\n\nDESK.example.test\nlocalhost\nextra.example.test\n")
             self.assertEqual(allowed_hosts(BASE, extra), BASE.split(",") + [REMOTE, "extra.example.test"])
             for value in ("*", ".example.test", "*.example.test", "https://example.test",
                           "example.test:443", "example.test/path", "-bad.test", "a..b", "a,b"):
@@ -34,7 +33,7 @@ class HostTests(TestCase):
     def test_host_boundaries(self):
         for host in (REMOTE, LAN + ":8443", "jasper-one:8443", "localhost"):
             self.assertEqual(self.client.get("/healthz", secure=True, HTTP_HOST=host).status_code, 200)
-        for host in ("other.jasperitfl.com", "x." + REMOTE, REMOTE + ".invalid", "evil.test"):
+        for host in ("other.example.test", "x." + REMOTE, REMOTE + ".invalid", "evil.test"):
             for path in ("/api/session", "/healthz", "/assets/test.js"):
                 self.assertEqual(self.client.get(path, secure=True, HTTP_HOST=host,
                                  HTTP_X_FORWARDED_HOST=REMOTE).status_code, 400)

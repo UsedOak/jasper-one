@@ -14,6 +14,7 @@ mkdir "$JASPER_STORAGE"
 createdb jasperone
 python backend/manage.py migrate --noinput >/dev/null
 python backend/manage.py migrate --check
+python backend/manage.py initial_domain portal.example.test
 python backend/manage.py shell <<'PY'
 from django.test import Client
 from django.contrib.auth.models import User
@@ -26,6 +27,8 @@ assert SettingsRevision.objects.count() == 1
 assert not any(model.objects.exists() for model in (User, Customer, Project, Entry, Task))
 client = Client(HTTP_HOST="localhost")
 assert client.get("/api/session", secure=True).json()["setup"]
+assert client.get("/api/session", secure=True, HTTP_HOST="portal.example.test").json()["setup"]
+assert client.get("/healthz", secure=True, HTTP_HOST="unknown.example.test").status_code == 400
 assert client.get("/api/customers", secure=True).status_code == 403
 print("Production setup has no accounts, customers, projects, vault entries or tasks.")
 PY

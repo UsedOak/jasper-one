@@ -265,7 +265,7 @@ export function Integrations({ csrf }: { csrf: string }) {
                           <Button onClick={() => open(row, 'switch')}>Switch Google client</Button>
                         </div>
                       ) : (
-                        <a href="https://one.jasperitfl.com/admin/integrations">
+                        <a href={new URL("/admin/integrations", row.origin).href}>
                           Open Jasper One to renew consent
                         </a>
                       )}
@@ -363,7 +363,7 @@ export function Integrations({ csrf }: { csrf: string }) {
                     row.provider === 'gmail' &&
                     !row.verified &&
                     window.location.origin !== new URL(row.origin).origin ? (
-                      <a href="https://one.jasperitfl.com/admin/integrations">
+                      <a href={new URL("/admin/integrations", row.origin).href}>
                         Open Jasper One to connect Gmail
                       </a>
                     ) : (
@@ -577,7 +577,7 @@ export function Integrations({ csrf }: { csrf: string }) {
               <p>
                 {edit.row.provider === 'gmail'
                   ? edit.action === 'connect'
-                    ? 'Continue to Google to grant read-only access. Start from https://one.jasperitfl.com. The first connection sets a checkpoint without reading earlier messages.'
+                    ? 'Continue to Google to grant read-only access. Use the same registered Jasper One address throughout. The first connection sets a checkpoint without reading earlier messages.'
                     : 'Refresh access and confirm the configured Google mailbox.'
                   : 'Verify your account at ' +
                     edit.row.origin +

@@ -12,7 +12,6 @@ from django.views.decorators.debug import sensitive_variables
 
 from .provider_contracts import GMAIL_READ_SCOPE, identifier
 
-REDIRECT = "https://one.jasperitfl.com/oauth/google"
 HOSTS = {"inkvoice": "billing.jasperitfl.com", "docuseal": "sign.jasperitfl.com"}
 GMAIL = "gmail.googleapis.com"
 TOKEN = "oauth2.googleapis.com"
@@ -171,13 +170,14 @@ def probe(provider, values):
     return str(user["id"])
 
 
-def begin(payload, session):
+def begin(payload, session, callback_uri):
     verifier = secrets.token_urlsafe(48)
     state = secrets.token_urlsafe(32)
     payload["pending"] = {
         "state": state,
         "verifier": verifier,
         "session": session,
+        "redirect_uri": callback_uri,
         "until": time.time() + 600,
     }
     return authorization_url(payload["pending"], payload["settings"]["client"])
@@ -194,7 +194,7 @@ def authorization_url(pending, client):
     return "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(
         {
             "client_id": client,
-            "redirect_uri": REDIRECT,
+            "redirect_uri": pending["redirect_uri"],
             "response_type": "code",
             "scope": GMAIL_READ_SCOPE,
             "access_type": "offline",
@@ -213,7 +213,7 @@ def google(payload, code=None):
         {
             "code": code,
             "code_verifier": payload["pending"]["verifier"],
-            "redirect_uri": REDIRECT,
+            "redirect_uri": payload["pending"]["redirect_uri"],
             "grant_type": "authorization_code",
         }
         if code

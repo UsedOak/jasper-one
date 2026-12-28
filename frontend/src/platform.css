@@ -19,3 +19,11 @@
 .destination :is(textarea,select,input:not([type=checkbox])){display:block;width:100%;min-height:44px}
 .destination textarea{min-height:6rem}
 .destination input[type=checkbox]{width:1.25rem;height:1.25rem;vertical-align:middle}
+
+.platform .networkPanel { display:grid; gap:1rem; grid-template-columns:minmax(0,1fr) }
+.networkPanel :is(h2,p) { margin:0 }
+.networkPanel p { max-width:68ch }
+.networkRow { display:flex; align-items:center; gap:.75rem; flex-wrap:wrap }
+.networkRow input { flex:1 1 15rem; max-inline-size:32rem; min-height:44px }
+.networkRow strong { min-width:0; overflow-wrap:anywhere }
+.networkPanel form { display:grid; gap:.5rem; min-width:0 }

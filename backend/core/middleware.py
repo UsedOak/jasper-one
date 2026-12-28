@@ -24,7 +24,7 @@ class Headers:
         if request.path != "/healthz" and not ready():
             from django.http import JsonResponse
             return JsonResponse({"detail":"Installation verification pending."},status=503)
-        if request.path.startswith("/api/admin/") and request.path.rsplit("/",1)[-1] in ("maintenance","recovery","platform","destination"):
+        if request.path.startswith("/api/admin/") and request.path.rsplit("/",1)[-1] in ("maintenance","recovery","platform","destination","network"):
             size=request.META.get("CONTENT_LENGTH") or "0"
             if not size.isdigit() or len(size)>5 or int(size)>8192:
                 return self._early("Operation request exceeds 8 KiB.")
@@ -103,7 +103,7 @@ class Access:
         if settings.MODE == "production" and not request.setup_only and path in ("/admin/development", "/api/admin/development"):
             return JsonResponse({"detail": "Unavailable."}, status=404)
         if request.setup_only and path not in {
-            "/api/admin/activate",
+            "/api/admin/activate", "/admin/network", "/api/admin/network",
             "/", "/healthz", "/api/session", "/api/login", "/api/logout", "/api/password",
             "/api/brand", "/api/brand/logo", "/api/profile", "/api/business/calendar",
             "/business/settings", "/api/business/settings", "/api/business/settings/logo",

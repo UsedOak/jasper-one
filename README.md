@@ -40,9 +40,13 @@ Jasper One runs on a dedicated Ubuntu Server 26.04 x86-64 host. A Django applica
 
 Gmail handles correspondence. Inkvoice remains authoritative for quotes, invoices and payments. DocuSeal remains authoritative for signatures. Provider status and permission to begin work are separate decisions.
 
+## Access from your own domain
+
+Use a LAN address alone or enter your own hostname during installation. The Administrator can also manage domains in **Admin → Network access** before or after activation. See [custom domains](docs/INSTALLATION.md#custom-domains) for DNS, TLS and proxy requirements.
+
 ## Getting started
 
-Download the [private v1.0.1 release](https://github.com/UsedOak/jasper-one/releases/tag/v1.0.1) and follow the [installation guide](docs/INSTALLATION.md). On a new production host, review Business settings and open **Admin → Activate Jasper One**. An independent backup is recommended. The Administrator can explicitly accept the risk of proceeding without one. See [first activation](docs/OPERATIONS.md#one-time-activation).
+Download the [private v1.0.2 release](https://github.com/UsedOak/jasper-one/releases/tag/v1.0.2) and follow the [installation guide](docs/INSTALLATION.md). On a new production host, review Business settings and open **Admin → Activate Jasper One**. An independent backup is recommended. The Administrator can explicitly accept the risk of proceeding without one. See [first activation](docs/OPERATIONS.md#one-time-activation).
 
 | I want to… | Guide |
 |---|---|

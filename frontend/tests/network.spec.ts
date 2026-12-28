@@ -1,0 +1,31 @@
+import {test, expect} from '@playwright/test'
+test.use({baseURL:'https://localhost:18443',ignoreHTTPSErrors:true})
+test('owner manages custom domains and retains local access',async({page})=>{
+  await page.goto('/')
+  await page.getByLabel('Username',{exact:true}).fill('operator')
+  await page.getByLabel('Password',{exact:true}).fill(process.env.TEST_PASSWORD!)
+  await page.getByRole('button',{name:'Sign in',exact:true}).click()
+  await expect(page.locator('#main-content')).toBeVisible()
+  for(const width of [3840,768,390,320]){
+    await page.setViewportSize({width,height:900})
+    await page.goto('/admin')
+    await page.getByRole('link',{name:'Network access'}).click()
+    const field=page.getByLabel('Domain name')
+    const domain='portal'+width+'.example.test'
+    await field.fill(domain)
+    await page.getByRole('button',{name:'Add domain'}).click()
+    const apply=page.getByRole('button',{name:'Apply change'})
+    await apply.click()
+    const remove=page.getByRole('button',{name:'Remove '+domain})
+    await expect(remove).toBeVisible()
+    await page.reload()
+    await expect(remove).toBeVisible()
+    await expect(page.getByText('localhost',{exact:true})).toBeVisible()
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1)
+    await remove.click()
+    await page.getByRole('button',{name:'Cancel'}).click()
+    await remove.click()
+    await apply.click()
+    await expect(page.getByText('No custom domains added.')).toBeVisible()
+  }
+})

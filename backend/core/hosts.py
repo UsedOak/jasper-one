@@ -1,4 +1,5 @@
-"""Exact development hosts. Shared by service startup and installer preflight."""
+"""Exact server hosts. Shared by service startup and installer preflight."""
+from contextvars import ContextVar
 import logging
 import re
 import sys
@@ -33,3 +34,27 @@ def allowed_hosts(base, extra_file=None):
 
 if __name__ == "__main__":
     allowed_hosts(*sys.argv[1:])
+
+
+def domain_name(value):
+    """One fully qualified ASCII hostname, never a pattern, port, IP or URL."""
+    if not isinstance(value, str) or not value.isascii() or any(c.isspace() for c in value):
+        raise ValueError
+    name = value.lower()
+    parts = name.split(".")
+    if (len(name) > 253 or len(parts) < 2 or not parts[-1][0:1].isalpha()
+            or any(not LABEL.fullmatch(part) for part in parts)):
+        raise ValueError
+    return name
+
+
+admitted = ContextVar("request_domain", default=None)
+
+
+class HostList(list):
+    """Keep permanent entries immutable during requests. Never mutate global settings."""
+    def __iter__(self):
+        yield from super().__iter__()
+        extra = admitted.get()
+        if extra:
+            yield extra

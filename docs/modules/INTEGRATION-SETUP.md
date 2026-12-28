@@ -6,7 +6,7 @@ For Inkvoice and DocuSeal see [automatic discovery and review](../STAGE-7-LINKS.
 
 ## First connection
 
-Open [Admin → Integrations](https://one.jasperitfl.com/admin/integrations) as the protected Administrator. Start from the public hostname for Google consent. Use only dedicated development credentials and synthetic data. Do not use a mailbox that can receive actual customer correspondence. Never put credentials in chat, a change reason or a screenshot.
+Open **Admin → Integrations** as the protected Administrator. Start from the public hostname for Google consent. Use only dedicated development credentials and synthetic data. Do not use a mailbox that can receive actual customer correspondence. Never put credentials in chat, a change reason or a screenshot.
 
 1. Choose **Set up**, enter the profile and a short reason, confirm your Jasper One password and select **Save locally**. The VM encrypts the profile. Saving alone makes no provider call.
 2. Choose **Connect** on that card and confirm the development check. Gmail continues to Google. The other checks read the provider's current account endpoint.
@@ -23,7 +23,7 @@ Jasper One requests offline access and refreshes Google access tokens on demand.
 
 1. Open [Google Auth Platform → Audience](https://console.cloud.google.com/auth/audience). Confirm the project and its current publishing status. If already **In production**, no publishing change is needed. Otherwise, review the audience change first. **Publish app** lifts the test-user restriction and makes the Google consent flow available beyond the test list. It does not publish Jasper One or grant automatic access to the mailbox.
 2. Complete any [restricted-scope verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification) Google requires. Keep the single Gmail read-only scope. If the project must remain test-only, leave it in Testing and renew when necessary.
-3. After leaving Testing, use [Admin → Integrations](https://one.jasperitfl.com/admin/integrations) → **Gmail → Keep Gmail connected → Renew Gmail consent** to request a fresh offline grant. Select the same mailbox. Existing messages, customer links and the import checkpoint stay in place. Confirm **Access verified** and use **Check access**. A grant can still expire or be revoked.
+3. After leaving Testing, use **Admin → Integrations** → **Gmail → Keep Gmail connected → Renew Gmail consent** to request a fresh offline grant. Select the same mailbox. Existing messages, customer links and the import checkpoint stay in place. Confirm **Access verified** and use **Check access**. A grant can still expire or be revoked.
 4. For a different web client on the same mailbox, register the same redirect URI and choose **Switch Google client**. Jasper One holds the candidate in encrypted storage, keeps the previous client until consent succeeds and rejects a mailbox mismatch. Use this for client migration. **Replace**, **Clear** and **Disconnect** can reset the checkpoint and skip unimported messages.
 
 This controls authorization only. New mail still requires a manual import. The Google project configuration is managed outside Jasper One.
@@ -45,15 +45,15 @@ For a new app used exclusively by its creator, Google also offers [Personal mode
 
    `https://www.googleapis.com/auth/gmail.readonly`
 
-3. Open [Clients](https://console.cloud.google.com/auth/clients) → **Create client** → **Web application**. Name it **Jasper One Development Web**. Leave **Authorized JavaScript origins** empty. Under **Authorized redirect URIs**, click **Add URI** and enter this exact address with no trailing slash.
+3. Open [Clients](https://console.cloud.google.com/auth/clients) → **Create client** → **Web application**. Name it **Jasper One Development Web**. Leave **Authorized JavaScript origins** empty. Under **Authorized redirect URIs**, click **Add URI** and enter the exact Google redirect URI shown in Integrations on your approved public hostname. For example, an installation at `office.example.com` would use the following address.
 
-   `https://one.jasperitfl.com/oauth/google`
+   `https://office.example.com/oauth/google`
 
 4. Click **Create**. Keep the client ID and client secret available securely for the next step. [Google shows the secret only at creation](https://developers.google.com/identity/protocols/oauth2/web-server). If you missed it, create a new dedicated web client and use its matching ID and secret.
 
 ### Connect and verify
 
-1. Sign in to [Admin → Integrations](https://one.jasperitfl.com/admin/integrations) as the Administrator on the public hostname. Select **Set up Gmail** or **Replace Gmail**.
+1. Sign in to **Admin → Integrations** as the Administrator on the public hostname. Select **Set up Gmail** or **Replace Gmail**.
 2. Enter the test mailbox address, client ID and client secret in Jasper One. Enter a reason and your current Jasper One Administrator password, then select **Save locally**. Choose **Connect Gmail** in the same signed-in browser, select the configured account and grant [Gmail read-only access](https://developers.google.com/workspace/gmail/api/auth/scopes). Use a dedicated client with no additional grants. The [web server flow](https://developers.google.com/identity/protocols/oauth2/web-server) requests offline access. State is one-use, bound to the administrator session, protected with PKCE and valid for ten minutes. The return page removes the query before calling Jasper One. Ensure any upstream access logs exclude OAuth query parameters.
 3. Confirm the [mailbox profile](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users/getProfile) check succeeded. First connection records the current history ID. Send a short synthetic test message to the mailbox **after** that check. Select **Import new test mail**. Unmatched messages enter Administrator review. A unique participant on an already linked thread may follow its customer link.
 4. In Correspondence, check sender and subject. Current links appear in customer Recent activity and Activity as **Email linked**. Select **View correspondence** to open the individual message. The timestamp records the association. Changing a link moves the entry to the correct customer. The review history retains earlier decisions. Link a customer by name or dismiss the message with a reason. Use **Linked** to correct or remove an association and **Dismissed** to reopen it. Each decision affects one message. Original bodies and attachments remain protected and have no browser download or rendering route.

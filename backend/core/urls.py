@@ -16,6 +16,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from .activation import activate
+from .network import network
 from .models import Attempt, Event
 from customers.api import customers, people, search
 from customers.merges import merge
@@ -173,6 +174,7 @@ from core.platform.recovery import recovery
 from core.platform.destination import destination
 urlpatterns = [
     path("api/admin/activate", activate),
+    path("admin/network", index), path("api/admin/network", network),
     path("admin/development", index),
     path("api/admin/development", development),
     path("admin/recovery", index),

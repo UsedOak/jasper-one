@@ -48,7 +48,7 @@ def unseal(row):
 
 
 @sensitive_variables()
-def profile(row):
+def profile(row, request):
     configured = False
     payload = {}
     readable = True
@@ -79,7 +79,7 @@ def profile(row):
         else None,
         "origin": "https://" + connections.HOSTS[row.provider]
         if row.provider != "gmail"
-        else connections.REDIRECT,
+        else request.build_absolute_uri("/oauth/google"),
     }
     result["health"] = connection_health(result)
     return result
@@ -239,7 +239,7 @@ def setup(request):
         if audit == "setup.sync":
             mail_batch(stream, actor, start, pages, messages)
             content["synced"] = content["verified"] = timezone.now().isoformat()
-        return finish(current, content, actor, audit, reason, None)
+        return finish(request, current, content, actor, audit, reason, None)
 
 
 @transaction.atomic
@@ -249,7 +249,7 @@ def prepare(request):
         rows = {r.provider: r for r in IntegrationSetting.objects.all()}
         return Response(
             [
-                profile(rows.get(key) or IntegrationSetting(provider=key))
+                profile(rows.get(key) or IntegrationSetting(provider=key), request)
                 for key in PROVIDERS
             ]
         )
@@ -331,7 +331,7 @@ def prepare(request):
     ).first() or IntegrationSetting(provider=provider)
     if action != "callback":
         expect_version(row.version, data["version"])
-    state = profile(row)
+    state = profile(row, request)
     check(
         state["readable"],
         "Cannot verify existing settings. Restore the original key before changing setup.",
@@ -402,7 +402,7 @@ def prepare(request):
             elif action == "disconnect":
                 content = {"settings": content["settings"]}
             elif gmail and action in ("connect", "switch"):
-                redirect = connections.begin(content, session)
+                redirect = connections.begin(content, session, state["origin"])
                 if action == "switch":
                     check(state["authorized"], "Connect the original mailbox first.")
                     candidate = validate_settings(
@@ -429,6 +429,7 @@ def prepare(request):
                         )
                         and pending.get("until", 0) > time.time()
                         and pending.get("session") == session
+                        and pending.get("redirect_uri") == state["origin"]
                         and secrets.compare_digest(pending["state"], response["state"]),
                         "Consent expired or invalid. Start again from Integrations.",
                     )
@@ -488,11 +489,11 @@ def prepare(request):
         and action in ("disconnect", "save", "clear")
     ):
         mail_sync.configure(row, actor, False, reset=True)
-    return finish(row, content, actor, audit, reason, redirect)
+    return finish(request, row, content, actor, audit, reason, redirect)
 
 
 @sensitive_variables()
-def finish(row, content, actor, audit, reason, redirect):
+def finish(request, row, content, actor, audit, reason, redirect):
     try:
         persist(row, content, actor, audit, reason)
     except InvalidTag:
@@ -500,7 +501,7 @@ def finish(row, content, actor, audit, reason, redirect):
         return Response(
             {"detail": "Protected storage unavailable. Nothing was saved."}, status=503
         )
-    result = profile(row)
+    result = profile(row, request)
     if redirect:
         result["redirect"] = redirect
     return Response(result)

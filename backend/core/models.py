@@ -286,3 +286,10 @@ class RecoveryPoint(models.Model):
     verified = models.DateTimeField(null=True)
     rehearsed = models.DateTimeField(null=True)
     held = models.BooleanField(default=False)
+
+
+class NetworkRevision(models.Model):
+    """Append-only, one snapshot per confirmed hostname change."""
+    revision = models.PositiveBigIntegerField(primary_key=True)
+    domains = models.JSONField()
+    event = models.OneToOneField(Event, on_delete=models.PROTECT)

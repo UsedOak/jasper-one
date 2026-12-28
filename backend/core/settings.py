@@ -1,6 +1,6 @@
 import os
 from pathlib import Path
-from .hosts import allowed_hosts
+from .hosts import allowed_hosts, HostList
 
 ROOT = Path(__file__).resolve().parents[2]
 MODE = os.environ.get("JASPER_MODE")
@@ -9,7 +9,7 @@ if MODE not in ("development", "production"):
 SECRET_KEY = os.environ["JASPER_SECRET"]
 if len(SECRET_KEY) < 50:
     raise RuntimeError("Invalid application secret")
-ALLOWED_HOSTS = allowed_hosts(os.environ["JASPER_HOSTS"], os.getenv("JASPER_HOSTS_FILE"))
+ALLOWED_HOSTS = HostList(allowed_hosts(os.environ["JASPER_HOSTS"], os.getenv("JASPER_HOSTS_FILE")))
 VERSION = (ROOT / "VERSION").read_text().strip()
 BUILD = os.getenv("JASPER_BUILD", "working tree")
 ROOT_URLCONF = "core.urls"
@@ -19,6 +19,7 @@ JASPER_STORAGE = os.getenv("JASPER_STORAGE", "/var/lib/jasper-one/objects")
 FILE_UPLOAD_MAX_MEMORY_SIZE = 0
 DATA_UPLOAD_MAX_NUMBER_FILES = 1
 MIDDLEWARE = [
+    "core.network.NetworkAccess",
     "django.middleware.security.SecurityMiddleware",
     "core.middleware.Headers",
     "whitenoise.middleware.WhiteNoiseMiddleware",

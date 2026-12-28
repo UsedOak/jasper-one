@@ -9,11 +9,11 @@ Use a dedicated Ubuntu Server 26.04 x86-64 host, a non-root account with sudo, a
 | `bash install.sh --production` | Uses compiled browser assets. Installs the runtime without Node.js, npm or backend test suites. Opens in Setup Mode. |
 | `bash install.sh --development` | Adds Node.js 22.12+ within major 22 and npm, installs locked frontend dependencies and rebuilds assets. Retains backend tests. Use fictional data. |
 
-**Private release 1.0.1** — Production opens in Setup Mode. The protected Administrator can activate the local workspace once. Never switch profiles or import a development database. Use a clean host with new keys. Keep evaluation hosts isolated from real providers and use fictional data during qualification.
+**Private release 1.0.2** — Production opens in Setup Mode. The protected Administrator can activate the local workspace once. Never switch profiles or import a development database. Use a clean host with new keys. Keep evaluation hosts isolated from real providers and use fictional data during qualification.
 
 ## Verify and install
 
-Download the named Jasper One installer archive and matching checksum from the [private release](https://github.com/UsedOak/jasper-one/releases/tag/v1.0.1). GitHub’s automatic source archives omit compiled assets. Confirm the digest independently against the handoff. Extract into a new empty directory. Replace the archive name with the exact file received.
+Download the named Jasper One installer archive and matching checksum from the [private release](https://github.com/UsedOak/jasper-one/releases/tag/v1.0.2). GitHub’s automatic source archives omit compiled assets. Confirm the digest independently against the handoff. Extract into a new empty directory. Replace the archive name with the exact file received.
 
 ```bash
 archive=jasper-one-VERSION-COMMIT.tar.gz
@@ -27,6 +27,17 @@ bash install.sh --production
 Change only the flag to install a development instance. If more than one IPv4 address is assigned, append the intended address after the flag. An optional third argument pins the full Git SHA. The archive includes its build identity. A Git checkout is supported only for development and requires both address and SHA. Use a clean source tree on the published branch.
 
 The installer downloads Python 3.14 venv, PostgreSQL, OpenSSH client, restic, libseccomp2, OpenSSL, CA certificates and curl through apt. It installs pinned binary wheels from [the runtime requirements](../backend/requirements.txt). Gunicorn serves Django and WhiteNoise serves compiled browser assets. Node tooling runs only during builds. Playwright browser binaries and developer workstation tools are separate from the running services.
+
+## Custom domains
+
+On a fresh installation, enter an exact ASCII hostname you control, such as `office.example.com`, or press Enter for LAN access only. For unattended installation set `JASPER_INITIAL_DOMAIN=office.example.com` before the installer command. Omit the variable for a noninteractive LAN-only install. The initial value applies only on first install. Upgrades keep existing domains. Do not enter a URL, IP, port, path or wildcard.
+
+1. Sign in over the trusted LAN at the HTTPS address printed by the installer. Keep this address available for recovery.
+2. For a later addition, open **Admin → Network access**, enter the domain, select **Add domain** and confirm **Apply change**. Setup Mode includes the same page.
+3. Configure DNS and trusted HTTPS with your tunnel or reverse proxy. Connect the proxy to the server's LAN HTTPS endpoint on port 8443, verify the origin certificate and preserve the original Host header. Keep the origin restricted to trusted networks. Jasper One does not register domains, create DNS records, provision certificates or open ports.
+4. Open the external HTTPS URL and sign in separately. A local health check does not prove that DNS or proxy routing works. HTTP 400 can indicate that the forwarded hostname differs from the approved name.
+
+For Gmail, open Integrations on the approved public hostname you intend to use. Register the exact redirect URI shown there in your Google OAuth client. Start and finish consent on that same address. Restart any consent flow that was in progress during the upgrade. Inkvoice and DocuSeal retain their separate fixed provider origins. Custom domains control inbound Jasper One access only.
 
 ## First sign-in
 

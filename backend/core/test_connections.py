@@ -11,7 +11,7 @@ from uuid import uuid4
 from customers.models import Customer
 from django.contrib.auth.models import User
 from django.db import DatabaseError, transaction
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils.timezone import now
 from foundation.ledger import verify
 from foundation.models import Audit, Business
@@ -19,7 +19,7 @@ from foundation.policy import Conflict
 from service.models import Record
 from service.tests import synthetic
 
-from .connections import HOSTS, REDIRECT, Unavailable, exchange
+from .connections import HOSTS, Unavailable, exchange
 from .inbox import mail_batch, reconcile
 from .models import InboxChange, InboxItem, InboxStream, IntegrationSetting
 from .provider_contracts import GMAIL_READ_SCOPE, ReviewRequired
@@ -125,7 +125,7 @@ class Connections(Protected):
         connection.request.assert_called_once()
         connection.close.assert_called_once()
 
-    def start(self):
+    def start(self, origin="https://testserver"):
         self.send(
             "gmail",
             "save",
@@ -135,11 +135,19 @@ class Connections(Protected):
         url = urlsplit(self.send("gmail", "connect", 1)["redirect"])
         self.assertEqual(url.hostname, "accounts.google.com")
         params = parse_qs(url.query)
-        self.assertEqual(params["redirect_uri"], [REDIRECT])
+        self.assertEqual(params["redirect_uri"], [origin + "/oauth/google"])
         self.assertEqual(params["code_challenge_method"], ["S256"])
         self.assertEqual(params["scope"], [GMAIL_READ_SCOPE])
         self.transport.assert_not_called()
         return {"state": params["state"][0], "code": secrets.token_urlsafe()}
+
+    @override_settings(ALLOWED_HOSTS=["office.example.test", "other.example.test"])
+    def test_google_callback_bound_to_initiating_origin(self):
+        self.client.defaults["HTTP_HOST"] = "office.example.test:8443"
+        callback = self.start("https://office.example.test:8443")
+        self.client.defaults["HTTP_HOST"] = "other.example.test"
+        self.send("gmail", "callback", 0, callback, 400)
+        self.transport.assert_not_called()
 
     def test_google_session_and_expiry(self):
         callback = self.start()

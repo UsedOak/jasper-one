@@ -71,3 +71,4 @@ GRANT SELECT, INSERT, UPDATE (attempted,success,status,facts,reliable) ON core_o
 GRANT SELECT, INSERT, UPDATE (state,updated) ON core_operation TO jasperone;
 GRANT SELECT ON django_migrations TO jasperone;
 GRANT SELECT, INSERT, UPDATE (verified,rehearsed,held) ON core_recoverypoint TO jasperone;
+GRANT SELECT, INSERT ON core_networkrevision TO jasperone;

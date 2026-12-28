@@ -139,6 +139,7 @@ export function Admin({session}:{session:Session}){
         <Link to="/admin/maintenance">Maintenance</Link>
         <Link to="/admin/audit">Global audit</Link>
         <Link to="/admin/integrations">Integrations</Link>
+        <Link to="/admin/network">Network access</Link>
         <Link to="/system">System details</Link>
       </nav>
     </div>
