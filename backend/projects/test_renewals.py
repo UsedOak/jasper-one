@@ -67,6 +67,43 @@ class TermsTests(TestCase):
         self.assertEqual(RenewalDecision.objects.filter(state="Resolved").count(),1)
         self.assertEqual(RenewalDecision.objects.count(),3)
         self.assertEqual(ProviderService.objects.get().cycle,2)
+        snapshot = TermRevision.objects.get(action="Renewed").snapshot
+        self.assertEqual(snapshot["reviewed"]["id"],str(provider.pk))
+        self.assertEqual(snapshot["reviewed"]["cycle"],1)
+
+    def test_correction_supersedes_queue_and_rejects_invalid_chronology(self):
+        from rest_framework.exceptions import ValidationError
+        endpoint(dict(self.data,effective=today().isoformat()),self.actor)
+        row = RenewalDecision.objects.get(coverage=None)
+        original = Notification.objects.get(source_id=row.pk)
+        change = dict(action="reviewRenewal",intent=str(uuid4()),site=str(self.site.pk),
+                      service=str(row.service_id),version=1,decision=str(row.pk),
+                      outcome="Corrected",evidence="Updated provider notice",
+                      expires="",renewal=(today()-timedelta(days=1)).isoformat(),cancellation="")
+        with self.assertRaises(ValidationError):
+            endpoint(change,self.actor)
+        endpoint(dict(change,renewal=(today()+timedelta(days=4)).isoformat()),self.actor)
+        self.assertTrue(delivery_state(original,timezone.now())["resolution"])
+        self.assertEqual(Notification.objects.filter(source_id=row.pk,resolved_at=None).count(),1)
+        self.assertEqual(RenewalDecision.objects.get(coverage=None).pk,row.pk)
+
+
+    def test_decision_link_pins_service_and_pages_other_terms(self):
+        from .models import Coverage
+        for index in range(25):
+            service = ProviderService.objects.create(category="SSL",resource=str(index),state="Active")
+            Coverage.objects.create(site=self.site,service=service)
+        endpoint(self.data,self.actor)
+        request = dict(action="terms",site=str(self.site.pk))
+        row = RenewalDecision.objects.get(coverage=None)
+        first = endpoint(dict(request,focus=str(row.pk)),self.actor).data
+        self.assertTrue(first["more"])
+        self.assertEqual(first["items"][0]["id"],row.service_id)
+        second = endpoint(dict(request,page=2,focus=str(row.pk)),self.actor).data
+        self.assertFalse(second["more"])
+        self.assertEqual(len(second["items"]),1)
+        from .api import websites
+        self.assertEqual(websites(dict(attention="missing"))["count"],1)
 
     def test_shared_hosting(self):
         other = Website.objects.create(customer=Customer.objects.create(
@@ -134,6 +171,19 @@ class TermsTests(TestCase):
         self.assertEqual(result.status_code,409)
         self.client.logout()
         self.assertEqual(self.client.get("/api/notifications",secure=True).status_code,403)
+
+    def test_protected_revisions_and_coverage_pair(self):
+        from django.db import DatabaseError, transaction
+        from .models import RenewalCheckpoint
+        endpoint(self.data,self.actor)
+        other = ProviderService.objects.create(category="Hosting",resource="Other")
+        coverage = RenewalDecision.objects.exclude(coverage=None).get().coverage
+        with self.assertRaises(DatabaseError), transaction.atomic():
+            RenewalDecision.objects.create(service=other,coverage=coverage,cycle=1,due=today())
+        with self.assertRaises(DatabaseError), transaction.atomic():
+            TermRevision.objects.update(evidence="changed")
+        with self.assertRaises(DatabaseError), transaction.atomic():
+            RenewalCheckpoint.objects.all().delete()
 
     def test_gallery(self):
         from .api import websites

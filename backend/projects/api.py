@@ -109,6 +109,9 @@ def site_values(d, *, existing=None):
     supplied = d.get("metadata", {})
     validated = metadata(supplied)
     if existing is not None:
+        for key in ("domainRenewal","hostingRenewal"):
+            if key in supplied and (validated[key] or "") != (existing.metadata.get(key) or ""):
+                raise Conflict("Update renewal dates under Hosting and services.")
         # Legacy forms may only submit a subset. Ignore unknown client keys.
         validated = {
             **existing.metadata,
@@ -581,6 +584,8 @@ def websites(d):
         category=Subquery(upcoming.values("service__category")[:1]),
         promise=Subquery(upcoming.values("coverage_id")[:1]),
         draft=Exists(current.filter(service__state="Draft")),
+        incomplete=Exists(current.filter(service__state="Active").filter(
+            Q(service__renewer="Unknown")|Q(service__expires=None,service__renewal=None,service__cancellation=None))),
     )
     if d.get("responsibility"):
         rows = rows.filter(Exists(current.filter(service__state="Active",
@@ -590,7 +595,7 @@ def websites(d):
     elif d.get("attention") == "soon":
         rows = rows.filter(deadline__range=(local,local+timedelta(days=90)))
     elif d.get("attention") == "missing":
-        rows = rows.filter(Q(draft=True)|Q(deadline=None)|Q(domain_review=True))
+        rows = rows.filter(Q(draft=True)|Q(incomplete=True)|Q(deadline=None)|Q(domain_review=True))
     rows = rows.order_by(F("deadline").asc(nulls_last=True),"name","pk")
     def latest(field):
         filters = dict(role="Screenshot",revision__node__state="active",

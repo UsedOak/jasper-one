@@ -30,6 +30,7 @@ class Website(Identity):
 
     class Meta:
         constraints = [
+            m.CheckConstraint(condition=m.Q(lifecycle__in=("",*LIFECYCLES)), name="website_lifecycle"),
             m.UniqueConstraint(fields=["customer", "domain"], name="site_per_customer")
         ]
 
@@ -192,6 +193,13 @@ class ProviderService(Identity):
     legacy_key = m.CharField(max_length=80, null=True, unique=True)
 
 
+    class Meta:
+        constraints = [
+            m.CheckConstraint(condition=m.Q(state__in=("Draft","Active","Discontinued","Transferred")),name="provider_service_status"),
+            m.CheckConstraint(condition=m.Q(category__in=("Domain","Hosting","SSL","Maintenance","Other")),name="provider_service_category"),
+        ]
+
+
 class Coverage(Identity):
     service = ref(ProviderService)
     site = ref(Website)
@@ -235,6 +243,7 @@ class RenewalDecision(Identity):
 
     class Meta:
         constraints = [
+            m.CheckConstraint(condition=m.Q(state__in=("Upcoming","Ready","Waiting","On hold","Resolved")),name="decision_lifecycle"),
             m.UniqueConstraint(fields=["service","cycle","coverage"], nulls_distinct=False,
                                name="one_decision_per_purpose")
         ]
@@ -247,6 +256,7 @@ class RenewalCheckpoint(Identity):
 
     class Meta:
         constraints = [
+            m.CheckConstraint(condition=m.Q(band__in=(90,60,30,7,0,-1)),name="renewal_checkpoint_band"),
             m.UniqueConstraint(fields=["decision","due","band"], name="one_renewal_checkpoint")
         ]
 

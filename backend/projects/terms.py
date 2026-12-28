@@ -5,7 +5,7 @@ import json
 import re
 
 from django.db import transaction
-from django.db.models import Prefetch, Max
+from django.db.models import Prefetch, Max, Exists, OuterRef, Q
 from django.forms.models import model_to_dict
 from django.shortcuts import get_object_or_404 as get
 from django.utils import timezone
@@ -37,7 +37,8 @@ def parse_date(data, key):
     return date.fromisoformat(raw) if raw else None
 
 
-def view(site, actor):
+def view(site, actor, page=1, focus=None):
+    check(type(page) is int and 1 <= page <= 100000)
     owner = is_owner(actor)
     links = Coverage.objects.filter(site=site, ended=None).select_related("service")
     if owner:
@@ -50,8 +51,13 @@ def view(site, actor):
         Prefetch("service__renewaldecision_set", queryset=RenewalDecision.objects.exclude(state="Resolved")),
         Prefetch("service__coverage_set", queryset=Coverage.objects.filter(ended=None).select_related("site"))
     ).order_by("created","pk")
+    if focus:
+        selected = RenewalDecision.objects.filter(pk=uid(focus),service_id=OuterRef("service_id")).filter(
+            Q(coverage_id=None)|Q(coverage_id=OuterRef("pk"))).exclude(state="Resolved")
+        links = links.annotate(selected=Exists(selected)).order_by("-selected","created","pk")
     rows = []
-    for link in links[:100]:
+    page_links = list(links[(page-1)*25:page*25+1])
+    for link in page_links[:25]:
         s = link.service
         covered = list(s.coverage_set.all())
         shared = len(covered)>1
@@ -75,7 +81,7 @@ def view(site, actor):
             row["history"] = [dict(action=h.action,created=h.created,version=h.version,
                                    reason=h.reason,evidence=h.evidence) for h in s.recent_revisions]
         rows.append(row)
-    return Response(dict(items=rows, administrator=owner,
+    return Response(dict(items=rows, more=len(page_links)>25, administrator=owner,
                          today=timezone.now().astimezone(zone()).date(), bands=BANDS))
 
 
@@ -163,7 +169,7 @@ def endpoint(d, actor):
     if not can_operate(actor):
         raise PermissionDenied()
     if d["action"] == "terms":
-        return view(get(Website,pk=uid(d.get("site"))),actor)
+        return view(get(Website,pk=uid(d.get("site"))),actor,d.get("page",1),d.get("focus"))
     storage.lock()
     site = get(Website.objects.select_related("customer"),pk=uid(d.get("site")))
     require_new_business(site.customer)
@@ -176,7 +182,8 @@ def endpoint(d, actor):
         return view(site,actor)
     owner = is_owner(actor)
     reason = words(justified(actor,d),"reason",500,True)
-    evidence = words(d,"evidence",1000)
+    evidence = words(d,"evidence",1000) if owner else ""
+    reviewed = None
     at = timezone.now()
     today = at.astimezone(zone()).date()
     if d.get("service"):
@@ -224,6 +231,7 @@ def endpoint(d, actor):
         row = get(RenewalDecision.objects.select_for_update().exclude(state="Resolved"),
                   service=s,pk=uid(d.get("decision")))
         check(not row.coverage_id or row.coverage_id == link.pk)
+        reviewed = dict(id=row.pk,cycle=row.cycle,due=row.due,coverage=row.coverage_id)
         if not owner and (action not in STATES or
                           (not row.coverage_id and s.coverage_set.filter(ended=None).count()>1)):
             raise PermissionDenied()
@@ -256,6 +264,8 @@ def endpoint(d, actor):
                 for k in ("expires","renewal","cancellation"):
                     check(k in d,"Review every provider deadline.")
                     setattr(s,k,parse_date(d,k))
+                check(not s.effective or all(not value or value >= s.effective for value in (s.expires,s.renewal)),
+                      "Check the effective and provider dates.")
                 next_date = provider_deadline(s.cancellation,s.renewal,s.expires)
             check(next_date and next_date != row.due,"Verify the next date.")
             if action == "Renewed":
@@ -267,7 +277,7 @@ def endpoint(d, actor):
             check(False,"Choose a renewal outcome.")
         s.save()
     synchronize(s,at,today)
-    snapshot = dict(service=model_to_dict(s),coverage=list(s.coverage_set.values()),
+    snapshot = dict(reviewed=reviewed,service=model_to_dict(s),coverage=list(s.coverage_set.values()),
                     decisions=list(s.renewaldecision_set.filter(state__in=["Upcoming","Ready","Waiting","On hold"]).values()))
     record_history(TermRevision,service=s,actor=actor,action=action,reason=reason,evidence=evidence,
                    intent=intent,fingerprint=digest,version=s.version,

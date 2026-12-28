@@ -72,3 +72,13 @@ Chromium and WebKit each passed the expanded standalone website browser scenario
 ### Regression rerun
 
 PGPORT=55674 pg_virtualenv -v 18 bash scripts/test.sh passed 381 tests in 284.681 seconds, including the numbering fixture. Model consistency and Django checks passed. Subsequent targeted projects customers notifications.test_center run passed 46 tests. Renewal notification destinations now match the allowed internal route, restrictions clear outstanding notices and merge previews bind site versions before any transfer. The lifecycle fixture covers the USD 400 scope, separate January provider obligations and customer promise, unknown SSL, project completion, archive and same-site redesign. No schema changes in this increment.
+
+### Candidate integrity and upgrade checks
+
+Projects 0008 protects immutable events, resolved decisions, domain history, term revisions and checkpoints. A composite foreign key prevents a renewal from referencing another service’s coverage. A reviewed cycle retains its original identity and due date alongside the resulting open decisions. Legacy renewal dates are historical. Change dates through service review. Service lists page in groups of 25 and prioritize a linked decision.
+
+In PostgreSQL 18 the isolated configuration.test_numbering.NumberingBackfill, projects and credentials run passed 35 tests. With 0008 applied, pg_virtualenv -v 18 bash scripts/test-service-upgrade.sh, scripts/test-site-upgrade.sh and scripts/test-stage9-upgrade.sh in baseline and fresh modes all returned zero. python scripts/test_release.py passed ten tests. npm run build passed with bundler warnings. See INSTALLATION.md for retry and restoration boundaries.
+
+Before this candidate, the full Chromium suite passed 106 tests and skipped six optional captures. Running refinement.spec.ts with REFINEMENT_CAPTURE separately passed all six. Verified 649 and 15 ledger entries respectively.
+
+Publication hold pending repository visibility review under D04. Remote branch confirmed at 4854f8c. No main update, deployment or owner acceptance. Recheck visibility before publication and update the release links with the published artifact.
