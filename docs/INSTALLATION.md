@@ -9,11 +9,11 @@ Use a dedicated Ubuntu Server 26.04 x86-64 host, a non-root account with sudo, a
 | `bash install.sh --production` | Uses compiled browser assets. Installs the runtime without Node.js, npm or backend test suites. Opens in Setup Mode. |
 | `bash install.sh --development` | Adds Node.js 22.12+ within major 22 and npm, installs locked frontend dependencies and rebuilds assets. Retains backend tests. Use fictional data. |
 
-**Private release 1.0.0** — Production opens in Setup Mode. The protected Administrator can activate the local workspace once. Never switch profiles or import a development database. Use a clean host with new keys. Keep evaluation hosts isolated from real providers and use fictional data during qualification.
+**Private release 1.0.1** — Production opens in Setup Mode. The protected Administrator can activate the local workspace once. Never switch profiles or import a development database. Use a clean host with new keys. Keep evaluation hosts isolated from real providers and use fictional data during qualification.
 
 ## Verify and install
 
-Download the named Jasper One installer archive and matching checksum from the [private release](https://github.com/UsedOak/jasper-one/releases/tag/v1.0.0). GitHub’s automatic source archives omit compiled assets. Confirm the digest independently against the handoff. Extract into a new empty directory. Replace the archive name with the exact file received.
+Download the named Jasper One installer archive and matching checksum from the [private release](https://github.com/UsedOak/jasper-one/releases/tag/v1.0.1). GitHub’s automatic source archives omit compiled assets. Confirm the digest independently against the handoff. Extract into a new empty directory. Replace the archive name with the exact file received.
 
 ```bash
 archive=jasper-one-VERSION-COMMIT.tar.gz

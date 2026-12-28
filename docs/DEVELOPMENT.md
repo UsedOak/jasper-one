@@ -2,6 +2,14 @@
 
 ## Current development handoff
 
+### 1.0.1 · Consistent workspace width
+
+Search, profile and theme controls stay aligned when switching modules. All modules share a centered workspace up to 1,800 pixels wide. The layout reserves room for a scrollbar when moving between short and long pages. Focused forms retain their own width limits.
+
+For a fresh installation or an upgrade from 1.0.0, use the 1.0.1 installer archive and its matching checksum. Keep the existing installation profile and address on upgrades. No database migrations were added.
+
+Verification for this patch includes the frontend production build, 10 release tests and the isolated Chromium wide.spec.ts run across 23 routes at 13 widths. Header positions are compared at 2560 and 3840 pixels. Installer preflight covers upgrades and retries. A privileged fresh install and an in-place upgrade were not run for this patch.
+
 ### 1.0.0 · Private stable release
 
 One package supports production setup and development on separate Ubuntu hosts. Production starts empty. Admin offers one-time activation, a permanent eligibility cutoff and an audited choice to proceed without an independent backup. The current business logo supplies the browser icon. Includes operator and maintainer guides, qualification checks and a prebuilt web client.

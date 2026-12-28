@@ -122,6 +122,7 @@ function Login({session}:{session:Session}){
 }
 
 function Releases(){return <section className="panel sectionTitle">
+      <h2>1.0.1 · Consistent workspace width</h2><p>Search, profile and theme controls stay aligned across modules and when a scrollbar appears.</p>
       <h2>1.0.0 · Owner-controlled activation</h2><p>Administrators can accept the risk of activating without a current independent backup.</p>
       <h2>1.0.0-rc.3 · Owner activation</h2><p>Production setup now offers one-time activation from Admin. Connections remain off until configured.</p>
       <h2>1.0.0-rc.2 · Installation profiles</h2><p>One package supports development and isolated production setup. Browser tabs follow the active business logo.</p>
@@ -376,13 +377,6 @@ async function readSession(){
   return fresh
 }
 
-function workspaceSize(path: string) {
-  if (path === '/') return 'overview'
-  if (['/customers','/opportunities','/projects','/service','/equipment','/files','/forms'].includes(path)) return 'directory'
-  if (['/business/settings','/notifications','/notifications/settings','/profile','/admin/maintenance','/admin/development'].includes(path)) return 'settings'
-  return 'standard'
-}
-
 function App(){
   const [revoked,revoke]=useState(false)
   useEffect(()=>{
@@ -394,7 +388,6 @@ function App(){
 }
 
 function SessionGate(){
-  const layout = workspaceSize(useLocation().pathname.replace(/\/$/, "") || "/")
   const {brand,refreshBusiness}=useBusiness()
   const pwa=usePwaUpdate()
   const [systemDark,detect]=useState(()=>matchMedia('(prefers-color-scheme: dark)').matches)
@@ -453,7 +446,7 @@ function SessionGate(){
     window.addEventListener('online',update)
     return ()=>{window.removeEventListener('offline',update);window.removeEventListener('online',update)}
   },[])
-  return <div className={dark?'dark app':'app'} style={accentStyle} data-layout={layout}>
+  return <div className={dark?'dark app':'app'} style={accentStyle}>
     {session.data?.user&&<a className="skipLink" href="#main-content">Skip to main content</a>}
     {!session.data?.account?.required&&<div className="theme"><Button disabled={saving} aria-label={dark?'Use light theme':'Use dark theme'} onClick={toggleTheme}>{dark?<Sun/>:<Moon/>}</Button></div>}
     {themeError&&<p role="alert">Theme could not be saved.</p>}

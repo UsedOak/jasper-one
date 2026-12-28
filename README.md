@@ -42,7 +42,7 @@ Gmail handles correspondence. Inkvoice remains authoritative for quotes, invoice
 
 ## Getting started
 
-Download the [private v1.0.0 release](https://github.com/UsedOak/jasper-one/releases/tag/v1.0.0) and follow the [installation guide](docs/INSTALLATION.md). On a new production host, review Business settings and open **Admin → Activate Jasper One**. An independent backup is recommended. The Administrator can explicitly accept the risk of proceeding without one. See [first activation](docs/OPERATIONS.md#one-time-activation).
+Download the [private v1.0.1 release](https://github.com/UsedOak/jasper-one/releases/tag/v1.0.1) and follow the [installation guide](docs/INSTALLATION.md). On a new production host, review Business settings and open **Admin → Activate Jasper One**. An independent backup is recommended. The Administrator can explicitly accept the risk of proceeding without one. See [first activation](docs/OPERATIONS.md#one-time-activation).
 
 | I want to… | Guide |
 |---|---|

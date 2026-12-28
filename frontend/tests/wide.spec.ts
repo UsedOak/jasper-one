@@ -17,6 +17,7 @@ test('adaptive workspaces',async({page})=>{
  await page.getByLabel('Password',{exact:true}).fill(process.env.TEST_PASSWORD!)
  await page.getByRole('button',{name:'Sign in',exact:true}).click()
  await expect(page.locator('#main-content')).toBeVisible()
+ const desktopPositions = new Map<number,number[]>()
  for(const path of ['search','projects','vault','business','business/settings','reports','notifications','','customers','opportunities','service','equipment','files','forms','notifications/settings','profile','admin','admin/integrations','admin/audit','admin/maintenance','admin/recovery','admin/development','system']){
    await page.setViewportSize({width:2560,height:1200})
    await page.goto('/'+path)
@@ -50,6 +51,15 @@ test('adaptive workspaces',async({page})=>{
    if(dir)await page.screenshot({path:dir+'/'+(path||'home').replace('/','-')+'.png'})
    for(const width of [320,375,390,430,440,768,1024,1366,1440,1920,2560,3440,3840]){
      await page.setViewportSize({width,height:900})
+     if(width===2560 || width===3840){
+       const positions=await page.evaluate(()=>['main.content','.account .launch','.profileLink','.theme button'].map(selector=>{
+         const box=document.querySelector(selector)!.getBoundingClientRect()
+         return Math.round(box.x)
+       }))
+       if(!desktopPositions.has(width)) desktopPositions.set(width,positions)
+       expect.soft(positions,path+' header at '+width).toEqual(desktopPositions.get(width))
+       expect.soft((await main.boundingBox())!.width,path).toBeCloseTo(1928,0)
+     }
      const overflow=await main.evaluate(el=>Math.max(document.documentElement.scrollWidth-innerWidth,el.scrollWidth-el.clientWidth))
      expect.soft(overflow,path+' at '+width).toBeLessThanOrEqual(1)
    }
