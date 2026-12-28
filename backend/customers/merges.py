@@ -100,7 +100,11 @@ def merge(request, customer_id):
     source = get_object_or_404(active, reference__iexact=reference)
     mergeable(source,target,data.get("version"))
     binding = [request.user.pk, str(target.pk), target.version, str(source.pk), source.version]
-    from projects.models import Project
+    from projects.models import Project, Website
+    from projects.terms import require_disposition
+    require_disposition(source.sites.all())
+    binding.append([[str(pk),version] for pk,version in Website.objects.filter(
+        customer__in=[target,source]).order_by("pk").values_list("pk","version")])
     binding.append([[str(pk),version] for pk,version in Project.objects.filter(customer__in=[target,source]).order_by("pk").values_list("pk","version")])
     from service.models import Record
     binding.append([[str(pk), v] for pk, v in Record.objects.filter(customer__in=[target,source]).order_by("pk").values_list("pk","version")])

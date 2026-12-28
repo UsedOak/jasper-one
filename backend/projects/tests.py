@@ -263,6 +263,39 @@ class Projects(TestCase):
             )
             tls.sendall.assert_called_once()
 
+    def test_reference_website_lifecycle(self):
+        from .models import RenewalDecision, ProviderService
+        project = self.post(dict(self.site, action="create", scope="Website build USD 400",
+                                 metadata={"launch":"2027-02-01"}))
+        key = project["site"]
+        for category, payer, dates in [
+            ("Domain","Customer",dict(renewal="2028-01-15")),
+            ("Hosting","Jasper",dict(expires="2028-01-15", cancellation="2028-01-08")),
+            ("SSL","Unknown",{}),
+        ]:
+            data = dict(action="saveTerm", site=key,intent=str(uuid4()),category=category,
+                        resource="example.org",payer=payer,renewer=payer,
+                        effective="2027-01-15" if dates else "",
+                        sites=[dict(id=key,included_through="2028-01-31" if dates else "")],**dates)
+            self.post(data)
+        self.assertEqual(str(RenewalDecision.objects.earliest("due").due),"2028-01-08")
+        self.assertFalse(RenewalDecision.objects.filter(service__category="SSL").exists())
+        terms = self.post(dict(action="terms",site=key))["items"]
+        hosting = next(t for t in terms if t["category"]=="Hosting")
+        self.assertEqual((hosting["gap"],hosting["payer"]),(16,"Jasper"))
+        self.post(dict(action="edit",id=project["id"],version=1,siteVersion=1,
+                       name="Website",status="Completed",checklist=[],milestones=[]))
+        self.post(dict(action="archive",id=project["id"],version=2))
+        self.assertEqual(self.post(dict(action="websites"))["items"][0]["id"],key)
+        self.assertEqual(RenewalDecision.objects.exclude(state="Resolved").count(),4)
+        self.assertEqual(Website.objects.get().lifecycle,"")
+        self.post(dict(self.site,action="updateSite",id=key,siteVersion=1,lifecycle="Retired",
+                       intent=str(uuid4())),409)
+        response = self.post(dict(self.site,action="create",name="Redesign",site=key))
+        self.assertEqual(response["site"],key)
+        self.assertEqual(ProviderService.objects.count(),3)
+        self.assertEqual(Website.objects.count(),1)
+
     def test_standalone_screenshot(self):
         site = self.post(dict(self.site,action="registerSite",intent=str(uuid4())))
         node = Node.objects.create(name="Screenshot",current=1)

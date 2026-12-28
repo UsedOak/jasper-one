@@ -71,6 +71,7 @@ FAILURE_GUIDANCE = {
 }
 ALLOWED_PATH = re.compile(
     r"^/(?:projects/[0-9a-f-]{36}|service/[0-9a-f-]{36}"
+    r"|projects/websites/[0-9a-f-]{36}\?decision=[0-9a-f-]{36}"
     r"|vault|admin/recovery"
     r"|customers/[0-9a-f-]{36}\?tab=opportunities#[0-9a-f-]{36})$"
 )
@@ -384,8 +385,14 @@ def restrict_customer(customer, actor=None):
             "pk", flat=True
         )
     )
+    from projects.models import RenewalDecision
+    renewals = RenewalDecision.objects.filter(
+        Q(coverage__site__customer=customer) |
+        Q(coverage=None,service__coverage__site__customer=customer,service__coverage__ended=None)
+    ).values("pk")
     rows = Notification.objects.filter(resolved_at__isnull=True).filter(
-        Q(source_type="task", source_id__in=tasks)
+        Q(source_type="renewal", source_id__in=renewals)
+        | Q(source_type="task", source_id__in=tasks)
         | Q(source_type="service", source_id__in=services)
         | Q(source_type="website", source_id__in=opportunities)
         | Q(source_type="credential", source_id__in=credentials)

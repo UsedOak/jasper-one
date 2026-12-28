@@ -113,6 +113,28 @@ class TermsTests(TestCase):
         notice = Notification.objects.get(source_id=provider.pk,kind="overdue")
         self.assertTrue(delivery_state(notice,later)["resolution"])
 
+    def test_notification_and_customer_boundaries(self):
+        from notifications.center import serialize, _valid_path
+        endpoint(self.data,self.actor)
+        provider = RenewalDecision.objects.get(coverage=None)
+        notice = Notification.objects.get(source_id=provider.pk)
+        self.assertEqual(serialize(notice)["nextAction"]["url"],
+                         f"/projects/websites/{self.site.pk}?decision={provider.pk}")
+        self.assertFalse(_valid_path(notice.target+"&next=https://example.org"))
+        self.client.force_login(self.actor)
+        customer = self.site.customer
+        target = Customer.objects.create(name="Survivor",kind="Business",status="Client")
+        result = self.client.post(f"/api/customers/{target.pk}/merge",
+            dict(source=customer.reference,action="preview",version=target.version),
+            content_type="application/json",secure=True)
+        self.assertEqual(result.status_code,409)
+        result = self.client.patch(f"/api/customers/{customer.pk}",
+            dict(data=dict(status="Archived"),version=customer.version),
+            content_type="application/json",secure=True)
+        self.assertEqual(result.status_code,409)
+        self.client.logout()
+        self.assertEqual(self.client.get("/api/notifications",secure=True).status_code,403)
+
     def test_gallery(self):
         from .api import websites
         endpoint(self.data,self.actor)

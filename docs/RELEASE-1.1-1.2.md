@@ -68,3 +68,7 @@ The first full run had one error in 378 tests. The numbering backfill fixture co
 Preview uses server business date and checkpoint bands. Operational requests defer price fields and exclude private history. Chromium accounts, projects, search, notification-center and website-registry ran eight passes and one 9-second timeout waiting for an account grant response. The unchanged accounts.spec.ts passed on its own with 22 ledger entries verified.
 
 Chromium and WebKit each passed the expanded standalone website browser scenario including form and detail widths from 320 to 2560, landscape, long names, a dark detail view at 200% root font size, preview and an early renewal. Each verified 11 ledger entries. Inspected rendered Chromium desktop and mobile, plus WebKit mobile dark with enlarged text. These are emulated browsers, not physical device checks.
+
+### Regression rerun
+
+PGPORT=55674 pg_virtualenv -v 18 bash scripts/test.sh passed 381 tests in 284.681 seconds, including the numbering fixture. Model consistency and Django checks passed. Subsequent targeted projects customers notifications.test_center run passed 46 tests. Renewal notification destinations now match the allowed internal route, restrictions clear outstanding notices and merge previews bind site versions before any transfer. The lifecycle fixture covers the USD 400 scope, separate January provider obligations and customer promise, unknown SSL, project completion, archive and same-site redesign. No schema changes in this increment.
