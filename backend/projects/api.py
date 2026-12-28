@@ -92,7 +92,7 @@ def platform(s):
     if s.wordpress:return "WordPress"
     return "Static" if s.platform.lower() in ("static","static / custom website","custom","html") else "Other"
 
-def site_values(d):
+def site_values(d, *, existing=None):
     category=words(d,"platformType",16)
     value=words(d,"platform",100) or category
     if category:
@@ -102,11 +102,19 @@ def site_values(d):
             check(value.lower() not in ("static","static / custom website","custom","html","wordpress"),"Choose the matching platform.")
         else:value=category
     check(value,"Choose a website platform.")
+    supplied = d.get("metadata", {})
+    validated = metadata(supplied)
+    if existing is not None:
+        # Legacy forms may only submit a subset. Ignore unknown client keys.
+        validated = {
+            **existing.metadata,
+            **{key: value for key, value in validated.items() if key in supplied},
+        }
     return dict(
         name=words(d, "siteName", 160, True),
         domain=domain(words(d, "domain", 253, True)),
         platform=value,wordpress=category=="WordPress" if category else d.get("wordpress") is True,
-        metadata=metadata(d.get("metadata", {})),
+        metadata=validated,
     )
 
 
@@ -633,7 +641,7 @@ def change(d, actor, action, result=None, *, synthetic=False):
         expect_version(s.version, d.get("siteVersion"))
         before = site_data(s)
         if action == "website":
-            values = site_values(d)
+            values = site_values(d, existing=s)
             check(
                 not s.customer.sites.exclude(pk=s.pk)
                 .filter(domain=values["domain"])

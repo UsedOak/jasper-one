@@ -102,9 +102,9 @@ class Provider:
             ref = re.fullmatch(r"(?:[a-z0-9]{2,8}[- ])?([0-9]{1,18})", term)
             if ref:
                 args["n"] = int(ref[1])
-                exact.append(self.number + " = %(n)s")
-                matches.append(exact[-1])
-                reasons.insert(0, "WHEN " + exact[-1] + " THEN 'Reference number'")
+                matches.append(self.number + " = %(n)s")
+                scores.append("CASE WHEN " + matches[-1] + " THEN 1.5 ELSE 0 END")
+                reasons.insert(0, "WHEN " + matches[-1] + " THEN 'Reference number'")
         rank = (
             "CASE WHEN ("
             + " OR ".join(exact)

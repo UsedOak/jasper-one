@@ -13,6 +13,8 @@ LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 
 
 def domain(value):
+    if not isinstance(value, str) or not value.isascii() or len(value) > 253:
+        raise ValidationError("Enter an ASCII domain of at most 253 characters.")
     host = value.lower()
     reserved_preview = host.endswith(".example.test")
     if not re.fullmatch(rf"(?:{LABEL}\.)+[a-z]{{2,63}}", host) or (

@@ -167,6 +167,29 @@ class Projects(TestCase):
             400,
         )
 
+    def test_redesign_partial_edit_preserves_terms_and_rejects_stale_site(self):
+        original = self.post(dict(self.site, action="create", metadata={
+            "registrar": "Registrar", "domainRenewal": "2028-01-15",
+        }))
+        redesign = self.post(dict(self.base, kind="Website", action="create",
+                                  site=original["site"]))
+        site = Website.objects.get()
+        site.result = {"domain": site.domain, "status": 200}
+        site.save()
+        edit = dict(self.site, action="website", id=redesign["id"], version=1,
+                    siteVersion=1, domain="New.Example.org", metadata={"hosting": "Host"})
+        with patch("projects.api.test_site") as probe:
+            updated = self.post(edit)["website"]
+            probe.assert_not_called()
+        self.assertEqual(updated["result"], {})
+        self.assertEqual(updated["domain"], "new.example.org")
+        self.assertEqual(updated["metadata"]["domainRenewal"], "2028-01-15")
+        self.assertEqual(updated["metadata"]["registrar"], "Registrar")
+        self.post(dict(edit, id=original["id"]), 409)
+        site.refresh_from_db()
+        self.assertEqual(site.version, 2)
+        self.assertEqual(site.project_set.count(), 2)
+
     def test_network(self):
         for host in [
             "localhost",
@@ -176,6 +199,8 @@ class Projects(TestCase):
             "example.org/path",
             "user@example.org",
             "bad.local",
+            "Key.example.org",
+            ".".join(["a" * 63] * 4 + ["org"]),
         ]:
             with self.assertRaises(ValidationError):
                 domain(host)
