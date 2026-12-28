@@ -263,7 +263,7 @@ class Kickoff(WebsiteFixture):
                 ("inkvoice", "invoice", "i2", "/api/v1/invoices/i2"),
                 ("docuseal", "submission", "33", "/api/submissions/33"),
             ]:
-                host = connections.HOSTS[provider]
+                host = connections.destination(provider)
                 values = {"base": "https://" + host, "secret": self.secret}
                 connections.targeted_read(provider, values, kind, key)
                 self.assertEqual(get.call_args.args[:2], (host, path))
@@ -276,7 +276,7 @@ class Kickoff(WebsiteFixture):
 
         self.convert()
         billing, signing = [
-            {"base": "https://" + connections.HOSTS[name], "secret": self.secret}
+            {"base": "https://" + connections.destination(name), "secret": self.secret}
             for name in ("inkvoice", "docuseal")
         ]
         created = self.quote.created.isoformat()

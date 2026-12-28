@@ -27,6 +27,18 @@ test('Administrator can stage and clear encrypted profiles without connecting', 
   for (const [i, name] of ['Gmail', 'Inkvoice', 'DocuSeal'].entries()) {
     await page.emulateMedia({ colorScheme: i === 1 ? 'dark' : 'light' })
     await page.setViewportSize({ width: [320, 820, 1440][i], height: 890 })
+    if(i>0){
+      await expect(page.getByRole('article').filter({has:page.getByRole('heading',{name,exact:true})})).toContainText('Address required')
+      await expect(button('Set up '+name)).toHaveCount(0)
+      await page.getByRole('link',{name:'Configure '+name+' address'}).click()
+      await button('Configure '+name).click()
+      const host=i===1?'billing.example.test':'sign.example.test'
+      await page.getByLabel(name+' hostname').fill(host)
+      await button('Review address').click()
+      await button('Apply change').click()
+      await expect(page.getByText('https://'+host,{exact:true})).toBeVisible()
+      await page.goto('/admin/integrations')
+    }
     await button('Set up ' + name).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
@@ -36,7 +48,7 @@ test('Administrator can stage and clear encrypted profiles without connecting', 
       await label('OAuth client ID').fill(randomBytes(12).toString('hex'))
     } else
       await expect(label('HTTPS site origin')).toHaveValue(
-        i === 1 ? 'https://billing.jasperitfl.com' : 'https://sign.jasperitfl.com',
+        i === 1 ? 'https://billing.example.test' : 'https://sign.example.test',
       )
     await label(['OAuth client secret', 'Inkvoice API token', 'DocuSeal API key'][i]).fill(secret)
     await label('Reason for change (optional)').fill('Synthetic test')
@@ -70,6 +82,15 @@ test('Administrator can stage and clear encrypted profiles without connecting', 
     await label('Current Administrator password').fill(process.env.TEST_PASSWORD!)
     await button('Clear local settings').click()
     await expect(button('Set up ' + name)).toBeVisible()
+    if(i>0){
+      await page.goto('/admin/network')
+      await button('Edit '+name).click()
+      await button('Remove address').click()
+      await button('Apply change').click()
+      await expect(button('Configure '+name)).toBeVisible()
+      await page.goto('/admin/integrations')
+      await expect(page.getByRole('link',{name:'Configure '+name+' address'})).toBeVisible()
+    }
   }
   expect(outside).toEqual([])
 })
@@ -581,7 +602,7 @@ test('Admin links and provider health at phone, tablet and desktop widths', asyn
     const response=await route.fetch()
     const rows=await response.json()
     const health=[['healthy','Recently connected'],['warning','Sync needs attention'],['offline','Connection failed']]
-    await route.fulfill({response,json:rows.map((r:any,i:number)=>({...r,health:{tone:health[i][0],label:health[i][1]}}))})
+    await route.fulfill({response,json:rows.map((r:any,i:number)=>({...r,origin:r.origin||'https://'+r.provider+'.example.test',health:{tone:health[i][0],label:health[i][1]}}))})
   })
   await links.getByRole('link',{name:'Integrations'}).click()
   for(const tone of ['healthy','warning','offline']){

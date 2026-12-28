@@ -12,7 +12,9 @@ from django.views.decorators.debug import sensitive_variables
 
 from .provider_contracts import GMAIL_READ_SCOPE, identifier
 
-HOSTS = {"inkvoice": "billing.jasperitfl.com", "docuseal": "sign.jasperitfl.com"}
+from . import endpoints
+from .hosts import PROVIDERS
+from .provider_https import ProviderHTTPS
 GMAIL = "gmail.googleapis.com"
 TOKEN = "oauth2.googleapis.com"
 
@@ -41,11 +43,21 @@ class Oversize(Unavailable):
     """Response exceeds the protected development limit."""
 
 
+def destination(provider, values=None):
+    host = endpoints.approved(endpoints.configured(), provider)
+    if not host or (values is not None and not endpoints.matches(values, "https://" + host)):
+        raise Unavailable("Configure the matching provider address in Admin → Network access.")
+    return host
+
+
 @sensitive_variables()
 def exchange(host, path, headers=None, form=None, *, customer=None):
-    if host not in (*HOSTS.values(), GMAIL, TOKEN):
-        raise Unavailable("Destination unavailable.")
-    conn = HTTPSConnection(host, timeout=6)
+    google_host = host in (GMAIL, TOKEN)
+    if not google_host:
+        sites = endpoints.configured()
+        if not host or host not in [endpoints.approved(sites, key) for key in PROVIDERS]:
+            raise Unavailable("Destination unavailable.")
+    conn = (HTTPSConnection if google_host else ProviderHTTPS)(host, timeout=6)
     try:
         body = urlencode(form) if form else None
         method = "POST" if body else "GET"
@@ -53,7 +65,7 @@ def exchange(host, path, headers=None, form=None, *, customer=None):
             import re
 
             if (
-                host != HOSTS["inkvoice"]
+                host != destination("inkvoice")
                 or not re.fullmatch(r"/api/v1/customers(?:/[a-f0-9]{32})?", path)
                 or form
             ):
@@ -115,7 +127,7 @@ def exchange(host, path, headers=None, form=None, *, customer=None):
         if response.status == 404:
             raise Missing(
                 "Provider returned 404. Check the account and API route."
-                if host in HOSTS.values()
+                if not google_host
                 else "Endpoint unavailable. Check the provider version or mailbox history window."
             )
         if (
@@ -146,9 +158,7 @@ def exchange(host, path, headers=None, form=None, *, customer=None):
 
 @sensitive_variables()
 def probe(provider, values):
-    host = HOSTS[provider]
-    if values["base"].rstrip("/") != "https://" + host:
-        raise Unavailable("Replace the profile using the approved HTTPS site.")
+    host = destination(provider, values)
     if provider == "inkvoice":
         payload = exchange(
             host, "/api/v1/auth/me", {"Authorization": "Bearer " + values["secret"]}
@@ -377,11 +387,7 @@ def targeted_read(provider, values, kind, key):
 
     from .provider_contracts import ReviewRequired
 
-    if (
-        provider not in HOSTS
-        or values["base"].rstrip("/") != "https://" + HOSTS[provider]
-    ):
-        raise Unavailable("Unexpected provider origin.")
+    host = destination(provider, values)
     if (
         provider == "inkvoice"
         and kind in ("quote", "invoice", "payments")
@@ -389,7 +395,7 @@ def targeted_read(provider, values, kind, key):
         and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", key)
     ):
         return exchange(
-            HOSTS[provider],
+            host,
             f"/api/v1/invoices/{key}/payments"
             if kind == "payments"
             else f"/api/v1/{kind}s/{key}",
@@ -402,7 +408,7 @@ def targeted_read(provider, values, kind, key):
         and re.fullmatch(r"[1-9][0-9]{0,18}", key)
     ):
         return exchange(
-            HOSTS[provider],
+            host,
             "/api/submissions/" + key,
             {"X-Auth-Token": values["secret"]},
         )

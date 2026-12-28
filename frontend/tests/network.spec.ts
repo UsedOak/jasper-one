@@ -29,3 +29,29 @@ test('owner manages custom domains and retains local access',async({page})=>{
     await expect(page.getByText('No custom domains added.')).toBeVisible()
   }
 })
+
+test('provider destinations stay independent of incoming domains',async({page})=>{
+  await page.goto('/')
+  await page.getByLabel('Username',{exact:true}).fill('operator')
+  await page.getByLabel('Password',{exact:true}).fill(process.env.TEST_PASSWORD!)
+  await page.getByRole('button',{name:'Sign in',exact:true}).click()
+  await expect(page.locator('#main-content')).toBeVisible()
+  const button=(name:string)=>page.getByRole('button',{name,exact:true})
+  for(const width of [320,390,768,3840]){
+    await page.setViewportSize({width,height:900})
+    await page.goto('/admin/network')
+    await button('Configure Inkvoice').click()
+    await page.getByLabel('Inkvoice hostname').fill('billing.example.test')
+    await button('Review address').click()
+    await button('Apply change').click()
+    await expect(button('Edit Inkvoice')).toBeVisible()
+    await page.reload()
+    await expect(button('Configure DocuSeal')).toBeVisible()
+    await expect(page.getByText('No custom domains added.')).toBeVisible()
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1)
+    await button('Edit Inkvoice').click()
+    await button('Remove address').click()
+    await button('Apply change').click()
+    await expect(button('Configure Inkvoice')).toBeVisible()
+  }
+})

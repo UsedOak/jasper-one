@@ -8,6 +8,12 @@ Only the Administrator can manage domains, including during setup. Use **Admin �
 
 To remove an address, sign in through a different approved address, preferably the LAN IP. Select **Remove** beside the old domain and confirm. Remove any obsolete DNS and tunnel routes separately. Server-managed addresses are read-only here. Existing operator entries in `/etc/jasper-one/extra-hosts` continue to work. Keep this file in the configuration backup. Managed domains and revision history are stored in PostgreSQL. Review restored addresses before reconnecting a recovered system to an external proxy.
 
+## Provider addresses
+
+In **Admin → Network access**, select **Configure Inkvoice** or **Configure DocuSeal**, enter the hostname you control, and confirm **Review address → Apply change**. You can do this in Setup Mode. The local check validates the configuration without contacting either service. After activation, use **Admin → Integrations** to save credentials, check access and choose whether to enable sync. The approved HTTPS origin is read-only in the credential form. Gmail works independently.
+
+After upgrading, approve the exact previous hostname to keep the encrypted profile. Each provider stays paused until approved. To move to another service, pause any scheduled work, then use **Clear** in Integrations to remove the old local settings. Disconnect alone retains the credential. In Network access, edit or remove the address. Approve the new hostname and enter a fresh credential in Integrations. Recheck the provider account and existing record links before enabling work. Changing servers does not move old records or grant the new server permission to process them.
+
 ## Access and branding
 
 Keep one protected Administrator. Use the local console command in the installation guide for initial setup. For a lost password use `sudo /opt/jasper-one/manage owner USERNAME --reset` with the existing owner name on the server. Never send a password as an argument. For ordinary users, use Admin to provision individual Power Users. Deactivate accounts when access ends. Confirm session revocation and audit history.

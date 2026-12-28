@@ -9,11 +9,11 @@ Use a dedicated Ubuntu Server 26.04 x86-64 host, a non-root account with sudo, a
 | `bash install.sh --production` | Uses compiled browser assets. Installs the runtime without Node.js, npm or backend test suites. Opens in Setup Mode. |
 | `bash install.sh --development` | Adds Node.js 22.12+ within major 22 and npm, installs locked frontend dependencies and rebuilds assets. Retains backend tests. Use fictional data. |
 
-**Private release 1.0.2** — Production opens in Setup Mode. The protected Administrator can activate the local workspace once. Never switch profiles or import a development database. Use a clean host with new keys. Keep evaluation hosts isolated from real providers and use fictional data during qualification.
+**Private release 1.0.3** — Production opens in Setup Mode. The protected Administrator can activate the local workspace once. Never switch profiles or import a development database. Use a clean host with new keys. Keep evaluation hosts isolated from real providers and use fictional data during qualification.
 
 ## Verify and install
 
-Download the named Jasper One installer archive and matching checksum from the [private release](https://github.com/UsedOak/jasper-one/releases/tag/v1.0.2). GitHub’s automatic source archives omit compiled assets. Confirm the digest independently against the handoff. Extract into a new empty directory. Replace the archive name with the exact file received.
+Download the named Jasper One installer archive and matching checksum from the [private release](https://github.com/UsedOak/jasper-one/releases/tag/v1.0.3). GitHub’s automatic source archives omit compiled assets. Confirm the digest independently against the handoff. Extract into a new empty directory. Replace the archive name with the exact file received.
 
 ```bash
 archive=jasper-one-VERSION-COMMIT.tar.gz
@@ -37,7 +37,15 @@ On a fresh installation, enter an exact ASCII hostname you control, such as `off
 3. Configure DNS and trusted HTTPS with your tunnel or reverse proxy. Connect the proxy to the server's LAN HTTPS endpoint on port 8443, verify the origin certificate and preserve the original Host header. Keep the origin restricted to trusted networks. Jasper One does not register domains, create DNS records, provision certificates or open ports.
 4. Open the external HTTPS URL and sign in separately. A local health check does not prove that DNS or proxy routing works. HTTP 400 can indicate that the forwarded hostname differs from the approved name.
 
-For Gmail, open Integrations on the approved public hostname you intend to use. Register the exact redirect URI shown there in your Google OAuth client. Start and finish consent on that same address. Restart any consent flow that was in progress during the upgrade. Inkvoice and DocuSeal retain their separate fixed provider origins. Custom domains control inbound Jasper One access only.
+For Gmail, open Integrations on the approved public hostname you intend to use. Register the exact redirect URI shown there in your Google OAuth client. Start and finish consent on that same address. Restart any consent flow that was in progress during the upgrade.
+
+## Provider addresses
+
+The fresh installer prompts separately for Inkvoice and DocuSeal. Press Enter to skip either service. For unattended installation, set `JASPER_INKVOICE_HOST` and `JASPER_DOCUSEAL_HOST` independently in the installer environment. Omit unused values. These settings only apply to new installations.
+
+Use a distinct hostname for each service, such as `billing.example.com` and `sign.example.com`. Enter an ASCII hostname or its HTTPS origin without a port, credentials, query or path. Each service must accept HTTPS on port 443 with a certificate trusted by the VM. A private DNS name behind a trusted HTTPS proxy can work. Provider addresses do not allow inbound requests to Jasper One.
+
+**Upgrading from 1.0.2 or earlier** applies core migration 0019. No provider address is selected automatically. Open **Admin → Network access → Provider addresses** and approve the matching address for each saved connection. Until then, access checks and sync for that provider stay paused. Confirming a matching address can resume previously enabled work. See [provider settings](OPERATIONS.md#provider-addresses) before changing servers.
 
 ## First sign-in
 

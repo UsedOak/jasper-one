@@ -292,4 +292,5 @@ class NetworkRevision(models.Model):
     """Append-only, one snapshot per confirmed hostname change."""
     revision = models.PositiveBigIntegerField(primary_key=True)
     domains = models.JSONField()
+    providers = models.JSONField(default=dict)
     event = models.OneToOneField(Event, on_delete=models.PROTECT)

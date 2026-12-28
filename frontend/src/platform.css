@@ -27,3 +27,6 @@
 .networkRow input { flex:1 1 15rem; max-inline-size:32rem; min-height:44px }
 .networkRow strong { min-width:0; overflow-wrap:anywhere }
 .networkPanel form { display:grid; gap:.5rem; min-width:0 }
+
+.providerAddress { display:grid; gap:.75rem; grid-template-columns:minmax(0,1fr); padding-block:.75rem; border-top:1px solid var(--edge) }
+.providerAddress .networkRow > span { flex:1 1 12rem; min-width:0; overflow-wrap:anywhere }

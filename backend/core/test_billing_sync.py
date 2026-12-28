@@ -229,7 +229,7 @@ class Transport(Protected):
         ]:
             response.status = status
             connections.exchange(
-                connections.HOSTS["inkvoice"], path, customer={"name": "Example"}
+                connections.destination("inkvoice"), path, customer={"name": "Example"}
             )
             self.assertEqual(conn.request.call_args.args[0], method)
             self.assertEqual(
@@ -241,6 +241,6 @@ class Transport(Protected):
         ]:
             with self.assertRaises(connections.Unavailable):
                 connections.exchange(
-                    connections.HOSTS[host], path, customer={"name": "Example"}
+                    connections.destination(host), path, customer={"name": "Example"}
                 )
         self.assertEqual(conn.request.call_count, 2)

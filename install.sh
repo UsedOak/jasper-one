@@ -37,20 +37,33 @@ else
     cd "$work/source"
 fi
 initial_domain=""
+inkvoice=""
+docuseal=""
 if [[ ! -e $app/VERSION ]]; then
     initial_domain=${JASPER_INITIAL_DOMAIN:-}
-    if [[ -t 0 && ! -v JASPER_INITIAL_DOMAIN ]]; then
-        read -r -p 'Optional custom domain (office.example.com, Enter for LAN only): ' initial_domain
+    inkvoice=${JASPER_INKVOICE_HOST:-}
+    docuseal=${JASPER_DOCUSEAL_HOST:-}
+    if [[ -t 0 ]]; then
+        if [[ ! -v JASPER_INITIAL_DOMAIN ]]; then
+            read -r -p 'Jasper One domain (Enter for LAN only): ' initial_domain
+        fi
+        if [[ ! -v JASPER_INKVOICE_HOST ]]; then
+            read -r -p 'Inkvoice hostname (Enter to configure later): ' inkvoice
+        fi
+        if [[ ! -v JASPER_DOCUSEAL_HOST ]]; then
+            read -r -p 'DocuSeal hostname (Enter to configure later): ' docuseal
+        fi
     fi
-    if [[ -n $initial_domain ]]; then
-        python3 -I - "$initial_domain" <<'PYDOMAIN'
+    python3 -I - "$initial_domain" "$inkvoice" "$docuseal" <<'PYDOMAIN'
 import runpy, sys
+rules = runpy.run_path("backend/core/hosts.py")
 try:
-    runpy.run_path("backend/core/hosts.py")["domain_name"](sys.argv[1])
+    names = [rules["domain_name"](sys.argv[1])] if sys.argv[1] else []
+    sites = {k: rules["provider_domain"](v) for k,v in zip(rules["PROVIDERS"], sys.argv[2:]) if v}
+    rules["validate_sites"](names, sites)
 except ValueError:
-    sys.exit("Enter a single ASCII hostname without https://, ports, paths or wildcards.")
+    sys.exit("Use separate exact hostnames without ports, paths or wildcards. Provider connections use HTTPS.")
 PYDOMAIN
-    fi
 fi
 sudo -v
 sudo touch /run/jasper-maintenance.lock
@@ -217,9 +230,9 @@ sudo install -m 644 "$units/jasper-recovery.service" /etc/systemd/system/
 phase migrating
 sudo -u jaspermigrate env JASPER_MODE="$mode" bash -c 'export JASPER_HOSTS=localhost JASPER_SECRET="$(openssl rand -hex 40)"; cd /opt/jasper-one; venv/bin/python backend/manage.py migrate --noinput'
 db -d jasperone < scripts/runtime.sql
-if [[ -n $initial_domain ]]; then
+if [[ -n $initial_domain || -n $inkvoice || -n $docuseal ]]; then
     sudo -u jaspermigrate env JASPER_MODE="$mode" JASPER_HOSTS=localhost JASPER_SECRET="$(openssl rand -hex 40)" \
-        "$app/venv/bin/python" "$app/backend/manage.py" initial_domain "$initial_domain"
+        "$app/venv/bin/python" "$app/backend/manage.py" initial_domain "$initial_domain" --inkvoice="$inkvoice" --docuseal="$docuseal"
 fi
 phase migrated
 sudo install -m 644 "$units/jasper-workflows.service" scripts/jasper-workflows.timer "$units/jasper-one.service" /etc/systemd/system/
@@ -248,7 +261,7 @@ sudo systemctl enable --now jasper-workflows.timer
 systemctl is-active --quiet jasper-workflows.timer
 phase verified
 printf '\nJasper One is ready. Open https://%s:8443/\n' "$bind"
-echo 'Manage custom domains in Admin > Network access. Configure DNS and HTTPS separately.'
+echo 'Manage custom domains and provider addresses in Admin > Network access. Configure DNS and HTTPS separately.'
 if [[ $(db -d jasperone -Atc 'SELECT count(*) FROM auth_user WHERE is_superuser') == 0 ]]; then
     echo 'For initial setup, run sudo /opt/jasper-one/manage owner USERNAME'
 fi

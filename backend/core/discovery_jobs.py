@@ -417,7 +417,7 @@ def fetch_batch(cfg, scan):
         sync.account_key(provider, connections.probe(provider, settings))
         == str(stream.account)
     )
-    host = connections.HOSTS[provider]
+    host = connections.destination(provider, settings)
     headers = (
         {"X-Auth-Token": settings["secret"]}
         if provider == "docuseal"

@@ -77,7 +77,13 @@ IDENTITY = "Provider account changed. Check access in Administration."
 
 
 def account_key(provider, account):
-    return str(UUID(digest(f"development:{provider}:{account}")[:32]))
+    # A numeric user ID can identify unrelated tenants on two different servers.
+    sites = connections.endpoints.configured()
+    host = connections.endpoints.approved(sites, provider)
+    if not host:
+        raise connections.Unavailable("Provider address required.")
+    namespace = "development" if sites.get("legacy", {}).get(provider) == host else "site:" + host
+    return str(UUID(digest(f"{namespace}:{provider}:{account}")[:32]))
 
 
 def enable(provider, payload, actor, utc):
@@ -160,6 +166,8 @@ def configuration(provider):
     try:
         payload = unseal(row)
     except (InvalidTag, OSError, ValueError):
+        return None
+    if not connections.endpoints.matches(payload.get("settings"), connections.endpoints.origin(provider)):
         return None
     monitor = payload.get("monitor")
     if not monitor or not payload.get("verified"):
@@ -436,7 +444,7 @@ def links(request, name, key):
         lock()
     discovery = [
         cfg[1].pk
-        for provider in connections.HOSTS
+        for provider in connections.PROVIDERS
         if (cfg := configuration(provider)) and cfg[3]["monitor"].get("discovery")
     ]
     record = subject(name, key)
@@ -575,7 +583,7 @@ def links(request, name, key):
             )
     enabled = {
         cfg[1].pk: provider
-        for provider in connections.HOSTS
+        for provider in connections.PROVIDERS
         if (cfg := configuration(provider))
     }
     try:
@@ -686,7 +694,7 @@ class InkvoiceClock:
         if self.verified is None:
             self.verified = False
             reply = connections.exchange(
-                connections.HOSTS["inkvoice"], "/api/v1/public/config"
+                connections.destination("inkvoice"), "/api/v1/public/config"
             )
             data = reply.get("data")
             server = data.get("server") if isinstance(data, dict) else None

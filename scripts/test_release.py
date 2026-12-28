@@ -86,10 +86,10 @@ class ReleaseTests(unittest.TestCase):
         release.preflight(self.app, 10**10)
         (self.app / "VERSION").write_text(release.source_version())
         release.preflight(self.app, 10**10)
-        for prior in ("1.0.0-rc.1", "1.0.0-rc.2", "1.0.0-rc.3", "1.0.0", "1.0.1", "1.0.2"):
+        for prior in ("1.0.0-rc.1", "1.0.0-rc.2", "1.0.0-rc.3", "1.0.0", "1.0.1", "1.0.2", "1.0.3"):
             (self.app / "VERSION").write_text(prior)
             release.preflight(self.app, 10**10)
-        for version in ("1.0.3", "1.0.0-rc.4", "0.10.0-dev.99", "1.0.0-rc.999"):
+        for version in ("1.0.4", "1.0.0-rc.4", "0.10.0-dev.99", "1.0.0-rc.999"):
             (self.app / "VERSION").write_text(version)
             with self.assertRaises(SystemExit):
                 release.preflight(self.app, 10**10)

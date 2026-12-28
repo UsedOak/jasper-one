@@ -123,6 +123,7 @@ function Login({session}:{session:Session}){
 }
 
 function Releases(){return <section className="panel sectionTitle">
+      <h2>1.0.3 · Provider addresses</h2><p>Approve Inkvoice and DocuSeal hosts in Network access before setting up either integration. Each service can stay disabled independently.</p>
       <h2>1.0.2 · Network access</h2><p>Administrators can add or remove custom domains before or after activation. Initial installation also accepts an optional hostname.</p>
       <h2>1.0.1 · Consistent workspace width</h2><p>Search, profile and theme controls stay aligned across modules and when a scrollbar appears.</p>
       <h2>1.0.0 · Owner-controlled activation</h2><p>Administrators can accept the risk of activating without a current independent backup.</p>

@@ -28,6 +28,11 @@ class IntegrationSetup(TestCase):
             "SyntheticOwner", password=self.password
         )
         self.client.force_login(self.owner)
+        from .network import save_revision
+        save_revision(0, [], providers={
+            "inkvoice": "billing.fixture.test",
+            "docuseal": "sign.fixture.test",
+        })
         self.secret = secrets.token_urlsafe(32)
         self.data = {
             "action": "save",
@@ -59,10 +64,13 @@ class IntegrationSetup(TestCase):
         self.assertEqual(IntegrationChange.objects.count(), 3)
         self.assertGreaterEqual(verify()[0], 3)
         self.assertFalse(Business.objects.filter(subject=row.pk).exists())
-        for data in (
-            str(self.client.get(URL, secure=True).json()),
-            str(list(Audit.objects.values())),
-        ):
+        response = self.client.get(URL, secure=True)
+        self.assertEqual(response.status_code, 200)
+        providers = response.json()
+        inkvoice = next(item for item in providers if item["provider"] == "inkvoice")
+        # Clearing credentials preserves the separately approved network origin.
+        self.assertEqual(inkvoice.pop("origin"), self.data["settings"]["base"])
+        for data in (str(providers), str(list(Audit.objects.values()))):
             for private in (
                 self.secret,
                 "billing.fixture.test",
@@ -157,7 +165,13 @@ class IntegrationSetup(TestCase):
                 "secret": self.secret,
             },
         )
-        self.send(provider="docuseal")
+        self.send(
+            provider="docuseal",
+            settings={
+                "base": "https://sign.fixture.test",
+                "secret": self.secret,
+            },
+        )
         self.assertEqual(IntegrationSetting.objects.count(), 2)
 
 class ConnectionHealth(TestCase):

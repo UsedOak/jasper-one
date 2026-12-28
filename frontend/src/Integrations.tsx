@@ -227,6 +227,18 @@ export function Integrations({ csrf }: { csrf: string }) {
         <div className="setupCards">
           {query.data.map((row) => {
             const p = providers[row.provider]
+            if(row.provider!=='gmail' && !row.origin){
+              return <article className="panel" key={row.provider}>
+                <div className="idLine">
+                  <p className="eyebrow"><p.icon size={20} aria-hidden /> {p.method}</p>
+                  <strong className="connectionHealth" data-health="neutral">Address required</strong>
+                </div>
+                <div><h2>{p.title}</h2><p>{p.purpose}</p></div>
+                <p>{row.saved?'Saved credentials are paused. Approve their matching hostname or clear this profile before switching servers.':'Configure the HTTPS hostname in Network access to unlock setup.'}</p>
+                <Link className="backLink" to="/admin/network">Configure {p.title} address</Link>
+                {row.saved && row.readable && <Button onClick={()=>open(row,'clear')}>Clear {p.title}</Button>}
+              </article>
+            }
             return (
               <article className="panel" key={row.provider}>
                 <div className="idLine">

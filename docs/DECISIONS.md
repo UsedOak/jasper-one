@@ -316,3 +316,7 @@ Hold final acceptance for the physical workflow review and remaining external an
 The owner made independent backup a recommendation. When a current transfer cannot be confirmed, show one red risk warning during activation. The protected Administrator may cancel or explicitly accept the risk. Write acceptance and activation together. Do not repeat the activation warning after success or suppress operational reports of failed backups. No restoration rehearsal is required.
 
 The owner authorized private stable publication and integration into main. Live provider qualification, privileged installation, recovery verification and physical device testing are separate from publication.
+
+## 1.0.3 · Independent provider destinations
+
+The owner requested per-installation provider addresses with credential setup blocked by default. This supersedes the Stage 7 fixed sites. Store separate exact hosts in append-only network revisions. Never infer a provider from the app hostname or from a submitted token. Keep the provider and path restrictions at the transport boundary. Scope new account identities by service host. Use the legacy identity namespace only for a matching previously verified site approved on upgrade.

@@ -332,10 +332,14 @@ from core.provider_sync import enable
 from core.models import IntegrationSetting
 import os
 
-with TemporaryDirectory() as directory, patch.dict(os.environ,CREDENTIALS_DIRECTORY=directory), patch("core.connections.HTTPSConnection") as network:
+with TemporaryDirectory() as directory, patch.dict(os.environ,CREDENTIALS_DIRECTORY=directory), patch("core.connections.ProviderHTTPS") as network:
     (Path(directory)/"vault.key").write_bytes(os.urandom(32))
     actor=User.objects.get(is_superuser=True)
-    site="https://sign.jasperitfl.com"
+    from core.network import save_revision
+    from django.db import transaction
+    with transaction.atomic():
+        save_revision(0, [], providers={"docuseal":"sign.example.test","inkvoice":"billing.example.test"})
+    site="https://sign.example.test"
     profile={"settings":{"base":site,"secret":secrets.token_hex()},"verified":now().isoformat()}
     identity={"email":"synthetic@fixture.test","id":1}
     with patch("core.connections.exchange",return_value=identity):
@@ -379,7 +383,7 @@ with TemporaryDirectory() as directory, patch.dict(os.environ,CREDENTIALS_DIRECT
     assert len(reviewed["items"])==1 and not reviewed["candidates"]
     from core import billing_sync
     from core.models import BillingSync
-    profile={"settings":{"base":"https://billing.jasperitfl.com","secret":secrets.token_hex()},"verified":now().isoformat()}
+    profile={"settings":{"base":"https://billing.example.test","secret":secrets.token_hex()},"verified":now().isoformat()}
     account={"success":True,"data":identity}
     with patch("core.connections.exchange",return_value=account):
         enable("inkvoice",profile,actor,False)

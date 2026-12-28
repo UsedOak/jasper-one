@@ -19,13 +19,15 @@ from foundation.policy import Conflict
 from service.models import Record
 from service.tests import synthetic
 
-from .connections import HOSTS, Unavailable, exchange
+from .connections import Unavailable, exchange
+from .network import save_revision
 from .inbox import mail_batch, reconcile
 from .models import InboxChange, InboxItem, InboxStream, IntegrationSetting
 from .provider_contracts import GMAIL_READ_SCOPE, ReviewRequired
 from .test_accounts import operator
 
 URL = "/api/admin/integrations"
+HOSTS = {"inkvoice":"billing.example.test", "docuseal":"sign.example.test"}
 
 
 def page(end, *ids):
@@ -57,6 +59,8 @@ class Protected(TestCase):
         self.owner = User.objects.create_superuser("Operator", password=self.password)
         self.client.force_login(self.owner)
         self.transport = self.enterContext(patch("core.connections.HTTPSConnection"))
+        self.enterContext(patch("core.connections.ProviderHTTPS", self.transport))
+        save_revision(0, [], providers=HOSTS)
 
 
 class Connections(Protected):
@@ -107,9 +111,8 @@ class Connections(Protected):
                 self.assertTrue(result["failure"])
             self.send(provider, "disconnect", 3)
             self.send(
-                provider, "save", 4, {**profile, "base": "https://other.fixture.test"}
+                provider, "save", 4, {**profile, "base": "https://other.fixture.test"}, status=400
             )
-            self.assertTrue(self.send(provider, "connect", 5)["failure"])
             self.transport.assert_not_called()
         self.assertFalse(InboxItem.objects.exists())
         self.assertGreater(verify()[0], 0)

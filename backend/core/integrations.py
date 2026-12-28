@@ -77,11 +77,15 @@ def profile(row, request):
         "schedule": mail_sync.status(row)
         if row.provider == "gmail" and row.version
         else None,
-        "origin": "https://" + connections.HOSTS[row.provider]
+        "origin": connections.endpoints.origin(row.provider)
         if row.provider != "gmail"
         else request.build_absolute_uri("/oauth/google"),
     }
-    result["health"] = connection_health(result)
+    if row.provider != "gmail" and not result["origin"]:
+        result.update(verified=None, monitor=None, publishing=False,
+                      health={"tone": "neutral", "label": "Address required"})
+    else:
+        result["health"] = connection_health(result)
     return result
 
 
@@ -292,6 +296,12 @@ def prepare(request):
         and reason.isprintable(),
         "Enter a setup reason.",
     )
+    if provider != "gmail" and action != "clear":
+        origin = connections.endpoints.origin(provider)
+        check(bool(origin), "Configure this provider in Admin → Network access first.")
+        if action == "save":
+            check(connections.endpoints.matches(data["settings"], origin),
+                  "Use the approved provider address. Refresh Integrations.")
     if action == "save":
         validate_settings(provider, data["settings"])
     elif action == "switch":
@@ -344,6 +354,9 @@ def prepare(request):
     else:
         check(state["saved"], "Save the profile first.")
         content = unseal(row)
+        if provider != "gmail":
+            check(connections.endpoints.matches(content.get("settings"), origin),
+                  "Clear this profile before using another address.")
         session = salted_hmac(
             "gmail.session", request.session.session_key, algorithm="sha256"
         ).hexdigest()

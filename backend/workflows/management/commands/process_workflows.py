@@ -1,7 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 
 from core import mail_sync, provider_sync, website_workflow
-from core.connections import HOSTS
+from core.connections import PROVIDERS
 from django.core.management.base import BaseCommand
 from django.db import connection, connections
 
@@ -63,14 +63,14 @@ class Command(BaseCommand):
         drain()
         # Transactional callers must see their own uncommitted changes.
         if connection.in_atomic_block:
-            for provider in HOSTS:
+            for provider in PROVIDERS:
                 provider_sync.run(provider)
             website_workflow.tick()
             mail_sync.tick()
             run_push_worker()
             return
-        with ThreadPoolExecutor(max_workers=len(HOSTS)) as pool:
-            jobs = [pool.submit(check, provider) for provider in HOSTS]
+        with ThreadPoolExecutor(max_workers=len(PROVIDERS)) as pool:
+            jobs = [pool.submit(check, provider) for provider in PROVIDERS]
             mail_sync.tick()
             for job in jobs:
                 job.result()

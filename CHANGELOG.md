@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3 · Provider addresses
+
+Fresh installations and Admin → Network access accept separate optional Inkvoice and DocuSeal hostnames. Each integration stays locked until an Administrator approves its destination. Incoming Jasper One domains and Gmail consent remain independent.
+
+Upgrade with the same profile and address. Migration 0019 adds provider settings to the network history. Saved credentials remain encrypted and paused until the original hostname is approved. Reapproval can resume previously enabled work. Clear the old profile before changing hosts. Back up the database and configuration before installing, and use the same verified package for retries.
+
 ## 1.0.2 · Custom domains
 
 Fresh installations accept an optional hostname. Administrators can add and remove exact custom domains in Admin → Network access before or after activation. Local health checks run before changes commit. LAN access and existing server-managed hosts are preserved. DNS, HTTPS and tunnel configuration remain operator-managed. Gmail consent now uses the initiating approved HTTPS origin. Register the exact redirect URI shown in Integrations and restart any unfinished consent flow after upgrading.

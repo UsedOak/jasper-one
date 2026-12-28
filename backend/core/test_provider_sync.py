@@ -45,7 +45,7 @@ class Monitoring(fixtures.Protected):
             provider,
             "save",
             0,
-            {"base": "https://" + connections.HOSTS[provider], "secret": self.secret},
+            {"base": "https://" + connections.destination(provider), "secret": self.secret},
         )
         with patch(
             "core.connections.exchange",
@@ -1075,8 +1075,8 @@ class Monitoring(fixtures.Protected):
         doc.update(
             status="completed",
             completed_at=stamp,
-            audit_log_url="https://sign.jasperitfl.com/file/id/audit.pdf",
-            documents=[{"url": "https://sign.jasperitfl.com/file/id/signed.pdf"}],
+            audit_log_url="https://sign.example.test/file/id/audit.pdf",
+            documents=[{"url": "https://sign.example.test/file/id/signed.pdf"}],
         )
         party.update(status="completed", completed_at=stamp)
         with patch("core.evidence_trial.HTTPSConnection") as conn:
@@ -1478,10 +1478,10 @@ class Monitoring(fixtures.Protected):
         with patch("core.evidence_trial.HTTPSConnection") as conn:
             for url in (
                 "https://example.com/file/id/a.pdf",
-                "https://sign.jasperitfl.com/api/user",
-                "https://sign.jasperitfl.com/file/id/%2F",
-                "https://sign.jasperitfl.com/file/id/name?key=x",
-                "http://sign.jasperitfl.com/file/id/name",
+                "https://sign.example.test/api/user",
+                "https://sign.example.test/file/id/%2F",
+                "https://sign.example.test/file/id/name?key=x",
+                "http://sign.example.test/file/id/name",
             ):
                 with self.assertRaises(ValueError):
                     trial.download(url)
@@ -1491,5 +1491,5 @@ class Monitoring(fixtures.Protected):
             res.getheader.return_value = "application/pdf"
             res.read.return_value = b"%PDF-" + bytes(trial.LIMIT)
             with self.assertRaises(ValueError):
-                trial.download("https://sign.jasperitfl.com/file/id/a.pdf")
+                trial.download("https://sign.example.test/file/id/a.pdf")
             res.read.assert_called_once_with(trial.LIMIT + 1)

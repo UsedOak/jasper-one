@@ -188,7 +188,7 @@ def fingerprint(data):
 def request(settings, path="", values=None):
     headers = {"Authorization": "Bearer " + settings["secret"]}
     reply = connections.exchange(
-        connections.HOSTS["inkvoice"],
+        connections.destination("inkvoice", settings),
         "/api/v1/customers" + path,
         headers,
         customer=values,

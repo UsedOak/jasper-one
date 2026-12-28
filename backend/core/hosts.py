@@ -58,3 +58,31 @@ class HostList(list):
         extra = admitted.get()
         if extra:
             yield extra
+
+
+PROVIDERS = ("inkvoice", "docuseal")
+
+
+def provider_domain(value):
+    if not isinstance(value, str) or not value.isascii():
+        raise ValueError
+    address = value.lower()
+    if address.startswith("https://"):
+        address = address[8:].removesuffix("/")
+    name = domain_name(address)
+    if name.endswith((".localhost",)) or name in (
+        "gmail.googleapis.com", "oauth2.googleapis.com", "accounts.google.com",
+    ):
+        raise ValueError
+    return name
+
+
+def validate_sites(domains, sites):
+    assigned = set(domains)
+    for key in PROVIDERS:
+        host = sites.get(key)
+        if host is None:
+            continue
+        if host != provider_domain(host) or host in assigned:
+            raise ValueError
+        assigned.add(host)

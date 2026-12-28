@@ -5,7 +5,8 @@ import re
 from base64 import b64decode, b64encode
 from datetime import datetime
 from hashlib import sha256
-from http.client import HTTPException, HTTPSConnection
+from http.client import HTTPException
+from .provider_https import ProviderHTTPS as HTTPSConnection
 from types import SimpleNamespace
 from urllib.parse import unquote, urlsplit
 
@@ -65,7 +66,7 @@ def save(stream, actor, target, step, values):
 
 @sensitive_variables()
 def download(url):
-    host = connections.HOSTS["docuseal"]
+    host = connections.destination("docuseal")
     if (
         not isinstance(url, str)
         or len(url) > 4096
@@ -583,7 +584,7 @@ def record_check(job, actor):
 
     record = Opportunity.objects.get(pk=job.target)
     links = active_links(record)
-    enabled = {cfg[1].pk for p in connections.HOSTS if (cfg := configuration(p))}
+    enabled = {cfg[1].pk for p in connections.PROVIDERS if (cfg := configuration(p))}
     progress(record, links, enabled, actor)
 
 

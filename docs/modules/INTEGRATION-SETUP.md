@@ -6,6 +6,8 @@ For Inkvoice and DocuSeal see [automatic discovery and review](../STAGE-7-LINKS.
 
 ## First connection
 
+For Inkvoice and DocuSeal, first approve each service in **Admin → Network access → Provider addresses**. Leave unused services unconfigured. The setup form and server both require an approved destination before accepting a credential. See [provider addresses](../OPERATIONS.md#provider-addresses).
+
 Open **Admin → Integrations** as the protected Administrator. Start from the public hostname for Google consent. Use only dedicated development credentials and synthetic data. Do not use a mailbox that can receive actual customer correspondence. Never put credentials in chat, a change reason or a screenshot.
 
 1. Choose **Set up**, enter the profile and a short reason, confirm your Jasper One password and select **Save locally**. The VM encrypts the profile. Saving alone makes no provider call.
@@ -64,13 +66,13 @@ Each check processes up to ten additions at complete [history record](https://de
 
 ## Inkvoice
 
-Use the development instance at `https://billing.jasperitfl.com`. In Settings → API and webhooks generate a dedicated [scoped bearer token](https://docs.inkvoice.app/api/integrations). Disable full access. Use read access for quotes, invoices and customers. Only [optional outbound customer sync](../STAGE-7-LINKS.md#customer-sync) needs customer create and update permissions. Leave writes off during the existing JO7-01 test. Jasper One checks [GET /api/v1/auth/me](https://docs.inkvoice.app/api/authentication). The account check does not prove record-level permissions or compatibility with a particular instance version.
+Use the approved Inkvoice site. In Settings → API and webhooks generate a dedicated [scoped bearer token](https://docs.inkvoice.app/api/integrations). Disable full access. Use read access for quotes, invoices and customers. Only [optional outbound customer sync](../STAGE-7-LINKS.md#customer-sync) needs customer create and update permissions. Leave writes off during the existing JO7-01 test. Jasper One checks [GET /api/v1/auth/me](https://docs.inkvoice.app/api/authentication). The account check does not prove record-level permissions or compatibility with a particular instance version.
 
 ## DocuSeal
 
 With monitoring enabled, **Signer roles** configures [customer matching](../STAGE-7-LINKS.md#automatic-matching). Changes require Administrator reauthentication and a reason. Keep only customer-side role names. A role never establishes signing authority.
 
-Use the development instance at `https://sign.jasperitfl.com`. Get a separate development API key in Settings → API. Prefer [test mode](https://www.docuseal.com/resources/use-test-mode) where supported. Jasper One sends the [X-Auth-Token header](https://www.docuseal.com/docs/api) to the self-hosted [GET /api/user route](https://github.com/docusealco/docuseal/blob/master/config/routes.rb) and checks the [account response](https://github.com/docusealco/docuseal/blob/master/app/controllers/api/users_controller.rb). Version and edition support require an actual owner check.
+Use the approved DocuSeal site. Get a separate development API key in Settings → API. Prefer [test mode](https://www.docuseal.com/resources/use-test-mode) where supported. Jasper One sends the [X-Auth-Token header](https://www.docuseal.com/docs/api) to the self-hosted [GET /api/user route](https://github.com/docusealco/docuseal/blob/master/config/routes.rb) and checks the [account response](https://github.com/docusealco/docuseal/blob/master/app/controllers/api/users_controller.rb). Version and edition support require an actual owner check.
 
 ## Recovery and remaining work
 
