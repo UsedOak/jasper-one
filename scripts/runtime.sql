@@ -74,3 +74,5 @@ GRANT SELECT, INSERT, UPDATE (state,updated) ON core_operation TO jasperone;
 GRANT SELECT ON django_migrations TO jasperone;
 GRANT SELECT, INSERT, UPDATE (verified,rehearsed,held) ON core_recoverypoint TO jasperone;
 GRANT SELECT, INSERT ON core_networkrevision TO jasperone;
+GRANT SELECT, INSERT, UPDATE ON projects_providerservice, projects_coverage, projects_renewaldecision TO jasperone;
+GRANT SELECT, INSERT ON projects_termrevision, projects_renewalcheckpoint TO jasperone;

@@ -1,3 +1,4 @@
+import {WebsiteServices} from './WebsiteServices'
 import {AuditReason} from './AuditReason'
 import {ProviderLinks} from './ProviderLinks'
 import {WorkPanel,useProjectBoard} from './Workflows'
@@ -21,6 +22,10 @@ import './projects.css'
 
 type Props = { csrf: string }
 type Site = {
+  days: number|null
+  obligation: string
+  renewer: string
+  draft: boolean
   lifecycle: string
   review: boolean
   id: string
@@ -84,6 +89,10 @@ const siteFields = {
   hosting: 'Hosting provider',
   hostOwner: 'Hosting account owner',
   registrar: 'Domain registrar',
+  dns: 'DNS provider',
+  maintenance: 'Maintenance summary',
+  agreement: 'Agreement reference',
+  siteNotes: 'Operational notes',
   domainOwner: 'Domain owner',
   renewal: 'Renewal details',
   repository: 'Source repository URL',
@@ -111,7 +120,7 @@ const network = {
   placement: 'Equipment location',
 }
 const stages = () => states.map((v) => <option key={v}>{v}</option>)
-async function request<T>(csrf: string, data: object): Promise<T> {
+export async function request<T>(csrf: string, data: object): Promise<T> {
   const response = await fetch('/api/projects', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
@@ -137,7 +146,9 @@ function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
     [page, turn] = useState(1),
     [all, include] = useState(false)
   const [lifecycle, filter] = useState('')
-  const args = { action: 'websites', q, customer, page, all, lifecycle }
+  const [attention, setAttention] = useState('')
+  const [responsibility, setResponsibility] = useState('')
+  const args = { action: 'websites', q, customer, page, all, lifecycle, attention, responsibility }
   const list = useQuery({
     queryKey: ['projects', args],
     queryFn: () =>
@@ -149,6 +160,14 @@ function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
         <Button asChild variant="primary"><Link to="/projects/websites/new">Register website</Link></Button>
         <Select aria-label="Operational status" value={lifecycle} onChange={e=>{filter(e.target.value);turn(1)}}>
           <option value="">All statuses</option>{lifecycles.map(x=><option key={x}>{x}</option>)}
+        </Select>
+        <Select aria-label="Renewal timing" value={attention} onChange={e=>{setAttention(e.target.value);turn(1)}}>
+          <option value="">All dates</option><option value="soon">Due within 90 days</option>
+          <option value="overdue">Overdue</option><option value="missing">Missing setup</option>
+        </Select>
+        <Select aria-label="Renewal responsibility" value={responsibility} onChange={e=>{setResponsibility(e.target.value);turn(1)}}>
+          <option value="">All responsibilities</option>
+          {['Unknown','Jasper','Customer','Other','Not applicable'].map(x=><option key={x}>{x}</option>)}
         </Select>
         <input
           aria-label="Search websites"
@@ -179,7 +198,7 @@ function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
       ) : (
         <>
           {!list.data.count && (
-            <DirectoryEmpty name="websites" customer={customer} exists={list.data.exists} clear={()=>{find("");filter("");turn(1);include(true)}}/>
+            <DirectoryEmpty name="websites" customer={customer} exists={list.data.exists} clear={()=>{find("");filter("");setAttention("");setResponsibility("");turn(1);include(true)}}/>
           )}
           <div className="projectGrid">
             {list.data.items.map((s) => (
@@ -190,6 +209,8 @@ function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
                 <small>
                   {s.customer.name} · {s.platform}
                 </small>
+                {s.days!==null?<strong>{s.obligation} · {s.renewer} · {s.days<0?Math.abs(s.days)+' days overdue':s.days===0?'Due today':s.days+' days left'}</strong>:<small>No deadline recorded</small>}
+                {s.draft&&<strong>Review existing coverage</strong>}
                 <span className="projectState">{s.review?'Review domain':s.lifecycle||'Status unknown'}</span>
               </Link>
             ))}
@@ -1498,6 +1519,7 @@ export function WebsiteWorkspace({csrf}: Props) {
     <div className="projectLine"><h1>{s.siteName}</h1>
       {!blocked(s.customer)&&<Button variant="primary" onClick={()=>{renewIntent(crypto.randomUUID());edit(s)}}>Edit website</Button>}
     </div>
+    <WebsiteServices key={s.id} csrf={csrf} site={s} disabled={blocked(s.customer)}/>
     {s.review&&<p role="alert">Review the primary domain. Multiple records use this address.</p>}
     <section className="panel projectCard">
       <h2>{s.domain}</h2>

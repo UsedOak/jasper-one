@@ -327,5 +327,7 @@ def run_notification_pass(at=None, actor=None, limit=MAX_PASS_TASKS):
         for account in recipients:
             _schedule_account(task, account, prefs[account.pk], at, actor)
     _schedule_credentials(accounts, at, actor)
+    from projects.renewals import run
+    run(at, limit)
     reconcile_notifications(actor=actor, at=at, limit=limit)
     return True

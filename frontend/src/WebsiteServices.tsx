@@ -1,0 +1,141 @@
+import {useState,useMemo} from 'react'
+import {useSearchParams} from 'react-router-dom'
+import {useQuery,useQueryClient} from '@tanstack/react-query'
+import {AuditReason} from './AuditReason'
+import {Button} from './Button'
+import {RelationshipPicker,Select} from './Selection'
+import {useTask,when} from './equipmentApi'
+import {request} from './Projects'
+
+type Site = {id:string;siteName:string;domain:string}
+type Link = {id:string;name:string;included_through?:string}
+type Decision = {id:string;due:string;purpose:string;state:string}
+type Term = {
+  id:string;version:number;state:string;category:string;provider:string;providerReview:boolean
+  resource:string;expected_cents:number|null;sites:Link[];gap:number|null
+  decisions:Decision[];history?:{action:string;created:string;evidence:string;version:number}[]
+  payer:string;renewer:string;decider:string;interval:string;auto_renew:string
+  effective:string;renewal:string;expires:string;cancellation:string;included_through:string
+  notes:string;agreement:string
+}
+type List = {administrator:boolean;items:Term[]}
+type Props = {csrf:string;site:Site;disabled:boolean}
+type Edit = {ending?:boolean;term?:Term;decision?:Decision}
+const roles = ['Unknown','Jasper','Customer','Other','Not applicable']
+const providerDates = {cancellation:'Decision or cancellation deadline',renewal:'Renewal date',expires:'Expiration date'}
+const money = (n:number)=>Math.trunc(n/100)+'.'+String(n%100).padStart(2,'0')
+function readable(day:string) {
+  return day ? new Date(day+'T12:00:00Z').toLocaleDateString(undefined,{dateStyle:'medium',timeZone:'UTC'}) : 'Unknown'
+}
+
+export function WebsiteServices({csrf,site,disabled}:Props) {
+  const [params] = useSearchParams()
+  const focus = params.get('decision')
+  const [editing,edit] = useState<Edit>()
+  const query = useQuery({queryKey:['websiteTerms',site.id],
+    queryFn:()=>request<List>(csrf,{action:'terms',site:site.id}), retry:false})
+  if(query.isError)return <p role="alert">Services unavailable. <Button onClick={()=>query.refetch()}>Retry</Button></p>
+  if(!query.data)return <p role="status">Loading services…</p>
+  const {items,administrator} = query.data
+  if(editing)return <ServiceForm {...editing} site={site} csrf={csrf} administrator={administrator} close={()=>edit(undefined)}/>
+  return <section className="websiteServices">
+    <div className="projectLine"><h2>Hosting and services</h2>
+      {administrator&&!disabled&&<Button onClick={()=>edit({})}>Add service</Button>}
+    </div>
+    {!items.length&&<p>No services recorded.</p>}
+    {focus&&!items.some(t=>t.decisions.some(r=>r.id===focus))&&<p role="status">This decision is no longer open.</p>}
+    {items.map(t=><article className="panel projectCard" key={t.id}>
+      <h3>{t.category} · {t.provider||'Provider unknown'}</h3>
+      <p>Paid by {t.payer} · Renewed by {t.renewer} · Decision by {t.decider}</p>
+      {t.state==='Draft'&&<strong>Review existing coverage before reminders start.</strong>}
+      {t.gap!==null&&t.gap>0&&<strong role="alert">Provider coverage ends {t.gap} days before the customer promise.</strong>}
+      {t.decisions.map(r=><div className="projectLine" key={r.id}>
+        <strong>{r.id===focus?'Selected · ':''}{r.purpose} · {readable(r.due)} · {r.state}</strong>
+        {!disabled&&(administrator||t.providerReview||r.purpose==='Coverage')&&
+          <Button variant="primary" onClick={()=>edit({term:t,decision:r})}>Review renewal</Button>}
+      </div>)}
+      <details open={t.decisions.some(r=>r.id===focus)}><summary>Dates and coverage</summary>
+        <p>Effective · {readable(t.effective)}</p>
+        {Object.entries(providerDates).map(([k,label])=><p key={k}>{label} · {readable(t[k as keyof typeof providerDates])}</p>)}
+        <p>Customer included through · {readable(t.included_through)}</p>
+        <p>Auto-renew · {t.auto_renew}</p>
+        {administrator&&t.expected_cents!=null&&<p>Expected provider cost · ${money(t.expected_cents)}</p>}
+        {t.history?.map(h=><p key={h.version}>{when(h.created)} · {h.action} {h.evidence}</p>)}
+      </details>
+      {administrator&&!disabled&&['Draft','Active'].includes(t.state)&&<Button onClick={()=>edit({term:t})}>
+        {t.state==='Draft'?'Review existing coverage':'Edit service'}</Button>}
+      {administrator&&!disabled&&!t.included_through&&['Draft','Active'].includes(t.state)&&
+        <Button onClick={()=>edit({term:t,ending:true})}>End site coverage</Button>}
+    </article>)}
+  </section>
+}
+
+function ServiceForm({csrf,site,term:t,decision,administrator,close,ending}:Omit<Props,'disabled'>&Edit&{administrator:boolean;close:()=>void}) {
+  const cache = useQueryClient()
+  const task = useTask()
+  const [intent] = useState(()=>crypto.randomUUID())
+  const [sites,setSites] = useState<Link[]>(t?.sites||[{id:site.id,name:site.siteName}])
+  const [outcome,setOutcome] = useState('')
+  const [preview,show] = useState<Record<string,string>>()
+  const search = useMemo(()=>(q:string,page:number)=>request<{items:Site[];count:number}>(csrf,{action:'websites',q,page}),[csrf])
+  const dates = Object.entries(providerDates).map(([key,label])=><label key={key}>{label}
+    <input name={key} type="date" defaultValue={decision&&outcome==='Renewed'?'':t?.[key as keyof typeof providerDates]||''}/></label>)
+  const next = ['Renewed','Corrected','Rescheduled'].includes(outcome)
+  const evidence = next||['Transferred','Discontinued'].includes(outcome)
+  return <form className="panel projectForm" onChange={()=>show(undefined)} onSubmit={e=>{
+    e.preventDefault()
+    const data = Object.fromEntries(new FormData(e.currentTarget)) as Record<string,string>
+    if(!preview){show(data);return}
+    task.run(async()=>{
+      const result = await request<List>(csrf,{...data,site:site.id,service:t?.id,version:t?.version,intent,
+        sites:sites.map(s=>({id:s.id,included_through:data['through'+s.id]||''})),
+        action:ending?'endCoverage':decision?'reviewRenewal':'saveTerm',decision:decision?.id})
+      cache.setQueryData(['websiteTerms',site.id],result)
+      for(const k of ['websiteTerms','projects','overview','notifications']) cache.invalidateQueries({queryKey:[k]})
+      close()
+    })
+  }}>
+    <h2>{ending?'End site coverage':decision?'Review renewal':t?'Review service':'Add service'}</h2>
+    {ending?<><p>{(t?.sites.length||0)>1?'Only this site will leave the shared service.':'This ends the service for its last covered website.'}</p>
+      <label>Outcome<Select required name="outcome" value={outcome} onChange={e=>setOutcome(e.target.value)}>
+        <option value="">Choose outcome</option><option>Transferred</option><option>Discontinued</option>
+      </Select></label>
+      <label>Disposition evidence<textarea name="evidence" maxLength={1000} required/></label>
+    </>:decision?<><p>{t?.provider} · {decision.purpose} · {readable(decision.due)}</p>
+      <label>Outcome<Select required name="outcome" value={outcome} onChange={e=>setOutcome(e.target.value)}>
+        <option value="">Choose outcome</option>
+        {['Waiting for customer','On hold','Resume',...(administrator?['Renewed','Corrected','Rescheduled','Transferred','Discontinued']:[])].map(x=><option key={x}>{x}</option>)}
+      </Select></label>
+      {next&&(decision.purpose==='Coverage'?<label>Updated customer coverage through<input type="date" name="included_through" required/></label>:
+        <div className="projectFields" key={outcome}>{dates}</div>)}
+      {evidence&&<label>Evidence and actual outcome<textarea name="evidence" maxLength={1000} required/></label>}
+    </>:<>
+      <div className="projectFields">
+        <label>Service<Select name="category" defaultValue={t?.category}>{['Domain','Hosting','SSL','Maintenance','Other'].map(x=><option key={x}>{x}</option>)}</Select></label>
+        <label>Provider<input name="provider" maxLength={180} defaultValue={t?.provider}/></label>
+        <label>Covered resource<input name="resource" required defaultValue={t?.resource||site.domain}/></label>
+        <label>Effective date<input name="effective" type="date" defaultValue={t?.effective||''}/></label>
+        {dates}
+      </div>
+      <h3>Responsibilities</h3>
+      <div className="projectFields">
+        {(['payer','renewer','decider','auto_renew'] as const).map((key,i)=><label key={key}>{['Who pays','Who renews','Who decides','Auto-renew'][i]}
+          <Select name={key} defaultValue={t?.[key]}>{(i===3?['Unknown','Yes','No','Not applicable']:roles).map(x=><option key={x}>{x}</option>)}</Select></label>)}
+        <label>Expected cost in USD<input name="cost" inputMode="decimal" defaultValue={t?.expected_cents!=null?money(t.expected_cents):''}/></label>
+        <label>Billing interval<input name="interval" defaultValue={t?.interval}/></label>
+        <label>Agreement reference<input name="agreement" defaultValue={t?.agreement}/></label>
+        <label>Private notes<textarea name="notes" defaultValue={t?.notes}/></label>
+      </div>
+      {t?.state==='Active'&&<label>Evidence for corrected dates<textarea name="evidence" maxLength={1000}/></label>}
+      <h3>Customer coverage</h3>
+      {sites.map(s=><label key={s.id}>{s.name} · Included through<input type="date" name={'through'+s.id} defaultValue={s.included_through||''}/></label>)}
+      <RelationshipPicker compact label="Add covered website" hint="Search by name or domain" search={search} selected={null}
+        render={s=>s.siteName+' · '+s.domain} onSelect={s=>{if(s&&!sites.some(x=>x.id===s.id)){show(undefined);setSites([...sites,{id:s.id,name:s.siteName}])}}}/>
+    </>}
+    <label>Reason<AuditReason maxLength={500}/></label>
+    {preview&&<p role="status">{outcome||'Confirm coverage'} · {Object.entries(preview).filter(([k,v])=>v&&(['renewal','expires','cancellation','included_through'].includes(k)||k.startsWith('through'))).map(([,v])=>readable(v)).join(' · ')}. No provider changes or payments will be made.</p>}
+    {task.error&&<p role="alert">{task.error}</p>}
+    <div className="projectLine"><Button type="button" disabled={task.busy} onClick={()=>{if(confirm('Discard changes?'))close()}}>Cancel</Button>
+      <Button variant="primary" disabled={task.busy}>{task.busy?'Saving…':preview?'Confirm and save':'Preview changes'}</Button></div>
+  </form>
+}

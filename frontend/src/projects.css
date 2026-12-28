@@ -258,3 +258,4 @@
 .managedSite { overflow-wrap: anywhere; } .managedSite summary { cursor: pointer; min-height: 44px; }
 .managedSite > .projectLine, .managedSite > .projectCard { max-width: 780px; }
 .managedSite details summary { display: list-item; color: var(--accent); font-weight: 600; }
+.websiteServices { display:grid; gap:12px; margin-bottom:18px; max-width:780px; grid-template-columns:minmax(0,1fr); }

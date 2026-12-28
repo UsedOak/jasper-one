@@ -168,3 +168,84 @@ class Event(Identity):
     version = m.PositiveBigIntegerField()
     changes = m.JSONField(default=dict)
     reason = m.CharField(max_length=500, blank=True)
+
+
+class ProviderService(Identity):
+    category = m.CharField(max_length=32)
+    resource = m.CharField(max_length=253)
+    provider = m.CharField(max_length=180, blank=True)
+    payer = m.CharField(max_length=32, default="Unknown")
+    renewer = m.CharField(max_length=32, default="Unknown")
+    decider = m.CharField(max_length=32, default="Unknown")
+    auto_renew = m.CharField(max_length=24, default="Unknown")
+    interval = m.CharField(max_length=48, blank=True)
+    expected_cents = m.PositiveBigIntegerField(null=True)
+    effective = m.DateField(null=True)
+    expires = m.DateField(null=True)
+    renewal = m.DateField(null=True)
+    cancellation = m.DateField(null=True)
+    agreement = m.CharField(max_length=180, blank=True)
+    notes = m.TextField(blank=True)
+    state = m.CharField(max_length=16, default="Draft")
+    version = m.PositiveBigIntegerField(default=1)
+    cycle = m.PositiveIntegerField(default=1)
+    legacy_key = m.CharField(max_length=80, null=True, unique=True)
+
+
+class Coverage(Identity):
+    service = ref(ProviderService)
+    site = ref(Website)
+    included_through = m.DateField(null=True)
+    agreement = m.CharField(max_length=180, blank=True)
+    ended = m.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["service","site"], condition=m.Q(ended=None),
+                               name="current_service_site")
+        ]
+
+
+class TermRevision(Identity):
+    service = ref(ProviderService)
+    actor = m.ForeignKey("auth.User", on_delete=m.PROTECT, related_name="+")
+    action = m.CharField(max_length=48)
+    version = m.PositiveBigIntegerField()
+    reason = m.CharField(max_length=500)
+    evidence = m.TextField(blank=True)
+    snapshot = m.JSONField()
+    intent = m.UUIDField(unique=True)
+    fingerprint = m.CharField(max_length=64)
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["service","version"], name="service_term_version")]
+
+
+class RenewalDecision(Identity):
+    service = ref(ProviderService)
+    coverage = ref(Coverage, True)
+    cycle = m.PositiveIntegerField()
+    due = m.DateField(db_index=True)
+    state = m.CharField(max_length=16, default="Upcoming")
+    version = m.PositiveBigIntegerField(default=1)
+    next_check = m.DateField(null=True, db_index=True)
+    checked = m.DateTimeField(null=True)
+    failures = m.PositiveIntegerField(default=0)
+    retry_at = m.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["service","cycle","coverage"], nulls_distinct=False,
+                               name="one_decision_per_purpose")
+        ]
+
+
+class RenewalCheckpoint(Identity):
+    decision = ref(RenewalDecision)
+    due = m.DateField()
+    band = m.SmallIntegerField()
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["decision","due","band"], name="one_renewal_checkpoint")
+        ]

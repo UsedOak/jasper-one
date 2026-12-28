@@ -1,0 +1,143 @@
+from datetime import date, timedelta
+from django.test import SimpleTestCase
+from .renewals import checkpoint, provider_deadline, coverage_gap
+
+
+class DeadlineTests(SimpleTestCase):
+    def test_provider_deadline_is_independent_of_promise(self):
+        due = date(2028, 1, 8)
+        expires = date(2028, 1, 15)
+        promised = date(2028, 1, 31)
+        self.assertEqual(provider_deadline(due, expires, expires), due)
+        self.assertEqual(coverage_gap(expires, promised), 16)
+        self.assertIsNone(coverage_gap(None, promised))
+        self.assertIsNone(provider_deadline(None, None, None))
+
+    def test_catch_up_returns_only_current_band(self):
+        today = date(2027, 12, 27)
+        for days, expected in [(91,None),(90,90),(61,90),(60,60),(31,60),
+                               (30,30),(12,30),(8,30),(7,7),(1,7),(0,0),(-1,-1),(-99,-1)]:
+            with self.subTest(days=days):
+                self.assertEqual(checkpoint(today+timedelta(days=days), today), expected)
+
+
+from uuid import uuid4
+from django.test import TestCase
+from django.contrib.auth.models import User
+from django.utils import timezone
+from customers.models import Customer
+from configuration.calendar import today
+from notifications.models import Notification
+from .models import Website, RenewalDecision, ProviderService, TermRevision
+from .renewals import run, delivery_state
+from .terms import endpoint
+
+
+class TermsTests(TestCase):
+    def setUp(self):
+        self.actor = User.objects.create_superuser("operator")
+        self.site = Website.objects.create(customer=Customer.objects.create(
+            name="Meadow",kind="Business",status="Client"),name="Lab",domain="meadow.example.org",platform="Static")
+        self.due = today()+timedelta(days=12)
+        self.data = dict(action="saveTerm",site=str(self.site.pk),intent=str(uuid4()),
+                         sites=[dict(id=str(self.site.pk), included_through=(self.due+timedelta(days=23)).isoformat())],
+                         category="Hosting",resource="Plan",cost="48.00",renewer="Jasper",
+                         cancellation=self.due.isoformat(),expires=(self.due+timedelta(days=7)).isoformat())
+
+    def test_independent_cycles_and_replay(self):
+        result = endpoint(self.data,self.actor).data["items"][0]
+        endpoint(self.data,self.actor)
+        self.assertEqual(result["gap"],16)
+        self.assertEqual(result["expected_cents"],4800)
+        self.assertEqual(TermRevision.objects.count(),1)
+        provider = RenewalDecision.objects.get(coverage=None)
+        self.assertEqual(provider.due,self.due)
+        run()
+        self.assertEqual(Notification.objects.filter(source_type="renewal").count(),2)
+        original = Notification.objects.get(source_id=provider.pk)
+        self.assertEqual(original.priority,"High")
+        self.assertFalse(delivery_state(original,timezone.now())["resolution"])
+        data = dict(action="reviewRenewal",intent=str(uuid4()),site=str(self.site.pk),
+                    service=str(provider.service_id),version=1,decision=str(provider.pk),
+                    evidence="Synthetic renewal confirmation",outcome="Renewed",
+                    renewal=(self.due+timedelta(days=365)).isoformat(),cancellation="",expires="")
+        endpoint(data,self.actor)
+        endpoint(data,self.actor)
+        self.assertTrue(delivery_state(original,timezone.now())["resolution"])
+        self.assertEqual(RenewalDecision.objects.filter(state="Resolved").count(),1)
+        self.assertEqual(RenewalDecision.objects.count(),3)
+        self.assertEqual(ProviderService.objects.get().cycle,2)
+
+    def test_shared_hosting(self):
+        other = Website.objects.create(customer=Customer.objects.create(
+            name="Other",kind="Business",status="Client"),name="Other",domain="other.example.org",platform="Static")
+        self.data["sites"].append(dict(id=str(other.pk)))
+        endpoint(self.data,self.actor)
+        self.assertEqual(ProviderService.objects.count(),1)
+        self.assertEqual(RenewalDecision.objects.filter(coverage=None).count(),1)
+
+    def test_power_user_projection_and_mass_assignment(self):
+        from core.test_accounts import operator
+        from rest_framework.exceptions import PermissionDenied
+        power = operator()
+        endpoint(dict(self.data, notes="private", agreement="private"),self.actor)
+        with self.assertRaises(PermissionDenied):
+            endpoint(dict(self.data,intent=str(uuid4()),reason="New terms"),power)
+        data = dict(action="terms",site=str(self.site.pk))
+        item = endpoint(data,power).data["items"][0]
+        for key in ("expected_cents","notes","agreement","sites","history"):
+            self.assertNotIn(key,item)
+        provider = RenewalDecision.objects.get(coverage=None)
+        endpoint(dict(data,action="reviewRenewal",service=str(provider.service_id),version=1,
+                      intent=str(uuid4()),decision=str(provider.pk),outcome="Waiting for customer",
+                      cost="0",payer="Other",reason="Awaiting confirmation"),power)
+        provider.refresh_from_db()
+        self.assertEqual(provider.state,"Waiting")
+        self.assertEqual(provider.service.expected_cents,4800)
+        self.assertEqual(provider.service.payer,"Unknown")
+
+    def test_scheduler_catches_up_and_revalidates(self):
+        from .renewals import alerts
+        endpoint(self.data,self.actor)
+        provider = RenewalDecision.objects.get(coverage=None)
+        original = Notification.objects.get(source_id=provider.pk)
+        later = timezone.now()+timedelta(days=13)
+        for _ in range(4):
+            run(later,limit=1)
+        self.assertEqual(Notification.objects.filter(source_id=provider.pk).count(),2)
+        self.assertTrue(delivery_state(original,later)["resolution"])
+        self.assertEqual(alerts(later)[0]["priority"],"Critical")
+        self.assertEqual(Notification.objects.filter(source_id=provider.pk,kind="overdue").count(),1)
+        self.site.customer.status = "Do Not Engage"
+        self.site.customer.save()
+        notice = Notification.objects.get(source_id=provider.pk,kind="overdue")
+        self.assertTrue(delivery_state(notice,later)["resolution"])
+
+    def test_gallery(self):
+        from .api import websites
+        endpoint(self.data,self.actor)
+        row = websites(dict(attention="soon", responsibility="Jasper"))["items"][0]
+        self.assertEqual((row["days"],row["obligation"]),(12,"Hosting"))
+        self.assertFalse(websites(dict(attention="overdue"))["items"])
+
+    def test_discontinuing_customer_promise_keeps_provider_open(self):
+        endpoint(self.data,self.actor)
+        promise = RenewalDecision.objects.get(coverage__isnull=False)
+        endpoint(dict(action="reviewRenewal",decision=str(promise.pk),site=str(self.site.pk),
+                      service=str(promise.service_id),version=1,intent=str(uuid4()),
+                      evidence="Promise ended by agreement",outcome="Discontinued"),self.actor)
+        self.assertEqual(ProviderService.objects.get().state,"Active")
+        self.assertEqual(RenewalDecision.objects.exclude(state="Resolved").get().coverage,None)
+
+    def test_shared_transfer_preserves_remaining_provider_work(self):
+        other = Website.objects.create(customer=Customer.objects.create(
+            name="Other",kind="Business",status="Client"),name="Other",domain="other.example.org",platform="Static")
+        self.data["sites"].append(dict(id=str(other.pk)))
+        endpoint(self.data,self.actor)
+        service = ProviderService.objects.get()
+        provider = RenewalDecision.objects.get(coverage=None)
+        endpoint(dict(action="endCoverage",site=str(other.pk),service=str(service.pk),version=1,
+                      intent=str(uuid4()),outcome="Transferred",evidence="Transfer verified"),self.actor)
+        self.assertEqual(service.coverage_set.filter(ended=None).get().site_id,self.site.pk)
+        self.assertEqual(RenewalDecision.objects.get(coverage=None).pk,provider.pk)
+        self.assertEqual(Notification.objects.filter(source_id=provider.pk).count(),1)

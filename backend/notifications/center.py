@@ -818,6 +818,9 @@ def _valid_path(value):
 def source_state(notification, at=None):
     """Current shared source projection for one notification. Never mutates."""
     at = at or now()
+    if notification.source_type == "renewal":
+        from projects.renewals import delivery_state
+        return delivery_state(notification, at)
     if notification.source_type == "platform":
         from core.models import Observation
         restored = Observation.objects.filter(name="backup",status="verified",success__gt=notification.created).exists()

@@ -29,6 +29,9 @@ python backend/manage.py shell <<'PY'
 from projects.models import SiteDomain, Website
 assert Website.objects.filter(domain_review=True).count() == 2
 assert SiteDomain.objects.get().host == "unique.example.org"
+from projects.models import ProviderService, RenewalDecision
+assert ProviderService.objects.filter(state="Draft", renewal="2028-01-15", expires=None, payer="Unknown").count()==3
+assert not RenewalDecision.objects.exists()
 assert Website.objects.filter(wordpress=True, metadata__domainRenewal="2028-01-15").count() == 3
 print("Website upgrade, collision review, interruption and repeat passed")
 PY

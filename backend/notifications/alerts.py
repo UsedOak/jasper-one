@@ -33,7 +33,7 @@ SERVICE_CONDITION = "service_critical"
 URGENT_REASONS = ("Critical priority", "Overdue", "Escalation fired")
 LANES = ("actionable", "waiting", "blocked")
 PRIORITY_RANK = {name: index for index, name in enumerate(R.PRIORITIES)}
-SOURCE_TYPES = ("task", "website", "service")
+SOURCE_TYPES = ("task", "website", "service", "renewal")
 
 
 def key_for(source_type, source_id, condition):
@@ -360,6 +360,8 @@ def projected_alerts(at=None, *, tasks=None):
     if tasks is None:
         tasks = _open_tasks(at)
     alerts = _task_alerts(at, tasks) + _website_alerts() + _service_alerts()
+    from projects.renewals import alerts as renewal_alerts
+    alerts.extend(renewal_alerts(at))
     current = {alert["key"]: alert for alert in alerts}
     if current:
         stored = {

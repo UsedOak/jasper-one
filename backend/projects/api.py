@@ -82,7 +82,8 @@ def metadata(d):
         repository=repo,
         **{
             k: words(d, k, 180)
-            for k in ["hosting", "hostOwner", "registrar", "domainOwner", "renewal"]
+            for k in ["hosting", "hostOwner", "registrar", "domainOwner", "renewal",
+                      "dns", "maintenance", "agreement", "siteNotes"]
         },
         **{
             k: day(d, k)
@@ -320,6 +321,8 @@ def transfer(source, target, actor):
         raise Conflict(
             "Both customers have the same website domain. Resolve website identities before merging."
         )
+    from .terms import require_disposition
+    require_disposition(source.sites.all())
     source.sites.update(customer=target, version=F("version") + 1)
     for p in Project.objects.filter(customer=source):
         p.customer = target
@@ -442,6 +445,9 @@ def save_site(d, actor, customer, site=None, *, intent=None, fingerprint=""):
               "Changing hosting workflows requires separate review.")
     lifecycle = d.get("lifecycle", site.lifecycle if site else "")
     check(lifecycle in LIFECYCLES or lifecycle == "", "Check website status.")
+    if site and lifecycle in ("Retired", "Handed over") and lifecycle != site.lifecycle:
+        from .terms import require_disposition
+        require_disposition(Website.objects.filter(pk=site.pk))
     supplied = d.get("aliases", aliases(site) if site else [])
     check(isinstance(supplied, list) and len(supplied) <= 100)
     hosts = {values["domain"]: True}
@@ -516,6 +522,12 @@ def manage_site(d, actor, action):
 
 
 def websites(d):
+    from datetime import timedelta
+    from configuration.calendar import today
+    from django.db.models import Exists
+    from .models import Coverage, RenewalDecision
+
+    local = today()
     rows = Website.objects.select_related("customer").order_by("name", "id")
     if d.get("customer"):
         rows = rows.filter(customer=uid(d["customer"]))
@@ -535,6 +547,29 @@ def websites(d):
             | Q(platform__icontains=q)
             | Q(customer__name__icontains=q)
         )
+    current = Coverage.objects.filter(site_id=OuterRef("pk"),ended=None)
+    upcoming = RenewalDecision.objects.filter(
+        service__state="Active", service__coverage__site_id=OuterRef("pk"),
+        service__coverage__ended=None,
+    ).filter(Q(coverage=None)|Q(coverage__site_id=OuterRef("pk"),coverage__ended=None)
+    ).exclude(state="Resolved").order_by("due","pk")
+    rows = rows.annotate(
+        deadline=Subquery(upcoming.values("due")[:1]),
+        renewer=Subquery(upcoming.values("service__renewer")[:1]),
+        category=Subquery(upcoming.values("service__category")[:1]),
+        promise=Subquery(upcoming.values("coverage_id")[:1]),
+        draft=Exists(current.filter(service__state="Draft")),
+    )
+    if d.get("responsibility"):
+        rows = rows.filter(Exists(current.filter(service__state="Active",
+                                                service__renewer=words(d,"responsibility",32))))
+    if d.get("attention") == "overdue":
+        rows = rows.filter(deadline__lt=local)
+    elif d.get("attention") == "soon":
+        rows = rows.filter(deadline__range=(local,local+timedelta(days=90)))
+    elif d.get("attention") == "missing":
+        rows = rows.filter(Q(draft=True)|Q(deadline=None)|Q(domain_review=True))
+    rows = rows.order_by(F("deadline").asc(nulls_last=True),"name","pk")
     cover = Material.objects.filter(
         project__site=OuterRef("pk"), role="Screenshot"
     ).order_by("-created")
@@ -550,6 +585,9 @@ def websites(d):
             dict(
                 id=s.id,
                 siteName=s.name, lifecycle=s.lifecycle, review=s.domain_review,
+                draft=s.draft, days=(s.deadline-local).days if s.deadline else None,
+                obligation="Customer coverage" if s.promise else s.category,
+                renewer=s.renewer,
                 domain=s.domain,
                 platform=s.platform,
                 customer=customer_info(s.customer),
@@ -799,6 +837,9 @@ def projects(request):
     actor = request.user
     if action == "list":
         return Response(listing(d))
+    if action in ("terms", "saveTerm", "reviewRenewal", "endCoverage"):
+        from .terms import endpoint
+        return endpoint(d, actor)
     if action == "siteDetail":
         return site_detail(get(Website.objects.select_related("customer"), pk=uid(d.get("id"))))
     if action in ("registerSite", "updateSite"):

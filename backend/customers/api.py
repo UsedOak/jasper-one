@@ -372,6 +372,9 @@ def customers(request, customer_id=None, group=None, child_id=None):
         proposed = form.validated_data.get("status", customer.status)
         if proposed != customer.status and DNE in (customer.status, proposed):
             reason = audit_reason(request.user, reason)
+        if proposed == "Archived" and proposed != customer.status:
+            from projects.terms import require_disposition
+            require_disposition(customer.sites.all())
         require_manual_change(customer.status, proposed, reason)
         restricted_change = proposed != customer.status and DNE in (customer.status, proposed)
         duplicate(form, reason if not restricted_change or payload.get("confirm_duplicate") is True else "")

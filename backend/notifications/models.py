@@ -15,7 +15,7 @@ NOTIFICATION_KINDS = (
     "backup_health",
     "test",
 )
-NOTIFICATION_SOURCE_TYPES = ("task", "website", "service", "credential", "platform", "test")
+NOTIFICATION_SOURCE_TYPES = ("task", "website", "service", "renewal", "credential", "platform", "test")
 NOTIFICATION_RESOLUTIONS = (
     "source_closed",
     "source_cancelled",
@@ -55,7 +55,7 @@ class AlertOverride(m.Model):
                 fields=["alert_key", "fingerprint"], name="alert_override_once"
             ),
             m.CheckConstraint(
-                condition=m.Q(source_type__in=("task", "website", "service")),
+                condition=m.Q(source_type__in=("task", "website", "service", "renewal")),
                 name="alert_override_source",
             ),
             m.CheckConstraint(

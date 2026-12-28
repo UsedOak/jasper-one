@@ -36,3 +36,13 @@ Retry interrupted upgrades with the same revision. After registry writes, older 
 Still open are service and coverage records, provider evidence restrictions, decision scheduling and resolution, expanded site fields, customer lifecycle handling, complete navigation state, remaining UX and release gates. Existing project deployment rows remain equipment records.
 
 After layout changes the Chromium run including projects.spec.ts and website-registry.spec.ts passed all three scenarios and verified 72 audit entries.
+
+### Service and decision increment
+
+projects.0006 stores provider terms, coverage links, immutable runtime revisions, provider and per-site decisions, and unique reminder bands. notifications.0006 admits renewal sources. The workflow notification pass evaluates business-local dates, locks a bounded batch with skip locked, and backs off on failed rows. Delivery rechecks the live decision, band and destination. Actions remain independent of projects and push consent. Shared provider costs stay on the provider and out of operational responses. Provider and customer dispositions are independent. Existing dates seed unconfirmed drafts only. The gallery shows next dates with responsibility and setup filters.
+
+- With the isolated PostgreSQL 18 setup above, python backend/manage.py makemigrations --check --dry-run passed and python backend/manage.py test projects foundation.test_search_library workflows customers notifications --noinput passed 107 tests. Includes permission projections, catch-up, late delivery, shared transfer and promise disposition. npm run build passed with bundle warnings.
+- scripts/test-site-upgrade.sh passed again including three unconfirmed drafts and zero decisions. The registration browser test with renewal review passed on Chromium and WebKit with 10 ledger entries each before the final disposition edits. The 390px screenshot showed the provider date, promise and gap separately.
+- Retry with the same source and runtime grants. Do not run older application workers against active renewal data. Roll forward or restore a consistent pre-upgrade set. Neither migration has run on the installation.
+
+Open work includes protected document and credential relationships, role and lifecycle edge cases, shared decision routing and diagnostics, migration and concurrency stress, full visual and regression suites, and installer qualification. No release publication yet.
