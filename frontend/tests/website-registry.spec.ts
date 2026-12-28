@@ -1,0 +1,30 @@
+import {test, expect} from '@playwright/test'
+
+test.use({baseURL:'https://localhost:18443', ignoreHTTPSErrors:true, hasTouch:true})
+test('register and retrieve a website without a project',async({page,browserName})=>{
+  test.setTimeout(90000)
+  await page.goto('/')
+  await page.getByLabel('Username').fill('operator')
+  await page.getByLabel('Password',{exact:true}).fill(process.env.TEST_PASSWORD!)
+  await page.getByRole('button',{name:'Sign in'}).click()
+  await page.getByText('Recent activity').waitFor()
+  await page.goto('/projects?websites=1')
+  await page.getByRole('link',{name:'Register website'}).click()
+  await page.getByLabel('Find customer').fill('Service Fixture')
+  await page.locator('.joResult').first().click()
+  await page.locator('[name=siteName]').fill('Meadow studio')
+  await page.locator('[name=domain]').fill('meadow.example.org')
+  await page.locator('[name=lifecycle]').selectOption('Live')
+  await page.locator('[name=aliases]').fill('a'.repeat(60)+'.example.org')
+  await page.getByRole('button',{name:'Register website'}).click()
+  await expect(page.getByRole('heading',{name:'Meadow studio'})).toBeVisible()
+  for(const [width,height] of [[320,700],[390,844],[430,900],[440,900],[844,390],[820,1100],[1440,900]]) {
+    await page.setViewportSize({width,height})
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1)
+    if(process.env.CAPTURE && [390,1440].includes(width))
+      await page.screenshot({path:process.env.CAPTURE+'/'+browserName+'-'+width+'.png',fullPage:true})
+  }
+  await page.getByRole('link',{name:'Websites',exact:true}).click()
+  await page.getByLabel('Search websites').fill('aaaaaaa')
+  await expect(page.getByText('Meadow studio')).toBeVisible()
+})

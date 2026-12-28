@@ -1,8 +1,11 @@
 from foundation.policy import justified
+import hashlib
 import io, json, re, zipfile, ipaddress
 from datetime import date
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
+from django.db.models.functions import Lower
+from .models import SiteEvent, SiteDomain, LIFECYCLES
 from django.db.models import Q, F, OuterRef, Subquery
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404 as get
@@ -420,22 +423,115 @@ def read(p):
     )
 
 
+def aliases(site):
+    return list(site.sitedomain_set.filter(ended=None, primary=False)
+                .order_by("host").values_list("host", flat=True))
+
+
+def save_site(d, actor, customer, site=None, *, intent=None, fingerprint=""):
+    """Called under storage.lock in the project or standalone transaction."""
+    require_new_business(customer)
+    if site:
+        expect_version(site.version, d.get("siteVersion"))
+    values = site_values(d, existing=site)
+    check(type(d.get("wordpress", False)) is bool)
+    check(values["wordpress"] or "wordpress" not in values["platform"].casefold(),
+          "Choose the WordPress workflow for this platform.")
+    if site:
+        check(values["wordpress"] == site.wordpress,
+              "Changing hosting workflows requires separate review.")
+    lifecycle = d.get("lifecycle", site.lifecycle if site else "")
+    check(lifecycle in LIFECYCLES or lifecycle == "", "Check website status.")
+    supplied = d.get("aliases", aliases(site) if site else [])
+    check(isinstance(supplied, list) and len(supplied) <= 100)
+    hosts = {values["domain"]: True}
+    for alias in supplied:
+        host = domain(alias)
+        check(host not in hosts, "List each domain only once.")
+        hosts[host] = False
+    claims = SiteDomain.objects.filter(ended=None, host__in=hosts)
+    others = Website.objects.annotate(host=Lower("domain")).filter(host__in=hosts)
+    if site:
+        claims = claims.exclude(site=site)
+        others = others.exclude(pk=site.pk)
+    if claims.exists() or others.exists():
+        raise Conflict("Domain already recorded. Review the website before continuing.")
+    if site:
+        if site.domain != values["domain"]:
+            site.result = {}
+        site.version += 1
+        site.domain_review = False
+        for key, value in values.items():
+            setattr(site, key, value)
+        action = "updated"
+    else:
+        site = Website(customer=customer, **values)
+        action = "registered"
+    site.lifecycle = lifecycle
+    site.save()
+    for claim in site.sitedomain_set.filter(ended=None):
+        if hosts.get(claim.host) == claim.primary:
+            del hosts[claim.host]
+        else:
+            claim.ended = timezone.now()
+            claim.save(update_fields=["ended"])
+    SiteDomain.objects.bulk_create([
+        SiteDomain(site=site, host=host, primary=primary) for host, primary in hosts.items()
+    ])
+    record_history(SiteEvent, actor=actor, site=site, customer=customer,
+                   version=site.version, action=action,
+                   intent=intent, fingerprint=fingerprint,
+                   snapshot=dict(values, lifecycle=lifecycle, aliases=aliases(site)))
+    return site
+
+
+def site_detail(site):
+    events = site.siteevent_set.order_by("-version")[:50]
+    return Response(dict(
+        **site_data(site), customer=customer_info(site.customer),
+        aliases=aliases(site), lifecycle=site.lifecycle, review=site.domain_review,
+        history=[dict(action=e.action, created=e.created, domain=e.snapshot["domain"],
+                      aliases=e.snapshot["aliases"], lifecycle=e.snapshot["lifecycle"])
+                 for e in events],
+    ))
+
+
+@transaction.atomic
+def manage_site(d, actor, action):
+    storage.lock()
+    intent = uid(d.get("intent"))
+    fingerprint = hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()
+    previous = SiteEvent.objects.filter(intent=intent).select_related("site__customer").first()
+    if previous:
+        if (previous.actor_id != actor.pk or previous.fingerprint != fingerprint
+                or previous.customer_id != previous.site.customer_id):
+            raise Conflict("This submission has changed. Reload before saving.")
+        require_new_business(previous.site.customer)
+        return site_detail(previous.site)
+    if action == "registerSite":
+        customer = get(Customer.objects.select_for_update(), pk=uid(d.get("customer")))
+        return site_detail(save_site(d, actor, customer, intent=intent, fingerprint=fingerprint))
+    site = get(Website.objects.select_for_update(), pk=uid(d.get("id")))
+    return site_detail(save_site(d, actor, site.customer, site, intent=intent, fingerprint=fingerprint))
+
+
 def websites(d):
     rows = Website.objects.select_related("customer").order_by("name", "id")
     if d.get("customer"):
         rows = rows.filter(customer=uid(d["customer"]))
     exists=rows.exists()
     if not d.get("all"):
-        rows = (
-            rows.exclude(customer__status="Archived")
-            .filter(project__archived=False)
-            .distinct()
-        )
+        rows = rows.exclude(customer__status="Archived")
+        if d.get("lifecycle") != "Retired":
+            rows = rows.exclude(lifecycle="Retired")
+    if d.get("lifecycle"):
+        rows = rows.filter(lifecycle=words(d, "lifecycle", 16))
     q = words(d, "q", 180)
     if q:
         rows = rows.filter(
             Q(name__icontains=q)
             | Q(domain__icontains=q)
+            | Q(pk__in=SiteDomain.objects.filter(ended=None, host__icontains=q).values("site_id"))
             | Q(platform__icontains=q)
             | Q(customer__name__icontains=q)
         )
@@ -453,7 +549,7 @@ def websites(d):
         items=[
             dict(
                 id=s.id,
-                siteName=s.name,
+                siteName=s.name, lifecycle=s.lifecycle, review=s.domain_review,
                 domain=s.domain,
                 platform=s.platform,
                 customer=customer_info(s.customer),
@@ -540,20 +636,7 @@ def create(d, actor):
         if d.get("site"):
             p.site = owned(Website, c, uid(d["site"]))
         else:
-            values = site_values(d)
-            check(
-                not c.sites.filter(domain=values["domain"]).exists(),
-                "Select the existing website for this domain.",
-            )
-            check(type(d.get("wordpress", False)) is bool)
-            check(
-                "wordpress" not in values["platform"].casefold()
-                or values["wordpress"],
-                "Choose the WordPress workflow for this platform.",
-            )
-            p.site = Website.objects.create(
-                customer=c, **values
-            )
+            p.site = save_site(d, actor, c)
     else:
         check(not d.get("site"))
     return p
@@ -641,27 +724,12 @@ def change(d, actor, action, result=None, *, synthetic=False):
         expect_version(s.version, d.get("siteVersion"))
         before = site_data(s)
         if action == "website":
-            values = site_values(d, existing=s)
-            check(
-                not s.customer.sites.exclude(pk=s.pk)
-                .filter(domain=values["domain"])
-                .exists(),
-                "Domain already recorded.",
-            )
-            check(
-                s.wordpress or "wordpress" not in values["platform"].casefold(),
-                "Workflow changes need review. Do not use preview tools for WordPress.",
-            )
-            check(values["wordpress"]==s.wordpress,"Changing hosting workflows requires separate review.")
-            if s.domain != values["domain"]:
-                s.result = {}
-            for k, v in values.items():
-                setattr(s, k, v)
+            save_site(d, actor, p.customer, s)
         else:
             check(result and result["domain"] == s.domain)
             s.result = result
-        s.version += 1
-        s.save()
+            s.version += 1
+            s.save()
         changed(
             p,
             actor,
@@ -731,6 +799,10 @@ def projects(request):
     actor = request.user
     if action == "list":
         return Response(listing(d))
+    if action == "siteDetail":
+        return site_detail(get(Website.objects.select_related("customer"), pk=uid(d.get("id"))))
+    if action in ("registerSite", "updateSite"):
+        return manage_site(d, actor, action)
     if action == "websites":
         return Response(websites(d))
     if action == "detail":

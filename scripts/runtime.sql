@@ -27,6 +27,8 @@ GRANT SELECT, INSERT ON customers_merge TO jasperone;
 GRANT SELECT, INSERT ON files_blob, files_revision, files_event TO jasperone;
 GRANT SELECT, INSERT, UPDATE ON files_node TO jasperone;
 GRANT SELECT, INSERT, UPDATE, DELETE ON files_link TO jasperone;
+GRANT SELECT, INSERT ON projects_siteevent TO jasperone;
+GRANT SELECT, INSERT, UPDATE (ended) ON projects_sitedomain TO jasperone;
 GRANT USAGE ON SEQUENCE projects_number_seq TO jasperone;
 GRANT SELECT, INSERT ON projects_event, projects_configuration, projects_material, projects_deployment TO jasperone;
 GRANT SELECT, INSERT, UPDATE ON projects_website, projects_project, projects_milestone TO jasperone;

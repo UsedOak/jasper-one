@@ -21,7 +21,7 @@ import './style.css'
 import './layout.css'
 import './refinement.css'
 import {Button} from './Button'
-import {Projects} from './Projects'
+import {Projects,WebsiteWorkspace} from './Projects'
 import {FolderKanban} from 'lucide-react'
 import {Customers} from './Customers'
 import {Equipment} from './Equipment'
@@ -344,6 +344,8 @@ function Workspace({session}:{session:Session}){
         <Route path="/opportunities" element={<Customers key="pipeline" csrf={session.csrf}/>}/>
         <Route path="/customers" element={<Customers csrf={session.csrf}/>}/>
         <Route path="/customers/:id" element={<Customers csrf={session.csrf}/>}/>
+        <Route path="/projects/websites/new" element={<WebsiteWorkspace key="new" csrf={session.csrf}/>}/>
+        <Route path="/projects/websites/:id" element={<WebsiteWorkspace csrf={session.csrf}/>}/>
         <Route path="/projects/:id?" element={<Projects csrf={session.csrf}/>}/>
         <Route path="/service/:id?" element={<Service csrf={session.csrf} user={session.user!} accountId={accountId}/>}/>
         <Route path="/equipment" element={<Equipment csrf={session.csrf}/>}/>

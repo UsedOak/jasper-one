@@ -64,7 +64,7 @@ Notification.objects.filter(pk=dismissed.pk).update(
 PY
 psql -X -v ON_ERROR_STOP=1 -d jasperone -c "CREATE ROLE jasperone" -f scripts/runtime.sql
 export PGOPTIONS="-c role=jasperone"
-[[ $(psql -XAt -d jasperone -c "SELECT bool_and(NOT has_table_privilege(current_user,t,'UPDATE,DELETE,TRUNCATE')) FROM unnest(ARRAY['core_networkrevision','service_event','service_delivery','service_context','files_event','files_revision','files_blob','equipment_event','equipment_backup','equipment_attachment','foundation_audit','foundation_business','workflows_log','workflows_recipe','projects_event','projects_configuration','projects_material','credentials_event']) t") == t ]]
+[[ $(psql -XAt -d jasperone -c "SELECT bool_and(NOT has_table_privilege(current_user,t,'UPDATE,DELETE,TRUNCATE')) FROM unnest(ARRAY['core_networkrevision','service_event','service_delivery','service_context','files_event','files_revision','files_blob','equipment_event','equipment_backup','equipment_attachment','foundation_audit','foundation_business','workflows_log','workflows_recipe','projects_event','projects_siteevent','projects_configuration','projects_material','credentials_event']) t") == t ]]
 [[ $(psql -XAt -d jasperone -c "SELECT NOT has_table_privilege(current_user,'credentials_entry','DELETE,TRUNCATE') AND NOT has_column_privilege(current_user,'credentials_entry','created','UPDATE') AND has_column_privilege(current_user,'credentials_entry','updated','UPDATE')") == t ]]
 temp=$(mktemp -d)
 export JASPER_STORAGE="$temp/objects"

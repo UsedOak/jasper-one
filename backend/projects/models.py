@@ -13,7 +13,12 @@ def ref(model, optional=False):
     return m.ForeignKey(model, on_delete=m.PROTECT, null=optional, blank=optional)
 
 
+LIFECYCLES = ("Planned", "Live", "Suspended", "Handed over", "Retired")
+
+
 class Website(Identity):
+    lifecycle = m.CharField(max_length=16, blank=True)
+    domain_review = m.BooleanField(default=False)
     customer = m.ForeignKey(Customer, on_delete=m.PROTECT, related_name="sites")
     name = m.CharField(max_length=160)
     domain = m.CharField(max_length=253)
@@ -26,6 +31,35 @@ class Website(Identity):
     class Meta:
         constraints = [
             m.UniqueConstraint(fields=["customer", "domain"], name="site_per_customer")
+        ]
+
+
+class SiteDomain(Identity):
+    site = ref(Website)
+    host = m.CharField(max_length=253)
+    primary = m.BooleanField()
+    ended = m.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["host"], condition=m.Q(ended=None), name="active_site_host"),
+            m.UniqueConstraint(fields=["site"], condition=m.Q(primary=True, ended=None), name="one_primary_host"),
+        ]
+
+
+class SiteEvent(Identity):
+    intent = m.UUIDField(null=True, unique=True)
+    fingerprint = m.CharField(max_length=64, blank=True)
+    site = ref(Website)
+    customer = ref(Customer)
+    actor = m.ForeignKey("auth.User", on_delete=m.PROTECT, related_name="+")
+    action = m.CharField(max_length=32)
+    version = m.PositiveBigIntegerField()
+    snapshot = m.JSONField(default=dict)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["site", "version"], name="website_revision")
         ]
 
 

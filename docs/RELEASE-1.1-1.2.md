@@ -20,3 +20,19 @@ Recovery for source-only changes uses a Git revert. Before schema deployment doc
 ### First regression increment
 
 Partial project website edits now preserve omitted metadata. Domain validation checks ASCII and total length before lowercasing. Exact text matches outrank numeric suffix matches across universal search providers. The initial projects run failed on metadata loss, invalid domain acceptance and search ordering. After fixes, with pinned installed Python dependencies and a disposable PostgreSQL 18 cluster (pg_virtualenv, port 55679, development settings, fresh random test secret and empty jasperone database), python backend/manage.py check and makemigrations --check --dry-run passed. python backend/manage.py test projects foundation.test_search_library --noinput passed 13 tests. No schema or installed application changes. Next implement step 2. All release gates remain open.
+
+### Website registry increment
+
+Migration projects.0005 preserves primary domains and creates active claims. Existing collisions remain unclaimed and flagged on every affected website. Blank lifecycle means unknown. SiteDomain closes replaced claims and SiteEvent records versions under the audit ledger. Runtime grants allow inserts only on history and only closing dates to change on claims. The project and standalone writers serialize on the existing transaction lock. The standalone form supplies a request UUID. Registration does not provision anything. Existing project-list links remain available from the new destination.
+
+Reproduce using pinned backend dependencies on PATH and npm ci in frontend.
+
+- In an isolated PostgreSQL 18 cluster as above, python backend/manage.py makemigrations --check --dry-run found no changes and python backend/manage.py test projects foundation.test_search_library workflows --noinput passed 32 tests.
+- PGPORT=55678 pg_virtualenv -v 18 bash scripts/test-site-upgrade.sh exercised a populated upgrade, transactional interruption and repeat. Two collisions and one valid primary claim. WordPress and renewal metadata survived.
+- npm run build in frontend passed with bundle size warnings. PGPORT=55677 pg_virtualenv -v 18 bash scripts/browser.sh website-registry.spec.ts --browser=chromium and the same command with --browser=webkit passed one scenario each using runtime grants. Each ledger verified eight entries. Chromium 390 and 1440 screenshots prompted a narrower heading and consolidated details.
+
+Retry interrupted upgrades with the same revision. After registry writes, older application versions cannot maintain claims. Keep the schema and roll forward with a compatible writer or restore a consistent pre-upgrade set. No installed migration yet.
+
+Still open are service and coverage records, provider evidence restrictions, decision scheduling and resolution, expanded site fields, customer lifecycle handling, complete navigation state, remaining UX and release gates. Existing project deployment rows remain equipment records.
+
+After layout changes the Chromium run including projects.spec.ts and website-registry.spec.ts passed all three scenarios and verified 72 audit entries.

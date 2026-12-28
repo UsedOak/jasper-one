@@ -255,3 +255,6 @@
 @container projects (max-width:44.99rem) {
   .projectArea .projectHero .projectArt:not(:has(img)) {display:none}
 }
+.managedSite { overflow-wrap: anywhere; } .managedSite summary { cursor: pointer; min-height: 44px; }
+.managedSite > .projectLine, .managedSite > .projectCard { max-width: 780px; }
+.managedSite details summary { display: list-item; color: var(--accent); font-weight: 600; }

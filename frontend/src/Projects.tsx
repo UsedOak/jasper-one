@@ -21,6 +21,8 @@ import './projects.css'
 
 type Props = { csrf: string }
 type Site = {
+  lifecycle: string
+  review: boolean
   id: string
   domain: string
   platformType: string
@@ -134,7 +136,8 @@ function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
   const [q, find] = useState(''),
     [page, turn] = useState(1),
     [all, include] = useState(false)
-  const args = { action: 'websites', q, customer, page, all }
+  const [lifecycle, filter] = useState('')
+  const args = { action: 'websites', q, customer, page, all, lifecycle }
   const list = useQuery({
     queryKey: ['projects', args],
     queryFn: () =>
@@ -143,6 +146,10 @@ function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
   return (
     <>
       <div className="projectFields">
+        <Button asChild variant="primary"><Link to="/projects/websites/new">Register website</Link></Button>
+        <Select aria-label="Operational status" value={lifecycle} onChange={e=>{filter(e.target.value);turn(1)}}>
+          <option value="">All statuses</option>{lifecycles.map(x=><option key={x}>{x}</option>)}
+        </Select>
         <input
           aria-label="Search websites"
           type="search"
@@ -162,7 +169,7 @@ function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
               include(!all)
             }}
           />
-          Include archived projects
+          Include retired sites and archived customers
         </label>
       </div>
       {list.isError ? (
@@ -172,18 +179,18 @@ function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
       ) : (
         <>
           {!list.data.count && (
-            <DirectoryEmpty name="websites" customer={customer} exists={list.data.exists} clear={()=>{find("");turn(1);include(true)}}/>
+            <DirectoryEmpty name="websites" customer={customer} exists={list.data.exists} clear={()=>{find("");filter("");turn(1);include(true)}}/>
           )}
           <div className="projectGrid">
             {list.data.items.map((s) => (
-              <Link className="panel projectCard" key={s.id} to={'/projects?site=' + s.id}>
+              <Link className="panel projectCard" key={s.id} to={'/projects/websites/' + s.id}>
                 <div className="projectArt">{s.photo ? <img src={s.photo} alt="" /> : <Globe />}</div>
                 <h2>{s.siteName}</h2>
                 <b>{s.domain}</b>
                 <small>
                   {s.customer.name} · {s.platform}
                 </small>
-                <span className="projectState">{s.customer.status}</span>
+                <span className="projectState">{s.review?'Review domain':s.lifecycle||'Status unknown'}</span>
               </Link>
             ))}
           </div>
@@ -214,7 +221,14 @@ export function ProjectList({
     [kind, choose] = useState(''),
     [all, include] = useState(!!site || !!asset),
     [page, turn] = useState(1)
-  const [gallery, show] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const gallery = !site && !asset && params.has('websites')
+  function show(active:boolean) {
+    const next = new URLSearchParams(params)
+    if(active) next.set('websites','1')
+    else next.delete('websites')
+    setParams(next)
+  }
   const args = { action: 'list', q, customer, kind, status, all, page, site, deployment__asset: asset }
   const list = useQuery({
     queryKey: ['projects', args],
@@ -1008,8 +1022,8 @@ function WebsiteView({
             ),
         )}
         {write && <Button onClick={() => set(true)}>Edit website</Button>}
-        <Link className="opRow" to={'/projects?site=' + s.id}>
-          Other projects for this website <ArrowUpRight />
+        <Link className="opRow" to={'/projects/websites/' + s.id}>
+          Manage website <ArrowUpRight />
         </Link>
       </section>
       <section className="panel projectCard">
@@ -1419,4 +1433,85 @@ export function Projects({ csrf }: Props) {
       )}
     </section>
   )
+}
+
+const lifecycles = ['Planned', 'Live', 'Suspended', 'Handed over', 'Retired']
+type ManagedSite = Site & {
+  customer: CustomerOption
+  aliases: string[]
+  history: {created:string; domain:string; aliases:string[]; lifecycle:string; action:string}[]
+}
+
+export function WebsiteWorkspace({csrf}: Props) {
+  const {id} = useParams()
+  const nav = useNavigate()
+  const cache = useQueryClient()
+  const task = useTask()
+  const [intent, renewIntent] = useState(()=>crypto.randomUUID())
+  const [draft, edit] = useState<ManagedSite>()
+  const [owner, choose] = useState<CustomerOption|null>(null)
+  const search = useMemo(()=>customerSearch(csrf),[csrf])
+  const record = useQuery({
+    queryKey:['managedSite',id], enabled:!!id, retry:false,
+    queryFn:()=>request<ManagedSite>(csrf,{action:'siteDetail',id}),
+  })
+  const s = record.data
+  const back = <Link to="/projects?websites=1">Websites</Link>
+  if (!id || draft) return <div className="projectArea">
+    <h1>{draft ? 'Edit website' : 'Register website'}</h1>
+    <form className="panel projectForm" onSubmit={e=>{
+      const data = formData(e)
+      const aliases = String(new FormData(e.currentTarget).get('aliases')||'').split(/[,\n]/).map(x=>x.trim()).filter(Boolean)
+      task.run(async()=>{
+        const result = await request<ManagedSite>(csrf,{...data,aliases,id,intent,siteVersion:draft?.version,
+          customer:owner?.id,action:draft?'updateSite':'registerSite'})
+        cache.setQueryData(['managedSite',result.id],result)
+        for(const key of ['projects','project','projectOptions']) cache.invalidateQueries({queryKey:[key]})
+        edit(undefined)
+        nav('/projects/websites/'+result.id,{replace:true})
+      })
+    }}>
+      {draft ? <strong>{draft.customer.name}</strong> :
+        <RelationshipPicker compact search={search} label="Find customer" hint="Search by name"
+          selected={owner} onSelect={choose} render={customerLabel}/>}
+      <SiteFields csrf={csrf} site={draft}/>
+      <label>Operational status<Select name="lifecycle" defaultValue={draft?.lifecycle||''}>
+        <option value="">Unknown</option>{lifecycles.map(x=><option key={x}>{x}</option>)}
+      </Select></label>
+      <label>Additional domains, one per line<textarea name="aliases" defaultValue={draft?.aliases.join('\n')}/></label>
+      {task.error && <p role="alert">{task.error}</p>}
+      <div className="projectLine">
+        <Button type="button" disabled={task.busy} onClick={()=>{
+          if(window.confirm('Discard website changes?')) draft ? edit(undefined) : nav('/projects?websites=1')
+        }}>Cancel</Button>
+        <Button variant="primary" disabled={task.busy||(!draft&&(!owner||blocked(owner)))}>
+          {task.busy?'Saving…':draft?'Save website':'Register website'}
+        </Button>
+      </div>
+    </form>
+  </div>
+  if(record.isError) return <div>{back}<p role="alert">Website unavailable. Check access or try again.</p>
+    <Button onClick={()=>record.refetch()}>Retry</Button></div>
+  if(!s) return <p role="status">Loading website…</p>
+  return <div className="projectArea managedSite">
+    {back}
+    <div className="projectLine"><h1>{s.siteName}</h1>
+      {!blocked(s.customer)&&<Button variant="primary" onClick={()=>{renewIntent(crypto.randomUUID());edit(s)}}>Edit website</Button>}
+    </div>
+    {s.review&&<p role="alert">Review the primary domain. Multiple records use this address.</p>}
+    <section className="panel projectCard">
+      <h2>{s.domain}</h2>
+      <p>{s.customer.name} · {s.platform} · {s.lifecycle||'Status unknown'}</p>
+      {s.aliases.length>0&&<p>Additional domains · {s.aliases.join(', ')}</p>}
+      <Link to={'/projects?site='+s.id}>Associated projects</Link>
+    <details><summary>Ownership and renewal</summary>
+      {Object.entries(siteFields).map(([k,label])=>s.metadata[k]&&<p key={k}>{label} · {s.metadata[k]}</p>)}
+      {!Object.values(s.metadata).some(Boolean)&&<p>No service details recorded.</p>}
+    </details>
+    <details><summary>Recent website changes</summary>
+      {s.history.map(h=><p key={h.created}>{when(h.created)} · {h.action} · {[h.domain,...h.aliases].join(', ')} · {h.lifecycle||'Status unknown'}</p>)}
+      {!s.history.length&&<p>No registry changes recorded.</p>}
+    </details>
+    </section>
+  </div>
 }

@@ -89,7 +89,7 @@ class Provider:
                 "x.next_step": "Next step",
             }.get(field, field.split(".")[-1].replace("_", " ").title())
             if field.startswith("("):
-                label = "Hardware"
+                label = "Domain alias" if "projects_sitedomain" in field else "Hardware"
             display = (
                 f"'{label}'"
                 if field.startswith("(") or field in ("l.payload", "x.next_step")
@@ -372,8 +372,9 @@ register(
     Provider(
         "Websites",
         "projects_website s JOIN customers_customer c ON c.id=s.customer_id",
-        "s.name,concat_ws(' · ',s.domain,c.name),c.status,'/projects?site='||s.id,s.id",
-        ("s.name", "s.domain", "s.platform", "c.name"),
+        "s.name,concat_ws(' · ',s.domain,c.name),c.status,'/projects/websites/'||s.id,s.id",
+        ("s.name", "s.domain", "s.platform", "c.name",
+         "(SELECT string_agg(d.host, ' ') FROM projects_sitedomain d WHERE d.site_id=s.id AND d.ended IS NULL AND NOT d.primary)"),
         identity="s.id",
         archived="c.status='Archived'",
         restricted="c.status='Do Not Engage'",

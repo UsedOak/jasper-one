@@ -158,6 +158,7 @@ test('project workflows and exact drive totals', async ({ page }) => {
   await button('Websites').click()
   await expect(page.getByText('Meadow online')).toBeVisible()
   await page.getByText('Meadow online').click()
+  await page.getByRole('link', {name:'Associated projects'}).click()
   await expect(page.getByText('Meadow redesign')).toBeVisible()
   await page.goto('/')
   await expect(page.getByText('Review mockups').first()).toBeVisible()

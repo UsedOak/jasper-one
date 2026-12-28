@@ -1,4 +1,5 @@
 import io, zipfile
+from uuid import uuid4
 from unittest.mock import patch, Mock
 from django.contrib.auth.models import User
 from django.test import TestCase
@@ -189,6 +190,35 @@ class Projects(TestCase):
         site.refresh_from_db()
         self.assertEqual(site.version, 2)
         self.assertEqual(site.project_set.count(), 2)
+
+    def test_standalone_registration_and_alias_history(self):
+        data = dict(self.site, action="registerSite", intent=str(uuid4()), aliases=["WWW.Example.org"],
+                    lifecycle="Live", platformType="WordPress")
+        with patch("projects.api.test_site") as probe:
+            site = self.post(data)
+            probe.assert_not_called()
+        self.assertEqual(self.post(data)["id"], site["id"])
+        self.post(dict(data, siteName="Changed"), 409)
+        self.assertFalse(Project.objects.exists())
+        self.assertTrue(site["wordpress"])
+        self.assertEqual(results("www.example.org", "Websites")[0]["items"][0]["url"],
+                         "/projects/websites/" + site["id"])
+        self.assertEqual(self.post(dict(action="websites", q="www."))["count"], 1)
+        self.post(dict(self.site, action="create", customer=str(self.other.pk),
+                       domain="www.example.org"), 409)
+        edit = dict(data, action="updateSite", intent=str(uuid4()), id=site["id"], siteVersion=1,
+                    aliases=[], domain="new.example.org")
+        self.post(edit)
+        self.post(dict(edit, intent=str(uuid4())), 409)
+        detail = self.post(dict(action="siteDetail", id=site["id"]))
+        self.assertEqual(detail["history"][1]["domain"], "example.org")
+        self.assertEqual(detail["aliases"], [])
+        self.assertEqual(verify()[0], 2)
+        self.c.status = "Do Not Engage"
+        self.c.save()
+        self.post(dict(edit, siteVersion=2, intent=str(uuid4())), 403)
+        self.client.logout()
+        self.post(dict(action="siteDetail", id=site["id"]), 403)
 
     def test_network(self):
         for host in [
