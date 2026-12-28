@@ -149,6 +149,22 @@ class Monitoring(fixtures.Protected):
         self.assertFalse(Task.objects.exists() or Signal.objects.exists())
         verify()
 
+    def test_finance_reads_only_current_undated_observations(self):
+        from finance.calculations import read_evidence
+        self.enable()
+        self.client.force_login(operator())
+        self.link()
+        self.poll(100)
+        with patch("core.connections.exchange") as external:
+            result = read_evidence(now())
+            external.assert_not_called()
+        self.assertEqual(result["undated"],10000)
+        self.assertIsNone(result["collections"])
+        self.assertIn("payment_date_missing",result["reasons"])
+        self.assertNotIn(self.key,str(result))
+        self.poll(100)
+        self.assertEqual(read_evidence(now())["undated"],10000)
+
     def test_lifecycle(self):
         self.link(400)
         self.enable()
