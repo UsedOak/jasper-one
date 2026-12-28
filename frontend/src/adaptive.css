@@ -1,11 +1,12 @@
 /* Center the working area in the remaining shell column, including its header. */
+@media screen {
+  /* Reserve the scrollbar lane when navigating between short and long pages. */
+  html { scrollbar-gutter: stable; }
+}
 .app {
-  --workspace-width: 1440px;
+  --workspace-width: 1800px;
   --workspace-gutter: clamp(16px, 3vw, 64px);
 }
-.app[data-layout="overview"] { --workspace-width: 1800px }
-.app[data-layout="directory"] { --workspace-width: 1600px }
-.app[data-layout="settings"] { --workspace-width: 1120px }
 .shell > .content {
   margin-inline: auto;
   max-inline-size: calc(var(--workspace-width) + 2 * var(--workspace-gutter));
