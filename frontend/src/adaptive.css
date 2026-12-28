@@ -174,3 +174,6 @@
 .productionActivation > button { max-width: 19rem }
 .productionActivation > p { max-width: 66ch }
 .productionActivation > [role="alert"] { font-weight: 600 }
+
+.productionActivation .backupRisk { color: #b42318 }
+.dark .productionActivation .backupRisk { color: #ff9494 }

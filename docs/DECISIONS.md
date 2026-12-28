@@ -309,3 +309,10 @@ Center each workspace beside navigation and size it to its task. Compact require
 The owner authorized all five qualification increments through a private release candidate. Installation, adoption of real records, provider activation and public distribution remain separate. The owner declined a recovery rehearsal. Do not infer recovery success. Keep destination snapshots and deletion protection optional.
 
 Hold final acceptance for the physical workflow review and remaining external and host evidence in [the ledger](STAGE-10.md). Preserve the present project and service lifecycles and ticket-linked orders while confirming the outstanding O03 terms. Keep O06 preview hosting unprovisioned. A local preview request cannot be described as a public deployment.
+
+
+## 1.0.0 · Independent backup during activation
+
+The owner made independent backup a recommendation. When a current transfer cannot be confirmed, show one red risk warning during activation. The protected Administrator may cancel or explicitly accept the risk. Write acceptance and activation together. Do not repeat the activation warning after success or suppress operational reports of failed backups. No restoration rehearsal is required.
+
+The owner authorized private stable publication and integration into main. Live provider qualification, privileged installation, recovery verification and physical device testing are separate from publication.

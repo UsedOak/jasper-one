@@ -122,6 +122,7 @@ function Login({session}:{session:Session}){
 }
 
 function Releases(){return <section className="panel sectionTitle">
+      <h2>1.0.0 · Owner-controlled activation</h2><p>Administrators can accept the risk of activating without a current independent backup.</p>
       <h2>1.0.0-rc.3 · Owner activation</h2><p>Production setup now offers one-time activation from Admin. Connections remain off until configured.</p>
       <h2>1.0.0-rc.2 · Installation profiles</h2><p>One package supports development and isolated production setup. Browser tabs follow the active business logo.</p>
       <h2>1.0.0-rc.1 · Qualification candidate</h2><p>Development environment only. Candidate review covers fictional workflows, recovery controls and operating guidance. Production activation remains disabled.</p>
@@ -151,27 +152,48 @@ function Releases(){return <section className="panel sectionTitle">
 function ProductionActivation({session}:{session:Session}){
   const [busy,setBusy] = useState(false)
   const [problem,setProblem] = useState('')
+  const [review,setReview] = useState<'ready'|'risk'|null>(null)
   async function activate(){
-    if (busy || !window.confirm('Activate Jasper One permanently? Business operations will open now. Earlier provider records will remain excluded.')) return
+    if (busy) return
     setBusy(true)
     setProblem('')
     try {
-      const result = await request<{activated:string}>("admin/activate",session.csrf,new URLSearchParams({confirm:"activate"}))
+      const body = new URLSearchParams({confirm:review?'activate':'review'})
+      if (review==='risk') body.set('backupRisk','accept')
+      const response = await fetch('/api/admin/activate',{
+        method:'POST',headers:{'X-CSRFToken':session.csrf},body,signal:AbortSignal.timeout(12000)
+      })
+      const result = await response.json()
+      if ((response.ok || response.status===409) && result.backupRisk===true) {
+        setReview('risk')
+        return
+      }
+      if (!response.ok) throw Error(result.detail || 'Refresh to verify activation.')
+      if (!review && result.backupRisk===false) {
+        setReview('ready')
+        return
+      }
       if (!result.activated) throw Error('Refresh to verify activation.')
       authChannel.postMessage("changed")
       location.replace('/admin')
     } catch (error) {
       setProblem(error instanceof Error ? error.message : 'Refresh to verify activation.')
-      setBusy(false)
       void cache.invalidateQueries({queryKey:['session']})
+    } finally {
+      setBusy(false)
     }
   }
   return <section className="panel productionActivation">
     <h1>Production setup</h1>
-    <p>Review business settings and complete an independent backup before activating.</p>
-    {session.account.administrator && <Button variant="primary" disabled={busy} onClick={activate}>
-      {busy?'Activating…':'Activate Jasper One'}
+    {review==='risk' && <p className="backupRisk" role="alert" id="backup-risk">
+      No current independent backup is confirmed. If this server fails, you could permanently lose your data.
+    </p>}
+    {review==='ready' && <p role="status">Activate Jasper One permanently?</p>}
+    {session.account.administrator && <Button variant="primary" disabled={busy} onClick={activate}
+      aria-describedby={review==='risk'?'backup-risk':undefined}>
+      {busy?'Please wait…':review==='risk'?'Accept risk and activate':review?'Confirm activation':'Activate Jasper One'}
     </Button>}
+    {review && <Button disabled={busy} onClick={()=>{setReview(null);setProblem('')}}>Cancel</Button>}
     {problem && <p role="alert">{problem}</p>}
     <p>Activation opens the workspace and sets a permanent start time. External integrations stay off until configured.</p>
   </section>

@@ -36,23 +36,34 @@ def activate(request):
     at = cutoff()
     if at is not None:
         return Response({"activated": at})
-    if not isinstance(request.data, dict) or request.data.get("confirm") != "activate":
+    if not isinstance(request.data, dict) or request.data.get("confirm") not in (
+        "review",
+        "activate",
+    ):
         return Response({"detail": "Confirm production activation."}, status=400)
     if IntegrationSetting.objects.exists() or InboxStream.objects.exists():
         return Response(
             {"detail": "Existing provider configuration needs review."}, status=409
         )
     backup = recovery.summary()
-    if (
+    risk = (
         not backup["enabled"]
         or not backup["success"]
         or backup["status"] != "transferred"
-    ):
-        return Response(
-            {
-                "detail": "Configure an independent backup and confirm a successful transfer in Backup and recovery."
-            },
-            status=409,
+    )
+    if request.data["confirm"] == "review":
+        return Response({"backupRisk": risk})
+    if risk:
+        if request.data.get("backupRisk") != "accept":
+            return Response(
+                {"backupRisk": True, "detail": "Accept the backup risk to continue."},
+                status=409,
+            )
+        record_history(
+            Event,
+            action="backup.risk_accepted",
+            target=account.pk,
+            actor=account.user_id,
         )
     event = record_history(
         Event, action=ACTION, target=account.pk, actor=account.user_id

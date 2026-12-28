@@ -9,11 +9,11 @@ Use a dedicated Ubuntu Server 26.04 x86-64 host, a non-root account with sudo, a
 | `bash install.sh --production` | Uses compiled browser assets. Installs the runtime without Node.js, npm or backend test suites. Opens in Setup Mode. |
 | `bash install.sh --development` | Adds Node.js 22.12+ within major 22 and npm, installs locked frontend dependencies and rebuilds assets. Retains backend tests. Use fictional data. |
 
-**Private release candidate** — Production opens in Setup Mode. The protected Administrator can activate the local workspace once. Never switch profiles or import a development database. Use a clean host with new keys. Keep evaluation hosts isolated from real providers and use fictional data during qualification.
+**Private release 1.0.0** — Production opens in Setup Mode. The protected Administrator can activate the local workspace once. Never switch profiles or import a development database. Use a clean host with new keys. Keep evaluation hosts isolated from real providers and use fictional data during qualification.
 
 ## Verify and install
 
-Obtain the archive and matching checksum from the private maintainer. Confirm the digest independently against the handoff. Extract into a new empty directory. Replace the archive name with the exact file received.
+Download the named Jasper One installer archive and matching checksum from the [private release](https://github.com/UsedOak/jasper-one/releases/tag/v1.0.0). GitHub’s automatic source archives omit compiled assets. Confirm the digest independently against the handoff. Extract into a new empty directory. Replace the archive name with the exact file received.
 
 ```bash
 archive=jasper-one-VERSION-COMMIT.tar.gz
@@ -32,7 +32,7 @@ The installer downloads Python 3.14 venv, PostgreSQL, OpenSSH client, restic, li
 
 1. Confirm the printed TLS fingerprint through the server console. Use the printed HTTPS address. The initial certificate is self-signed. Arrange trusted HTTPS before relying on browser services.
 2. Run `sudo /opt/jasper-one/manage owner USERNAME` interactively. Keep the password private. The command refuses a second initial account.
-3. Sign in, review Business settings and upload the company logo. Confirm System details and configure Backup and recovery. Check the actual destination and last successful transfer.
+3. Sign in, review Business settings and upload the company logo. Check System details. We recommend configuring Backup and recovery and checking the last successful transfer. In Admin, choose **Activate Jasper One**. If no current independent backup can be confirmed, choose **Cancel** to configure one or **Accept risk and activate** to proceed.
 4. Verify the service and scheduler with `systemctl is-active jasper-one.service jasper-workflows.timer` and history with `sudo /opt/jasper-one/manage verifyledger`.
 
 ## Updates and interruption

@@ -21,9 +21,9 @@ In Business settings review the display name, timezone, calendar, service defaul
 On a clean production installation, **Activate Jasper One** is visible on the first setup screen and at the top of **Admin**. Only the protected Administrator can confirm it. Development installations never offer this action.
 
 1. Review the business identity, timezone and calendar in Business settings. Keep access to the server console and recovery materials.
-2. Configure an independent destination under Backup and recovery. Complete a transfer and check for a successful result. A restore rehearsal is optional.
-3. Open **Admin**, choose **Activate Jasper One** and read the confirmation. Cancel to stay in setup. If the transfer is incomplete or existing provider settings need investigation, the button stays available and shows the reason.
-4. Confirm once. Admin opens with user management. The button disappears, including after sign-out and restarts. Activation enables local business workflows. It does not connect external accounts, import data or grant permission to start a specific job.
+2. We recommend configuring an independent destination under Backup and recovery and confirming a successful transfer. You can activate without one. A restore rehearsal is optional.
+3. Open **Admin** and choose **Activate Jasper One**. If Jasper One cannot confirm a current independent backup, a single red warning explains the risk of losing data. Choose **Cancel** to stay in setup or **Accept risk and activate** to proceed. Jasper One records that choice in the audit history. Existing provider configuration still requires review.
+4. With a current transfer, choose **Confirm activation**. Either activation path opens Admin with user management. The button disappears, including after sign-out and restarts. Activation enables local business workflows. It does not connect external accounts, import data or grant permission to start a specific job.
 
 The server records the Administrator and permanent UTC start time in history. Inkvoice and DocuSeal records must also meet each connection's own eligibility date. If the browser loses connectivity during activation, reload Admin to check completion. Repeating the request cannot change the date.
 

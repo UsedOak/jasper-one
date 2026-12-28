@@ -72,7 +72,12 @@ class ProductionSetup(TestCase):
         rows = Event.objects.filter(action="production.activated")
         self.assertFalse(rows.exists())
         summary.return_value = dict(enabled=True, success=True, status="transferred")
+        self.assertEqual(
+            self.client.post(url, {"confirm": "review"}, secure=True).json(),
+            {"backupRisk": False},
+        )
         first = self.client.post(url, confirm, secure=True)
+        self.assertFalse(Event.objects.filter(action="backup.risk_accepted").exists())
         self.assertEqual(first.status_code, 200)
         summary.return_value = dict(enabled=False)
         self.assertEqual(
@@ -95,3 +100,49 @@ class ProductionSetup(TestCase):
                 InboxStream(activation=start).eligible_from, max(start, event.created)
             )
         verify()
+
+    @patch("core.activation.recovery.summary")
+    def test_activation_without_backup_requires_explicit_audited_acceptance(
+        self, summary
+    ):
+        from foundation.ledger import verify
+        from .models import Event
+
+        url = "/api/admin/activate"
+        owner = User.objects.create_superuser("Owner")
+        self.client.force_login(owner)
+        summary.return_value = {"enabled": False}
+        events = Event.objects.filter(
+            action__in=["production.activated", "backup.risk_accepted"]
+        )
+        review = self.client.post(url, {"confirm": "review"}, secure=True)
+        self.assertEqual(review.json(), {"backupRisk": True})
+        data = {"confirm": "activate", "backupRisk": "no"}
+        self.assertEqual(self.client.post(url, data, secure=True).status_code, 409)
+        self.assertFalse(events.exists())
+        data["backupRisk"] = "accept"
+        summary.return_value = dict(enabled=True, success=True, status="overdue")
+        self.assertEqual(self.client.post(url, data, secure=True).status_code, 200)
+        self.assertEqual(self.client.post(url, data, secure=True).status_code, 200)
+        self.assertEqual(events.count(), 2)
+        risk = events.get(action="backup.risk_accepted")
+        self.assertEqual((risk.actor, risk.target), (owner.pk, owner.account.pk))
+        self.assertFalse(self.client.get("/api/session", secure=True).json()["setup"])
+        verify()
+
+    def test_risk_acceptance_cannot_override_existing_provider(self):
+        from .models import Event, IntegrationSetting
+
+        self.client.force_login(User.objects.create_superuser("Owner"))
+        IntegrationSetting.objects.create(provider="inkvoice")
+        result = self.client.post(
+            "/api/admin/activate",
+            {"confirm": "activate", "backupRisk": "accept"},
+            secure=True,
+        )
+        self.assertEqual(result.status_code, 409)
+        self.assertFalse(
+            Event.objects.filter(
+                action__in=["production.activated", "backup.risk_accepted"]
+            ).exists()
+        )

@@ -91,16 +91,17 @@ for(const [width,height] of [[375,812],[440,956],[768,1024],[1440,900]])test('Ad
   }
 })
 
-test('Admin shows one prominent activation action only during production setup',async({page})=>{
+for(const risk of [true,false]) test(`Admin confirms activation with backup risk ${risk}`,async({page})=>{
   let setup=true, attempts=0
   await page.route('**/api/session',async route=>{
     const response=await route.fetch()
     await route.fulfill({response,json:{...await response.json(),production:true,setup}})
   })
   await page.route('**/api/admin/activate',async route=>{
-    expect(route.request().postData()).toBe('confirm=activate')
+    const data=route.request().postData()
+    if(data==='confirm=review')return route.fulfill({json:{backupRisk:risk}})
+    expect(data).toBe(risk?'confirm=activate&backupRisk=accept':'confirm=activate')
     attempts++
-    if(attempts===1)return route.fulfill({status:409,json:{detail:'Complete an independent backup.'}})
     setup=false
     await route.fulfill({json:{activated:new Date().toISOString()}})
   })
@@ -114,17 +115,22 @@ test('Admin shows one prominent activation action only during production setup',
     await page.setViewportSize({width,height:740})
     await expect(activate).toBeInViewport({ratio:1})
   }
-  page.once('dialog',dialog=>dialog.dismiss())
+  await page.setViewportSize({width:390,height:740})
   await activate.click()
+  const warning=page.getByRole('alert').filter({hasText:'independent backup'})
+  const confirm=page.getByRole('button',{name:risk?'Accept risk and activate':'Confirm activation'})
+  await expect(confirm).toBeInViewport()
+  await expect(warning).toHaveCount(risk?1:0)
+  if(risk) await expect(warning).toHaveCSS('color',/rgb\(180, 35, 24\)|rgb\(255, 148, 148\)/)
+  await page.getByRole('button',{name:'Cancel'}).click()
+  await expect(warning).toHaveCount(0)
   expect(attempts).toBe(0)
-  page.on('dialog',dialog=>dialog.accept())
   await activate.click()
-  await expect(page.getByRole('alert')).toContainText('independent backup')
-  await activate.click()
+  await confirm.click()
   await expect(page.getByRole('heading',{name:'User management'})).toBeVisible()
   await expect(activate).toHaveCount(0)
   await page.reload()
   await expect(page.getByRole('heading',{name:'User management'})).toBeVisible()
   await expect(activate).toHaveCount(0)
-  expect(attempts).toBe(2)
+  expect(attempts).toBe(1)
 })

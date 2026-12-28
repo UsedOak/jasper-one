@@ -2,6 +2,12 @@
 
 ## Current development handoff
 
+### 1.0.0 · Private stable release
+
+One package supports production setup and development on separate Ubuntu hosts. Production starts empty. Admin offers one-time activation, a permanent eligibility cutoff and an audited choice to proceed without an independent backup. The current business logo supplies the browser icon. Includes operator and maintainer guides, qualification checks and a prebuilt web client.
+
+Install the matching profile only. Preserve keys, database, objects and activation evidence on upgrades. Retry an interrupted upgrade with the same package. Never import development data into production. No new migration since RC.3. Live provider contracts, privileged clean-host installation and independent restoration remain unverified. See the qualification record for scope and checks.
+
 ### 1.0.0-rc.3 · Administrator activation · 2026-12-27
 
 Production setup opens with a visible Activate Jasper One action on Admin. Confirmation records one protected UTC cutoff and unlocks local business operations. The action disappears permanently after success. Independent transfer required. Provider setup stays separate. No deployment or activation of the owner's installation. Apply core migration 0017 through the same-profile installer. Preserve activation history and retry the same pin if interrupted.
