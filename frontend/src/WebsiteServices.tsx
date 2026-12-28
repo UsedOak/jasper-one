@@ -1,3 +1,4 @@
+import {useWebsiteDraft} from './useWebsiteDraft'
 import {useState,useMemo} from 'react'
 import {useSearchParams} from 'react-router-dom'
 import {useQuery,useQueryClient} from '@tanstack/react-query'
@@ -18,7 +19,7 @@ type Term = {
   effective:string;renewal:string;expires:string;cancellation:string;included_through:string
   notes:string;agreement:string
 }
-type List = {administrator:boolean;items:Term[];today:string;bands:number[]}
+type List = {more:boolean;administrator:boolean;items:Term[];today:string;bands:number[]}
 type Props = {csrf:string;site:Site;disabled:boolean}
 type Edit = {setup?:string;ending?:boolean;term?:Term;decision?:Decision}
 const roles = ['Unknown','Jasper','Customer','Other','Not applicable']
@@ -33,9 +34,11 @@ export function WebsiteServices({csrf,site,disabled}:Props) {
   const focus = params.get('decision')
   const setup = ['Domain','Hosting'].find(k=>k===params.get('setup'))
   const [editing,edit] = useState<Edit>()
-  const query = useQuery({queryKey:['websiteTerms',site.id],
-    queryFn:()=>request<List>(csrf,{action:'terms',site:site.id}), retry:false})
-  if(query.isError)return <p role="alert">Services unavailable. <Button onClick={()=>query.refetch()}>Retry</Button></p>
+  useWebsiteDraft(!!editing)
+  const [page,go] = useState(1)
+  const query = useQuery({queryKey:['websiteTerms',site.id,page,focus],
+    queryFn:()=>request<List>(csrf,{action:'terms',site:site.id,page,focus}), retry:false})
+  if(query.isError&&!query.data)return <p role="alert">Services unavailable. <Button onClick={()=>query.refetch()}>Retry</Button></p>
   if(!query.data)return <p role="status">Loading services…</p>
   const {items,administrator} = query.data
   if(editing)return <ServiceForm timing={query.data} {...editing} site={site} csrf={csrf} administrator={administrator} close={()=>edit(undefined)}/>
@@ -44,9 +47,13 @@ export function WebsiteServices({csrf,site,disabled}:Props) {
       {administrator&&!disabled&&<Button onClick={()=>edit({setup})}>{setup?'Add '+setup.toLowerCase()+' service':'Add service'}</Button>}
     </div>
     {!items.length&&<p>No services recorded.</p>}
-    {focus&&!items.some(t=>t.decisions.some(r=>r.id===focus))&&<p role="status">This decision is no longer open.</p>}
+    {focus&&page===1&&!items.some(t=>t.decisions.some(r=>r.id===focus))&&<p role="status">This decision is no longer open.</p>}
     {items.map(t=><article className="panel projectCard" key={t.id}>
       <h3>{t.category} · {t.provider||'Provider unknown'}</h3>
+      {['Transferred','Discontinued'].includes(t.state)&&<strong>{t.state}</strong>}
+      {t.state==='Active'&&t.renewer==='Unknown'&&<p>Clarify who will renew this service.</p>}
+      {t.state==='Active'&&t.auto_renew==='Yes'&&<p>Verify the provider’s renewal outcome.</p>}
+      {t.state==='Active'&&!t.decisions.some(r=>r.purpose==='Provider')&&<p>No provider deadline recorded.</p>}
       <p>Paid by {t.payer} · Renewed by {t.renewer} · Decision by {t.decider}</p>
       {t.state==='Draft'&&<strong>Review existing coverage before reminders start.</strong>}
       {t.gap!==null&&t.gap>0&&<strong role="alert">Provider coverage ends {t.gap} days before the customer promise.</strong>}
@@ -68,6 +75,10 @@ export function WebsiteServices({csrf,site,disabled}:Props) {
       {administrator&&!disabled&&!t.included_through&&['Draft','Active'].includes(t.state)&&
         <Button onClick={()=>edit({term:t,ending:true})}>End site coverage</Button>}
     </article>)}
+    <div className="projectLine">
+      {page>1&&<Button onClick={()=>go(page-1)}>Previous services</Button>}
+      {query.data.more&&<Button onClick={()=>go(page+1)}>More services</Button>}
+    </div>
   </section>
 }
 
@@ -83,15 +94,14 @@ function ServiceForm({csrf,site,term:t,decision,administrator,close,ending,setup
     <input name={key} type="date" defaultValue={decision&&outcome==='Renewed'?'':t?.[key as keyof typeof providerDates]||(!t&&setup&&key==='renewal'?site.metadata[setup==='Domain'?'domainRenewal':'hostingRenewal']:'')}/></label>)
   const next = ['Renewed','Corrected','Rescheduled'].includes(outcome)
   const evidence = next||['Transferred','Discontinued'].includes(outcome)
-  return <form className="panel projectForm" onChange={()=>show(undefined)} onSubmit={e=>{
+  return <form data-website-draft className="panel projectForm" onChange={()=>show(undefined)} onSubmit={e=>{
     e.preventDefault()
     const data = Object.fromEntries(new FormData(e.currentTarget)) as Record<string,string>
     if(!preview||JSON.stringify(data)!==JSON.stringify(preview)){show(data);return}
     task.run(async()=>{
-      const result = await request<List>(csrf,{...data,site:site.id,service:t?.id,version:t?.version,intent,
+      await request<List>(csrf,{...data,site:site.id,service:t?.id,version:t?.version,intent,
         sites:sites.map(s=>({id:s.id,included_through:data['through'+s.id]||''})),
         action:ending?'endCoverage':decision?'reviewRenewal':'saveTerm',decision:decision?.id})
-      cache.setQueryData(['websiteTerms',site.id],result)
       for(const k of ['websiteTerms','projects','overview','notifications','alerts','notificationSummary']) cache.invalidateQueries({queryKey:[k]})
       close()
     })

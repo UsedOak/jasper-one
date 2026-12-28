@@ -81,4 +81,10 @@ In PostgreSQL 18 the isolated configuration.test_numbering.NumberingBackfill, pr
 
 Before this candidate, the full Chromium suite passed 106 tests and skipped six optional captures. Running refinement.spec.ts with REFINEMENT_CAPTURE separately passed all six. Verified 649 and 15 ledger entries respectively.
 
-Publication hold pending repository visibility review under D04. Remote branch confirmed at 4854f8c. No main update, deployment or owner acceptance. Recheck visibility before publication and update the release links with the published artifact.
+Owner authorized public source and release publication to UsedOak/jasper-one on December 28, superseding D04. Checked the outgoing history and patch for sensitive material before resuming publication.
+
+### 1.1.0 release checks
+
+The combined rerun exited 143 before summary. Split the same backend suite into three independent PostgreSQL 18 databases. python backend/manage.py test with --noinput passed 386 tests across customers files equipment foundation projects workflows service configuration notifications credentials (233), core.test_accounts through core.test_mail_sync (68), core.test_network through core.tests (85). No model drift. scripts/test-stage9-upgrade.sh baseline and fresh passed again with 1.1.0. bash -n install.sh and frontend npm run build passed.
+
+Rebuilding during one WebKit run invalidated the test server asset manifest. Restarted with a stable build. WebKit passed both projects.spec.ts cases and website-registry.spec.ts with 74 ledger entries. Chromium passed both project cases. Tracing a Chromium navigation timeout showed the draft confirmation still active during persistence. The registry test now checks draft preservation on declined navigation and waits for the saved service card before returning. The final website-registry.spec.ts passed in Chromium and WebKit, 11 verified ledger entries each. Reviewed 390px mobile and 1440px desktop renderings. Physical device acceptance remains with the owner.

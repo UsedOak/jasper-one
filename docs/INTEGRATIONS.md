@@ -28,7 +28,7 @@ Prior planning records the contract as subject `[Service Request] <title>`, cust
 
 ## GitHub — required for Jasper One itself
 
-Private repository, versioned source, pinned dependencies, repeatable installation, changelog and release artifacts. No per-customer GitHub API integration; manual repository links on website records only. No production customer data or secrets in commits, Actions logs or artifacts. Production updates initiated by owner, not automatic from main.
+Public repository, versioned source, pinned dependencies, repeatable installation, changelog and release artifacts. No per-customer GitHub API integration; manual repository links on website records only. No production customer data or secrets in commits, Actions logs or artifacts. Production updates initiated by owner, not automatic from main.
 
 ## Optional / excluded
 

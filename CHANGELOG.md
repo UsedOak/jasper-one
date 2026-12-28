@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 · Website and domain management
+
+Projects → Websites now supports independent registration, reusable sites, domain history and service reviews. Check who pays, who renews and how provider deadlines compare with promised customer coverage. Shared services use one provider decision. Customer commitments remain separate. Administrators can review expected costs and evidence privately.
+
+Review imported coverage before relying on reminders. Domain conflicts need manual resolution. Use the same installation profile and address. See the installation guide for upgrade and recovery steps.
+
 ## 1.0.3 · Provider addresses
 
 Fresh installations and Admin → Network access accept separate optional Inkvoice and DocuSeal hostnames. Each integration stays locked until an Administrator approves its destination. Incoming Jasper One domains and Gmail consent remain independent.

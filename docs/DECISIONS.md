@@ -9,7 +9,7 @@ Baseline consolidated 2026-12-15 from project planning and available summaries. 
 | D01 | Standalone from inception; absolute prohibition on Twenty access/migration/integration or alteration. |
 | D02 | Native Linux VM appliance, single local disk/live storage, independent encrypted backups; Ubuntu 26.04.1 LTS development baseline. |
 | D03 | Django/DRF/PostgreSQL native backend and React/Vite PWA stack; no Docker requirement. |
-| D04 | Private GitHub, reproducible installer/releases, disposable development, clean v1.0 install; owner-only production, revoke Codex access. |
+| D04 | Public source and release publication to UsedOak/jasper-one authorized 2026-12-28, superseding private publication. Preserve reproducible installer/releases, disposable development, clean v1.0 install; owner-only production, revoke Codex access. |
 | D05 | Permanent activation cutoff for Inkvoice/DocuSeal; no preactivation records, no backfill, no dev data. Setup Mode and post-restore integration review. |
 | D06 | Visual-first DSM/UniFi/POS design, responsive/mobile parity, light/dark themes, blue/slate direction. |
 | D07 | Customers central, reliable association only, no automatic customer creation from ordinary mail. See the verified website exception below. Full Gmail communication; public service form via Gmail, no portal. |

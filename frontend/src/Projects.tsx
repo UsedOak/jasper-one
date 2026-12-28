@@ -1,3 +1,4 @@
+import {useWebsiteDraft} from './useWebsiteDraft'
 import {WebsiteServices} from './WebsiteServices'
 import {AuditReason} from './AuditReason'
 import {ProviderLinks} from './ProviderLinks'
@@ -97,8 +98,8 @@ const siteFields = {
   renewal: 'Renewal details',
   repository: 'Source repository URL',
   registered: 'Registration date',
-  domainRenewal: 'Domain renewal',
-  hostingRenewal: 'Hosting renewal',
+  domainRenewal: 'Original domain renewal',
+  hostingRenewal: 'Original hosting renewal',
   launch: 'Launch date',
 }
 const workflow = {
@@ -438,7 +439,7 @@ function SiteFields({ site, csrf,onPlatform }: { site?: Site;onPlatform?:(v:stri
       <h3>Ownership & renewal</h3>
       <div className="projectFields">
         {Object.entries(siteFields).map(([k, title]) =>
-          ['hosting', 'registrar'].includes(k) ? (
+          ['domainRenewal','hostingRenewal'].includes(k) ? null : ['hosting', 'registrar'].includes(k) ? (
             <Suggest
               key={k}
               csrf={csrf}
@@ -466,7 +467,7 @@ function SiteFields({ site, csrf,onPlatform }: { site?: Site;onPlatform?:(v:stri
 function formData(e: FormEvent<HTMLFormElement>) {
   e.preventDefault()
   const values = Object.fromEntries(new FormData(e.currentTarget))
-  return { ...values, metadata: Object.fromEntries(Object.keys(siteFields).map((k) => [k, values[k] || ''])) }
+  return { ...values, metadata: Object.fromEntries(Object.keys(siteFields).filter(k=>k in values).map((k) => [k, values[k] || ''])) }
 }
 function useLines(initial: Line[] = []) {
   const [rows, set] = useState(() => initial.map((r) => ({ ...r, key: crypto.randomUUID() })))
@@ -1487,6 +1488,7 @@ export function WebsiteWorkspace({csrf,vault}: Props & {vault?:boolean}) {
   const task = useTask()
   const [intent, renewIntent] = useState(()=>crypto.randomUUID())
   const [draft, edit] = useState<ManagedSite>()
+  useWebsiteDraft(!id||!!draft)
   const [owner, choose] = useState<CustomerOption|null>(null)
   const search = useMemo(()=>customerSearch(csrf),[csrf])
   const record = useQuery({
@@ -1500,7 +1502,7 @@ export function WebsiteWorkspace({csrf,vault}: Props & {vault?:boolean}) {
   }}>Websites</Link>
   if (!id || draft) return <div className="projectArea">
     <h1>{draft ? 'Edit website' : 'Register website'}</h1>
-    <form className="panel projectForm" onSubmit={e=>{
+    <form data-website-draft className="panel projectForm" onSubmit={e=>{
       const data = formData(e)
       const aliases = String(new FormData(e.currentTarget).get('aliases')||'').split(/[,\n]/).map(x=>x.trim()).filter(Boolean)
       task.run(async()=>{
@@ -1531,13 +1533,13 @@ export function WebsiteWorkspace({csrf,vault}: Props & {vault?:boolean}) {
       </div>
     </form>
   </div>
-  if(record.isError) return <div>{back}<p role="alert">Website unavailable. Check access or try again.</p>
+  if(record.isError&&!s) return <div>{back}<p role="alert">Website unavailable. Check access or try again.</p>
     <Button onClick={()=>record.refetch()}>Retry</Button></div>
   if(!s) return <p role="status">Loading website…</p>
   return <div className="projectArea managedSite">
     {back}
     <div className="projectLine"><h1>{s.siteName}</h1>
-      {!blocked(s.customer)&&<Button variant="primary" onClick={()=>{renewIntent(crypto.randomUUID());edit(s)}}>Edit website</Button>}
+      {!blocked(s.customer)&&<Button data-exit-website-form variant="primary" onClick={()=>{renewIntent(crypto.randomUUID());edit(s)}}>Edit website</Button>}
     </div>
     <WebsiteServices key={s.id} csrf={csrf} site={s} disabled={blocked(s.customer)}/>
     {s.review&&<p role="alert">Review the primary domain. Multiple records use this address.</p>}

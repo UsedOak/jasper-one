@@ -2,6 +2,10 @@
 
 ## Current development handoff
 
+### 1.1.0 · Website management candidate
+
+See [release work and verification](RELEASE-1.1-1.2.md). Public publication to UsedOak/jasper-one is authorized under revised D04. Start expenses only after verifying the integrated and installed website release.
+
 ### 1.0.3 · Provider addresses
 
 Fresh installations and Admin → Network access accept separate optional Inkvoice and DocuSeal hostnames. Each integration stays locked until an Administrator approves its destination. Incoming Jasper One domains and Gmail consent remain independent.
@@ -434,7 +438,7 @@ Use only the dedicated jasper-one development VM. Use a clean Ubuntu Server 26.0
 
 ## Fresh development installation
 
-Check out the private repository at the reviewed revision using owner-authorized access or transfer its verified clean tree. Never place access tokens in URLs. From that tree run as an ordinary sudo user, replacing the placeholders locally.
+Check out the repository at the reviewed revision using owner-authorized access or transfer its verified clean tree. Never place access tokens in URLs. From that tree run as an ordinary sudo user, replacing the placeholders locally.
 
 ```bash
 git status --porcelain

@@ -40,7 +40,7 @@ This owner policy supersedes conflicting prior instructions in this file, the de
 
 This supersedes older branch-only publication and separate main-merge approval requirements.
 
-1. At each completed development increment, build, test and document the reproducible revision and recovery steps. Inspect the diff and outgoing history for unintended files and secrets. Commit and push to the active private development branch immediately, even if installation is deferred. Fetch and verify the remote SHA. When handing over a manual install, supply the branch, exact commit link and matching install command.
+1. At each completed development increment, build, test and document the reproducible revision and recovery steps. Inspect the diff and outgoing history for unintended files and secrets. Commit and push to the active development branch immediately, even if installation is deferred. Fetch and verify the remote SHA. When handing over a manual install, supply the branch, exact commit link and matching install command.
 2. Publish **every finalized stage to main** without requesting another merge approval or waiting for VM deployment. Finalized means the authorized stage scope is complete, applicable source checks pass and scope gaps have been resolved or explicitly deferred by the owner. A compiled increment, paused stage or pending blocker alone does not qualify. Keep installation, physical verification, owner acceptance and production activation distinct. Report any outstanding checks accurately.
 3. Fetch current main and the stage branch. Inspect the entire proposed change and preserve unrelated work. Integrate the tested stage through a normal fast-forward or merge, using a pull request when required. Test the combined result, respect branch protections and required checks, and publish to origin/main. Never force-push, bypass protections or include unrelated unfinished work. If blocked, preserve the pushed stage, record the exact blocker and report publication pending. An open pull request is not publication.
 4. Fetch again and verify that remote main contains the tested stage commit (or verify the equivalent merged diff if squash is required). Record the source and main SHAs, links and checks in the closeout. Start subsequent work from the verified integrated history. Publication never grants deployment, external write or production authority.
@@ -85,3 +85,7 @@ Read [Stage 8 onward](docs/ROADMAP.md#stage-8-onward) when planning, implementin
 ## Stage 9 · Adaptive workspaces
 
 Use the shared shell size for the task as described in docs/DESIGN_SYSTEM.md. Center the workspace within the area available beside navigation. Align alerts, heading, actions and content to that workspace. Keep text left aligned and input widths appropriate for their values. Check sparse and populated grids, including at ultrawide widths. Preserve useful previews, reading order and touch targets.
+
+## Publication visibility · 2026-12-28
+
+Owner authorizes public source and release publication to UsedOak/jasper-one, superseding the private publication requirement in D04. Keep all existing safeguards for credentials, customer data, machine permissions and release review.
