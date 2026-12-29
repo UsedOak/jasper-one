@@ -392,6 +392,9 @@ def restrict_customer(customer, actor=None):
         Q(coverage__site__customer=customer) |
         Q(coverage=None,service__coverage__site__customer=customer,service__coverage__ended=None)
     ).values("pk")
+    from configuration.calendar import today
+    RenewalDecision.objects.filter(pk__in=renewals, follow_up__isnull=False).exclude(
+        state="Resolved").update(next_check=today())
     rows = Notification.objects.filter(resolved_at__isnull=True).filter(
         Q(source_type="renewal", source_id__in=renewals)
         | Q(source_type="task", source_id__in=tasks)

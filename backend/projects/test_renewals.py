@@ -44,6 +44,42 @@ class TermsTests(TestCase):
                          category="Hosting",resource="Plan",cost="48.00",renewer="Jasper",
                          cancellation=self.due.isoformat(),expires=(self.due+timedelta(days=7)).isoformat())
 
+    def test_waiting_held_and_early_followups(self):
+        from .renewals import alerts
+        from unittest.mock import patch
+        start=timezone.now().replace(year=2027,month=12,day=28,hour=16)
+        follow=date(2028,1,5)
+        for i,(status,due) in enumerate([("Waiting for customer","2028-01-08"),
+                                        ("On hold","2028-01-08"),("Resume","2028-09-01")]):
+            with patch("django.utils.timezone.now",return_value=start):
+                endpoint(dict(self.data, intent=str(uuid4()),resource=f"Hosting {i}", cancellation=due,
+                              expires="",sites=[dict(id=str(self.site.pk))]),self.actor)
+                row=RenewalDecision.objects.get(service__resource=f"Hosting {i}")
+                def update(action,version):
+                    endpoint(dict(action="reviewRenewal",intent=str(uuid4()),site=str(self.site.pk),
+                        service=str(row.service_id),version=version,decision=str(row.pk),reason="Review later",
+                        outcome=action,follow_up=str(follow)),self.actor)
+                update("Remind me later",1)
+                update(status,2)
+            at=start+timedelta(days=8)
+            run(at)
+            row.refresh_from_db()
+            if status=="On hold":
+                self.assertEqual(row.follow_up,follow)
+                self.assertTrue(any("Follow-up due · on hold" in a["timing"] for a in alerts(at)))
+                with patch("django.utils.timezone.now",return_value=at):
+                    update("Resume",3)
+            run(at)
+            row.refresh_from_db()
+            notice=Notification.objects.get(source_id=row.pk,resolved_at=None)
+            self.assertFalse(delivery_state(notice,at)["resolution"])
+            self.assertIn(str(row.pk),notice.target)
+            self.assertEqual(str(row.due),due)
+            self.assertIsNone(row.follow_up)
+            self.assertTrue(any(a["sourceId"]==str(row.pk) and "Follow up today" in a["timing"] for a in alerts(at)))
+            if not i:
+                self.assertEqual(row.state,"Waiting")
+
     def test_defer_independent_followup(self):
         from foundation.policy import Conflict
         endpoint(self.data,self.actor)

@@ -149,7 +149,22 @@ def credit_limits(source, values):
 
 
 def expense(d, reason):
-    from .sources import bind, release
+    from .sources import bind, release, reserved
+    from .models import SourceClaim
+    if d["action"] in ("expense", "link"):
+        for field in ("renewal", "occurrence"):
+            if d.get(field):
+                claim = SourceClaim.objects.filter(released=None, **{field:uid(d[field])}).first()
+                if claim:
+                    reserved(claim)
+
+    def warn(matches):
+        if words(d, "duplicateReason", 500).strip():
+            return
+        candidates = list(matches.order_by("pk").values("id", "reference", "status").distinct()[:5])
+        if candidates:
+            raise Conflict(dict(code="possible_duplicate", candidates=candidates,
+                detail="Possible duplicate. Review existing entries or explain the separate charge."))
     action = d["action"]
     if action in ("expense", "credit"):
         row = Expense()
@@ -245,16 +260,12 @@ def expense(d, reason):
         similar = Q(paid=row.paid, cents=row.cents)
         if row.transaction:
             similar |= Q(transaction__iexact=row.transaction)
-        if duplicates.filter(similar).exists() and not words(d, "duplicateReason", 500):
-            raise Conflict(
-                "Possible duplicate. Review the date, vendor, amount and reference or explain the difference."
-            )
+        warn(duplicates.filter(similar))
     if not row.credit_id:
         if d.get("renewal") or d.get("occurrence"):
             possible = Expense.objects.filter(status="Draft",discarded=False,vendor__iexact=row.vendor,
                 category=row.category,claims__released=None,claims__isnull=False).exclude(pk=row.pk)
-            if possible.exists() and not words(d,"duplicateReason",500):
-                raise Conflict("Possible duplicate draft. Resume it or explain the separate charge.")
+            warn(possible)
         bind(row,d,values)
     else:
         row.save()

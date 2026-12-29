@@ -1,4 +1,5 @@
 """Claims live as long as a draft or posting. Never overwrite original provenance."""
+from django.db.models import F
 from django.utils import timezone
 from django.shortcuts import get_object_or_404 as get
 
@@ -9,8 +10,11 @@ from .models import SourceClaim, Occurrence
 from .writes import check
 
 
-def source(key):
-    decision = get(RenewalDecision.objects.select_for_update(), pk=uid(key),
+def source(key, lock=True):
+    rows = RenewalDecision.objects
+    if lock:
+        rows = rows.select_for_update()
+    decision = get(rows, pk=uid(key),
                    state="Resolved", coverage=None)
     revision = get(TermRevision, service=decision.service, action="Renewed",
                    snapshot__reviewed__id=str(decision.pk))
@@ -18,7 +22,23 @@ def source(key):
     check(snapshot["service"]["payer"] == "Jasper", "Only Jasper-paid renewals are eligible.")
     memberships = {str(r["id"]) for r in snapshot["coverage"] if not r["ended"]}
     active = Coverage.objects.filter(service=decision.service, ended=None, pk__in=memberships).select_related("site__customer")
-    return decision, list(active)
+    if lock:
+        active = active.select_for_update(of=("self", "site")).order_by("site_id")
+    links = list(active)
+    check(links and decision.service.state == "Active", "Review the current service coverage.")
+    for link in links:
+        require_new_business(link.site.customer)
+    return decision, links
+
+
+def covered_projects(ids):
+    return Project.objects.filter(site_id__in=ids, customer_id=F("site__customer_id"))
+
+
+def reserved(claim):
+    row = claim.expense
+    raise Conflict(dict(code="source_reserved", detail="Already reserved. Review the linked expense.",
+                        candidates=[dict(id=str(row.pk), reference=row.reference, status=row.status)]))
 
 
 def bind(row, d, values):
@@ -54,7 +74,10 @@ def bind(row, d, values):
                     matches=model.objects.filter(pk__in=ids,customer_id__in=customer_ids)
                     if model is Website:
                         matches=matches.filter(pk__in=site_ids)
-                    check(matches.count()==len(ids),"Check the renewal allocation against the covered sites.")
+                    else:
+                        matches=covered_projects(site_ids).filter(pk__in=ids)
+                    locked = list(matches.order_by("pk").select_for_update(of=("self",)))
+                    check(len(locked)==len(ids),"Check the renewal allocation against the covered sites.")
             for site in permitted:
                 require_new_business(site.customer)
             row.service = decision.service
@@ -73,8 +96,8 @@ def bind(row, d, values):
                 target.save()
         if not old:
             fields = {kind:target}
-            if SourceClaim.objects.filter(**fields,released=None).exists():
-                raise Conflict("Already reserved. Resume the draft or open the linked expense.")
+            if claim := SourceClaim.objects.filter(**fields,released=None).first():
+                reserved(claim)
             pending.append(SourceClaim(expense=row,**fields))
     if row.service_id and row.site_id:
         check(Coverage.objects.filter(service=row.service,site=row.site,ended=None).exists(),

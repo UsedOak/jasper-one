@@ -11,7 +11,7 @@ import {request} from './Projects'
 
 type Site = {id:string;siteName:string;domain:string;metadata:Record<string,string>}
 type Link = {id:string;name:string;included_through?:string}
-type Decision = {follow_up?:string;id:string;due:string;purpose:string;state:string}
+type Decision = {followed_on?:string;follow_up?:string;id:string;due:string;purpose:string;state:string}
 type Term = {
   id:string;version:number;state:string;category:string;provider:string;providerReview:boolean
   resource:string;expected_cents:number|null;sites:Link[];gap:number|null
@@ -73,7 +73,8 @@ export function WebsiteServices({csrf,site,disabled}:Props) {
       {t.state==='Draft'&&<strong>Review existing coverage before reminders start.</strong>}
       {t.gap!==null&&t.gap>0&&<strong role="alert">Provider coverage ends {t.gap} days before the customer promise.</strong>}
       {t.decisions.map(r=><div className="projectLine" key={r.id}>
-        <strong>{r.id===focus?'Selected · ':''}{r.purpose} · {readable(r.due)} · {r.state}{r.follow_up&&' · Follow-up '+readable(r.follow_up)}</strong>
+        <strong>{r.id===focus?'Selected · ':''}{r.purpose} · {readable(r.due)} · {r.state}{r.follow_up && r.follow_up<=query.data!.today && r.state==='On hold'?' · Follow-up due · on hold':
+          r.follow_up?' · Follow-up '+readable(r.follow_up):r.followed_on===query.data!.today?' · Follow up today':''}</strong>
         {!disabled&&(administrator||t.providerReview||r.purpose==='Coverage')&&
           <Button variant="primary" onClick={()=>edit({term:t,decision:r})}>Review renewal</Button>}
       </div>)}
@@ -175,6 +176,7 @@ function ServiceForm({csrf,site,term:t,decision,administrator,close,ending,setup
       {decision&&<p>Current deadline · {readable(decision.due)}</p>}
       {preview.follow_up&&decision&&<>
         <p>Follow-up · {readable(preview.follow_up)}. Contract dates stay unchanged.</p>
+        {decision.state==='On hold'&&<p>While on hold, due follow-ups stay visible. Delivery waits for Resume.</p>}
         {(decision.due<=timing.today||preview.follow_up>=decision.due)&&<strong role="alert">The deadline is due or falls before this follow-up. Escalations continue.</strong>}
       </>}
       {decision&&t&&<p>Paid by {t.payer} · Renewed by {t.renewer} · Expiry {readable(t.expires)} · Promised through {readable(t.included_through)}{t.gap?' · '+t.gap+' days uncovered':''}</p>}

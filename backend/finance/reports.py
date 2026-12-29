@@ -67,6 +67,14 @@ def choices(d, owner):
 
     kind = words(d, "kind", 20)
     models = {"project": Project, "customer": Customer, "site": Website}
+    renewal = d.get("renewal")
+    if renewal:
+        if not owner:
+            raise PermissionDenied()
+        from .sources import source, covered_projects
+        decision, links = source(renewal, lock=False)
+        sites = [link.site_id for link in links]
+        eligible = covered_projects(sites)
     if kind == "expense" and owner:
         rows = (
             Expense.objects.filter(status="Posted", credit=None)
@@ -77,6 +85,12 @@ def choices(d, owner):
             .filter(Q(vendor__icontains=q) | Q(reference__icontains=q))
             .order_by("-paid", "pk")
         )
+        if renewal:
+            invalid = Allocation.objects.filter(revision=F("expense__version")).filter(
+                Q(project__isnull=False) & ~Q(project__in=eligible) |
+                Q(site__isnull=False) & ~Q(site_id__in=sites))
+            rows = rows.filter(Q(service=None)|Q(service=decision.service)).exclude(
+                pk__in=invalid.filter(expense__isnull=False).values("expense_id"))
         if d.get("site"):
             site=get(Website,pk=uid(d["site"]))
             rows=rows.filter(Q(site=None)|Q(site=site),Q(customer=None)|Q(customer_id=site.customer_id))
@@ -109,6 +123,8 @@ def choices(d, owner):
     if kind == "site":
         match |= Q(domain__icontains=q)
     rows = models[kind].objects.filter(match).order_by("name", "pk")
+    if renewal and kind in ("project","site"):
+        rows=rows.filter(pk__in=eligible if kind=="project" else sites)
     if kind == "customer":
         rows = rows.filter(retirement=None).exclude(status__in=["Archived", "Do Not Engage"])
     else:
@@ -259,6 +275,8 @@ def register(d, project, first, until):
             Q(vendor__icontains=q) | Q(reference__icontains=q) | Q(transaction__icontains=q)
         )
     rows, more = page(rows.order_by("-created", "pk"), d)
+    renewals = dict(SourceClaim.objects.filter(expense__in=rows,released=None,
+        renewal__isnull=False).values_list("expense_id","renewal_id"))
     limits = defaultdict(list)
     def amounts(row):
         shares=split_data(row)
@@ -289,7 +307,7 @@ def register(d, project, first, until):
                 transaction=row.transaction,
                 status="Discarded" if row.discarded else row.status,
                 limits=limits[row.pk],
-                customerId=row.customer_id,siteId=row.site_id,serviceId=row.service_id,
+                renewal=renewals.get(row.pk), customerId=row.customer_id,siteId=row.site_id,serviceId=row.service_id,
                 share=sum(a["cents"] for a in split_data(row) if a["id"]==project.pk) if project else None,
                 credit=row.credit.reference if row.credit_id else None,
                 customer=row.customer.name if row.customer_id else None,
@@ -335,9 +353,24 @@ def review(d):
         section("history"),
     )
     from .sources import claims
+    from django.db.models import Exists
+    # Compare current shares to the actual service membership. Never rewrite historical costs.
+    members = Coverage.objects.filter(service_id=OuterRef("renewal__service_id"), ended=None)
+    suspect = SourceClaim.objects.filter(released=None, renewal__isnull=False,
+        expense__splits__revision=F("expense__version")).alias(
+        project_id=F("expense__splits__project_id"), project_site=F("expense__splits__project__site_id"),
+        owner_id=F("expense__splits__project__customer_id"), site_owner=F("expense__splits__project__site__customer_id"),
+        site_id=F("expense__splits__site_id")).filter(
+        Q(project_id__isnull=False) & (~Q(owner_id=F("site_owner")) |
+            ~Exists(members.filter(site_id=OuterRef("project_site")))) |
+        Q(site_id__isnull=False) & ~Exists(members.filter(site_id=OuterRef("site_id"))))
+    flagged = Expense.objects.filter(pk__in=suspect.values("expense_id")).order_by("pk")
+    flagged_page, more_flags = page(flagged, section("flags"))
     linked=claims("occurrence",[r.pk for r in due+history])
     return dict(
-        more=dict(schedule=more,review=more_due,forecast=more_forecast,history=more_history),
+        mismatchCount=flagged.count(),
+        mismatches=[dict(id=r.pk,reference=r.reference,status=r.status) for r in flagged_page],
+        more=dict(flags=more_flags,schedule=more,review=more_due,forecast=more_forecast,history=more_history),
         history=[
             dict(id=r.pk, vendor=r.schedule.vendor, nominal=r.nominal, state=r.state,expense=linked.get(str(r.pk)))
             for r in history

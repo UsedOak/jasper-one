@@ -237,6 +237,7 @@ class RenewalDecision(Identity):
     state = m.CharField(max_length=16, default="Upcoming")
     version = m.PositiveBigIntegerField(default=1)
     follow_up = m.DateField(null=True)
+    followed_on = m.DateField(null=True)
     next_check = m.DateField(null=True, db_index=True)
     checked = m.DateTimeField(null=True)
     failures = m.PositiveIntegerField(default=0)

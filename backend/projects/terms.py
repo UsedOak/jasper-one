@@ -73,7 +73,7 @@ def view(site, actor, page=1, focus=None):
             row.update(expected_cents=s.expected_cents, agreement=s.agreement, notes=s.notes,
                        sites=[dict(id=c.site_id,name=c.site.name, included_through=c.included_through)
                               for c in covered])
-        row["decisions"] = [dict(id=r.pk, due=r.due, state=r.state, follow_up=r.follow_up,
+        row["decisions"] = [dict(id=r.pk, due=r.due, state=r.state, follow_up=r.follow_up, followed_on=r.followed_on,
                                   purpose="Coverage" if r.coverage_id else "Provider")
                             for r in s.renewaldecision_set.all()
                             if r.coverage_id == link.pk or not r.coverage_id]
@@ -174,7 +174,7 @@ def synchronize(s, at, today, moved=False):
             continue
         if row:
             if row.due != deadline:
-                row.follow_up = None
+                row.follow_up = row.followed_on = None
             row.due = deadline
             row.version += 1
             _resolve_rows(Notification.objects.filter(source_type="renewal",source_id=row.pk),
@@ -263,8 +263,11 @@ def endpoint(d, actor):
                           (not row.coverage_id and s.coverage_set.filter(ended=None).count()>1)):
             raise PermissionDenied()
         if action in STATES or action == "Remind me later":
-            row.follow_up = None
+            row.followed_on = None
             if action == "Remind me later":
+                if not row.coverage_id:
+                    for coverage in s.coverage_set.filter(ended=None).select_related("site__customer"):
+                        require_new_business(coverage.site.customer)
                 check(not any(k in d for k in (*DATES,"included_through")), "Review contractual dates separately.")
                 check(words(d,"reason",500,True).strip(), "Explain the follow-up.")
                 row.follow_up = parse_date(d,"follow_up")

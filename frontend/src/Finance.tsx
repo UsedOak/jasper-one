@@ -1,5 +1,5 @@
 import {useWebsiteDraft} from './useWebsiteDraft'
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useMemo, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from './Button'
@@ -12,6 +12,7 @@ import './finance.css'
 type Option = { id: string; name: string; version?: number; customer?: string }
 type Split = { kind: string; name: string; id: string; cents: number }
 type Entry = {
+  renewal?:string
   id: string
   version: number
   reference: string
@@ -180,7 +181,7 @@ async function call<T>(csrf: string, body: object, signal?: AbortSignal): Promis
   })
   if (!r.ok) {
     const data = await r.json().catch(() => null)
-    throw Error(data?.detail || data?.[0] || 'Unable to save or load this record. Check access and retry.')
+    throw Object.assign(Error(data?.detail || data?.[0] || 'Unable to save or load this record. Check access and retry.'),{conflict:data})
   }
   return r.headers.has('Content-Disposition') ? ((await r.blob()) as T) : r.json()
 }
@@ -189,24 +190,24 @@ function Picker({
   kind,
   value,
   choose,
-  site, customer, occurrence,
+  site, customer, occurrence, renewal,
 }: {
   csrf: string
   kind: string
   value: Option | null
   choose: (s: Option | null) => void
-  site?: string; customer?:string; occurrence?:string
+  site?: string; customer?:string; occurrence?:string; renewal?:string
 }) {
   const search = useMemo(
     () => async (q: string, page: number, signal: AbortSignal) => {
       const result = await call<{ count: number; items: Option[] }>(
         csrf,
-        { action: 'choices', q, page, kind, site, customer, occurrence },
+        { action: 'choices', q, page, kind, site, customer, occurrence, renewal },
         signal,
       )
       return result
     },
-    [csrf, kind, site, customer, occurrence],
+    [csrf, kind, site, customer, occurrence, renewal],
   )
   return (
     <RelationshipPicker
@@ -248,8 +249,9 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
   const [isDraft, setDraft] = useState(false)
   const [shared,setShared] = useState(!!renewal?.shared)
   const [automatic,suggest] = useState(action==='expense' && !period && !renewal?.shared)
-  const [retry,setRetry] = useState(false)
-  const [intent] = useState(() => crypto.randomUUID())
+  const previous=useRef<Record<string,unknown> & {intent:string} | null>(null)
+  const [warning,warn]=useState<{code:string;candidates:Claim[]}>()
+  const source=renewal?.id || (action!=='credit'?entry?.renewal:undefined)
   const task = useTask()
   const cache = useQueryClient()
   type Allocation = { key: string; kind: string; record: Option | null; amount: string }
@@ -304,7 +306,7 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
       const body = {
         ...values,
         action,
-        intent,
+        intent: previous.current?.intent ?? crypto.randomUUID(),
         id: identity?.id,
         version: payment?.version ?? identity?.version,
         snapshot: payment?.snapshot,
@@ -329,9 +331,19 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
             : undefined,
         splits: rows.map((r) => ({ kind: r.kind, id: r.record?.id, amount: r.amount })),
       }
-      const prior=retry && await call<{committed:boolean;result?:Claim}>(csrf,{action:'intentStatus',request:body})
-      setRetry(true)
-      const saved=prior && prior.committed ? prior.result : await call<Claim>(csrf, body)
+      const last=previous.current
+      const prior=last && await call<{committed:boolean;result?:Claim}>(csrf,{action:'intentStatus',request:last})
+      if(last && JSON.stringify(last)!==JSON.stringify(body))body.intent=crypto.randomUUID()
+      let saved=prior?.result
+      if(!prior?.committed){
+        previous.current=body
+        try { saved=await call<Claim>(csrf, body) }
+        catch(error){
+          const conflict=(error as {conflict?:typeof warning}).conflict
+          if(conflict?.candidates)warn(conflict)
+          throw error
+        }
+      }
       await cache.invalidateQueries({ queryKey: ['websiteTerms'] })
       await cache.invalidateQueries({ queryKey: ['finance'] })
       close(saved?.reference?saved:undefined)
@@ -351,7 +363,7 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
         </p>
       )}
       {action === 'link' && <p>Choose the posted payment for this bill. Linking keeps its existing amount and shares.</p>}
-      {action === 'link' && <Picker csrf={csrf} kind="expense" site={draft.site} occurrence={period?.id} value={linked} choose={setLinked} />}
+      {action === 'link' && <Picker csrf={csrf} kind="expense" renewal={source} site={draft.site} occurrence={period?.id} value={linked} choose={setLinked} />}
       {payment && (
         <>
           <p>
@@ -491,7 +503,7 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
               <Picker csrf={csrf} kind="customer" value={customer} choose={changeCustomer} />
               <Picker
                 csrf={csrf}
-                kind="site"
+                kind="site" renewal={source}
                 value={site}
                 customer={customer?.id} choose={selectSite}
               />
@@ -527,7 +539,7 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
                 {r.kind !== 'overhead' && (
                   <Picker
                     csrf={csrf}
-                    kind={r.kind} customer={shared?undefined:customer?.id}
+                    kind={r.kind} renewal={source} customer={shared?undefined:customer?.id}
                     value={r.record}
                     choose={(record) => update(r, { record })}
                   />
@@ -558,17 +570,17 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
                   ? 'Jasper received this credit'
                   : 'Jasper paid this amount on the selected date'}
               </label>
-              <details open={task.error.includes('duplicate')}>
-                <summary>Separate charge</summary>
-                <label>
-                  Why this is a separate payment
-                  <input name="duplicateReason" />
-                </label>
-              </details>
             </>
           )}
         </>
       )}
+      {warning && <section aria-label="Matching expenses">
+        {warning.candidates.map(c=><p key={c.id}><a target="_blank" rel="noopener" href={'/reports?expense='+c.id}>
+          {c.status==='Draft'?'Open existing draft':'Open existing expense'} · {c.reference} ↗</a></p>)}
+        {warning.code==='possible_duplicate'&&<label>Separate charge · explain the difference
+          <input required pattern=".*\S.*" maxLength={500} name="duplicateReason"/>
+        </label>}
+      </section>}
       {labor && (
         <label>
           Work category
@@ -946,6 +958,7 @@ function Recurring({
     queryKey: ['finance', 'review', pages],
     queryFn: () =>
       call<{
+        mismatchCount:number; mismatches:Claim[]
         forecasts: { id: string; site:string; category: string; vendor: string; cents: number | null; due: string }[]
         history: { id: string; vendor: string; nominal: string; state: string; expense?:Claim }[]
         occurrences: Period[]
@@ -960,6 +973,9 @@ function Recurring({
   return (
     <>
       <Button onClick={() => edit({ action: 'schedule' })}>Add recurring expense</Button>
+      {!!q.data.mismatchCount&&<details><summary>Review renewal allocations · {q.data.mismatchCount}</summary>
+        <p>Current website coverage differs from these allocations. Historical costs are unchanged.</p>
+        {q.data.mismatches.map(c=><p key={c.id}><ExpenseLink claim={c}/></p>)}{controls('flags')}</details>}
       <h3>Review payments</h3>
       {!q.data.occurrences.length && <p>No recurring payments awaiting review.</p>}
       {q.data.occurrences.map((p) => (
