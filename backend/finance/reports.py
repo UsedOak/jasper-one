@@ -345,6 +345,12 @@ def summary(actor, d, project, first, until):
     rows = period(Expense.objects.filter(status="Posted"), first, until, "paid").prefetch_related(
         splits()
     )
+    if project:
+        rows = rows.filter(
+            pk__in=Allocation.objects.filter(
+                project=project, revision=F("expense__version")
+            ).values("expense_id")
+        )
     breakdown = defaultdict(int)
     sites = defaultdict(int)
     costs = defaultdict(int)
@@ -375,6 +381,20 @@ def summary(actor, d, project, first, until):
                 (row.reference, row.version, sign * value, row.paid, row.category, row.vendor)
             )
     observed = read_evidence(at)
+    # Only independently verified dated cash events can enter the cash calculation.
+    from .cash import reconcile
+
+    cash = reconcile(
+        observed.pop("cash", ()),
+        complete=observed.pop("complete", False),
+        first=first,
+        until=until,
+        project=project.pk if project else None,
+    )
+    observed["collections"] = cash["collections"]
+    observed["known"] = cash["known"]
+    observed["excluded"] += cash["excluded"]
+    observed["reasons"] = sorted(set(observed["reasons"] + cash["reasons"]))
     if project:
         relevant = []
         for payment in observed["payments"]:
@@ -445,11 +465,43 @@ def download(result):
             dollars(result["costs"]),
             result["labor"]["seconds"],
             dollars(result["labor"]["miles"]),
-            "Unavailable",
-            "Unavailable",
+            dollars(result["evidence"]["collections"])
+            if result["evidence"]["collections"] is not None
+            else "Unavailable",
+            dollars(result["contribution"])
+            if result["contribution"] is not None
+            else "Unavailable",
             ", ".join(result["evidence"]["reasons"]),
         ]
     )
+    writer.writerow(
+        [
+            "Verified undated applications USD",
+            "Oldest verification",
+            "Excluded",
+            "Hourly USD",
+            "Margin %",
+        ]
+    )
+    observed = result["evidence"]
+    writer.writerow(
+        [
+            dollars(observed["undated"]) if observed["undated"] is not None else "Unavailable",
+            observed["oldest"],
+            observed["excluded"],
+            dollars(result["hourly"]) if result["hourly"] is not None else "Unavailable",
+            result["margin"] if result["margin"] is not None else "Unavailable",
+        ]
+    )
+    if not result["project"]:
+        writer.writerow(["Overhead USD", "Unallocated USD"])
+        writer.writerow([dollars(result["overhead"]), dollars(result["unallocated"])])
+        writer.writerow(["Project", "Cost USD", "Labor seconds"])
+        for item in result["comparisons"]:
+            writer.writerow([text(item["name"]), dollars(item["costs"]), item["seconds"]])
+        writer.writerow(["Website operations", "Cost USD"])
+        for name, n in result["sites"].items():
+            writer.writerow([text(name), dollars(n)])
     writer.writerow(["Reference", "Version", "Posted USD", "Date", "Category", "Vendor"])
     for ref, version, n, paid, category, vendor in result["source"]:
         writer.writerow([ref, version, dollars(n), paid, category, text(vendor)])

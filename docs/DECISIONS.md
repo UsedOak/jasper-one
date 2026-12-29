@@ -320,3 +320,7 @@ The owner authorized private stable publication and integration into main. Live 
 ## 1.0.3 · Independent provider destinations
 
 The owner requested per-installation provider addresses with credential setup blocked by default. This supersedes the Stage 7 fixed sites. Store separate exact hosts in append-only network revisions. Never infer a provider from the app hostname or from a submitted token. Keep the provider and path restrictions at the transport boundary. Scope new account identities by service host. Use the legacy identity namespace only for a matching previously verified site approved on upgrade.
+
+## 2026-12-29 · 1.2 payment evidence
+
+The owner explicitly deferred only cash-based results unsupported by the authorized Inkvoice evidence. Keep dated collections, contribution, margin, hourly earnings and operating results unavailable wherever the source cannot support them. Preserve verified undated applications, reviewed assignments, costs, hours, mileage and the original Reporting Center observations. This does not authorize expanded access, backfill, posting synthetic receipts or using observation time as a cash date.

@@ -61,6 +61,37 @@ class Evidence(SimpleTestCase):
         self.assertIsNone(summarize(None, 10, 600)["contribution"])
         self.assertIsNone(summarize(10, 0, 600, running=True)["hourly"])
 
+    def test_dated_cash_reconciliation(self):
+        from .cash import CashFact, reconcile
+        from dataclasses import replace
+
+        jan, feb, mar = [date(2027, m, 1) for m in (1, 2, 3)]
+        deposit = CashFact(
+            "account", "invoice", "deposit", "receipt", 21000, jan, 1000, "gross", (("a", 20000),)
+        )
+        final = replace(deposit, effective=feb, identity="balance")
+        refund = replace(
+            deposit, effective=mar, identity="refund", kind="refund", amount=5000, tax=0, shares=()
+        )
+
+        def total(*facts, **options):
+            return reconcile(facts, complete=True, **options)["collections"]
+
+        self.assertEqual(total(deposit, deposit, final), 40000)
+        self.assertEqual(total(deposit, final, refund), 35000)
+        self.assertEqual(total(deposit, final, refund, first=jan, until=feb), 20000)
+        self.assertEqual(total(deposit, final, refund, first=feb, until=mar), 20000)
+        self.assertEqual(total(deposit, replace(refund, kind="chargeback")), 15000)
+        self.assertIsNone(total(deposit, final, refund, project="a"))
+        self.assertIsNone(total(deposit, replace(deposit, amount=22000)))
+        self.assertIsNone(total(replace(deposit, basis="net")))
+        self.assertIsNone(total(replace(deposit, effective=None)))
+        self.assertIsNone(total(replace(deposit, tax=None)))
+        self.assertEqual(
+            total(replace(deposit, shares=(("a", 8000), ("b", 12000))), project="a"), 8000
+        )
+        self.assertIsNone(reconcile([], complete=False)["collections"])
+
     def test_anchors_and_dst(self):
         anchor = date(2027, 1, 31)
         self.assertEqual(occurrence(anchor, 1, 1), date(2027, 2, 28))
@@ -177,6 +208,71 @@ class Register(TestCase):
         self.assertEqual(Revision.objects.count(), 4)
         verify()
 
+    def test_same_source_for_period_and_project(self):
+        from .cash import CashFact
+
+        jan = date(2026, 1, 15)
+        feb = date(2026, 2, 1)
+        facts = [
+            CashFact("acct", "invoice", key, "receipt", 20000, jan, 0, "gross", ((self.a, 20000),))
+            for key in ("deposit", "balance")
+        ]
+
+        def source(at):
+            return dict(
+                payments=[],
+                reasons=[],
+                cash=facts,
+                complete=True,
+                oldest=None,
+                excluded=0,
+                undated=None,
+            )
+
+        for category, amount in (
+            ("Domains", "12.99"),
+            ("Hosting", "48.00"),
+            ("Processing fees", "14.45"),
+        ):
+            self.call(
+                "expense",
+                vendor="Lab",
+                category=category,
+                amount=amount,
+                paid=str(jan),
+                confirmed=True,
+                splits=[dict(kind="project", id=self.a, amount=amount)],
+            )
+        self.call("time", day=str(jan), project=self.a, category="Build", seconds=28800)
+        self.call(
+            "expense",
+            vendor="Lab",
+            category="Office expenses",
+            amount="20",
+            paid=str(jan),
+            confirmed=True,
+            splits=[dict(kind="overhead", amount="20")],
+        )
+        with patch("finance.reports.read_evidence", side_effect=source):
+            project = self.call("summary", project=self.a)
+            self.assertEqual(
+                [project[k] for k in ("costs", "contribution", "margin", "hourly")],
+                [7544, 32456, "81.14", 4057],
+            )
+            result = self.call("summary", month="2026-01")
+            self.assertEqual(result["contribution"], 30456)
+            csv = self.call("download", month="2026-01", preview=result["preview"])
+            self.assertIn(b"304.56", csv)
+            facts.append(
+                CashFact(
+                    "acct", "invoice", "refund", "refund", 5000, feb, 0, "gross", ((self.a, 5000),)
+                )
+            )
+            project = self.call("summary", project=self.a)
+            self.assertEqual((project["contribution"], project["hourly"]), (27456, 3432))
+            self.assertEqual(self.call("summary", month="2026-02")["contribution"], -5000)
+            self.assertEqual(self.call("summary", month="2026-01")["contribution"], 30456)
+
     def test_draft_and_later_credit(self):
         values = dict(self.data, paid="2026-01-02")
         draft = self.call("expense", **values, draft=True)
@@ -226,6 +322,13 @@ class Register(TestCase):
             self.client.get("/api/finance/receipt/" + token(), secure=True).status_code, 404
         )
         self.client.force_login(self.power)
+        shared=self.client.post("/api/files/upload",dict(file=SimpleUploadedFile("ordinary.txt",data),
+                original="ordinary.txt",nonce=token(),digest=storage.sha(data)),secure=True)
+        self.assertEqual(shared.status_code,201)
+        self.assertEqual(FileRevision.objects.get().blob_id,Receipt.objects.get().blob_id)
+        self.assertNotIn(b"receipt.txt",self.client.get("/api/files",secure=True).content)
+        for path in ("", "/1/download","/1/thumb","/1/preview"):
+            self.assertEqual(self.client.get("/api/files/"+response.json()["id"]+path,secure=True).status_code,404)
         self.assertEqual(upload().status_code, 403)
         self.assertEqual(self.client.get(url, secure=True).status_code, 403)
         for action in (
@@ -266,6 +369,26 @@ class Register(TestCase):
         self.client.force_login(self.actor)
         self.assertEqual(self.call("summary", project=self.a)["labor"]["seconds"], 3720)
         self.assertEqual(self.call("summary", project=self.a)["costs"], 0)
+
+    def test_failed_switch_retains_timer_and_disabled_review(self):
+        self.client.force_login(self.power)
+        at=timezone.now().replace(microsecond=0)-timedelta(hours=14)
+        with patch("finance.writes.timezone.now",return_value=at):
+            timer=self.call("start",project=self.a,category="Build")
+        self.call("switch",400,**timer,project=self.b,category="Build")
+        self.call("switch",404,**timer,confirmed=True,project=token(),category="Build")
+        self.assertEqual(Work.objects.filter(seconds=None).count(),1)
+        self.assertTrue(self.call("summary",project=self.a)["labor"]["timer"]["long"])
+        with patch("finance.writes.timezone.now",return_value=at+timedelta(hours=12)):
+            switched=self.call("switch",**timer,confirmed=True,project=self.b,category="Build")
+        self.assertEqual(Work.objects.filter(seconds=None).count(),1)
+        self.power.is_active=False
+        self.power.save()
+        self.client.force_login(self.actor)
+        self.assertEqual(self.call("summary")["labor"]["abandoned"][0]["id"],switched["id"])
+        self.call("stop",400,**switched)
+        self.call("stop",**switched,reason="Account disabled")
+        self.assertFalse(Work.objects.filter(seconds=None).exists())
 
     def test_recurring_review(self):
         schedule = self.call(

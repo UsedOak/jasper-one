@@ -53,6 +53,15 @@ test('Protected administration, independent business access and retirement',asyn
   await power.getByRole('button',{name:'Change password'}).click()
   await power.getByText('Recent activity').waitFor()
   await nav(power,false)
+  const {csrf}=await (await power.request.get('/api/session')).json()
+  const headers={'X-CSRFToken':csrf,Referer:'https://localhost:18443/'}
+  const c=await (await power.request.post('/api/customers',{headers,data:{data:{name:'Scoped Labor Fixture',kind:'Business',status:'Prospect'}}})).json()
+  const project=await (await power.request.post('/api/projects',{headers,data:{action:'create',customer:c.id,kind:'Infrastructure',name:'Team labor',status:'Planning'}})).json()
+  await power.goto('/projects/'+project.id)
+  const labor=power.locator('section.finance')
+  await expect(labor.getByRole('button',{name:'Log time'})).toBeVisible()
+  await expect(labor).not.toContainText(/Expenses|Contribution|Per hour|Collected|Evidence/)
+  expect((await power.request.post('/api/finance',{headers,data:{action:'register',project:project.id}})).status()).toBe(403)
   for(const path of ['/business/settings','/reports','/vault']){
     await power.goto(path)
     await expect(power).toHaveURL('https://localhost:18443/')

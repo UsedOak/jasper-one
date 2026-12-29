@@ -76,6 +76,9 @@ type Summary = {
   categories: string[]
   preview: string
   costs: number
+  contribution: number | null
+  hourly: number | null
+  margin: string | null
   overhead: number
   unallocated: number
   breakdown: Record<string, number>
@@ -83,6 +86,7 @@ type Summary = {
   comparisons: { id: string; name: string; costs: number; seconds: number }[]
   evidence: {
     more: boolean
+    collections: number | null
     undated: number | null
     oldest: string | null
     reasons: string[]
@@ -1045,10 +1049,20 @@ export function Finance({ csrf, project }: Props) {
         <>
           <dl className="financeGrid">
             {[
-              ['Collected', 'Unavailable'],
+              ['Collected', r.evidence.collections == null ? 'Unavailable' : usd(r.evidence.collections)],
               ['Costs', usd(r.costs)],
-              [project ? 'Contribution' : 'Operating result', 'Unavailable'],
-              ['Per hour', labor.seconds ? 'Unavailable' : 'No hours logged'],
+              [
+                project ? 'Contribution' : 'Operating result',
+                r.contribution == null ? 'Unavailable' : usd(r.contribution),
+              ],
+              ...(project
+                ? [
+                    [
+                      'Per hour',
+                      !labor.seconds ? 'No hours logged' : r.hourly == null ? 'Unavailable' : usd(r.hourly),
+                    ],
+                  ]
+                : []),
             ].map(([label, value]) => (
               <div key={label}>
                 <dt>{label}</dt>
@@ -1060,7 +1074,11 @@ export function Finance({ csrf, project }: Props) {
             {project
               ? 'Lifetime before overhead, owner labor and income taxes. '
               : 'Posted expenses include overhead and unallocated costs. '}
-            Collection evidence incomplete.
+            {r.evidence.collections == null
+              ? 'Collection evidence incomplete.'
+              : r.margin != null
+                ? 'Margin · ' + r.margin + '%'
+                : ''}
           </p>
           <div className="financeActions">
             <Button onClick={() => select('Evidence')}>Review missing evidence</Button>
