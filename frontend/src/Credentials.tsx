@@ -581,7 +581,7 @@ export function Credentials({ csrf }: { csrf: string }) {
             </div>
           )}
           {entry.website && <div><dt>Website</dt><dd>
-            <Link to={'/projects/websites/'+entry.website.id}>{entry.website.name}</Link>
+            <Link to={'/websites/'+entry.website.id}>{entry.website.name}</Link>
           </dd></div>}
           {entry.project && (
             <div>

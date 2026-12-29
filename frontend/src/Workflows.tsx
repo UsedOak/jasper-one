@@ -459,7 +459,7 @@ export function WorkPanel({csrf,project,version,website}:{csrf:string,project:st
  {(reason||x.timing==='Overdue'&&(holdFor(x)||blocked.includes(x)))&&<p className="reasonLine">{reasonText(x)} · Responsible: {x.party}</p>}
  {x.nextAction&&<p className="nextActionLine">{x.nextAction.url?<Link to={x.nextAction.url}>{x.nextAction.label||'Open next action'}</Link>:x.nextAction.reason||x.nextAction.label}</p>}
  <small>{x.event} · {x.origin} {x.revision&&' · v'+x.revision} · {x.type==='Event'?'Internal event':x.criteria} · {taskSource(x)} · Original due {clock(x.original)}{x.waitingFor?.length?` · Waiting for ${x.waitingFor.join(', ')}`:''}{x.escalation&&!x.escalated?` · ${escalationFact(x.escalation,x.escalated)}`:''}</small></div>
- {website&&x.serviceSetup&&editable&&<Link to={'/projects/websites/'+website+'?setup='+x.serviceSetup}>Review {x.serviceSetup.toLowerCase()} coverage</Link>}
+ {website&&x.serviceSetup&&editable&&<Link to={'/websites/'+website+'?setup='+x.serviceSetup}>Review {x.serviceSetup.toLowerCase()} coverage</Link>}
  {editable&&!closed(x)&&<Button id={'work-manage-'+x.id} onClick={()=>open('edit',x)}>Manage</Button>}
  </div>)}</section>:null
  }

@@ -372,7 +372,7 @@ register(
     Provider(
         "Websites",
         "projects_website s JOIN customers_customer c ON c.id=s.customer_id",
-        "s.name,concat_ws(' · ',s.domain,c.name),c.status,'/projects/websites/'||s.id,s.id",
+        "s.name,concat_ws(' · ',s.domain,c.name),c.status,'/websites/'||s.id,s.id",
         ("s.name", "s.domain", "s.platform", "c.name",
          "(SELECT string_agg(d.host, ' ') FROM projects_sitedomain d WHERE d.site_id=s.id AND d.ended IS NULL AND NOT d.primary)"),
         identity="s.id",

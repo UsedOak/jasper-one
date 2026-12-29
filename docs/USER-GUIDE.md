@@ -27,7 +27,7 @@ Use Ctrl+K or ⌘K to search. Enter a name, serial number or reference, choose a
 
 ## Websites and renewals
 
-1. Open **Projects → Websites**. Search by name or alias, or choose **Overdue**, **Due within 90 days** or **Missing setup**. Register an existing website without a project. For a redesign, select the existing website when creating the project.
+1. Open **Websites** beside **Equipment** in the sidebar. To see one customer’s sites, open their **Websites** tab. On smaller screens choose **More sections** if needed. Registering a website there preselects the customer. Search by name or alias, or choose **Overdue**, **Due within 90 days** or **Missing setup**. Register an existing website without a project. For a redesign, select the existing website when creating the project.
 2. Open the website. Verify the customer, primary domain, aliases and operational status. A domain change clears the previous HTTPS result. It does not change hosting, DNS or live deployments. Use the project’s manual test only with authorization.
 3. An Administrator can **Review existing coverage** or **Add service**. Enter each provider commitment once. For shared hosting add each covered site to the same service and record each customer’s included-through date. Leave unknown dates blank. Check who pays, who renews and who decides separately. Store credentials in the vault. Ordinary attachments must be suitable for business users.
 4. Compare the earliest provider decision with promised coverage. A January 8 cancellation deadline can require a decision before a January 15 expiration. A customer covered through January 31 has 16 days at risk. None of these dates establishes a customer payment obligation.

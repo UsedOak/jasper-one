@@ -21,8 +21,8 @@ import './style.css'
 import './layout.css'
 import './refinement.css'
 import {Button} from './Button'
-import {Projects,WebsiteWorkspace} from './Projects'
-import {FolderKanban} from 'lucide-react'
+import {Projects,WebsiteWorkspace,SiteGallery} from './Projects'
+import {FolderKanban,Globe} from 'lucide-react'
 import {Customers} from './Customers'
 import {Equipment} from './Equipment'
 import {Target,Server} from 'lucide-react'
@@ -123,8 +123,9 @@ function Login({session}:{session:Session}){
 }
 
 function Releases(){return <section className="panel sectionTitle">
+      <h2>1.2.1 · Website navigation</h2><p>Open Websites beside Equipment in the sidebar or on a customer record. Register a site directly from the customer’s Websites tab.</p>
       <h2>1.2.0 · Expenses and profitability</h2><p>Track project time and mileage. Administrators can review expenses, private receipts, shared costs and upcoming renewals in Reports → Profitability. Verified undated invoice applications stay separate from cash totals. Unsupported operating results and hourly earnings show as unavailable.</p>
-      <h2>1.1.0 · Websites and renewals</h2><p>Register a managed site in Projects → Websites or reuse it for a redesign. Review provider deadlines and customer coverage separately. Confirm imported terms before reminders begin.</p>
+      <h2>1.1.0 · Websites and renewals</h2><p>Register a managed site in Websites or reuse it for a redesign. Review provider deadlines and customer coverage separately. Confirm imported terms before reminders begin.</p>
       <h2>1.0.3 · Provider addresses</h2><p>Approve Inkvoice and DocuSeal hosts in Network access before setting up either integration. Each service can stay disabled independently.</p>
       <h2>1.0.2 · Network access</h2><p>Administrators can add or remove custom domains before or after activation. Initial installation also accepts an optional hostname.</p>
       <h2>1.0.1 · Consistent workspace width</h2><p>Search, profile and theme controls stay aligned across modules and when a scrollbar appears.</p>
@@ -244,7 +245,8 @@ function Workspace({session}:{session:Session}){
   const unreadCount=noticeSummary.data?.unread??0
   const [failed,setFailed]=useState(false)
   const [open,setOpen]=useState(false)
-  const locationKey=useLocation().key
+  const route=useLocation()
+  const locationKey=route.key
   useEffect(()=>{setAppBadge(unreadCount)},[unreadCount])
   useEffect(()=>{
     const previous=getActiveAccount()
@@ -328,6 +330,7 @@ function Workspace({session}:{session:Session}){
       <NavLink to="/projects"><FolderKanban/>Projects</NavLink>
       <NavLink to="/service"><Wrench/>Service</NavLink>
       <NavLink to="/equipment"><Server/>Equipment</NavLink>
+      <NavLink to="/websites"><Globe/>Websites</NavLink>
       {session.account.vault_access&&<NavLink to="/vault"><KeyRound/>Vault</NavLink>}
       <NavLink to="/files"><FolderOpen/>Files</NavLink>
       <NavLink to="/forms"><Forms/>Forms</NavLink>
@@ -346,8 +349,11 @@ function Workspace({session}:{session:Session}){
         <Route path="/opportunities" element={<Customers key="pipeline" csrf={session.csrf}/>}/>
         <Route path="/customers" element={<Customers csrf={session.csrf}/>}/>
         <Route path="/customers/:id" element={<Customers csrf={session.csrf}/>}/>
-        <Route path="/projects/websites/new" element={<WebsiteWorkspace key="new" csrf={session.csrf}/>}/>
-        <Route path="/projects/websites/:id" element={<WebsiteWorkspace vault={session.account.vault_access} csrf={session.csrf}/>}/>
+        <Route path="/projects/websites/*" element={<Navigate replace state={route.state}
+          to={route.pathname.slice('/projects'.length)+route.search+route.hash}/>}/>
+        <Route path="/websites" element={<SiteGallery csrf={session.csrf}/>}/>
+        <Route path="/websites/new" element={<WebsiteWorkspace key="new" csrf={session.csrf}/>}/>
+        <Route path="/websites/:id" element={<WebsiteWorkspace vault={session.account.vault_access} csrf={session.csrf}/>}/>
         <Route path="/projects/:id?" element={<Projects csrf={session.csrf}/>}/>
         <Route path="/service/:id?" element={<Service csrf={session.csrf} user={session.user!} accountId={accountId}/>}/>
         <Route path="/equipment" element={<Equipment csrf={session.csrf}/>}/>

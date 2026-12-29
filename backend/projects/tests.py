@@ -202,7 +202,7 @@ class Projects(TestCase):
         self.assertFalse(Project.objects.exists())
         self.assertTrue(site["wordpress"])
         self.assertEqual(results("www.example.org", "Websites")[0]["items"][0]["url"],
-                         "/projects/websites/" + site["id"])
+                         "/websites/" + site["id"])
         self.assertEqual(self.post(dict(action="websites", q="www."))["count"], 1)
         self.post(dict(self.site, action="create", customer=str(self.other.pk),
                        domain="www.example.org"), 409)

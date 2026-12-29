@@ -2,6 +2,12 @@
 
 ## Current development handoff
 
+### 1.2.1 · Website navigation
+
+Owner direction supersedes the original Projects placement. Websites is a peer of Equipment in navigation and customer tabs. The shared registry and project associations remain intact. Use /websites for new links and retain the old gallery query and detail paths for bookmarks and pending reminders. No schema changes. Retry the same installer if interrupted.
+
+Verification on isolated PostgreSQL 18 passed 81 tests with `python backend/manage.py test projects notifications core.test_accounts --noinput`, 10 installer cases with `python3 scripts/test_release.py` and `npm --prefix frontend run build`. Using `scripts/browser.sh`, projects.spec.ts and website-registry.spec.ts passed in Chromium and WebKit. The Chromium accounts.spec.ts permission check timed out during concurrent testing and passed in isolation. Inspected the customer tab at 390 and 1440 pixels. Browser coverage includes legacy deep links, refresh, customer selection, associated projects, zoom and small screens.
+
 ### 1.2.0 · Expenses and profitability
 
 See [finance and evidence](modules/FINANCE.md) and [release verification](RELEASE-1.1-1.2.md). The owner deferred only unsupported cash-based figures. Run scripts/test-finance-upgrade.sh inside an isolated PostgreSQL 18 cluster. Keep the application on verified observation data and never infer settlement from timestamps.

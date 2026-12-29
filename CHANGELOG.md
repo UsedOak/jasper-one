@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1 · Website navigation
+
+Websites now sits beside Equipment in the sidebar and on customer records. Register a website from a customer’s Websites tab to preselect that customer. Projects retain links to the websites they work on. Existing bookmarks and renewal links still open. Websites is available in favorites and as a start page.
+
 ## 1.2.0 · Expenses and profitability
 
 Use Reports → Profitability to review monthly operating costs, expense categories, shared allocations and upcoming commitments. Administrators can post payments, record credits, correct entries, attach private receipt revisions and link confirmed website renewals. Project summaries show lifetime costs. Team members can track their own time and mileage.

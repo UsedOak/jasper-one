@@ -156,7 +156,7 @@ class TermsTests(TestCase):
         provider = RenewalDecision.objects.get(coverage=None)
         notice = Notification.objects.get(source_id=provider.pk)
         self.assertEqual(serialize(notice)["nextAction"]["url"],
-                         f"/projects/websites/{self.site.pk}?decision={provider.pk}")
+                         f"/websites/{self.site.pk}?decision={provider.pk}")
         self.assertFalse(_valid_path(notice.target+"&next=https://example.org"))
         self.client.force_login(self.actor)
         customer = self.site.customer

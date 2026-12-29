@@ -6,7 +6,7 @@ import {ProviderLinks} from './ProviderLinks'
 import {WorkPanel,useProjectBoard} from './Workflows'
 import {requirementStatus} from './Readiness'
 import { useEffect, useRef, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Globe, Network, Plus, ArrowLeft, FileText, ArrowUpRight } from 'lucide-react'
 import { Suggest } from './Suggest'
@@ -140,10 +140,12 @@ function Art({ p }: { p: Summary }) {
 }
 function DirectoryEmpty({name,exists,clear,customer}:{name:string,exists:boolean,clear:()=>void,customer?:string}){
  return <div className="panel projectCard"><h3>{exists?'No matching '+name:'No '+name+' yet'}</h3>
- {exists?<Button onClick={clear}>Clear filters</Button>:<><p>{name==='projects'?'Manage website development, infrastructure deployments, milestones and project deliverables in one place.':'Register a website with its first project to keep a shared history.'}</p>
- <Link to={'/projects?new=1'+(customer?'&customer='+customer:'')}>{name==='websites'?'Create your first website project':'Create your first project'}</Link></>}</div>
+ {exists?<Button onClick={clear}>Clear filters</Button>:name==='websites'?
+   <p>Register an existing website to track its domains, hosting and renewals.</p>:
+   <><p>Manage website development, infrastructure deployments, milestones and project deliverables in one place.</p>
+   <Link to={'/projects?new=1'+(customer?'&customer='+customer:'')}>Create your first project</Link></>}</div>
 }
-function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
+export function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
   const route = useLocation()
   const cache = useQueryClient()
   const key = ['siteGalleryState',route.key,customer]
@@ -172,9 +174,16 @@ function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
     window.scrollTo(0,saved.scroll)
   },[list.data])
   return (
-    <>
+    <div className="projectArea">
+      <div className="projectLine">
+        {customer ? <h2>Websites</h2> : <h1>Websites</h1>}
+        <Button asChild variant="primary">
+          <Link to={'/websites/new'+(customer?'?customer='+customer:'')} state={{gallery:true}}>
+            <Plus/> Register website
+          </Link>
+        </Button>
+      </div>
       <div className="projectFields">
-        <Button asChild variant="primary"><Link to="/projects/websites/new">Register website</Link></Button>
         <Select aria-label="Operational status" value={lifecycle} onChange={e=>{filter(e.target.value);turn(1)}}>
           <option value="">All statuses</option>{lifecycles.map(x=><option key={x}>{x}</option>)}
         </Select>
@@ -220,7 +229,7 @@ function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
           <div className="projectGrid">
             {list.data.items.map((s) => (
               <Link className="panel projectCard" key={s.id} id={'site-'+s.id}
-                state={{gallery:true}} onClick={()=>remember(s.id)} to={'/projects/websites/' + s.id}>
+                state={{gallery:true}} onClick={()=>remember(s.id)} to={'/websites/' + s.id}>
                 <div className="projectArt">{s.photo ? <img src={s.photo} alt="" /> : <Globe />}</div>
                 <h2>{s.siteName}</h2>
                 <b>{s.domain}</b>
@@ -246,7 +255,7 @@ function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
           )}
         </>
       )}
-    </>
+    </div>
   )
 }
 export function ProjectList({
@@ -260,18 +269,9 @@ export function ProjectList({
     [kind, choose] = useState(''),
     [all, include] = useState(!!site || !!asset),
     [page, turn] = useState(1)
-  const [params, setParams] = useSearchParams()
-  const gallery = !site && !asset && params.has('websites')
-  function show(active:boolean) {
-    const next = new URLSearchParams(params)
-    if(active) next.set('websites','1')
-    else next.delete('websites')
-    setParams(next)
-  }
   const args = { action: 'list', q, customer, kind, status, all, page, site, deployment__asset: asset }
   const list = useQuery({
     queryKey: ['projects', args],
-    enabled: !gallery,
     queryFn: () => request<{ exists:boolean; items: Summary[]; count: number }>(csrf, args),
     retry: false,
   })
@@ -289,104 +289,88 @@ export function ProjectList({
           </Button>
         )}
       </div>
-      {!asset && !site && (
-        <div className="tabs">
-          <Button aria-pressed={!gallery} onClick={() => show(false)}>
-            Project directory
-          </Button>
-          <Button aria-pressed={gallery} onClick={() => show(true)}>
-            Websites
-          </Button>
+      {!asset && (
+        <div className="projectFields">
+          <input
+            type="search"
+            aria-label="Search projects"
+            placeholder="Project, customer or site"
+            value={q}
+            onChange={(e) => {
+              turn(1)
+              find(e.target.value)
+            }}
+          />
+          <Select
+            aria-label="Project category"
+            value={kind}
+            onChange={(e) => {
+              turn(1)
+              choose(e.target.value)
+            }}
+          >
+            <option value="">All categories</option>
+            <option>Website</option>
+            <option>Infrastructure</option>
+          </Select>
+          <Select
+            aria-label="Project status filter"
+            value={status}
+            onChange={(e) => {
+              turn(1)
+              filter(e.target.value)
+            }}
+          >
+            <option value="">All statuses</option>
+            {stages()}
+          </Select>
+          <label className="toggle">
+            <input
+              type="checkbox"
+              checked={all}
+              onChange={() => {
+                turn(1)
+                include(!all)
+              }}
+            />
+            Include archived
+          </label>
         </div>
       )}
-      {gallery ? (
-        <SiteGallery csrf={csrf} customer={customer} />
+      {list.isError ? (
+        <p role="alert">
+          Projects unavailable. <Button onClick={() => list.refetch()}>Retry</Button>
+        </p>
+      ) : !list.data ? (
+        <p>Loading projects…</p>
       ) : (
         <>
-          {!asset && (
-            <div className="projectFields">
-              <input
-                type="search"
-                aria-label="Search projects"
-                placeholder="Project, customer or site"
-                value={q}
-                onChange={(e) => {
-                  turn(1)
-                  find(e.target.value)
-                }}
-              />
-              <Select
-                aria-label="Project category"
-                value={kind}
-                onChange={(e) => {
-                  turn(1)
-                  choose(e.target.value)
-                }}
-              >
-                <option value="">All categories</option>
-                <option>Website</option>
-                <option>Infrastructure</option>
-              </Select>
-              <Select
-                aria-label="Project status filter"
-                value={status}
-                onChange={(e) => {
-                  turn(1)
-                  filter(e.target.value)
-                }}
-              >
-                <option value="">All statuses</option>
-                {stages()}
-              </Select>
-              <label className="toggle">
-                <input
-                  type="checkbox"
-                  checked={all}
-                  onChange={() => {
-                    turn(1)
-                    include(!all)
-                  }}
-                />
-                Include archived
-              </label>
+          {!list.data.items.length && <DirectoryEmpty name="projects" customer={customer} exists={list.data.exists} clear={()=>{find("");choose("");filter("");turn(1);include(true)}}/>}
+          <div className="projectGrid">
+            {list.data.items.map((p) => (
+              <Link key={p.id} className="panel projectCard" to={'/projects/' + p.id}>
+                {!asset && <Art p={p} />}
+                <p className="eyebrow">
+                  {p.code} · {p.kind}
+                </p>
+                <h2>{p.name}</h2>
+                <p>{p.customer.name}</p>
+                <small>{[p.domain, p.place].filter(Boolean).join(' · ')}</small>
+                <span className="projectState">{p.archived ? 'Archived' : p.status}</span>
+                {blocked(p.customer) && <strong className="dangerText">{p.customer.status}</strong>}
+              </Link>
+            ))}
+          </div>
+          {(page > 1 || list.data.count > 24) && (
+            <div className="projectLine">
+              <Button disabled={page === 1} onClick={() => turn(page - 1)}>
+                Previous
+              </Button>
+              {page}
+              <Button disabled={page * 24 >= list.data.count} onClick={() => turn(page + 1)}>
+                Next
+              </Button>
             </div>
-          )}
-          {list.isError ? (
-            <p role="alert">
-              Projects unavailable. <Button onClick={() => list.refetch()}>Retry</Button>
-            </p>
-          ) : !list.data ? (
-            <p>Loading projects…</p>
-          ) : (
-            <>
-              {!list.data.items.length && <DirectoryEmpty name="projects" customer={customer} exists={list.data.exists} clear={()=>{find("");choose("");filter("");turn(1);include(true)}}/>}
-              <div className="projectGrid">
-                {list.data.items.map((p) => (
-                  <Link key={p.id} className="panel projectCard" to={'/projects/' + p.id}>
-                    {!asset && <Art p={p} />}
-                    <p className="eyebrow">
-                      {p.code} · {p.kind}
-                    </p>
-                    <h2>{p.name}</h2>
-                    <p>{p.customer.name}</p>
-                    <small>{[p.domain, p.place].filter(Boolean).join(' · ')}</small>
-                    <span className="projectState">{p.archived ? 'Archived' : p.status}</span>
-                    {blocked(p.customer) && <strong className="dangerText">{p.customer.status}</strong>}
-                  </Link>
-                ))}
-              </div>
-              {(page > 1 || list.data.count > 24) && (
-                <div className="projectLine">
-                  <Button disabled={page === 1} onClick={() => turn(page - 1)}>
-                    Previous
-                  </Button>
-                  {page}
-                  <Button disabled={page * 24 >= list.data.count} onClick={() => turn(page + 1)}>
-                    Next
-                  </Button>
-                </div>
-              )}
-            </>
           )}
         </>
       )}
@@ -1061,7 +1045,7 @@ function WebsiteView({
             ),
         )}
         {write && <Button onClick={() => set(true)}>Edit website</Button>}
-        <Link className="opRow" to={'/projects/websites/' + s.id}>
+        <Link className="opRow" to={'/websites/' + s.id}>
           Manage website <ArrowUpRight />
         </Link>
       </section>
@@ -1412,6 +1396,18 @@ function Workspace({ csrf, p, save, reload }: { p: Detail; save: (p: Detail) => 
     </>
   )
 }
+function useInitialCustomer(customer:string|null) {
+  return useQuery({
+    queryKey: ['customer', customer],
+    enabled: !!customer,
+    queryFn: async () => {
+      const r = await fetch('/api/customers/' + encodeURIComponent(customer!))
+      if (!r.ok) throw Error()
+      return r.json() as Promise<CustomerOption>
+    },
+  })
+}
+
 export function Projects({ csrf }: Props) {
   const { id } = useParams(),
     [query] = useSearchParams(),
@@ -1427,15 +1423,8 @@ export function Projects({ csrf }: Props) {
     retry: false,
     refetchOnWindowFocus: false,
   })
-  const owner = useQuery({
-    queryKey: ['customer', customer],
-    enabled: !!customer && adding,
-    queryFn: async () => {
-      const r = await fetch('/api/customers/' + customer)
-      if (!r.ok) throw Error()
-      return r.json() as Promise<CustomerOption>
-    },
-  })
+  const owner = useInitialCustomer(adding ? customer : null)
+  if(!id && !site && !adding && query.has('websites')) return <Navigate replace to="/websites"/>
   function save(p: Detail) {
     // A detail read begun before this save cannot replace its newer version.
     void cache.cancelQueries({ queryKey: ['project', p.id], exact: true })
@@ -1490,7 +1479,10 @@ export function WebsiteWorkspace({csrf,vault}: Props & {vault?:boolean}) {
   const [intent, renewIntent] = useState(()=>crypto.randomUUID())
   const [draft, edit] = useState<ManagedSite>()
   useWebsiteDraft(!id||!!draft)
-  const [owner, choose] = useState<CustomerOption|null>(null)
+  const [params] = useSearchParams()
+  const initial = useInitialCustomer(id ? null : params.get('customer'))
+  const [selection, choose] = useState<CustomerOption|null>()
+  const owner = selection === undefined ? initial.data ?? null : selection
   const search = useMemo(()=>customerSearch(csrf),[csrf])
   const record = useQuery({
     queryKey:['managedSite',id], enabled:!!id, retry:false,
@@ -1498,9 +1490,12 @@ export function WebsiteWorkspace({csrf,vault}: Props & {vault?:boolean}) {
   })
   const s = record.data
   const route = useLocation()
-  const back = <Link to="/projects?websites=1" onClick={e=>{
+  const back = <Link to="/websites" onClick={e=>{
     if(route.state?.gallery && !e.metaKey && !e.ctrlKey){e.preventDefault();nav(-1)}
   }}>Websites</Link>
+  if (initial.isLoading) return <p role="status">Loading customer…</p>
+  if (initial.isError) return <div>{back}<p role="alert">Customer unavailable.</p>
+    <Button onClick={()=>initial.refetch()}>Retry</Button></div>
   if (!id || draft) return <div className="projectArea">
     <h1>{draft ? 'Edit website' : 'Register website'}</h1>
     <form data-website-draft className="panel projectForm" onSubmit={e=>{
@@ -1512,7 +1507,7 @@ export function WebsiteWorkspace({csrf,vault}: Props & {vault?:boolean}) {
         cache.setQueryData(['managedSite',result.id],result)
         for(const key of ['projects','project','projectOptions']) cache.invalidateQueries({queryKey:[key]})
         edit(undefined)
-        nav('/projects/websites/'+result.id,{replace:true,state:route.state})
+        nav('/websites/'+result.id,{replace:true,state:route.state})
       })
     }}>
       {draft ? <strong>{draft.customer.name}</strong> :
@@ -1526,7 +1521,7 @@ export function WebsiteWorkspace({csrf,vault}: Props & {vault?:boolean}) {
       {task.error && <p role="alert">{task.error}</p>}
       <div className="projectLine">
         <Button type="button" disabled={task.busy} onClick={()=>{
-          if(window.confirm('Discard website changes?')) draft ? edit(undefined) : nav('/projects?websites=1')
+          if(window.confirm('Discard website changes?')) draft ? edit(undefined) : route.state?.gallery ? nav(-1) : nav('/websites')
         }}>Cancel</Button>
         <Button variant="primary" disabled={task.busy||(!draft&&(!owner||blocked(owner)))}>
           {task.busy?'Saving…':draft?'Save website':'Register website'}
@@ -1546,7 +1541,7 @@ export function WebsiteWorkspace({csrf,vault}: Props & {vault?:boolean}) {
     {s.review&&<p role="alert">Review the primary domain. Multiple records use this address.</p>}
     <section className="panel projectCard">
       <h2>{s.domain}</h2>
-      <p>{s.customer.name} · {s.platform} · {s.lifecycle||'Status unknown'}</p>
+      <p><Link to={'/customers/'+s.customer.id+'?tab=websites'}>{s.customer.name}</Link> · {s.platform} · {s.lifecycle||'Status unknown'}</p>
       {s.aliases.length>0&&<p>Additional domains · {s.aliases.join(', ')}</p>}
       <Link to={'/projects?site='+s.id}>Associated projects</Link>
       {vault&&<Link to={'/vault?website='+s.id}>Website credentials</Link>}

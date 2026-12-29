@@ -25,9 +25,9 @@ type Child={id:string,name:string,archived:boolean,person?:Person,shared?:boolea
   billing?:boolean,notes:string,address?:string,city?:string,region?:string,postal?:string,country?:string,
   stage?:string,value?:string,next_step?:string,follow_up?:string}
 type Group='contacts'|'locations'|'opportunities'
-import {ProjectList} from './Projects'
+import {ProjectList,SiteGallery} from './Projects'
 import {Inbox} from './Inbox'
-type Tab='agreements'|'correspondence'|'projects'|'summary'|Group|'activity'|'files'|'equipment'
+type Tab='agreements'|'correspondence'|'projects'|'summary'|Group|'activity'|'files'|'equipment'|'websites'
 type Event={correspondence?:boolean,id:string,origin:string,version:number,actor:string,created:string,action:string,reason:string,subject:string,
   changes:Record<string,true|[string|null,string]>}
 type Comparison={name?:string,keep:unknown,retire:unknown}
@@ -42,8 +42,8 @@ type Editor={group:'profile'|Group,row?:Child,archive?:boolean}
 type Issue={detail:string,id?:string,duplicate?:string}
 const DNE='Do Not Engage'
 const labels={profile:'customer',contacts:'contact',locations:'location',opportunities:'opportunity'}
-const tabs:Tab[]=['summary','contacts','locations','opportunities','projects','equipment','files','agreements','correspondence','activity']
-const titles={agreements:'Agreements',correspondence:'Correspondence',projects:'Projects',summary:'Overview',contacts:'Contacts',locations:'Locations',opportunities:'Opportunities',files:'Files',equipment:'Equipment',activity:'Activity'}
+const tabs:Tab[]=['summary','contacts','locations','opportunities','projects','equipment','websites','files','agreements','correspondence','activity']
+const titles={agreements:'Agreements',correspondence:'Correspondence',projects:'Projects',websites:'Websites',summary:'Overview',contacts:'Contacts',locations:'Locations',opportunities:'Opportunities',files:'Files',equipment:'Equipment',activity:'Activity'}
 const groups:Group[]=['contacts','locations','opportunities']
 
 function describe(data:unknown):string {
@@ -235,7 +235,7 @@ function DirectoryView({csrf}:{csrf:string}){
 
 function RecordView({id,csrf}:{id:string,csrf:string}){
   const [params,setParams]=useSearchParams()
-  const tab=tabs.find(t=>t===params.get('tab'))||'summary'
+  const tab=params.get('tab')==='projects'&&params.has('websites')?'websites':tabs.find(t=>t===params.get('tab'))||'summary'
   const [editor,edit]=useState<Editor>()
   const [merging,setMerging]=useState(false)
   const nav=useNavigate()
@@ -289,7 +289,7 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
           <Button onClick={()=>changeTab('activity')}>All activity <ArrowRight/></Button></section>
       </div></div>
       <RecordExtras scope="customer" id={c.id} version={c.version} csrf={csrf} disabled={c.status===DNE||c.status==='Archived'} onSaved={()=>{void record.refetch()}}/>
-      </>:tab==='agreements'?<Agreements key={c.id} customer={c.id}/>:tab==='correspondence'?<Inbox csrf={csrf} customer={c.id}/>:tab==='projects'?<ProjectList csrf={csrf} customer={c.id}/>:tab==='equipment'?<Equipment key={c.id} csrf={csrf} customer={c}/>:tab==='files'?<Files key={c.id} csrf={csrf} customer={c}/>:tab==='activity'?<section className="panel"><h2>Activity timeline</h2><Timeline c={c}/></section>:
+      </>:tab==='agreements'?<Agreements key={c.id} customer={c.id}/>:tab==='correspondence'?<Inbox csrf={csrf} customer={c.id}/>:tab==='projects'?<ProjectList csrf={csrf} customer={c.id}/>:tab==='websites'?<SiteGallery key={c.id} csrf={csrf} customer={c.id}/>:tab==='equipment'?<Equipment key={c.id} csrf={csrf} customer={c}/>:tab==='files'?<Files key={c.id} csrf={csrf} customer={c}/>:tab==='activity'?<section className="panel"><h2>Activity timeline</h2><Timeline c={c}/></section>:
       <Related csrf={csrf} version={c.version} customer={c.id} restricted={c.status===DNE||c.status==='Archived'} key={tab} group={tab} rows={c[tab]} edit={edit} reload={()=>{void record.refetch()}}/>}
     {editor&&<EditDialog options={c} csrf={csrf} customer={c} editor={editor} close={()=>edit(undefined)}/>}
   </>

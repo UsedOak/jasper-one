@@ -51,7 +51,7 @@ def projection(row, today):
     reason = "Restricted customer" if restricted else ""
     lane = "blocked" if restricted or row.state == "On hold" else (
         "waiting" if row.state == "Waiting" else "actionable")
-    target = f"/projects/websites/{site.pk}?decision={row.pk}"
+    target = f"/websites/{site.pk}?decision={row.pk}"
 
     purpose = "Customer coverage" if row.coverage_id else service.category
     timing = ("Overdue" if overdue else "Due today" if band == 0 else "Due") + " · " + row.due.isoformat()

@@ -70,7 +70,7 @@ test('Protected administration, independent business access and retirement',asyn
   for(const path of ['/admin','/system','/admin/network','/api/admin/network','/api/admin/accounts','/api/files/storage']){
     expect((await power.request.get(path)).status()).toBe(403)
   }
-  for(const path of ['customers','opportunities','equipment','files','forms','projects','business']){
+  for(const path of ['customers','opportunities','equipment','websites','files','forms','projects','business']){
     await power.goto('/'+path)
     await expect(power.getByRole('main').locator('h1').first()).toBeVisible()
     await expect(power.locator('a[href="/admin"],a[href="/system"]')).toHaveCount(0)

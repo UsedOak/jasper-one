@@ -71,7 +71,7 @@ FAILURE_GUIDANCE = {
 }
 ALLOWED_PATH = re.compile(
     r"^/(?:projects/[0-9a-f-]{36}|service/[0-9a-f-]{36}"
-    r"|projects/websites/[0-9a-f-]{36}\?decision=[0-9a-f-]{36}"
+    r"|(?:projects/)?websites/[0-9a-f-]{36}\?decision=[0-9a-f-]{36}"
     r"|vault|admin/recovery"
     r"|customers/[0-9a-f-]{36}\?tab=opportunities#[0-9a-f-]{36})$"
 )
