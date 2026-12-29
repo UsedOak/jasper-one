@@ -1,3 +1,4 @@
+import {RenewalExpense} from './Finance'
 import {useWebsiteDraft} from './useWebsiteDraft'
 import {useState,useMemo} from 'react'
 import {useSearchParams} from 'react-router-dom'
@@ -14,7 +15,7 @@ type Decision = {id:string;due:string;purpose:string;state:string}
 type Term = {
   id:string;version:number;state:string;category:string;provider:string;providerReview:boolean
   resource:string;expected_cents:number|null;sites:Link[];gap:number|null
-  decisions:Decision[];history?:{action:string;created:string;evidence:string;version:number}[]
+  decisions:Decision[];history?:{renewal?:{id:string;category:string;provider:string;expected_cents:number|null};action:string;created:string;evidence:string;version:number}[]
   payer:string;renewer:string;decider:string;interval:string;auto_renew:string
   effective:string;renewal:string;expires:string;cancellation:string;included_through:string
   notes:string;agreement:string
@@ -68,7 +69,7 @@ export function WebsiteServices({csrf,site,disabled}:Props) {
         <p>Customer included through · {readable(t.included_through)}</p>
         <p>Auto-renew · {t.auto_renew}</p>
         {administrator&&t.expected_cents!=null&&<p>Expected provider cost · ${money(t.expected_cents)}</p>}
-        {t.history?.map(h=><p key={h.version}>{when(h.created)} · {h.action} {h.evidence}</p>)}
+        {t.history?.map(h=><div key={h.version}><p>{when(h.created)} · {h.action} {h.evidence}</p>{h.renewal&&<RenewalExpense csrf={csrf} site={site.id} renewal={h.renewal}/>}</div>)}
       </details>
       {administrator&&!disabled&&['Draft','Active'].includes(t.state)&&<Button onClick={()=>edit({term:t})}>
         {t.state==='Draft'?'Review existing coverage':'Edit service'}</Button>}

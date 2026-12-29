@@ -1,3 +1,4 @@
+import {Finance} from './Finance'
 import { useQuery } from '@tanstack/react-query'
 import { Download, Printer, RefreshCw } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
@@ -830,7 +831,7 @@ export function Reports({ csrf }: { csrf: string }) {
   }
   const data = query.data
   const groups = data.groups
-  const tabs = [...groups, {key:'history',label:'History'}, {key:'exports',label:'Exports'}]
+  const tabs = [...groups, {key:'history',label:'History'}, {key:'profitability',label:'Profitability'}, {key:'exports',label:'Exports'}]
   const current = tabs.some(t=>t.key===section) ? section : tabs[0].key
   function applyRange(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -963,6 +964,7 @@ export function Reports({ csrf }: { csrf: string }) {
           </div>
         ) : null}
       </section>}
+      {section === "profitability" && <Finance csrf={csrf}/>}
       {section === "exports" && <ExportPanel csrf={csrf} range={range} />}
       </div>
     </div>

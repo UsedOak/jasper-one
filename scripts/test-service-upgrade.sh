@@ -13,7 +13,7 @@ from django.utils.timezone import now
 executor=MigrationExecutor(connection)
 # notifications.0002 depends on core.0012, so keep notifications at 0001 in the
 # core.0003 base state and let the final migration apply 0002/0003 after core.0012.
-targets=[key for key in executor.loader.graph.leaf_nodes() if key[0] not in ("service","workflows","core","notifications")]
+targets=[key for key in executor.loader.graph.leaf_nodes() if key[0] not in ("service","workflows","core","notifications","finance")]
 targets.extend([("workflows","0001_initial"),("core","0003_accounts"),("notifications","0001_initial")])
 executor.migrate(targets)
 before=executor.loader.project_state(targets).apps

@@ -1,3 +1,4 @@
+import {Finance} from './Finance'
 import {useWebsiteDraft} from './useWebsiteDraft'
 import {WebsiteServices} from './WebsiteServices'
 import {AuditReason} from './AuditReason'
@@ -1302,7 +1303,7 @@ function Workspace({ csrf, p, save, reload }: { p: Detail; save: (p: Detail) => 
       />
       {task.error && <p role="alert">{task.error}</p>}
       {task.busy && <p role="status">Working…</p>}
-      {tab==='summary'&&<><WorkPanel website={p.website?.id} key={p.id} version={p.version} project={p.id} csrf={csrf}/><RecordExtras scope="project" id={p.id} version={p.version} csrf={csrf} disabled={!write} onSaved={reload}/></>}
+      {tab==='summary'&&<><Finance csrf={csrf} project={{id:p.id,name:p.name}}/><WorkPanel website={p.website?.id} key={p.id} version={p.version} project={p.id} csrf={csrf}/><RecordExtras scope="project" id={p.id} version={p.version} csrf={csrf} disabled={!write} onSaved={reload}/></>}
       {tab === 'summary' && (
         <div className="projectGrid rich">
           <ProjectCloseout csrf={csrf} p={p} restricted={!write} test={test}/>

@@ -78,3 +78,4 @@ GRANT SELECT, INSERT, UPDATE ON projects_providerservice, projects_coverage, pro
 GRANT SELECT, INSERT ON projects_termrevision, projects_renewalcheckpoint TO jasperone;
 GRANT SELECT, INSERT ON finance_receipt, finance_revision, finance_mileage, finance_allocation TO jasperone;
 GRANT SELECT, INSERT, UPDATE ON finance_expense, finance_work, finance_schedule, finance_occurrence TO jasperone;
+GRANT SELECT, INSERT ON finance_paymentreview, finance_paymentshare TO jasperone;

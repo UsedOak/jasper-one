@@ -8,60 +8,82 @@ from .calculations import summarize, evidence, occurrence, local_time, seconds_i
 
 class Evidence(SimpleTestCase):
     def test_snapshot_is_never_a_cash_date(self):
-        checked = datetime(2028,2,3,tzinfo=UTC)
-        job = SimpleNamespace(identity="invoice",checked=checked,subject="project",target="project",
-                              problem="",failures=0,stream_id="stream",snapshot_id="snapshot")
-        data = {"kind":"invoice","purpose":"deposit"}
-        facts = dict(applied={"payment":20000},state="paid",total=20000,
-                     paymentTimes={"payment":"2028-01-01"})
-        row = (data,facts,job)
-        result = evidence("account",[row,row],{},checked)
-        self.assertEqual(result["undated"],20000)
+        checked = datetime(2028, 2, 3, tzinfo=UTC)
+        job = SimpleNamespace(
+            identity="invoice",
+            checked=checked,
+            subject="project",
+            target="project",
+            problem="",
+            failures=0,
+            stream_id="stream",
+            snapshot_id="snapshot",
+        )
+        data = {"kind": "invoice", "purpose": "deposit"}
+        facts = dict(
+            applied={"payment": 20000},
+            state="paid",
+            total=20000,
+            paymentTimes={"payment": "2028-01-01"},
+        )
+        row = (data, facts, job)
+        result = evidence("account", [row, row], {}, checked)
+        self.assertEqual(result["undated"], 20000)
         self.assertIsNone(result["collections"])
-        self.assertEqual(result["oldest"],checked)
-        self.assertEqual(result["payments"][0]["project"],"project")
-        self.assertIsNone(evidence("account",[(data,dict(facts,trial=True),job)],{},checked)["undated"])
-        changed = (data,dict(facts,applied={"payment":18000}),job)
-        self.assertIsNone(evidence("account",[row,changed],{},checked)["undated"])
-        job.subject="opportunity"
-        result=evidence("account",[row],{"project":["a","b"]},checked)
+        self.assertEqual(result["oldest"], checked)
+        self.assertEqual(result["payments"][0]["project"], "project")
+        self.assertIsNone(
+            evidence("account", [(data, dict(facts, trial=True), job)], {}, checked)["undated"]
+        )
+        changed = (data, dict(facts, applied={"payment": 18000}), job)
+        self.assertIsNone(evidence("account", [row, changed], {}, checked)["undated"])
+        job.subject = "opportunity"
+        result = evidence("account", [row], {"project": ["a", "b"]}, checked)
         self.assertIsNone(result["payments"][0]["project"])
-        self.assertIn("allocation_review",result["reasons"])
+        self.assertIn("allocation_review", result["reasons"])
 
     def test_financial_reference(self):
-        costs = 1299+4800+1445
-        self.assertEqual(summarize(40000,costs,28800),dict(contribution=32456,margin="81.14",hourly=4057))
-        self.assertEqual(summarize(40000,costs+2000,28800)["contribution"],30456)
-        self.assertEqual(summarize(35000,costs,28800)["hourly"],3432)
-        self.assertEqual(summarize(35000,costs,28800)["contribution"],27456)
-        self.assertEqual(summarize(20000,costs,0)["contribution"],12456)
-        self.assertEqual(summarize(20000,0,0)["contribution"],20000)
-        self.assertEqual(summarize(40000,1445,0)["contribution"],38555)
-        self.assertEqual(summarize(10000,11000,7200),dict(contribution=-1000,margin="-10.00",hourly=-500))
-        self.assertIsNone(summarize(0,1000,3600)["margin"])
-        self.assertIsNone(summarize(10,0,0)["hourly"])
-        self.assertIsNone(summarize(None,10,600)["contribution"])
-        self.assertIsNone(summarize(10,0,600,running=True)["hourly"])
+        costs = 1299 + 4800 + 1445
+        self.assertEqual(
+            summarize(40000, costs, 28800), dict(contribution=32456, margin="81.14", hourly=4057)
+        )
+        self.assertEqual(summarize(40000, costs + 2000, 28800)["contribution"], 30456)
+        self.assertEqual(summarize(35000, costs, 28800)["hourly"], 3432)
+        self.assertEqual(summarize(35000, costs, 28800)["contribution"], 27456)
+        self.assertEqual(summarize(20000, costs, 0)["contribution"], 12456)
+        self.assertEqual(summarize(20000, 0, 0)["contribution"], 20000)
+        self.assertEqual(summarize(40000, 1445, 0)["contribution"], 38555)
+        self.assertEqual(
+            summarize(10000, 11000, 7200), dict(contribution=-1000, margin="-10.00", hourly=-500)
+        )
+        self.assertIsNone(summarize(0, 1000, 3600)["margin"])
+        self.assertIsNone(summarize(10, 0, 0)["hourly"])
+        self.assertIsNone(summarize(None, 10, 600)["contribution"])
+        self.assertIsNone(summarize(10, 0, 600, running=True)["hourly"])
 
     def test_anchors_and_dst(self):
-        anchor=date(2027,1,31)
-        self.assertEqual(occurrence(anchor,1,1),date(2027,2,28))
-        self.assertEqual(occurrence(anchor,1,2),date(2027,3,31))
-        self.assertEqual(occurrence(date(2024,2,29),12,4),date(2028,2,29))
-        z=ZoneInfo("America/New_York")
-        start=local_time("2027-03-14T01:30",z)
-        end=local_time("2027-03-14T03:30",z)
-        self.assertEqual((end-start).total_seconds(),3600)
-        for text in ("2027-03-14T02:30","2027-11-07T01:30"):
+        anchor = date(2027, 1, 31)
+        self.assertEqual(occurrence(anchor, 1, 1), date(2027, 2, 28))
+        self.assertEqual(occurrence(anchor, 1, 2), date(2027, 3, 31))
+        self.assertEqual(occurrence(date(2024, 2, 29), 12, 4), date(2028, 2, 29))
+        z = ZoneInfo("America/New_York")
+        start = local_time("2027-03-14T01:30", z)
+        end = local_time("2027-03-14T03:30", z)
+        self.assertEqual((end - start).total_seconds(), 3600)
+        for text in ("2027-03-14T02:30", "2027-11-07T01:30"):
             with self.assertRaises(ValueError):
-                local_time(text,z)
-        self.assertEqual(local_time("2027-11-07T01:30",z,1)-local_time("2027-11-07T01:30",z,0),timedelta(hours=1))
-        start=local_time("2027-01-31T23:30",z)
-        end=local_time("2027-02-01T01:00",z)
-        self.assertEqual(seconds_in_period(start,end,anchor,date(2027,2,1),z),1800)
-        self.assertEqual(seconds_in_period(start,end,date(2027,2,1),date(2027,3,1),z),3600)
+                local_time(text, z)
+        self.assertEqual(
+            local_time("2027-11-07T01:30", z, 1) - local_time("2027-11-07T01:30", z, 0),
+            timedelta(hours=1),
+        )
+        start = local_time("2027-01-31T23:30", z)
+        end = local_time("2027-02-01T01:00", z)
+        self.assertEqual(seconds_in_period(start, end, anchor, date(2027, 2, 1), z), 1800)
+        self.assertEqual(seconds_in_period(start, end, date(2027, 2, 1), date(2027, 3, 1), z), 3600)
 
-import tempfile,uuid
+
+import tempfile, uuid
 from unittest.mock import patch
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -73,8 +95,8 @@ from customers.models import Customer
 from projects.models import Project
 from foundation.ledger import verify
 from files import storage
-from files.models import Node,Revision as FileRevision
-from .models import Expense,Receipt,Work,Occurrence,Revision
+from files.models import Node, Revision as FileRevision
+from .models import Expense, Receipt, Work, Occurrence, Revision
 from .writes import periods
 
 
@@ -84,182 +106,283 @@ def token():
 
 class Register(TestCase):
     def setUp(self):
-        temp=tempfile.TemporaryDirectory()
+        temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        setting=self.settings(JASPER_STORAGE=temp.name)
+        setting = self.settings(JASPER_STORAGE=temp.name)
         setting.enable()
         self.addCleanup(setting.disable)
-        self.actor=User.objects.create_superuser("owner")
-        self.power=operator()
+        self.actor = User.objects.create_superuser("owner")
+        self.power = operator()
         self.client.force_login(self.actor)
-        self.customer=Customer.objects.create(name="Studio",kind="Business",status="Client")
-        self.a,self.b=[str(Project.objects.create(customer=self.customer,name=n,kind="Infrastructure").pk) for n in ("A","B")]
-        self.day=str(today())
-        self.data=dict(vendor="=Formula",category="Hosting",paid=self.day,amount="48.00",confirmed=True,
-            splits=[dict(kind="project",id=self.a,amount="30"),dict(kind="project",id=self.b,amount="12")])
+        self.customer = Customer.objects.create(name="Studio", kind="Business", status="Client")
+        self.a, self.b = [
+            str(Project.objects.create(customer=self.customer, name=n, kind="Infrastructure").pk)
+            for n in ("A", "B")
+        ]
+        self.day = str(today())
+        self.data = dict(
+            vendor="=Formula",
+            category="Hosting",
+            paid=self.day,
+            amount="48.00",
+            confirmed=True,
+            splits=[
+                dict(kind="project", id=self.a, amount="30"),
+                dict(kind="project", id=self.b, amount="12"),
+            ],
+        )
 
-    def call(self,action,status=200,**d):
-        response=self.client.post("/api/finance",{"action":action,"intent":token(),**d},secure=True,content_type="application/json")
-        self.assertEqual(response.status_code,status,response.content[:180])
-        self.assertIn("no-store",response["Cache-Control"])
+    def call(self, action, status=200, **d):
+        response = self.client.post(
+            "/api/finance",
+            {"action": action, "intent": token(), **d},
+            secure=True,
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, status, response.content[:180])
+        self.assertIn("no-store", response["Cache-Control"])
         return response.content if "csv" in response["Content-Type"] else response.json()
 
     def test_allocations_preview_and_reversal(self):
-        intent=token()
-        row=self.call("expense",**self.data,intent=intent)
-        self.assertEqual(row,self.call("expense",**self.data,intent=intent))
-        self.call("expense",409,**dict(self.data,amount="50"),intent=intent)
-        self.call("expense",409,**self.data)
-        self.call("expense",400,**dict(self.data,amount="39"))
-        self.assertEqual(Expense.objects.count(),1)
-        result=self.call("summary")
-        self.assertEqual((result["costs"],result["unallocated"]),(4800,600))
+        intent = token()
+        row = self.call("expense", **self.data, intent=intent)
+        self.assertEqual(row, self.call("expense", **self.data, intent=intent))
+        self.call("expense", 409, **dict(self.data, amount="50"), intent=intent)
+        self.call("expense", 409, **self.data)
+        self.call("expense", 400, **dict(self.data, amount="39"))
+        self.assertEqual(Expense.objects.count(), 1)
+        result = self.call("summary")
+        self.assertEqual((result["costs"], result["unallocated"]), (4800, 600))
         self.assertIsNone(result["contribution"])
-        self.assertEqual(self.call("summary",project=self.a)["costs"],3000)
-        self.assertIn(b"'=Formula",self.call("download",preview=result["preview"]))
-        updated=self.call("allocate",**row,reason="Allocate remainder",splits=self.data["splits"]+[dict(kind="overhead",amount="6")])
-        self.call("download",409,preview=result["preview"])
-        self.call("reverse",409,**row,reason="Wrong amount")
-        result=self.call("summary")
-        self.assertEqual((result["costs"],result["overhead"],result["unallocated"]),(4800,600,0))
-        fixed=self.call("correct",**updated,**dict(self.data,amount="50"),reason="Correct total")
-        self.call("download",409,preview=result["preview"])
-        self.call("reverse",**fixed,reason="Duplicate confirmed")
-        self.assertEqual(self.call("summary")["costs"],0)
-        self.assertEqual(Revision.objects.count(),4)
+        self.assertEqual(self.call("summary", project=self.a)["costs"], 3000)
+        self.assertIn(b"'=Formula", self.call("download", preview=result["preview"]))
+        updated = self.call(
+            "allocate",
+            **row,
+            reason="Allocate remainder",
+            splits=self.data["splits"] + [dict(kind="overhead", amount="6")],
+        )
+        self.call("download", 409, preview=result["preview"])
+        self.call("reverse", 409, **row, reason="Wrong amount")
+        result = self.call("summary")
+        self.assertEqual(
+            (result["costs"], result["overhead"], result["unallocated"]), (4800, 600, 0)
+        )
+        fixed = self.call(
+            "correct", **updated, **dict(self.data, amount="50"), reason="Correct total"
+        )
+        self.call("download", 409, preview=result["preview"])
+        self.call("reverse", **fixed, reason="Duplicate confirmed")
+        self.assertEqual(self.call("summary")["costs"], 0)
+        self.assertEqual(Revision.objects.count(), 4)
         verify()
 
     def test_draft_and_later_credit(self):
-        values=dict(self.data,paid="2026-01-02")
-        draft=self.call("expense",**values,draft=True)
-        self.assertEqual(self.call("summary",month="2026-01")["costs"],0)
-        row=self.call("post",**draft,**values)
-        credit=dict(row,amount="25",paid="2026-02-01",confirmed=True,reason="Partial credit",
-                    splits=[dict(kind="project",id=self.a,amount="25")])
-        self.call("credit",**credit)
-        self.call("credit",400,**credit)
-        self.assertEqual(self.call("summary",month="2026-02")["costs"],-2500)
-        self.assertEqual(self.call("summary",month="2026-01")["costs"],4800)
-        self.assertEqual(self.call("summary",project=self.a)["costs"],500)
+        values = dict(self.data, paid="2026-01-02")
+        draft = self.call("expense", **values, draft=True)
+        self.assertEqual(self.call("summary", month="2026-01")["costs"], 0)
+        row = self.call("post", **draft, **values)
+        credit = dict(
+            row,
+            amount="25",
+            paid="2026-02-01",
+            confirmed=True,
+            reason="Partial credit",
+            splits=[dict(kind="project", id=self.a, amount="25")],
+        )
+        self.call("credit", **credit)
+        self.call("credit", 400, **credit)
+        self.assertEqual(self.call("summary", month="2026-02")["costs"], -2500)
+        self.assertEqual(self.call("summary", month="2026-01")["costs"], 4800)
+        self.assertEqual(self.call("summary", project=self.a)["costs"], 500)
 
     def test_private_revision_and_role(self):
-        row=self.call("expense",**self.data)
-        data=b"synthetic private receipt"
-        nonce=token()
+        row = self.call("expense", **self.data)
+        data = b"synthetic private receipt"
+        nonce = token()
+
         def upload():
-            return self.client.post("/api/finance/receipt",dict(file=SimpleUploadedFile("receipt.txt",data),
-                expense=row["id"],intent=nonce,digest=storage.sha(data)),secure=True)
-        response=upload()
-        self.assertEqual(response.status_code,200,response.content[:180])
-        self.assertEqual(response.json(),upload().json())
+            return self.client.post(
+                "/api/finance/receipt",
+                dict(
+                    file=SimpleUploadedFile("receipt.txt", data),
+                    expense=row["id"],
+                    intent=nonce,
+                    digest=storage.sha(data),
+                ),
+                secure=True,
+            )
+
+        response = upload()
+        self.assertEqual(response.status_code, 200, response.content[:180])
+        self.assertEqual(response.json(), upload().json())
         self.assertFalse(Node.objects.exists())
         self.assertFalse(FileRevision.objects.exists())
-        self.assertEqual(Receipt.objects.count(),1)
-        self.assertEqual(storage.usage(verify=True)["orphan"],0)
-        url="/api/finance/receipt/"+response.json()["id"]
-        self.assertEqual(self.client.get(url,secure=True).content,data)
-        self.assertEqual(self.client.get("/api/finance/receipt/"+token(),secure=True).status_code,404)
+        self.assertEqual(Receipt.objects.count(), 1)
+        self.assertEqual(storage.usage(verify=True)["orphan"], 0)
+        url = "/api/finance/receipt/" + response.json()["id"]
+        self.assertEqual(self.client.get(url, secure=True).content, data)
+        self.assertEqual(
+            self.client.get("/api/finance/receipt/" + token(), secure=True).status_code, 404
+        )
         self.client.force_login(self.power)
-        self.assertEqual(upload().status_code,403)
-        self.assertEqual(self.client.get(url,secure=True).status_code,403)
-        for action in ("expense","register","history","download","review","credit","pause","schedule"):
-            self.call(action,403,**row)
-        result=self.call("summary",project=self.a)
-        for key in ("costs","evidence","categories","overhead","source","preview"):
-            self.assertNotIn(key,result)
+        self.assertEqual(upload().status_code, 403)
+        self.assertEqual(self.client.get(url, secure=True).status_code, 403)
+        for action in (
+            "expense",
+            "register",
+            "history",
+            "download",
+            "review",
+            "credit",
+            "pause",
+            "schedule",
+        ):
+            self.call(action, 403, **row)
+        result = self.call("summary", project=self.a)
+        for key in ("costs", "evidence", "categories", "overhead", "source", "preview"):
+            self.assertNotIn(key, result)
         self.client.logout()
-        self.assertEqual(self.client.get(url,secure=True).status_code,403)
+        self.assertEqual(self.client.get(url, secure=True).status_code, 403)
 
     def test_timer_and_time(self):
         self.client.force_login(self.power)
-        entry=dict(project=self.a,category="Build")
-        at=timezone.now().replace(microsecond=0)-timedelta(hours=2)
-        with patch("finance.writes.timezone.now",return_value=at):
-            timer=self.call("start",**entry)
-        self.call("start",409,**entry)
-        self.assertTrue(self.call("summary",project=self.a)["labor"]["timer"])
-        self.assertFalse(self.call("summary",project=self.b)["labor"]["running"])
-        with patch("finance.writes.timezone.now",return_value=at+timedelta(hours=1)):
-            stopped=self.call("stop",**timer)
-        self.assertEqual(self.call("stop",**timer),stopped)
-        self.assertEqual(Work.objects.get().seconds,3600)
-        self.call("time",400,day=self.day,seconds=0,**entry)
-        self.call("time",day=self.day,seconds=120,**entry)
-        self.call("time",400,day=self.day,seconds=120,**entry)
-        self.call("mileage",project=self.a,purpose="Installation",day=self.day,miles="12.34")
-        self.assertEqual(self.call("summary",project=self.a)["labor"]["miles"],1234)
+        entry = dict(project=self.a, category="Build")
+        at = timezone.now().replace(microsecond=0) - timedelta(hours=2)
+        with patch("finance.writes.timezone.now", return_value=at):
+            timer = self.call("start", **entry)
+        self.call("start", 409, **entry)
+        self.assertTrue(self.call("summary", project=self.a)["labor"]["timer"])
+        self.assertFalse(self.call("summary", project=self.b)["labor"]["running"])
+        with patch("finance.writes.timezone.now", return_value=at + timedelta(hours=1)):
+            stopped = self.call("stop", **timer)
+        self.assertEqual(self.call("stop", **timer), stopped)
+        self.assertEqual(Work.objects.get().seconds, 3600)
+        self.call("time", 400, day=self.day, seconds=0, **entry)
+        self.call("time", day=self.day, seconds=120, **entry)
+        self.call("time", 400, day=self.day, seconds=120, **entry)
+        self.call("mileage", project=self.a, purpose="Installation", day=self.day, miles="12.34")
+        self.assertEqual(self.call("summary", project=self.a)["labor"]["miles"], 1234)
         self.client.force_login(self.actor)
-        self.assertEqual(self.call("summary",project=self.a)["labor"]["seconds"],3720)
-        self.assertEqual(self.call("summary",project=self.a)["costs"],0)
+        self.assertEqual(self.call("summary", project=self.a)["labor"]["seconds"], 3720)
+        self.assertEqual(self.call("summary", project=self.a)["costs"], 0)
 
     def test_recurring_review(self):
-        schedule=self.call("schedule",vendor="Hosting",category="Hosting",amount="48",anchor="2026-01-31",
-            until="2026-03-31",interval=1,splits=self.data["splits"])
-        paused=self.call("pause",paused=True,**schedule)
+        schedule = self.call(
+            "schedule",
+            vendor="Hosting",
+            category="Hosting",
+            amount="48",
+            anchor="2026-01-31",
+            until="2026-03-31",
+            interval=1,
+            splits=self.data["splits"],
+        )
+        paused = self.call("pause", paused=True, **schedule)
         periods()
-        self.assertEqual(Occurrence.objects.count(),0)
-        self.call("pause",paused=False,**paused)
+        self.assertEqual(Occurrence.objects.count(), 0)
+        self.call("pause", paused=False, **paused)
         periods()
         periods()
-        self.assertEqual(list(Occurrence.objects.order_by("nominal").values_list("nominal",flat=True)),
-            [date(2026,1,31),date(2026,2,28),date(2026,3,31)])
+        self.assertEqual(
+            list(Occurrence.objects.order_by("nominal").values_list("nominal", flat=True)),
+            [date(2026, 1, 31), date(2026, 2, 28), date(2026, 3, 31)],
+        )
         self.assertFalse(Expense.objects.exists())
-        item=self.call("review")["occurrences"][0]
-        self.call("expense",occurrence=item["id"],**self.data)
-        self.call("expense",404,occurrence=item["id"],**self.data)
-        self.assertEqual(Expense.objects.count(),1)
+        item = self.call("review")["occurrences"][0]
+        self.call("expense", occurrence=item["id"], **self.data)
+        self.call("expense", 404, occurrence=item["id"], **self.data)
+        self.assertEqual(Expense.objects.count(), 1)
 
     def test_renewal_source_is_unique_and_independent(self):
-        from projects.models import Website,RenewalDecision
+        from projects.models import Website, RenewalDecision
         from projects.terms import endpoint
-        site=Website.objects.create(customer=self.customer,name="Site",domain="site.example.org",platform="Static")
-        for payer in ("Customer","Jasper"):
-            endpoint(dict(action="saveTerm",site=str(site.pk),intent=token(),sites=[dict(id=str(site.pk))],
-                     category="Hosting",resource="Plan",cost="35",payer=payer,
-                     renewal=str(today()+timedelta(days=20))),self.actor)
-            row=RenewalDecision.objects.get(service__payer=payer)
-            endpoint(dict(action="reviewRenewal",site=str(site.pk),intent=token(),decision=str(row.pk),
-                     service=str(row.service_id),version=1,outcome="Renewed",evidence="Synthetic evidence",
-                     cancellation="",expires="",renewal=str(today()+timedelta(days=370))),self.actor)
+
+        site = Website.objects.create(
+            customer=self.customer, name="Site", domain="site.example.org", platform="Static"
+        )
+        for payer in ("Customer", "Jasper"):
+            endpoint(
+                dict(
+                    action="saveTerm",
+                    site=str(site.pk),
+                    intent=token(),
+                    sites=[dict(id=str(site.pk))],
+                    category="Hosting",
+                    resource="Plan",
+                    cost="35",
+                    payer=payer,
+                    renewal=str(today() + timedelta(days=20)),
+                ),
+                self.actor,
+            )
+            row = RenewalDecision.objects.get(service__payer=payer)
+            endpoint(
+                dict(
+                    action="reviewRenewal",
+                    site=str(site.pk),
+                    intent=token(),
+                    decision=str(row.pk),
+                    service=str(row.service_id),
+                    version=1,
+                    outcome="Renewed",
+                    evidence="Synthetic evidence",
+                    cancellation="",
+                    expires="",
+                    renewal=str(today() + timedelta(days=370)),
+                ),
+                self.actor,
+            )
             self.assertFalse(Expense.objects.exists())
-            data=dict(self.data,renewal=str(row.pk),site=str(site.pk),intent=token(),
-                      splits=[dict(kind="site",id=str(site.pk),amount="48")])
-            if payer=="Customer":
-                self.call("expense",400,**data)
+            data = dict(
+                self.data,
+                renewal=str(row.pk),
+                site=str(site.pk),
+                intent=token(),
+                splits=[dict(kind="site", id=str(site.pk), amount="48")],
+            )
+            if payer == "Customer":
+                self.call("expense", 400, **data)
                 continue
-            posted=self.call("expense",**data)
-            self.assertEqual(self.call("expense",**data),posted)
-            self.call("expense",409,**dict(data,intent=token()))
-            self.assertEqual(Expense.objects.count(),1)
-            self.assertEqual(self.call("summary",project=self.a)["costs"],0)
-            self.call("reverse",**posted,reason="Correction")
+            posted = self.call("expense", **data)
+            self.assertEqual(self.call("expense", **data), posted)
+            self.call("expense", 409, **dict(data, intent=token()))
+            self.assertEqual(Expense.objects.count(), 1)
+            self.assertEqual(self.call("summary", project=self.a)["costs"], 0)
+            self.call("reverse", **posted, reason="Correction")
             row.refresh_from_db()
-            self.assertEqual(row.state,"Resolved")
+            self.assertEqual(row.state, "Resolved")
 
     def test_posted_evidence_and_negative_access(self):
-        from django.db import transaction,DatabaseError
+        from django.db import transaction, DatabaseError
         from .models import Allocation
-        row=self.call("expense",**self.data)
-        for operation in [lambda:Expense.objects.all().delete(),lambda:Revision.objects.update(reason="Overwrite"),
-                          lambda:Allocation.objects.create(expense_id=row["id"],revision=1,overhead=True,cents=601)]:
-            with self.assertRaises(DatabaseError),transaction.atomic():
+
+        row = self.call("expense", **self.data)
+        for operation in [
+            lambda: Expense.objects.all().delete(),
+            lambda: Revision.objects.update(reason="Overwrite"),
+            lambda: Allocation.objects.create(
+                expense_id=row["id"], revision=1, overhead=True, cents=601
+            ),
+        ]:
+            with self.assertRaises(DatabaseError), transaction.atomic():
                 operation()
         self.client.force_login(self.power)
-        self.call("choices",400,kind="expense")
-        self.call("link",403,**row)
-        self.power.is_active=False
+        self.call("choices", 400, kind="expense")
+        self.call("link", 403, **row)
+        self.power.is_active = False
         self.power.save()
-        self.call("summary",403)
+        self.call("summary", 403)
 
     def test_work_overlap_and_dst(self):
-        d=dict(project=self.a,category="Build",start="2026-03-08T01:30",end="2026-03-08T03:30")
-        self.call("time",**d)
-        self.call("time",409,**d)
-        self.call("time",400,**dict(d,start="2026-03-08T02:30"))
-        self.assertEqual(self.call("summary",month="2026-03")["labor"]["seconds"],3600)
-        self.call("time",**dict(d,start="2026-04-30T23:30",end="2026-05-01T00:05"))
-        self.assertEqual(self.call("summary",month="2026-04")["labor"]["seconds"],1800)
-        self.assertEqual(self.call("summary",month="2026-05")["labor"]["seconds"],300)
+        d = dict(project=self.a, category="Build", start="2026-03-08T01:30", end="2026-03-08T03:30")
+        self.call("time", **d)
+        self.call("time", 409, **d)
+        self.call("time", 400, **dict(d, start="2026-03-08T02:30"))
+        self.assertEqual(self.call("summary", month="2026-03")["labor"]["seconds"], 3600)
+        self.call("time", **dict(d, start="2026-04-30T23:30", end="2026-05-01T00:05"))
+        self.assertEqual(self.call("summary", month="2026-04")["labor"]["seconds"], 1800)
+        self.assertEqual(self.call("summary", month="2026-05")["labor"]["seconds"], 300)
 
 
 from django.test import TransactionTestCase
@@ -270,25 +393,45 @@ class Competition(TransactionTestCase):
         from concurrent.futures import ThreadPoolExecutor
         from threading import Barrier
         from django.db import connections
-        from rest_framework.test import APIRequestFactory,force_authenticate
+        from rest_framework.test import APIRequestFactory, force_authenticate
         from .api import finance
-        user=User.objects.create_superuser("owner")
-        customer=Customer.objects.create(name="Studio",kind="Business",status="Client")
-        project=Project.objects.create(customer=customer,name="Lab",kind="Infrastructure")
-        def run(action,**d):
-            barrier=Barrier(2)
+
+        user = User.objects.create_superuser("owner")
+        customer = Customer.objects.create(name="Studio", kind="Business", status="Client")
+        project = Project.objects.create(customer=customer, name="Lab", kind="Infrastructure")
+
+        def run(action, **d):
+            barrier = Barrier(2)
+
             def submit(i):
                 try:
-                    request=APIRequestFactory().post("/api/finance",{"action":action,"intent":token(),**d},format="json",secure=True)
-                    force_authenticate(request,user=user)
+                    request = APIRequestFactory().post(
+                        "/api/finance",
+                        {"action": action, "intent": token(), **d},
+                        format="json",
+                        secure=True,
+                    )
+                    force_authenticate(request, user=user)
                     barrier.wait(timeout=10)
                     return finance(request).status_code
                 finally:
                     connections.close_all()
+
             with ThreadPoolExecutor(max_workers=2) as pool:
-                return sorted(pool.map(submit,range(2)))
-        self.assertEqual(run("expense",intent=token(),vendor="Lab",amount="8",paid=str(today()),
-                             category="Hosting",confirmed=True),[200,200])
-        self.assertEqual(Expense.objects.count(),1)
-        self.assertEqual(run("start",project=str(project.pk),category="Work"),[200,409])
-        self.assertEqual(Work.objects.count(),1)
+                return sorted(pool.map(submit, range(2)))
+
+        self.assertEqual(
+            run(
+                "expense",
+                intent=token(),
+                vendor="Lab",
+                amount="8",
+                paid=str(today()),
+                category="Hosting",
+                confirmed=True,
+            ),
+            [200, 200],
+        )
+        self.assertEqual(Expense.objects.count(), 1)
+        self.assertEqual(run("start", project=str(project.pk), category="Work"), [200, 409])
+        self.assertEqual(Work.objects.count(), 1)

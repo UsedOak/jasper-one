@@ -164,6 +164,25 @@ class Monitoring(fixtures.Protected):
         self.assertNotIn(self.key,str(result))
         self.poll(100)
         self.assertEqual(read_evidence(now())["undated"],10000)
+        import uuid
+        self.client.force_login(self.owner)
+        projects=[Project.objects.create(customer=self.customer,name=n,kind="Infrastructure") for n in ("Lab","Field")]
+        payment=read_evidence(now())["payments"][0]
+        def allocate(amount,version=0):
+            return self.client.post("/api/finance",dict(action="paymentReview",intent=str(uuid.uuid4()),
+                identity=payment["identity"],snapshot=str(payment["snapshot"]),version=version,reason="Reviewed invoice",
+                splits=[dict(kind="project",id=str(projects[0].pk),amount=amount),
+                        dict(kind="project",id=str(projects[1].pk),amount="40")]),secure=True,content_type="application/json")
+        self.assertEqual(allocate("61").status_code,400)
+        self.assertEqual(allocate("50").status_code,200)
+        self.assertEqual(allocate("60").status_code,409)
+        self.assertEqual(read_evidence(now())["payments"][0]["remainder"],1000)
+        response=self.client.post("/api/finance",dict(action="summary",project=str(projects[0].pk)),secure=True,content_type="application/json")
+        self.assertEqual(response.json()["evidence"]["undated"],5000)
+        self.assertIsNone(response.json()["contribution"])
+        self.assertEqual(allocate("60",1).status_code,200)
+        self.assertEqual(read_evidence(now())["undated"],10000)
+        self.assertEqual(read_evidence(now())["payments"][0]["remainder"],0)
 
     def test_lifecycle(self):
         self.link(400)

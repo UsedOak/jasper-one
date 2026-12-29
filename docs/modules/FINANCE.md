@@ -26,3 +26,15 @@ The finance app uses protected UUID references. A posted correction or allocatio
 Receipt points directly to files.Blob with its own identity and per-expense revision number. No Node, ordinary Revision, link or shared streaming URL exists. All uploads and downloads require Administration. Check the content digest before publication. Object validation, orphan checks and backup use the same blob inventory. Include finance tables with files and object storage in a consistent recovery. A matching digest never authorizes access. Exclude this namespace from universal discovery, operational events and customer handover.
 
 Use the same code and grants to retry interrupted additive migrations. Populated reversal is prohibited. Preserve the database, object storage and keys together. Older code cannot maintain these histories. Do not install the development branch as a release.
+
+## Reviewed payment shares
+
+Finance 0003 binds a versioned review to the original encrypted InboxItem. Every change requires Administration, current eligibility, a fresh snapshot, matching customer and an assignment reason. Lock the link and check the source again on save. The database caps project shares at the verified application amount. Recreated links retain the same scoped identity. A changed amount invalidates the assignment. Remaining cents stay unallocated. This internal assignment does not establish cash flow.
+
+## Working with the register
+
+Open Reports → Profitability. Choose a business month. Review posted costs, categories, website shares, overhead and unallocated amounts. Open Expenses to inspect drafts and revisions, add a receipt or correct an entry. Record credits with the date money came back. Use Upcoming for recurring payment reviews and website forecasts. For a shared hosting charge of 48.00, enter two project shares of 30.00 and 12.00. The remaining 6.00 stays unallocated until reviewed.
+
+Use a project summary for lifetime results. Add costs deliberately, start a timer or log work, then review Labor and mileage. Mileage affects distance only. Open Evidence to inspect missing information and assign verified undated applications. The reporting download rechecks its calculation before streaming. A changed result requires another review.
+
+After a Jasper-paid provider renewal, open Dates and coverage in the website. Use Record Expense or Link existing expense on the saved renewal. Confirm the actual amount and payment date. The initial allocation targets ongoing website operations. Changing the allocation requires explicit input. Cancelling leaves the recorded renewal intact.
