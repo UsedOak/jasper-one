@@ -36,7 +36,7 @@ def split_data(row):
         dict(
             kind="project" if a.project_id else "site" if a.site_id else "overhead",
             id=a.project_id or a.site_id,
-            name=a.project.name
+            name=a.project.name+" · "+a.project.reference
             if a.project_id
             else a.site.name + " · " + a.site.domain
             if a.site_id
@@ -77,6 +77,9 @@ def choices(d, owner):
             .filter(Q(vendor__icontains=q) | Q(reference__icontains=q))
             .order_by("-paid", "pk")
         )
+        if d.get("site"):
+            site=get(Website,pk=uid(d["site"]))
+            rows=rows.filter(Q(site=None)|Q(site=site),Q(customer=None)|Q(customer_id=site.customer_id))
         return options(
             rows, lambda r: dict(id=r.pk, name=f"{r.reference} · {r.vendor} · {r.paid} · ${dollars(r.cents)} · " +
                 (", ".join(s["name"]+" $"+dollars(s["cents"]) for s in split_data(r)) or "Unallocated"), version=r.version)
@@ -101,6 +104,8 @@ def choices(d, owner):
         )
     check(kind in models)
     match = Q(name__icontains=q)
+    if kind in ("project","customer"):
+        match |= Q(reference__icontains=q)
     if kind == "site":
         match |= Q(domain__icontains=q)
     rows = models[kind].objects.filter(match).order_by("name", "pk")
@@ -254,6 +259,21 @@ def register(d, project, first, until):
             Q(vendor__icontains=q) | Q(reference__icontains=q) | Q(transaction__icontains=q)
         )
     rows, more = page(rows.order_by("-created", "pk"), d)
+    limits = defaultdict(list)
+    def amounts(row):
+        shares=split_data(row)
+        rest=row.cents-sum(s["cents"] for s in shares)
+        if rest:
+            shares.append(dict(kind="unallocated",id=None,name="Unallocated",cents=rest))
+        return shares
+    eligible={r.pk:r for r in rows if not r.credit_id and r.status=="Posted"}
+    for pk,r in eligible.items():
+        limits[pk]=amounts(r)
+    for credit in Expense.objects.filter(credit_id__in=eligible.keys(),status="Posted").prefetch_related(splits()):
+        for part in amounts(credit):
+            for balance in limits[credit.credit_id]:
+                if (balance["kind"],balance["id"])==(part["kind"],part["id"]):
+                    balance["cents"]-=part["cents"]
     result = []
     for row in rows:
         result.append(
@@ -268,6 +288,7 @@ def register(d, project, first, until):
                 description=row.description,
                 transaction=row.transaction,
                 status="Discarded" if row.discarded else row.status,
+                limits=limits[row.pk],
                 customerId=row.customer_id,siteId=row.site_id,serviceId=row.service_id,
                 share=sum(a["cents"] for a in split_data(row) if a["id"]==project.pk) if project else None,
                 credit=row.credit.reference if row.credit_id else None,
@@ -421,8 +442,22 @@ def summary(actor, d, project, first, until):
     # Only independently verified dated cash events can enter the cash calculation.
     from .cash import reconcile
 
+    facts = tuple(observed.pop("cash", ()))
+    # A dated event replaces the matching undated observation for this
+    # identity, even when its effective day is outside the displayed month.
+    if facts:
+        from django.utils.crypto import salted_hmac
+        dated = {salted_hmac("finance.payment", f"{item.account}:{item.invoice}:{item.identity}",
+                            algorithm="sha256").hexdigest()
+                 for item in facts if item.kind=="receipt" and item.effective is not None
+                 and item.account and item.invoice and item.identity and item.currency=="USD"
+                 and item.basis=="gross" and type(item.amount) is int and type(item.tax) is int
+                 and 0 <= item.tax <= item.amount}
+        observed["payments"] = [p for p in observed["payments"] if p["identity"] not in dated]
+        observed["undated"] = sum(p["cents"] for p in observed["payments"]) if observed["payments"] else None
+        observed["oldest"] = min((p["checked"] for p in observed["payments"]), default=None)
     cash = reconcile(
-        observed.pop("cash", ()),
+        facts,
         complete=observed.pop("complete", False),
         first=first,
         until=until,
@@ -443,6 +478,16 @@ def summary(actor, d, project, first, until):
             if share:
                 relevant.append(dict(payment, cents=share))
         observed["undated"] = sum(p["cents"] for p in relevant) if relevant else None
+        # Counts from unrelated business invoices are not project exclusions.
+        observed["excluded"] = cash["excluded"]
+        business_issues = {"allocation_review","allocation_changed","verification_pending",
+                           "multi_invoice_payment_review","conflicting_payment","stale_observation"}
+        issues = set(observed["reasons"]) - business_issues
+        if any(p["stale"] for p in relevant):
+            issues.add("stale_observation")
+        if any(p["remainder"] for p in relevant):
+            issues.add("allocation_review")
+        observed["reasons"] = sorted(issues.union(cash["reasons"]))
         observed["payments"] = relevant
         observed["oldest"] = min((p["checked"] for p in relevant), default=None)
     result.update(
@@ -451,7 +496,14 @@ def summary(actor, d, project, first, until):
         breakdown=breakdown,
         source=basis,
         evidence=observed,
-        basis="Posted USD expenses by payment date. Inkvoice applications are undated.",
+        basis="Posted USD expenses by payment date. " + (
+            "Verified gross receipts less pass-through taxes and adjustments." if cash["collections"] is not None
+            else "Cash evidence incomplete. Undated applications excluded from cash totals."),
+        availability=dict(costs="recorded", collections="verified" if cash["collections"] is not None else "unavailable",
+            undated="observed" if observed["undated"] is not None else "unavailable",
+            contribution="unavailable" if cash["collections"] is None else "calculated",
+            margin="calculated" if (cash["collections"] or 0)>0 else "unavailable",
+            hourly="calculated" if cash["collections"] is not None and labor["seconds"] and not labor["running"] else "unavailable"),
         **summarize(observed["collections"], total, labor["seconds"], labor["running"]),
     )
     if not project:
@@ -539,6 +591,9 @@ def download(result):
         writer.writerow(["Website operations", "Cost USD"])
         for site in result["sites"].values():
             writer.writerow([text(site["name"]), dollars(site["cents"])])
+    writer.writerow(["Undated applied USD","Verified at","Observation"])
+    for payment in observed["payments"]:
+        writer.writerow([dollars(payment["cents"]),payment["checked"],"Stale" if payment["stale"] else "Verified"])
     writer.writerow(["Reference", "Version", "Posted USD", "Date", "Category", "Vendor", "Parent USD","Entry"])
     for ref, version, n, paid, category, vendor, pk, parent, credit in result["source"]:
         writer.writerow([ref, version, dollars(n), paid, category, text(vendor), dollars(parent), "Credit" if credit else "Payment"])
@@ -609,7 +664,8 @@ def read(actor, d):
                 metadata={"format": "csv", "report": "operating", "preview": digest},
             )
             return response
-        result["preview"] = signing.dumps(dict(digest=digest,at=result["asOf"].isoformat()),salt="finance.preview")
+        result["preview"] = signing.dumps(dict(digest=digest,at=DjangoJSONEncoder().default(result["asOf"])),salt="finance.preview")
+        result["evidence"]["count"]=len(result["evidence"]["payments"])
         result["sourceCount"] = len(result["source"])
         result["source"], result["sourceMore"] = page(result["source"],{"page":d.get("sourcePage",1)})
         payments, more = page(result["evidence"]["payments"], d)

@@ -180,7 +180,7 @@ function Reachability({site,csrf,detail=false,saved=false}:Props & {site: Site &
       const probe = lanes[lane].then(()=>{
         signal.throwIfAborted()
         const box=node.current?.getBoundingClientRect()
-        if(document.hidden || !box || box.bottom<=0 || box.top>=innerHeight)throw Error('Not visible')
+        if(document.hidden || !box || box.bottom<=0 || box.top>=innerHeight)return {category:'skipped',status:null,checkedAt:null,cached:false,retryAt:''}
         return request<Reading>(csrf,{action:'reachability',id:site.id,domain:site.domain,version:site.version,refresh},signal)
       })
       lanes[lane] = probe.catch(()=>undefined)
@@ -190,7 +190,7 @@ function Reachability({site,csrf,detail=false,saved=false}:Props & {site: Site &
   const reading=check.data
   const retry=Date.parse(reading?.retryAt||'')
   const checked=Date.parse(reading?.checkedAt||'')
-  const stale=now>=checked+60000
+  const stale=Math.max(Date.now(),now)>=checked+60000
   useEffect(()=>{
     const due=[retry,checked+60000].filter(t=>t>now)
     if(!due.length)return
@@ -1533,6 +1533,7 @@ type ManagedSite = Site & {
   materials: (Doc & {role:string})[]
   customer: CustomerOption
   aliases: string[]
+  deployments:{project:string;name:string;asset:string;created:string}[]
   history: {created:string; domain:string; aliases:string[]; lifecycle:string; action:string}[]
 }
 
@@ -1543,7 +1544,7 @@ export function WebsiteWorkspace({csrf,vault}: Props & {vault?:boolean}) {
   const task = useTask()
   const [intent, renewIntent] = useState(()=>crypto.randomUUID())
   const [draft, edit] = useState<ManagedSite>()
-  useWebsiteDraft(!id||!!draft)
+  const discard=useWebsiteDraft(!id||!!draft)
   const [params] = useSearchParams()
   const initial = useInitialCustomer(id ? null : params.get('customer'))
   const [selection, choose] = useState<CustomerOption|null>()
@@ -1586,7 +1587,7 @@ export function WebsiteWorkspace({csrf,vault}: Props & {vault?:boolean}) {
       {task.error && <p role="alert">{task.error}</p>}
       <div className="projectLine">
         <Button type="button" disabled={task.busy} onClick={()=>{
-          if(window.confirm('Discard website changes?')) draft ? edit(undefined) : route.state?.gallery ? nav(-1) : nav('/websites')
+          if(window.confirm('Discard website changes?')) {discard(); draft ? edit(undefined) : route.state?.gallery ? nav(-1) : nav('/websites')}
         }}>Cancel</Button>
         <Button variant="primary" disabled={task.busy||(!draft&&(!owner||blocked(owner)))}>
           {task.busy?'Saving…':draft?'Save website':'Register website'}
@@ -1620,6 +1621,9 @@ export function WebsiteWorkspace({csrf,vault}: Props & {vault?:boolean}) {
       {Object.entries(siteFields).map(([k,label])=>s.metadata[k]&&<p key={k}>{label} · {s.metadata[k]}</p>)}
       {!Object.values(s.metadata).some(Boolean)&&<p>No service details recorded.</p>}
     </details>
+    {!!s.deployments.length&&<details><summary>Equipment deployments on associated projects</summary>
+      {s.deployments.map((d,i)=><p key={i}>{when(d.created)} · <Link to={'/projects/'+d.project}>{d.name}</Link> · {d.asset}</p>)}
+    </details>}
     <details><summary>Recent website changes</summary>
       {s.history.map(h=><p key={h.created}>{when(h.created)} · {h.action} · {[h.domain,...h.aliases].join(', ')} · {h.lifecycle||'Status unknown'}</p>)}
       {!s.history.length&&<p>No registry changes recorded.</p>}

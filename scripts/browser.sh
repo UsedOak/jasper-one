@@ -21,6 +21,11 @@ from core.models import Account
 from notifications.models import Notification
 from uuid import uuid4
 actor = User.objects.get(username="operator")
+from finance.models import Schedule, Occurrence
+from datetime import date
+nominal=date(2026,9,15)
+schedule=Schedule.objects.create(vendor="Synthetic host",anchor=nominal,interval=12,category="Hosting",cents=4800)
+Occurrence.objects.create(schedule=schedule,nominal=nominal,expected=4800)
 account = Account.objects.get(user=actor)
 c = Customer.objects.create(name="Service Fixture",kind="Business",status="Client")
 Location.objects.create(customer=c,name="Service studio",address="Synthetic location")

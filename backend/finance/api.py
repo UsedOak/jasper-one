@@ -80,13 +80,15 @@ def finance(request):
     action = words(d, "action", 32, True)
     if action in ("summary", "choices", "history", "download", "register", "review"):
         return read(actor, d)
-    if action not in LABOR and not is_owner(actor):
-        raise PermissionDenied()
     if action == "intentStatus":
         payload=d.get("request")
         check(isinstance(payload,dict))
+        if payload.get("action") not in LABOR and not is_owner(actor):
+            raise PermissionDenied()
         prior,_,_=begin(actor,payload)
         return Response(dict(committed=bool(prior),result=prior.result if prior else None))
+    if action not in LABOR and not is_owner(actor):
+        raise PermissionDenied()
     prior, intent, digest = begin(actor, d)
     if prior:
         return Response(prior.result)

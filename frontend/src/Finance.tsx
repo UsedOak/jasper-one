@@ -23,6 +23,7 @@ type Entry = {
   transaction: string
   status: string
   credit: string | null
+  limits:Split[]
   customerId: string; siteId: string; serviceId: string; share:number
   customer: string
   site: string
@@ -94,6 +95,7 @@ type Summary = {
   comparisons: { id: string; name: string; costs: number; seconds: number }[]
   evidence: {
     more: boolean
+    count:number
     collections: number | null
     undated: number | null
     oldest: string | null
@@ -129,6 +131,7 @@ type Draft = {
   period?: Period
   renewal?: Renewal
   site?: string
+  domain?:string
 }
 type Props = { csrf: string; project?: Option }
 const categories = [
@@ -238,7 +241,7 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
   const initial = action === 'credit' ? undefined : (entry?.cents ?? period?.cents ?? renewal?.expected_cents)
   const [total, setTotal] = useState(initial != null ? fixed(initial) : '')
   const [customer, setCustomer] = useState<Option | null>(entry?.customerId ? {id:entry.customerId,name:entry.customer} : null)
-  const [site, setSite] = useState<Option | null>(entry?.siteId ? {id:entry.siteId,name:entry.site} : null)
+  const [site, setSite] = useState<Option | null>(entry?.siteId ? {id:entry.siteId,name:entry.site,customer:entry.customerId} : null)
   const [service, setService] = useState<Option | null>(entry?.serviceId ? {id:entry.serviceId,name:entry.service} : null)
   const [linked, setLinked] = useState<Option | null>(null)
   const [timed, setTimed] = useState(!!job?.start && manual)
@@ -263,7 +266,7 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
       return (entry?.splits || period?.splits || []).map((s) =>
         split(s.kind, { id: s.id, name: s.name }, action === 'credit' ? '' : fixed(s.cents)),
       )
-    if (draft.site && !renewal?.shared) return [split('site', { id: draft.site, name: 'Website operations' }, total)]
+    if (draft.site && !renewal?.shared) return [split('site', { id: draft.site, name: draft.domain||'Website operations' }, total)]
     return project ? [split('project', project,total)] : []
   })
   const actual = cents(total)
@@ -347,7 +350,8 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
           {entry.reference} · {entry.vendor} · {usd(entry.cents)}
         </p>
       )}
-      {action === 'link' && <Picker csrf={csrf} kind="expense" occurrence={period?.id} value={linked} choose={setLinked} />}
+      {action === 'link' && <p>Choose the posted payment for this bill. Linking keeps its existing amount and shares.</p>}
+      {action === 'link' && <Picker csrf={csrf} kind="expense" site={draft.site} occurrence={period?.id} value={linked} choose={setLinked} />}
       {payment && (
         <>
           <p>
@@ -499,6 +503,9 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
             </section>
           )}
           <label className="toggle"><input type="checkbox" checked={shared} onChange={e=>setShared(e.target.checked)}/>Shared across customers</label>
+          {action==='credit' && entry && <div>Credit available
+            {entry.limits.map(part=><p key={part.kind+part.id}>{part.name} · {usd(part.cents)}</p>)}
+          </div>}
           <RepeatRows
             addLabel={rows.length?'Split cost':'Add share'}
             title="Charged to"
@@ -689,7 +696,7 @@ function ExpenseLink({claim}:{claim?:Claim}){
   return <Link to={'/reports?expense='+claim.id}>Expense · {claim.reference} · {claim.status} · Open expense{claim.status==='Draft'?' · Resume draft':claim.status==='Reversed'?' · review required':''}</Link>
 }
 
-export function RenewalExpense({ csrf, site, renewal }: { csrf: string; site: string; renewal: Renewal }) {
+export function RenewalExpense({ csrf, site, domain, renewal }: { csrf: string; site: string; domain:string; renewal: Renewal }) {
   const [action, choose] = useState('')
   if (!useAdministrator()) return null
   if (renewal.expense && ['Posted','Draft'].includes(renewal.expense.status)) return <ExpenseLink claim={renewal.expense}/>
@@ -697,7 +704,7 @@ export function RenewalExpense({ csrf, site, renewal }: { csrf: string; site: st
     <div className="finance">
       <ExpenseLink claim={renewal.expense}/>
       {action ? (
-        <Editor csrf={csrf} draft={{ action, renewal, site }} close={() => choose('')} />
+        <Editor csrf={csrf} draft={{ action, renewal, site, domain }} close={() => choose('')} />
       ) : (
         <div className="financeActions">
           <Button onClick={() => choose('expense')}>Record Expense</Button>
@@ -800,6 +807,10 @@ function History({ csrf, id }: { csrf: string; id: string }) {
       )}
     </details>
   )
+}
+
+function pageNumber(params:URLSearchParams,key:string){
+  return Math.min(100000,Math.max(1,parseInt(params.get(key)||'1',10)||1))
 }
 
 function Pages({ page, go, more }: { page: number; go: (n: number) => void; more: boolean }) {
@@ -923,7 +934,14 @@ function Recurring({
   edit: (d: Draft) => void
   mutate: (b: object) => void
 }) {
-  const [pages,turn]=useState<Record<string,number>>({})
+  const [params,navigate]=useSearchParams()
+  const pages:Record<string,number>={}
+  for(const key of ['schedulePage','forecastPage','historyPage','reviewPage'])pages[key]=pageNumber(params,key)
+  function turn(next:Record<string,number>){
+    const url=new URLSearchParams(params)
+    for(const [k,n] of Object.entries(next))url.set(k,String(n))
+    navigate(url,{replace:true})
+  }
   const q = useQuery({
     queryKey: ['finance', 'review', pages],
     queryFn: () =>
@@ -1024,17 +1042,22 @@ export function Finance({ csrf, project }: Props) {
   const task = useTask()
   const when = useBusinessDate()
   const [params,navigate]=useSearchParams()
-  const month=params.get('month')||''
+  const month=!project && /^\d{4}-(0[1-9]|1[012])$/.test(params.get('month')||'')?params.get('month')! : ''
   function view(key:string,value:string){
     const next=new URLSearchParams(params)
+    if(!next.has('finance'))next.set('finance',tab)
+    if(key==='month')next.delete('costPage')
     next.set(key,value)
     next.delete('expense')
     navigate(next,{replace:true})
   }
   const [draft, edit] = useState<Draft>()
   const [saved,setSaved]=useState<Claim>()
-  const tab=!project && params.has('expense')?'Expenses':params.get('finance')||'Summary'
-  const [sourcePage,sourceGo]=useState(1)
+  const requested=params.get('finance')||'Summary'
+  const tab=!project && admin && params.has('expense')?'Expenses':
+    (['Summary','Labor and mileage',...(admin?['Expenses','Evidence',...(!project?['Upcoming']:[])]:[])].includes(requested)?requested:'Summary')
+  const sourcePage=pageNumber(params,'costPage')
+  const sourceGo=(n:number)=>view('costPage',String(n))
   const [workPage,workGo]=useState(1)
   const [tripPage,tripGo]=useState(1)
   const [page, go] = useState(1)
@@ -1106,7 +1129,7 @@ export function Finance({ csrf, project }: Props) {
             value={month || r.first?.slice(0, 7) || ''}
             onChange={(e) => {
               view('month',e.target.value)
-              sourceGo(1);workGo(1);tripGo(1)
+              workGo(1);tripGo(1)
               go(1)
             }}
           />
@@ -1215,7 +1238,7 @@ export function Finance({ csrf, project }: Props) {
             <p key={code}>{code.replaceAll('_', ' ')}</p>
           ))}
           {r.evidence.oldest && <p>Oldest verification · {when(r.evidence.oldest)}</p>}
-          <p>Excluded · {r.evidence.excluded}</p>
+          <p>Applications · {r.evidence.count} · Excluded · {r.evidence.excluded}</p>
           {r.evidence.payments.map((p) => (
             <article key={p.identity}>
               <p>
@@ -1271,7 +1294,7 @@ export function Finance({ csrf, project }: Props) {
         )}
       </div>
       {owner && tab === 'Expenses' && (
-        <Register {...{ csrf, project, edit }} month={month || r.first?.slice(0, 7) || ''} />
+        <Register key={month} {...{ csrf, project, edit }} month={month || r.first?.slice(0, 7) || ''} />
       )}
       {tab === 'Labor and mileage' && (
         <>

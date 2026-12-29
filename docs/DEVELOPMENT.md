@@ -2,6 +2,10 @@
 
 ## Current development handoff
 
+### 1.2.3 · Renewals and operating costs
+
+See [verification](PROGRESS-1.2.3.md), [payment evidence](modules/FINANCE.md#123-evidence-matrix) and [upgrade procedure](INSTALLATION.md#upgrading-to-123). New source claims are authoritative. Keep the legacy single-source fields for historical evidence. Apply both project migrations and the finance migration before starting the application or workflow timer. Never run the previous workers against new claims.
+
 ### 1.2.2 · Customer service orders and website details
 
 Service uses the existing customer filter and an order-only query, including archived records. Website detail and gallery use a transient foreground HTTPS check (see SECURITY_RECOVERY.md). Financial associations and allocation accounting retain the existing model. The Reports editor now shares project form styles. No schema change. Retry interrupted installation with the same build.

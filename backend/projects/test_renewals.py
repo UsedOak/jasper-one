@@ -131,6 +131,11 @@ class TermsTests(TestCase):
         self.assertTrue(delivery_state(original,timezone.now())["resolution"])
         self.assertEqual(Notification.objects.filter(source_id=row.pk,resolved_at=None).count(),1)
         self.assertEqual(RenewalDecision.objects.get(coverage=None).pk,row.pk)
+        endpoint(dict(change,version=2,intent=str(uuid4()),renewal=row.due.isoformat()),self.actor)
+        row.refresh_from_db()
+        self.assertEqual(row.cycle,1)
+        self.assertEqual(Notification.objects.filter(source_id=row.pk,resolved_at=None).count(),1)
+        self.assertTrue(delivery_state(original,timezone.now())["resolution"])
 
 
     def test_decision_link_pins_service_and_pages_other_terms(self):
@@ -289,6 +294,39 @@ class ConcurrentRenewals(TransactionTestCase):
                 connections.close_all()
         with ThreadPoolExecutor(max_workers=2) as workers:
             return list(workers.map(invoke,range(2)))
+
+    def test_probe_single_flight_and_changed_domain(self):
+        from .api import foreground_check
+        from unittest.mock import patch
+        from threading import Event
+        from concurrent.futures import ThreadPoolExecutor
+        from django.db import connections
+        from rest_framework.exceptions import ValidationError
+
+        customer=Customer.objects.create(name="Lab",kind="Business",status="Client")
+        site=Website.objects.create(customer=customer,name="Test",domain="meadow-demo.org",lifecycle="Live",platform="Static")
+        data=dict(id=str(site.pk),domain=site.domain,version=site.version,refresh=True)
+        started,finish=Event(),Event()
+        def transport(host):
+            started.set()
+            self.assertTrue(finish.wait(8))
+            return {"status":204}
+        def first():
+            try:
+                return foreground_check(data)
+            finally:
+                connections.close_all()
+        with patch("projects.api.test_site",side_effect=transport) as probe, ThreadPoolExecutor(max_workers=1) as pool:
+            pending=pool.submit(first)
+            self.assertTrue(started.wait(5))
+            try:
+                self.assertEqual(foreground_check(data).data["category"],"busy")
+                Website.objects.filter(pk=site.pk).update(domain="changed.example.org",version=2)
+            finally:
+                finish.set()
+            with self.assertRaises(ValidationError):
+                pending.result()
+            self.assertEqual(probe.call_count,1)
 
     def test_registration_and_scheduler_races(self):
         from .api import manage_site

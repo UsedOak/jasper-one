@@ -185,6 +185,7 @@ class Register(TestCase):
         result = self.call("summary")
         self.assertEqual((result["costs"], result["unallocated"]), (4800, 600))
         self.assertIsNone(result["contribution"])
+        self.assertEqual(result["availability"]["hourly"],"unavailable")
         self.assertEqual(self.call("summary", project=self.a)["costs"], 3000)
         self.assertIn(b"'=Formula", self.call("download", preview=result["preview"]))
         updated = self.call(
@@ -219,8 +220,10 @@ class Register(TestCase):
         ]
 
         def source(at):
+            from django.utils.crypto import salted_hmac
+            previous=salted_hmac("finance.payment","acct:invoice:deposit",algorithm="sha256").hexdigest()
             return dict(
-                payments=[],
+                payments=[dict(identity=previous,cents=20000,checked=at,stale=False)],
                 reasons=[],
                 cash=facts,
                 complete=True,
@@ -261,6 +264,8 @@ class Register(TestCase):
             )
             result = self.call("summary", month="2026-01")
             self.assertEqual(result["contribution"], 30456)
+            self.assertIsNone(result["evidence"]["undated"])
+            self.assertEqual(result["availability"]["collections"],"verified")
             csv = self.call("download", month="2026-01", preview=result["preview"])
             self.assertIn(b"304.56", csv)
             facts.append(
@@ -342,6 +347,13 @@ class Register(TestCase):
                 ).status_code,
                 404,
             )
+        for operation in ("copy","move","link","trash","restore","restoreVersion","package"):
+            target = "package" if operation=="package" else "change"
+            denied=self.client.post("/api/files/"+target,dict(action=operation,
+                items={response.json()["id"]:1},version=1,confirm=True,name="copy.txt",
+                customerId=str(self.customer.pk)),content_type="application/json",secure=True)
+            self.assertEqual(denied.status_code,404)
+        self.call("intentStatus",403,request=dict(action="expense",intent=nonce))
         self.assertEqual(upload().status_code, 403)
         self.assertEqual(self.client.get(url, secure=True).status_code, 403)
         for action in (
@@ -423,6 +435,8 @@ class Register(TestCase):
         self.assertEqual(data["sourceCount"],27)
         self.assertEqual(len(data["source"]),2)
         self.assertEqual(data["costs"],129600)
+        self.assertEqual(len({s[6] for s in data["source"]+self.call("summary")["source"]}),27)
+        self.assertEqual(self.call("download",preview=data["preview"]).count(b"EXP-"),27)
 
     def test_intent_status_and_precision(self):
         request=dict(self.data,intent=token(),action="expense")
@@ -451,6 +465,24 @@ class Register(TestCase):
         self.assertIn(b"351",self.call("download",preview=result["preview"]))
         self.call("time",day=self.day,project=self.a,category="Work",seconds=100)
         self.call("download",409,preview=result["preview"])
+
+    def test_schedule_recovery_and_catchup(self):
+        from .models import Schedule
+        from .writes import advance
+        from unittest.mock import patch
+        for vendor in ("Bad","Good"):
+            Schedule.objects.create(vendor=vendor,category="Hosting",cents=4800,anchor=date(2020,1,31),
+                                    interval=1,next_due=date(2020,1,31))
+        def simulate(schedule,now):
+            if schedule.vendor=="Bad":
+                raise ValueError()
+            advance(schedule,now)
+        with patch("finance.writes.advance",side_effect=simulate):
+            periods()
+            periods()
+        self.assertEqual(Schedule.objects.get(vendor="Bad").failures,1)
+        self.assertEqual(Occurrence.objects.filter(schedule__vendor="Good").count(),24)
+        self.assertFalse(Expense.objects.exists())
 
     def test_recurring_review(self):
         schedule = self.call(
@@ -582,9 +614,9 @@ class Register(TestCase):
         self.call("time", 409, **d)
         self.call("time", 400, **dict(d, start="2026-03-08T02:30"))
         self.assertEqual(self.call("summary", month="2026-03")["labor"]["seconds"], 3600)
-        self.call("time", **dict(d, start="2026-04-30T23:30", end="2026-05-01T00:05"))
+        self.call("time", **dict(d, start="2026-04-30T23:30", end="2026-05-01T00:30"))
         self.assertEqual(self.call("summary", month="2026-04")["labor"]["seconds"], 1800)
-        self.assertEqual(self.call("summary", month="2026-05")["labor"]["seconds"], 300)
+        self.assertEqual(self.call("summary", month="2026-05")["labor"]["seconds"], 1800)
 
 
 from django.test import TransactionTestCase
@@ -635,5 +667,12 @@ class Competition(TransactionTestCase):
             [200, 200],
         )
         self.assertEqual(Expense.objects.count(), 1)
+        from .models import Schedule
+        schedule=Schedule.objects.create(vendor="Annual",category="Hosting",cents=4800,
+            anchor=today(),interval=12,next_due=today())
+        periods()
+        item=Occurrence.objects.get(schedule=schedule)
+        self.assertEqual(run("expense",occurrence=str(item.pk),occurrenceVersion=1,amount="48",allowRemainder=True,
+                             vendor="Annual",paid=str(today()),category="Hosting",confirmed=True),[200,409])
         self.assertEqual(run("start", project=str(project.pk), category="Work"), [200, 409])
         self.assertEqual(Work.objects.count(), 1)

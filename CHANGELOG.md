@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.3 · Renewals, expense matching and report detail
+
+- Keep follow-ups separate from contract dates and retain urgent work across reminder changes. Page large renewal queues.
+- Show the last foreground HTTPS response, observation time and controlled retry on eligible Live websites.
+- Reserve drafts, discard with a reason, link a posted cost across a recurring review and a renewal, or replace a reversed charge. Review exact shares and confirm unallocated amounts.
+- Inspect contributors, credit limits and separate work, trip and forecast pages. Recheck report evidence before export. Unsupported cash results remain unavailable.
+
 ## 1.2.2 · Customer service orders and website details
 
 Open Service on a customer to review all their orders. Website details now link the customer heading, label the primary domain and align the service form. Live sites show a quick HTTPS result on opening. Expense forms show outlined fields and visible customer and website links. Search for a website by name or domain and use Add share to allocate costs.

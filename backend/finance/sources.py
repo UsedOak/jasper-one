@@ -1,11 +1,10 @@
 """Claims live as long as a draft or posting. Never overwrite original provenance."""
-from django.db.models import Q
 from django.utils import timezone
 from django.shortcuts import get_object_or_404 as get
 
 from equipment.api import uid
 from foundation.policy import Conflict, expect_version, require_new_business
-from projects.models import Coverage, RenewalDecision, TermRevision
+from projects.models import Coverage, RenewalDecision, TermRevision, Project, Website
 from .models import SourceClaim, Occurrence
 from .writes import check
 
@@ -17,12 +16,12 @@ def source(key):
                    snapshot__reviewed__id=str(decision.pk))
     snapshot = revision.snapshot
     check(snapshot["service"]["payer"] == "Jasper", "Only Jasper-paid renewals are eligible.")
-    sites = {str(r["site_id"]) for r in snapshot["coverage"] if not r["ended"]}
-    active = Coverage.objects.filter(service=decision.service, ended=None, site_id__in=sites).select_related("site__customer")
+    memberships = {str(r["id"]) for r in snapshot["coverage"] if not r["ended"]}
+    active = Coverage.objects.filter(service=decision.service, ended=None, pk__in=memberships).select_related("site__customer")
     return decision, list(active)
 
 
-def bind(row, d):
+def bind(row, d, values):
     """Called only under the customer/storage lock, inside the expense transaction."""
     existing = {("renewal" if c.renewal_id else "occurrence"): c
                 for c in row.claims.filter(released=None)}
@@ -33,6 +32,7 @@ def bind(row, d):
         if not old and not key:
             continue
         check(not row.credit_id)
+        check(old or d["action"] in ("expense","link"),"Use the source’s link action.")
         if old:
             previous = getattr(old, kind+"_id")
             check(not key or uid(key) == previous, "Review the linked source.")
@@ -46,6 +46,15 @@ def bind(row, d):
                          and (not row.customer_id or row.customer_id == c.site.customer_id)
                          and (not d.get("site") or uid(d["site"]) == c.site_id)]
             check(permitted, "Review coverage for the original renewal.")
+            site_ids = {link.site_id for link in links}
+            customer_ids = {link.site.customer_id for link in links}
+            for kind_name, model in (("project",Project),("site",Website)):
+                ids={pk for k,pk in values if k==kind_name}
+                if ids:
+                    matches=model.objects.filter(pk__in=ids,customer_id__in=customer_ids)
+                    if model is Website:
+                        matches=matches.filter(pk__in=site_ids)
+                    check(matches.count()==len(ids),"Check the renewal allocation against the covered sites.")
             for site in permitted:
                 require_new_business(site.customer)
             row.service = decision.service

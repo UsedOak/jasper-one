@@ -1,7 +1,7 @@
 import {RenewalExpense} from './Finance'
 import {useWebsiteDraft} from './useWebsiteDraft'
 import {useState,useMemo} from 'react'
-import {useSearchParams} from 'react-router-dom'
+import {useLocation,useSearchParams} from 'react-router-dom'
 import {useQuery,useQueryClient} from '@tanstack/react-query'
 import {AuditReason} from './AuditReason'
 import {Button} from './Button'
@@ -31,13 +31,26 @@ function readable(day:string) {
 }
 
 export function WebsiteServices({csrf,site,disabled}:Props) {
-  const [params] = useSearchParams()
+  const route=useLocation()
+  const [params,navigate] = useSearchParams()
+  const page=Math.min(100000,Math.max(1,parseInt(params.get('termsPage')||'1',10)||1))
+  function go(n:number){
+    const next=new URLSearchParams(params)
+    next.set('termsPage',String(n))
+    next.delete('term')
+    navigate(next,{replace:true,state:route.state})
+  }
   const focus = params.get('decision')
   const setup = ['Domain','Hosting'].find(k=>k===params.get('setup'))
-  const [opened,open]=useState("")
+  const opened=params.get("term")
+  function open(id:string){
+    const next=new URLSearchParams(params)
+    if(id)next.set("term",id)
+    else next.delete("term")
+    navigate(next,{replace:true,state:route.state})
+  }
   const [editing,edit] = useState<Edit>()
   useWebsiteDraft(!!editing)
-  const [page,go] = useState(1)
   const query = useQuery({queryKey:['websiteTerms',site.id,page,focus],
     queryFn:()=>request<List>(csrf,{action:'terms',site:site.id,page,focus}), retry:false})
   if(query.isError&&!query.data)return <p role="alert">Services unavailable. <Button onClick={()=>query.refetch()}>Retry</Button></p>
@@ -64,13 +77,17 @@ export function WebsiteServices({csrf,site,disabled}:Props) {
         {!disabled&&(administrator||t.providerReview||r.purpose==='Coverage')&&
           <Button variant="primary" onClick={()=>edit({term:t,decision:r})}>Review renewal</Button>}
       </div>)}
-      <details open={opened===t.id||t.decisions.some(r=>r.id===focus)}><summary>Dates and coverage</summary>
+      <details open={opened===t.id||(opened===null&&t.decisions.some(r=>r.id===focus))}
+        onToggle={e=>{
+          if(e.currentTarget.open && opened!==t.id)open(t.id)
+          else if(!e.currentTarget.open && opened===t.id)open('')
+        }}><summary>Dates and coverage</summary>
         <p>Effective · {readable(t.effective)}</p>
         {Object.entries(providerDates).map(([k,label])=><p key={k}>{label} · {readable(t[k as keyof typeof providerDates])}</p>)}
         <p>Customer included through · {readable(t.included_through)}</p>
         <p>Auto-renew · {t.auto_renew}</p>
         {administrator&&t.expected_cents!=null&&<p>Expected provider cost · ${money(t.expected_cents)}</p>}
-        {t.history?.map(h=><div key={h.version}><p>{when(h.created)} · {h.action} {h.evidence}</p>{h.renewal&&<RenewalExpense csrf={csrf} site={site.id} renewal={h.renewal}/>}</div>)}
+        {t.history?.map(h=><div key={h.version}><p>{when(h.created)} · {h.action} {h.evidence}</p>{h.renewal&&<RenewalExpense domain={site.domain} csrf={csrf} site={site.id} renewal={h.renewal}/>}</div>)}
       </details>
       {administrator&&!disabled&&['Draft','Active'].includes(t.state)&&<Button onClick={()=>edit({term:t})}>
         {t.state==='Draft'?'Review existing coverage':'Edit service'}</Button>}
@@ -104,7 +121,7 @@ function ServiceForm({csrf,site,term:t,decision,administrator,close,ending,setup
       await request<List>(csrf,{...data,site:site.id,service:t?.id,version:t?.version,intent,
         sites:sites.map(s=>({id:s.id,included_through:data['through'+s.id]||''})),
         action:ending?'endCoverage':decision?'reviewRenewal':'saveTerm',decision:decision?.id})
-      for(const k of ['websiteTerms','projects','overview','notifications','alerts','notificationSummary']) cache.invalidateQueries({queryKey:[k]})
+      for(const k of ['websiteTerms','projects','overview','notifications','alerts','notificationSummary','finance']) cache.invalidateQueries({queryKey:[k]})
       close()
     })
   }}>
@@ -167,6 +184,12 @@ function ServiceForm({csrf,site,term:t,decision,administrator,close,ending,setup
       {('included_through' in preview)&&<ReminderPlan label="Customer included through" day={preview.included_through} timing={timing}/>}
       {sites.map(s=>'through'+s.id in preview&&<ReminderPlan key={s.id} label={s.name+' included through'}
         day={preview['through'+s.id]} timing={timing}/>)}
+      {('expires' in preview)&&sites.map(s=>{
+        const promised=preview['through'+s.id]??s.included_through
+        if(!promised||!preview.expires||promised<=preview.expires)return null
+        const days=(Date.parse(promised)-Date.parse(preview.expires))/86400000
+        return <p key={s.id} role="alert">{s.name} · {days} days uncovered after {readable(preview.expires)}</p>
+      })}
       {decision?.purpose==='Provider'&&<p>Customer promises stay unchanged.</p>}
       {decision?.purpose==='Coverage'&&<p>Provider dates stay unchanged.</p>}
       <p>No provider changes or payments will be made.</p>

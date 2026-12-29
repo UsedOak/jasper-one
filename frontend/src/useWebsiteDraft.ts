@@ -1,8 +1,10 @@
-import {useLayoutEffect} from 'react'
+import {useLayoutEffect,useRef} from 'react'
 
 // Keep drafts in memory only. Never put form contents into history or storage.
 export function useWebsiteDraft(active:boolean, finance=false) {
+  const approved=useRef(false)
   useLayoutEffect(()=>{
+    approved.current=false
     if(!active)return
     const message=finance?'Discard changes?':'Discard unsaved website changes?'
     const index=history.state?.idx
@@ -10,6 +12,7 @@ export function useWebsiteDraft(active:boolean, finance=false) {
     // Capture before the router unmounts the editor. A cancelled swipe restores
     // the original history entry without persisting any form values.
     const pop=(event:PopStateEvent)=>{
+      if(approved.current){approved.current=false;return}
       if(restoring){restoring=false;event.stopImmediatePropagation();return}
       const delta=index-event.state?.idx
       if(delta && !window.confirm(message)){
@@ -26,10 +29,11 @@ export function useWebsiteDraft(active:boolean, finance=false) {
       if(!finance&&!document.querySelector("form[data-website-draft]"))return
       if(event.metaKey||event.ctrlKey||event.shiftKey||event.button!==0)return
       const target = event.target instanceof Element && event.target.closest(finance?'a[href],[role=tab],.tabs button,[data-exit-website-form]':'a[href], [data-exit-website-form]')
-      if(target&&target.getAttribute('target')!=='_blank'&&!window.confirm(message)){
+      if(!target||target.getAttribute('target')==='_blank')return
+      if(!window.confirm(message)){
         event.preventDefault()
         event.stopPropagation()
-      }
+      }else approved.current=true
     }
     window.addEventListener('popstate',pop,true)
     window.addEventListener('beforeunload',unload)
@@ -40,4 +44,5 @@ export function useWebsiteDraft(active:boolean, finance=false) {
       document.removeEventListener('click',leave,true)
     }
   },[active,finance])
+  return ()=>{approved.current=true}
 }

@@ -177,7 +177,7 @@ def expense(d, reason):
             check(row.status=="Posted" and not row.credit_id and bool(d.get("renewal")) != bool(d.get("occurrence")))
             check(not Expense.objects.filter(credit=row,status="Posted").exists(),"Review credited payments first.")
             check(not row.claims.filter(released=None, **{("renewal" if d.get("renewal") else "occurrence")+"__isnull":False}).exists())
-            bind(row,d)
+            bind(row,d,values)
             save_splits(row, values)
             return row
         check(
@@ -196,8 +196,8 @@ def expense(d, reason):
         check(action in ("correct", "post", "allocate") and not row.credit_id)
         if action == "allocate":
             check(row.status == "Posted" and reason, "Explain the allocation change.")
-            row.save()
             values = allocate(row,split_list(d))
+            bind(row,d,values)
             validate_scope(row,values,d)
             save_splits(row,values)
             return row
@@ -255,7 +255,7 @@ def expense(d, reason):
                 category=row.category,claims__released=None,claims__isnull=False).exclude(pk=row.pk)
             if possible.exists() and not words(d,"duplicateReason",500):
                 raise Conflict("Possible duplicate draft. Resume it or explain the separate charge.")
-        bind(row,d)
+        bind(row,d,values)
     else:
         row.save()
     save_splits(row, values)

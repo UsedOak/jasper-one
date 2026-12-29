@@ -503,6 +503,10 @@ def site_detail(site):
                    for m in site.sitematerial_set.filter(
                        revision__node__link__customer=site.customer,revision__node__state="active"
                    ).select_related("revision__node","revision__blob").order_by("-created")[:100]],
+        deployments=[dict(project=d.project_id,name=d.project.name,created=d.created,
+                          asset=d.asset.name if d.asset.customer_id==site.customer_id else "Transferred equipment")
+                     for d in Deployment.objects.filter(project__site=site,project__customer=site.customer)
+                     .select_related("asset","project").order_by("-created","pk")[:50]],
         history=[dict(action=e.action, created=e.created, domain=e.snapshot["domain"],
                       aliases=e.snapshot["aliases"], lifecycle=e.snapshot["lifecycle"])
                  for e in events],
