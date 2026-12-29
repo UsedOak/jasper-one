@@ -82,6 +82,14 @@ def view(site, actor, page=1, focus=None):
                                    reason=h.reason,evidence=h.evidence,
                                    renewal=expense_source(h)) for h in s.recent_revisions]
         rows.append(row)
+    if owner:
+        from finance.models import Expense
+        sources = [h["renewal"] for row in rows for h in row["history"] if h["renewal"]]
+        linked = {str(k): (ref, status) for k, ref, status in Expense.objects.filter(
+            renewal_id__in=[item["id"] for item in sources]).values_list("renewal_id","reference","status")}
+        for item in sources:
+            if item["id"] in linked:
+                item["expense"] = " · ".join(linked[item["id"]])
     return Response(dict(items=rows, more=len(page_links)>25, administrator=owner,
                          today=timezone.now().astimezone(zone()).date(), bands=BANDS))
 

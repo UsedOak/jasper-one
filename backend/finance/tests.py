@@ -322,13 +322,26 @@ class Register(TestCase):
             self.client.get("/api/finance/receipt/" + token(), secure=True).status_code, 404
         )
         self.client.force_login(self.power)
-        shared=self.client.post("/api/files/upload",dict(file=SimpleUploadedFile("ordinary.txt",data),
-                original="ordinary.txt",nonce=token(),digest=storage.sha(data)),secure=True)
-        self.assertEqual(shared.status_code,201)
-        self.assertEqual(FileRevision.objects.get().blob_id,Receipt.objects.get().blob_id)
-        self.assertNotIn(b"receipt.txt",self.client.get("/api/files",secure=True).content)
-        for path in ("", "/1/download","/1/thumb","/1/preview"):
-            self.assertEqual(self.client.get("/api/files/"+response.json()["id"]+path,secure=True).status_code,404)
+        shared = self.client.post(
+            "/api/files/upload",
+            dict(
+                file=SimpleUploadedFile("ordinary.txt", data),
+                original="ordinary.txt",
+                nonce=token(),
+                digest=storage.sha(data),
+            ),
+            secure=True,
+        )
+        self.assertEqual(shared.status_code, 201)
+        self.assertEqual(FileRevision.objects.get().blob_id, Receipt.objects.get().blob_id)
+        self.assertNotIn(b"receipt.txt", self.client.get("/api/files", secure=True).content)
+        for path in ("", "/1/download", "/1/thumb", "/1/preview"):
+            self.assertEqual(
+                self.client.get(
+                    "/api/files/" + response.json()["id"] + path, secure=True
+                ).status_code,
+                404,
+            )
         self.assertEqual(upload().status_code, 403)
         self.assertEqual(self.client.get(url, secure=True).status_code, 403)
         for action in (
@@ -372,22 +385,24 @@ class Register(TestCase):
 
     def test_failed_switch_retains_timer_and_disabled_review(self):
         self.client.force_login(self.power)
-        at=timezone.now().replace(microsecond=0)-timedelta(hours=14)
-        with patch("finance.writes.timezone.now",return_value=at):
-            timer=self.call("start",project=self.a,category="Build")
-        self.call("switch",400,**timer,project=self.b,category="Build")
-        self.call("switch",404,**timer,confirmed=True,project=token(),category="Build")
-        self.assertEqual(Work.objects.filter(seconds=None).count(),1)
-        self.assertTrue(self.call("summary",project=self.a)["labor"]["timer"]["long"])
-        with patch("finance.writes.timezone.now",return_value=at+timedelta(hours=12)):
-            switched=self.call("switch",**timer,confirmed=True,project=self.b,category="Build")
-        self.assertEqual(Work.objects.filter(seconds=None).count(),1)
-        self.power.is_active=False
+        at = timezone.now().replace(microsecond=0) - timedelta(hours=14)
+        with patch("finance.writes.timezone.now", return_value=at):
+            timer = self.call("start", project=self.a, category="Build")
+        self.call("switch", 400, **timer, project=self.b, category="Build")
+        self.call("switch", 404, **timer, confirmed=True, project=token(), category="Build")
+        self.assertEqual(Work.objects.filter(seconds=None).count(), 1)
+        self.assertTrue(self.call("summary", project=self.a)["labor"]["timer"]["long"])
+        with patch("finance.writes.timezone.now", return_value=at + timedelta(hours=12)):
+            switched = self.call(
+                "switch", **timer, confirmed=True, project=self.b, category="Build"
+            )
+        self.assertEqual(Work.objects.filter(seconds=None).count(), 1)
+        self.power.is_active = False
         self.power.save()
         self.client.force_login(self.actor)
-        self.assertEqual(self.call("summary")["labor"]["abandoned"][0]["id"],switched["id"])
-        self.call("stop",400,**switched)
-        self.call("stop",**switched,reason="Account disabled")
+        self.assertEqual(self.call("summary")["labor"]["abandoned"][0]["id"], switched["id"])
+        self.call("stop", 400, **switched)
+        self.call("stop", **switched, reason="Account disabled")
         self.assertFalse(Work.objects.filter(seconds=None).exists())
 
     def test_recurring_review(self):

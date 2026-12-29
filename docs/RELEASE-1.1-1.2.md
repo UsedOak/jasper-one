@@ -2,7 +2,7 @@
 
 Baseline 1.0.3 at 31ee783 matched origin/main and installation.json. The configured TLS readiness endpoint returned ready. Work on codex/1.1-websites.
 
-## 1.1 in progress
+## 1.1 implementation history
 
 1. Guard shared Website identity across Project.site redesigns. Test legacy partial metadata edits, stale versions, verification invalidation and domain validation. Deployment tracks equipment placement. Keep it intact.
 2. Extend the same writer for standalone registration, status, aliases and historical targets. Route normalized collisions to review. Preserve WordPress workflow and screenshots.
@@ -11,7 +11,7 @@ Baseline 1.0.3 at 31ee783 matched origin/main and installation.json. The configu
 5. Extend Projects gallery and stable detail routes, search, customer and project contexts, files and independently authorized credentials. Test operational projections separately from private pricing.
 6. Verify migrations, grants, recovery, full regression, visual browser matrix and installation scenarios. Publish and verify main, install, verify readiness and integrity before 1.2.
 
-## 1.2 pending verified 1.1
+## 1.2 original plan
 
 Map eligible provider evidence before calculating revenue. Test identity, effective dates, refunds, allocation and missing evidence. Keep observation reporting intact. Add protected receipts, posted expenses, splits and recurrence reviews tied to renewal cycles. Add labor and mileage. Share exact calculations between administrator reports, exports and project summaries. Test reference totals, DST, permissions and direct baseline upgrade. Repeat release gates independently.
 
@@ -93,7 +93,7 @@ Rebuilding during one WebKit run invalidated the test server asset manifest. Res
 
 Development and main both verified at [d4ade8f46f78337f9413703a1c272a3d9fc278c9](https://github.com/UsedOak/jasper-one/commit/d4ade8f46f78337f9413703a1c272a3d9fc278c9). Combined check passed 16 renewal and 10 installer tests with no model drift. [Published package](https://github.com/UsedOak/jasper-one/releases/tag/v1.1.0) SHA-256 9268154b2e80775083480542d4a462ec7f2aafe982a3b9f38908fc425e03e794. The initial installer credential validation stopped before changes. Retried the identical package with noninteractive privilege validation. Installed version, publication and verified activation match the tag. Local TLS ready, web service and workflow timer active. migrate --check passed. Verified projects 0008, credentials 0002, notifications 0006, 12 audit entries, revision insert allowed and update and checkpoint deletion denied. Owner acceptance pending. See the website walkthrough in USER-GUIDE.md.
 
-## 1.2 work in progress
+## 1.2 implementation history
 
 Started from verified main. See [evidence and calculation contract](modules/FINANCE.md). Use private receipt records referencing storage blobs outside the Files node tree. Keep contribution unavailable until revenue evidence permits it. Test split, correction and timer concurrency before exposing reporting.
 
@@ -116,3 +116,11 @@ scripts/test-finance-upgrade.sh passed transactional interruption and restart at
 Owner deferred unsupported cash-based results only on December 29. A normalized reconciliation function is tested with synthetic gross events, split shares, independent refunds and chargebacks, tax, net-only evidence, repeated and conflicting identities, and calendar periods. There is no production ingestion route for those synthetic events. Production reads eligible stored observations and shows unavailable amounts explicitly.
 
 The isolated finance, saved evidence and core.test_reports run passed 25 tests. The subsequent finance run passed 15 including private and ordinary records sharing bytes, abandoned timer disposition and failed switch rollback. npm run build passed. scripts/browser.sh accounts.spec.ts finance.spec.ts passed both scenarios on each of Chromium and WebKit with 35 ledger entries each. Verified Power User labor and exclusion of expenses, sign-out and Back. GitHub main rerun, tag and 1.1 development branch succeeded on d4ade8f. GitHub checks through a6dedd4 passed. This increment needs no new schema.
+
+### 1.2.0 candidate verification
+
+Reviewed the combined change against d4ade8f. Batched scope validation keeps provider identity, target and customer checks. Project and business figures use the same read path. Website renewal history now shows the linked expense reference. Unsupported cash metrics follow the explicit December 29 deferral. No change to Inkvoice or DocuSeal access.
+
+With PGPORT assigned separately and pg_virtualenv -v 18, python backend/manage.py test with --noinput passed 402 tests. The groups were customers files equipment foundation projects workflows service configuration notifications credentials finance (248), core.test_accounts through core.test_mail_sync (68), core.test_network through core.tests (86). Two overlapping test harnesses exited 143 without summaries. Isolated reruns passed. scripts/test-setup.sh passed with the stripped production profile. scripts/test-finance-upgrade.sh verified interruption at each migration, repeated application, runtime receipt writes, object integrity and restricted grants. No model changes pending. python scripts/test_release.py passed 10 cases. bash -n install.sh and npm run build passed with bundler warnings.
+
+The final scripts/browser.sh runs passed Chromium accounts, finance, projects, reports and website-registry (9 scenarios, 109 verified entries) and WebKit finance, reports and website-registry (6 scenarios, 26 verified entries). Earlier WebKit accounts and sign-out passed. Reviewed updated project screenshots on mobile and desktop. The tests cover explicit renewal payment confirmation and display of the saved reference. Physical device and owner acceptance remain separate. Use the release tag, matching installer checksum and recovery instructions in INSTALLATION.md.

@@ -52,6 +52,7 @@ type Job = {
   start: string
   end: string
   seconds: number
+  periodSeconds: number
   long: boolean
   notes: string
   own: boolean
@@ -104,7 +105,13 @@ type Summary = {
     more: boolean
   }
 }
-type Renewal = { id: string; provider: string; category: string; expected_cents: number | null }
+type Renewal = {
+  expense?: string
+  id: string
+  provider: string
+  category: string
+  expected_cents: number | null
+}
 type Draft = {
   action: string
   payment?: Application
@@ -302,6 +309,7 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
         splits: rows.map((r) => ({ kind: r.kind, id: r.record?.id, amount: r.amount })),
       }
       await call(csrf, body)
+      if (renewal) await cache.invalidateQueries({ queryKey: ['websiteTerms'] })
       await cache.invalidateQueries({ queryKey: ['finance'] })
       close()
     })
@@ -651,6 +659,7 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
 export function RenewalExpense({ csrf, site, renewal }: { csrf: string; site: string; renewal: Renewal }) {
   const [action, choose] = useState('')
   if (!useAdministrator()) return null
+  if (renewal.expense) return <p>Expense · {renewal.expense}</p>
   return (
     <div className="finance">
       {action ? (
@@ -1206,7 +1215,8 @@ export function Finance({ csrf, project }: Props) {
           ))}
           {labor.work.map((w) => (
             <article key={w.id}>
-              {w.day} · {w.name} · {w.actor} · {w.category} · {duration(w.seconds)}
+              {w.day} · {w.name} · {w.actor} · {w.category} · {duration(w.periodSeconds)}
+              {w.periodSeconds !== w.seconds && ' this month'}
               {w.long && <strong> Check long entry</strong>}
               <p>{w.notes}</p>
               {w.own && <Button onClick={() => edit({ action: 'adjust', job: w })}>Correct time</Button>}

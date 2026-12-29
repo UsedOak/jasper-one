@@ -2,7 +2,11 @@
 
 ## Current development handoff
 
-### 1.1.0 · Website management candidate
+### 1.2.0 · Expenses and profitability
+
+See [finance and evidence](modules/FINANCE.md) and [release verification](RELEASE-1.1-1.2.md). The owner deferred only unsupported cash-based figures. Run scripts/test-finance-upgrade.sh inside an isolated PostgreSQL 18 cluster. Keep the application on verified observation data and never infer settlement from timestamps.
+
+### 1.1.0 · Website management
 
 See [release work and verification](RELEASE-1.1-1.2.md). Public publication to UsedOak/jasper-one is authorized under revised D04. Start expenses only after verifying the integrated and installed website release.
 

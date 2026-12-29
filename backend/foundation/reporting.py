@@ -415,9 +415,16 @@ def _provider_records(stream, kind, purposes):
     pending = 0
     freshness = None
     links = ProviderLink.objects.filter(stream=stream, active=True).select_related(
-        "binding", "snapshot"
-    )
-    for job in links:
+        "binding", "snapshot", "stream"
+    ).order_by("pk")
+    from itertools import batched
+    def checked_links():
+        for batch in batched(links.iterator(chunk_size=128), 128):
+            targets = provider_sync.report_targets(batch)
+            for job in batch:
+                yield job, targets
+
+    for job, targets in checked_links():
         try:
             data = provider_sync.binding(job)
         except (InvalidTag, OSError, ValueError, KeyError, TypeError):
@@ -428,7 +435,7 @@ def _provider_records(stream, kind, purposes):
             or data.get("purpose") not in purposes
         ):
             continue
-        if not provider_sync.valid_target(job, data):
+        if not provider_sync.valid_target(job, data, targets=targets):
             continue
         if job.checked and (freshness is None or job.checked > freshness):
             freshness = job.checked

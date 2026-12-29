@@ -16,6 +16,15 @@ Use Ctrl+K or ⌘K to search. Enter a name, serial number or reference, choose a
 4. Review the project workspace. Check outstanding prerequisites, due dates and holds. Complete actions with evidence. Reschedule deliberately and review dependent commitments.
 5. Record equipment, files and remaining obligations before archival. Use history to reconstruct changes. Preserve the original references.
 
+## Expenses, time and mileage
+
+* Open a project summary to log time, start a timer or record mileage. Stop and switch closes the previous interval. For a repeated local hour choose the first or second occurrence. The monthly report counts the actual time worked in the month. Mileage never creates an expense.
+* Administrators can open Reports → Profitability and choose a business month. Project summaries default to lifetime. Costs include posted amounts less credits. Contribution is before overhead, owner labor and income taxes. Operating results are internal measures only.
+* Choose Add expense and enter what Jasper actually paid. Use Full amount for one allocation, or split the cost into project, website and overhead shares. A 48.00 expense split into 30.00 and 12.00 leaves 6.00 unallocated. Assigning that remainder changes the breakdown only.
+* Open Expenses, then Private receipts to attach a file or take a photo where supported. Older receipt revisions remain accessible to the Administrator. Correct errors with a reason. For real money returned later, record a credit with its own date.
+* In Upcoming, review recurring expenses. Pausing holds the schedule. Resume places missed periods in review on the next workflow pass. Confirm actual payments individually. After a Jasper-paid renewal open Dates and coverage to record or link an expense. The default allocation is website operations.
+* Review missing evidence shows verified undated Inkvoice applications. Review project shares there. A missing payment date, gross basis or adjustment record can leave collections, contribution, margin, earnings per hour and monthly operating results unavailable. The CSV rechecks the preview before downloading. Refresh changed reports.
+
 ## Websites and renewals
 
 1. Open **Projects → Websites**. Search by name or alias, or choose **Overdue**, **Due within 90 days** or **Missing setup**. Register an existing website without a project. For a redesign, select the existing website when creating the project.

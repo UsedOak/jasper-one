@@ -35,7 +35,11 @@ def split_data(row):
         dict(
             kind="project" if a.project_id else "site" if a.site_id else "overhead",
             id=a.project_id or a.site_id,
-            name=a.project.name if a.project_id else a.site.name if a.site_id else "Overhead",
+            name=a.project.name
+            if a.project_id
+            else a.site.name + " · " + a.site.domain
+            if a.site_id
+            else "Overhead",
             cents=a.cents,
         )
         for a in row.splits.all()
@@ -173,6 +177,11 @@ def labor_data(actor, owner, project, first, until, tz, at, d):
             start=r.start,
             end=r.end,
             seconds=r.seconds,
+            periodSeconds=(
+                seconds_in_period(r.start, r.end, first, until, tz)
+                if first and r.start and r.end
+                else r.seconds
+            ),
             notes=r.notes,
             long=bool(r.start and (r.end or at) - r.start > timedelta(hours=12)),
         )
@@ -542,6 +551,8 @@ def read(actor, d):
     project, first, until = scoped(d)
     if action == "register":
         return Response(register(d, project, first, until))
+    if action == "download":
+        storage.lock()
     result = summary(actor, d, project, first, until)
     if owner:
         digest = storage.sha(

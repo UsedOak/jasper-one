@@ -215,11 +215,30 @@ def binding(job):
     return reveal(job.binding, job.binding.original)
 
 
-def valid_target(job, data):
+def report_targets(links):
+    """Load the same scope dependencies as subject() for a bounded read batch."""
+    targets = {}
+    for name, model in (("opportunity", Opportunity), ("project", Project),
+                        ("order", Record), ("ticket", Record)):
+        keys = {job.target for job in links if job.subject == name}
+        if not keys:
+            continue
+        rows = model.objects.filter(pk__in=keys).select_related("customer__retirement")
+        if model is Record:
+            rows = rows.filter(kind=name).select_related("ticket")
+        for row in rows:
+            targets[(name, row.pk)] = row
+    return targets
+
+
+def valid_target(job, data, *, targets=None):
     from django.http import Http404
 
     try:
-        record = subject(job.subject, job.target)
+        record = (subject(job.subject, job.target) if targets is None
+                  else targets.get((job.subject, job.target)))
+        if record is None:
+            return False
         return (
             str(record.customer_id) == data["customer"]
             and scope(record) == data["scope"]

@@ -123,6 +123,7 @@ function Login({session}:{session:Session}){
 }
 
 function Releases(){return <section className="panel sectionTitle">
+      <h2>1.2.0 · Expenses and profitability</h2><p>Track project time and mileage. Administrators can review expenses, private receipts, shared costs and upcoming renewals in Reports → Profitability. Verified undated invoice applications stay separate from cash totals. Unsupported operating results and hourly earnings show as unavailable.</p>
       <h2>1.1.0 · Websites and renewals</h2><p>Register a managed site in Projects → Websites or reuse it for a redesign. Review provider deadlines and customer coverage separately. Confirm imported terms before reminders begin.</p>
       <h2>1.0.3 · Provider addresses</h2><p>Approve Inkvoice and DocuSeal hosts in Network access before setting up either integration. Each service can stay disabled independently.</p>
       <h2>1.0.2 · Network access</h2><p>Administrators can add or remove custom domains before or after activation. Initial installation also accepts an optional hostname.</p>

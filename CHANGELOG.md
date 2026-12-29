@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 · Expenses and profitability
+
+Use Reports → Profitability to review monthly operating costs, expense categories, shared allocations and upcoming commitments. Administrators can post payments, record credits, correct entries, attach private receipt revisions and link confirmed website renewals. Project summaries show lifetime costs. Team members can track their own time and mileage.
+
+Inkvoice’s saved applications have no verified cash dates or gross breakdown. Review them separately in Evidence. Dated collections, contribution, margin, effective hourly earnings and operating results remain unavailable where unsupported. Existing Reporting Center observation metrics retain their original basis.
+
+Upgrades apply three finance migrations. Use the same package for interrupted installation and preserve the database, object store and keys together.
+
 ## 1.1.0 · Website and domain management
 
 Projects → Websites now supports independent registration, reusable sites, domain history and service reviews. Check who pays, who renews and how provider deadlines compare with promised customer coverage. Shared services use one provider decision. Customer commitments remain separate. Administrators can review expected costs and evidence privately.
