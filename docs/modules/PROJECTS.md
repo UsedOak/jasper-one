@@ -13,7 +13,7 @@ Use the Websites gallery to find a site across redesigns. Register it independen
 
 For a non-WordPress site record a desired subdomain in Edit project. Publish and Remove Preview only register blocked requests. No DNS, host, document or preview URL is created. Record development, review, revisions, approval, verified payment, hosting handoff and retained deliverables using actual dates. For WordPress select its explicit workflow before creation. Develop on the intended hosting account, review there and transfer after completion and payment. Retain appropriate backup documentation. No native management or temporary WordPress hosting.
 
-Manual Test uses one authorized public HTTPS request. A redirect status does not verify its destination. See SECURITY_RECOVERY.md. No automatic monitoring.
+Manual Test uses one authorized public HTTPS request. A redirect status does not verify its destination. See SECURITY_RECOVERY.md. Opening live website cards or details also runs a short-lived HTTPS check. This never advances the saved project verification or creates scheduled monitoring.
 
 ## Infrastructure
 Choose a deployment type and service location. Record installation and commissioning, internal objectives and repeatable VLAN, network prefix, port, connection and placement descriptions. These are records only. No discovery, device connection or installation report. Use Equipment to link an existing registry item by name or register a new one. Vendor-native files stay in the configuration vault. Reuse the exact encrypted revision via its protected project association. Manual restoration is external.

@@ -199,8 +199,8 @@ function Picker({
   return (
     <RelationshipPicker
       compact
-      label={'Find ' + kind}
-      hint="Search by name"
+      label={'Find ' + (kind==='site'?'website':kind)}
+      hint={kind==='site'?'Search by name or domain':'Search by name'}
       search={search}
       selected={value}
       render={(s) => s.name}
@@ -315,7 +315,7 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
     })
   }
   return (
-    <form className="financeEditor projectForm" onSubmit={submit}>
+    <form className="panel financeEditor projectForm" onSubmit={submit}>
       <h3>{labels[action]}</h3>
       {renewal && (
         <p>
@@ -457,8 +457,9 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
                 )}
           </div>
           {action === 'expense' && !renewal && (
-            <details>
-              <summary>Related records</summary>
+            <section>
+              <h4>Related records · optional</h4>
+              <div className="financeGrid">
               <Picker csrf={csrf} kind="customer" value={customer} choose={setCustomer} />
               <Picker
                 csrf={csrf}
@@ -472,10 +473,12 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
               {site && (
                 <Picker csrf={csrf} kind="service" site={site.id} value={service} choose={setService} />
               )}
-            </details>
+              </div>
+              <p>Link a customer directly, or add a share below to assign costs to a project or website.</p>
+            </section>
           )}
           <RepeatRows
-            title="Allocation"
+            title="Allocate to projects, websites or overhead"
             noun="share"
             rows={rows}
             disabled={rows.length >= 100}
@@ -987,7 +990,7 @@ export function Finance({ csrf, project }: Props) {
   }
   if (draft)
     return (
-      <section className="finance">
+      <section className="finance projectArea">
         <Editor {...{ csrf, project, draft }} close={() => edit(undefined)} />
       </section>
     )

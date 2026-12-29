@@ -126,6 +126,9 @@ function ServiceForm({csrf,site,term:t,decision,administrator,close,ending,setup
         <label>Service<Select name="category" defaultValue={t?.category||setup}>{['Domain','Hosting','SSL','Maintenance','Other'].map(x=><option key={x}>{x}</option>)}</Select></label>
         <label>Provider<input name="provider" maxLength={180} defaultValue={t?.provider??(setup==='Hosting'?site.metadata.hosting:setup==='Domain'?site.metadata.registrar:'')}/></label>
         <label>Covered resource<input name="resource" required defaultValue={t?.resource||site.domain}/></label>
+      </div>
+      <h3>Service dates</h3>
+      <div className="projectFields">
         <label>Effective date<input name="effective" type="date" defaultValue={t?.effective||''}/></label>
         {dates}
       </div>
@@ -133,11 +136,14 @@ function ServiceForm({csrf,site,term:t,decision,administrator,close,ending,setup
       <div className="projectFields">
         {(['payer','renewer','decider','auto_renew'] as const).map((key,i)=><label key={key}>{['Who pays','Who renews','Who decides','Auto-renew'][i]}
           <Select name={key} defaultValue={t?.[key]}>{(i===3?['Unknown','Yes','No','Not applicable']:roles).map(x=><option key={x}>{x}</option>)}</Select></label>)}
+      </div>
+      <h3>Billing and agreement</h3>
+      <div className="projectFields">
         <label>Expected cost in USD<input name="cost" inputMode="decimal" defaultValue={t?.expected_cents!=null?money(t.expected_cents):''}/></label>
         <label>Billing interval<input name="interval" defaultValue={t?.interval}/></label>
         <label>Agreement reference<input name="agreement" defaultValue={t?.agreement}/></label>
-        <label>Private notes<textarea name="notes" defaultValue={t?.notes}/></label>
       </div>
+      <label>Private notes<textarea name="notes" defaultValue={t?.notes}/></label>
       {t?.state==='Active'&&<label>Evidence for corrected dates<textarea name="evidence" maxLength={1000}/></label>}
       <h3>Customer coverage</h3>
       {sites.map(s=><label key={s.id}>{s.name} · Included through<input type="date" name={'through'+s.id} defaultValue={s.included_through||''}/></label>)}

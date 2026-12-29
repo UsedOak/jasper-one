@@ -195,11 +195,12 @@ async function load<T>(query: string, signal: AbortSignal): Promise<T> {
     )
   return response.json()
 }
-function Cards({ rows, query }: { rows: Row[]; query: string }) {
+function Cards({ rows, query, remember }: { rows: Row[]; query: string; remember?: (id:string)=>void }) {
   return (
     <div className="svcCards">
       {rows.map((r) => (
-        <Link key={r.id} className="panel svcCard" to={'/service/' + r.id + query}>
+        <Link key={r.id} className="panel svcCard" id={remember?'order-'+r.id:undefined}
+          onClick={()=>remember?.(r.id)} to={'/service/' + r.id + query}>
           <div className="svcLine">
             <strong>{r.code}</strong>
             <span data-priority={r.priority}>{r.priority}</span>
@@ -228,6 +229,44 @@ function Cards({ rows, query }: { rows: Row[]; query: string }) {
       ))}
     </div>
   )
+}
+export function CustomerOrders({customer}: {customer:string}) {
+  const business = useBusiness()
+  setZone(business.calendar?.timezone, business.calendar?.label)
+  const [params,setParams] = useSearchParams()
+  const page = Math.max(1,Math.min(999999,Number.parseInt(params.get('ordersPage')||'1',10)||1))
+  const query = new URLSearchParams({customer,orders:'1',page:String(page)}).toString()
+  const list = useQuery({
+    queryKey:['service',query],
+    queryFn:({signal})=>load<Listing>(query,signal),
+  })
+  const turn = (n:number)=>setParams({tab:'service',ordersPage:String(n)})
+  const cache = useQueryClient()
+  const position = ['customerOrderPosition',customer,page]
+  useEffect(()=>{
+    if(!list.data)return
+    const saved = cache.getQueryData<{id:string;y:number}>(position)
+    if(saved){
+      cache.removeQueries({queryKey:position,exact:true})
+      document.getElementById('order-'+saved.id)?.focus({preventScroll:true})
+      window.scrollTo(0,saved.y)
+    }
+  },[customer,page,list.data,cache])
+  return <section className="svc">
+    <div className="svcLine"><h2>Service orders</h2>
+      {list.data&&<span>{list.data.counts.All} total</span>}</div>
+    {list.isError?<p role="alert">{list.error.message} <Button onClick={()=>list.refetch()}>Retry</Button></p>:
+      !list.data?<p role="status">Loading orders…</p>:<>
+        {list.data.rows.length?<Cards rows={list.data.rows}
+          remember={id=>cache.setQueryData(position,{id,y:window.scrollY})} query={'?fromCustomer='+customer+'&ordersPage='+page}/>:
+          <p>{page===1?'No service orders for this customer.':'No orders on this page.'}</p>}
+        {(page>1||list.data.counts.All>24)&&<div className="svcLine">
+          <Button disabled={page===1} onClick={()=>turn(page-1)}>Previous</Button>
+          Page {page}
+          <Button disabled={page*24>=list.data.counts.All} onClick={()=>turn(page+1)}>Next</Button>
+        </div>}
+      </>}
+  </section>
 }
 type Position = { query: string; y: number }
 function Directory({ query, position, csrf, accountId }: { query: string; position: RefObject<Position | null>; csrf: string; accountId: string }) {
@@ -1124,6 +1163,9 @@ export function Service({ csrf, user, accountId }: { csrf: string; user: string;
   const { id } = useParams(),
     [params] = useSearchParams(),
     navigate = useNavigate()
+  const origin = params.get('fromCustomer')
+  const customerPath = origin && /^[0-9a-f-]{36}$/.test(origin)
+    ? '/customers/'+origin+'?tab=service&ordersPage='+encodeURIComponent(params.get('ordersPage')||'1') : ''
   const query = params.size ? '?' + params.toString() : ''
   useEffect(() => {
     if (id) window.scrollTo(0, 0)
@@ -1133,9 +1175,9 @@ export function Service({ csrf, user, accountId }: { csrf: string; user: string;
       {id ? (
         <>
           <div className="svcBackRow">
-            <Link className="svcBack" to={'/service' + query}>
+            <Link className="svcBack" to={customerPath || '/service' + query}>
               <ArrowLeft />
-              Service queues
+              {customerPath?'Customer service orders':'Service queues'}
             </Link>
             <Link className="svcBack" to="/equipment?scan=1">Scan equipment QR</Link>
           </div>

@@ -2,6 +2,10 @@
 
 Use a dedicated Ubuntu Server 26.04 x86-64 host, a non-root account with sudo, an assigned IPv4 address and access to Ubuntu and Python package repositories. Development builds also need access to npm. Reserve TCP 8443 on the trusted network. The installer configures native systemd units, PostgreSQL 18, an application virtual environment and a host-wide journald retention policy. It needs at least 2 GiB free for staging. Allow additional capacity for documents, database growth and recovery operations.
 
+## Upgrading to 1.2.2
+
+Reuse the installed profile and address. There are no schema changes from 1.2.1. Retry an interrupted install with the identical package. Opening live website records can issue a public HTTPS HEAD request as described in SECURITY_RECOVERY.md.
+
 ## Upgrading to 1.2.1
 
 Use the same profile and address. This navigation update adds no migrations to 1.2.0. Existing website links continue to open. If interrupted, retry the same package and revision. For earlier versions, review the upgrade notes below.
@@ -25,11 +29,11 @@ After interruption retry the identical package and revision. Verify the recorded
 | `bash install.sh --production` | Uses compiled browser assets. Installs the runtime without Node.js, npm or backend test suites. Opens in Setup Mode. |
 | `bash install.sh --development` | Adds Node.js 22.12+ within major 22 and npm, installs locked frontend dependencies and rebuilds assets. Retains backend tests. Use fictional data. |
 
-**Release 1.2.1** — Production opens in Setup Mode. The protected Administrator can activate the local workspace once. Never switch profiles or import a development database. Use a clean host with new keys. Keep evaluation hosts isolated from real providers and use fictional data during qualification.
+**Release 1.2.2** — Production opens in Setup Mode. The protected Administrator can activate the local workspace once. Never switch profiles or import a development database. Use a clean host with new keys. Keep evaluation hosts isolated from real providers and use fictional data during qualification.
 
 ## Verify and install
 
-Download the named Jasper One installer archive and matching checksum from the [release](https://github.com/UsedOak/jasper-one/releases/tag/v1.2.1). GitHub’s automatic source archives omit compiled assets. Confirm the digest independently against the handoff. Extract into a new empty directory. Replace the archive name with the exact file received.
+Download the named Jasper One installer archive and matching checksum from the [release](https://github.com/UsedOak/jasper-one/releases/tag/v1.2.2). GitHub’s automatic source archives omit compiled assets. Confirm the digest independently against the handoff. Extract into a new empty directory. Replace the archive name with the exact file received.
 
 ```bash
 archive=jasper-one-VERSION-COMMIT.tar.gz

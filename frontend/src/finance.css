@@ -80,3 +80,37 @@
   gap: 0.7rem;
   align-items: start;
 }
+
+.finance.projectArea .financeEditor {
+  max-width: 62rem;
+  margin-inline: 0;
+  gap: 1rem;
+}
+.financeEditor .financeGrid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  align-items: start;
+  margin-block: .5rem;
+}
+.finance.projectArea .financeEditor h3 {
+  font-size: 1.15rem;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--ink);
+  padding: 0;
+  border: 0;
+}
+.finance .financeEditor h4 {
+  border-top: 1px solid var(--edge);
+  padding-top: 1rem;
+}
+.finance.projectArea .financeEditor label:not(.toggle) { margin: 0; max-width: none; }
+.finance .financeEditor :is(input:not([type='checkbox']),textarea,select) {
+  border-color: color-mix(in srgb, var(--ink) 35%, var(--edge));
+}
+.finance .financeEditor input[type='checkbox'] {
+  appearance: auto;
+  accent-color: var(--accent);
+  width: 20px;
+  height: 20px;
+}
+.finance .financeEditor summary { display: list-item; color: var(--accent); }

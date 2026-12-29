@@ -94,7 +94,10 @@ def choices(d, owner):
             ),
         )
     check(kind in models)
-    rows = models[kind].objects.filter(name__icontains=q).order_by("name", "pk")
+    match = Q(name__icontains=q)
+    if kind == "site":
+        match |= Q(domain__icontains=q)
+    rows = models[kind].objects.filter(match).order_by("name", "pk")
     if kind == "customer":
         rows = rows.filter(retirement=None).exclude(status__in=["Archived", "Do Not Engage"])
     else:

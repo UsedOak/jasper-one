@@ -2,6 +2,12 @@
 
 ## Current development handoff
 
+### 1.2.2 · Customer service orders and website details
+
+Service uses the existing customer filter and an order-only query, including archived records. Website detail and gallery use a transient foreground HTTPS check (see SECURITY_RECOVERY.md). Financial associations and allocation accounting retain the existing model. The Reports editor now shares project form styles. No schema change. Retry interrupted installation with the same build.
+
+On isolated PostgreSQL 18, `python backend/manage.py test projects service finance --noinput` passed 70 tests. `python3 scripts/test_release.py` passed 10 cases. `npm --prefix frontend run build` passed. With `scripts/browser.sh` the private cost, provisional intake and standalone website scenarios passed on Chromium and WebKit (three each, 37 audit entries each). Reviewed mobile and desktop expense captures and the desktop service editor. Tests simulated public HTTPS responses. Physical devices and live site results remain unverified.
+
 ### 1.2.1 · Website navigation
 
 Owner direction supersedes the original Projects placement. Websites is a peer of Equipment in navigation and customer tabs. The shared registry and project associations remain intact. Use /websites for new links and retain the old gallery query and detail paths for bookmarks and pending reminders. No schema changes. Retry the same installer if interrupted.

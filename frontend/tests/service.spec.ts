@@ -106,6 +106,16 @@ test('provisional intake to ticket and two draft orders', async ({ page }) => {
     await expect(page.locator('.svc .eyebrow')).toContainText('Work Order Created')
   }
   await expect(page.locator('.svcCard').filter({ hasText: 'WO-' })).toHaveCount(2)
+  await page.getByRole('link',{name:'Service Fixture',exact:true}).first().click()
+  await button('Service').click()
+  await expect(page.locator('.svcCard')).toHaveCount(2)
+  await expect(page.locator('.svcCard').filter({hasText:'WO-'})).toHaveCount(2)
+  await page.setViewportSize({width:320,height:760})
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThan(2)
+  await page.locator('.svcCard').first().click()
+  await page.getByRole('link',{name:'Customer service orders'}).click()
+  await expect(page.locator('.svcCard')).toHaveCount(2)
+  await expect(page.locator('.svcCard').first()).toBeFocused()
 })
 
 test('verified synthetic project goes to a Prospect and New Inquiry', async ({ page }) => {

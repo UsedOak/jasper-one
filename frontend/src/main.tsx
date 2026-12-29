@@ -123,6 +123,7 @@ function Login({session}:{session:Session}){
 }
 
 function Releases(){return <section className="panel sectionTitle">
+      <h2>1.2.2 · Customer service orders and website details</h2><p>Review orders on each customer’s Service tab. See live website reachability when opening Websites. Expense forms now show customer and website selectors alongside clearer allocation controls.</p>
       <h2>1.2.1 · Website navigation</h2><p>Open Websites beside Equipment in the sidebar or on a customer record. Register a site directly from the customer’s Websites tab.</p>
       <h2>1.2.0 · Expenses and profitability</h2><p>Track project time and mileage. Administrators can review expenses, private receipts, shared costs and upcoming renewals in Reports → Profitability. Verified undated invoice applications stay separate from cash totals. Unsupported operating results and hourly earnings show as unavailable.</p>
       <h2>1.1.0 · Websites and renewals</h2><p>Register a managed site in Websites or reuse it for a redesign. Review provider deadlines and customer coverage separately. Confirm imported terms before reminders begin.</p>

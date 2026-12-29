@@ -259,3 +259,32 @@
 .managedSite > .projectLine, .managedSite > .projectCard { max-width: 780px; }
 .managedSite details summary { display: list-item; color: var(--accent); font-weight: 600; }
 .websiteServices { display:grid; gap:12px; margin-bottom:18px; max-width:780px; grid-template-columns:minmax(0,1fr); }
+
+.managedSite {
+  max-width: 60rem;
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+.managedSite > .projectLine, .managedSite > .projectCard,
+.managedSite > .websiteServices, .managedSite > form.projectForm {
+  max-width: none;
+  width: 100%;
+  margin: 0;
+}
+.managedSite .projectLine h1, .managedSite .projectLine h1 a {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--ink);
+}
+.managedSite .projectLine h1 a:hover { color: var(--accent); }
+.managedSite .siteIdentity h2 { margin: .3rem 0 0; }
+.managedSite > form.projectForm .projectFields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+}
+.managedSite > form.projectForm input[type=date] { max-width: 20rem; }
+.siteReach { font-size: .92rem; font-weight: 600; color: var(--muted); }
+.siteReach[data-ok=true] { color: #047453; }
+.dark .siteReach[data-ok=true] { color: #5ce4ba; }
+.siteReach[data-ok=true]::before { content: '● '; }

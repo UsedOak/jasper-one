@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2 · Customer service orders and website details
+
+Open Service on a customer to review all their orders. Website details now link the customer heading, label the primary domain and align the service form. Live sites show a quick HTTPS result on opening. Expense forms show outlined fields and visible customer and website links. Search for a website by name or domain and use Add share to allocate costs.
+
 ## 1.2.1 · Website navigation
 
 Websites now sits beside Equipment in the sidebar and on customer records. Register a website from a customer’s Websites tab to preselect that customer. Projects retain links to the websites they work on. Existing bookmarks and renewal links still open. Websites is available in favorites and as a start page.

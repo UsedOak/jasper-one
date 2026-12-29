@@ -89,6 +89,10 @@ class ServiceTests(TestCase):
             "order", ticket, key=str(uuid4()), description="Separate visit"
         )
         self.assertNotEqual(second["code"], order["code"])
+        from .api import listing
+        scoped = listing(dict(customer=str(self.c.pk), orders="1"))
+        self.assertEqual({r["code"] for r in scoped["rows"]}, {order["code"], second["code"]})
+        self.assertEqual(listing(dict(customer=str(uuid4()), orders="1"))["counts"]["All"], 0)
         pending = self.post(
             "status", order, status="Awaiting Authorization", reason="Review"
         )

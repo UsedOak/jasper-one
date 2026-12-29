@@ -212,6 +212,9 @@ def listing(params):
         )
     if params.get("customer"):
         base = base.filter(customer_id=uuid(params["customer"]))
+    if params.get("orders"):
+        op.check(bool(params.get("customer")), "Choose a customer.")
+        base = base.filter(kind="order")
     q = params.get("q", "").strip()[:160]
     if q:
         filt = (
@@ -270,7 +273,8 @@ def listing(params):
     )
     offset = (int(page) - 1) * 24
     return dict(
-        counts={k: v.count() for k, v in queues.items()},
+        counts={"All": base.count()} if params.get("orders") and name == "All"
+        else {k: v.count() for k, v in queues.items()},
         rows=[
             summary(x)
             for x in queues[name].order_by("-updated", "id")[offset : offset + 24]

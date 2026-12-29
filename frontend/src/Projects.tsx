@@ -145,6 +145,33 @@ function DirectoryEmpty({name,exists,clear,customer}:{name:string,exists:boolean
    <><p>Manage website development, infrastructure deployments, milestones and project deliverables in one place.</p>
    <Link to={'/projects?new=1'+(customer?'&customer='+customer:'')}>Create your first project</Link></>}</div>
 }
+// Limit foreground checks so the rest of the workspace stays responsive.
+const lanes: Promise<unknown>[] = [Promise.resolve(),Promise.resolve()]
+let nextLane = 0
+function Reachability({site,csrf}:Props & {site: Site & {customer:CustomerOption}}) {
+  const enabled = site.lifecycle==='Live' && !site.review && !blocked(site.customer)
+  const check = useQuery({
+    queryKey:['reachability',site.id,site.domain],
+    enabled, staleTime:60000, retry:false, refetchOnWindowFocus:false, refetchOnReconnect:false,
+    queryFn:({signal})=>{
+      const lane = nextLane++ % lanes.length
+      const probe = lanes[lane].then(()=>{
+        signal.throwIfAborted()
+        return request<{status?:number;error?:string}>(csrf,{action:'reachability',id:site.id,domain:site.domain})
+      })
+      lanes[lane] = probe.catch(()=>undefined)
+      return probe
+    },
+  })
+  if(!enabled)return null
+  const status = check.data?.status
+  const ok = !!status && status>=200 && status<400
+  return <span className="siteReach" data-ok={ok&&!check.isFetching&&!check.isError}>
+    {check.isFetching?'Checking HTTPS…':check.isError?'Check unavailable':ok?'Reachable · HTTPS '+status:
+      status?'HTTPS response · '+status:check.data?.error||'Check unavailable'}
+  </span>
+}
+
 export function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
   const route = useLocation()
   const cache = useQueryClient()
@@ -234,8 +261,9 @@ export function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
                 <h2>{s.siteName}</h2>
                 <b>{s.domain}</b>
                 <small>
-                  {s.customer.name} · {s.platform}
+                  {!customer&&s.customer.name+' · '}{s.platform}
                 </small>
+                <Reachability site={s} csrf={csrf}/>
                 {s.days!==null?<strong>{s.obligation} · {s.renewer} · {s.days<0?Math.abs(s.days)+' days overdue':s.days===0?'Due today':s.days+' days left'}</strong>:<small>No deadline recorded</small>}
                 {s.draft&&<strong>Review existing coverage</strong>}
                 <span className="projectState">{s.review?'Review domain':s.lifecycle||'Status unknown'}</span>
@@ -1534,15 +1562,20 @@ export function WebsiteWorkspace({csrf,vault}: Props & {vault?:boolean}) {
   if(!s) return <p role="status">Loading website…</p>
   return <div className="projectArea managedSite">
     {back}
-    <div className="projectLine"><h1>{s.siteName}</h1>
+    <div className="projectLine"><h1><Link to={'/customers/'+s.customer.id+'?tab=websites'}>{s.customer.name}</Link></h1>
       {!blocked(s.customer)&&<Button data-exit-website-form variant="primary" onClick={()=>{renewIntent(crypto.randomUUID());edit(s)}}>Edit website</Button>}
     </div>
+    <section className="panel projectCard siteIdentity">
+      <div><small>Website</small><h2>{s.domain}</h2></div>
+      {s.siteName!==s.customer.name&&s.siteName!==s.domain&&<h2>{s.siteName}</h2>}
+      <div className="projectLine"><span>{s.platform} · {s.lifecycle||'Status unknown'}</span>
+        <Reachability site={s} csrf={csrf}/></div>
+      {s.aliases.length>0&&<p>Additional domains · {s.aliases.join(', ')}</p>}
+    </section>
     <WebsiteServices key={s.id} csrf={csrf} site={s} disabled={blocked(s.customer)}/>
     {s.review&&<p role="alert">Review the primary domain. Multiple records use this address.</p>}
     <section className="panel projectCard">
-      <h2>{s.domain}</h2>
-      <p><Link to={'/customers/'+s.customer.id+'?tab=websites'}>{s.customer.name}</Link> · {s.platform} · {s.lifecycle||'Status unknown'}</p>
-      {s.aliases.length>0&&<p>Additional domains · {s.aliases.join(', ')}</p>}
+      <h2>Related records</h2>
       <Link to={'/projects?site='+s.id}>Associated projects</Link>
       {vault&&<Link to={'/vault?website='+s.id}>Website credentials</Link>}
       <SiteDocuments key={s.id} site={s} csrf={csrf}/>

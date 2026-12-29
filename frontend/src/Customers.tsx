@@ -17,6 +17,7 @@ import {normalizeWebsite} from './website'
 
 import {Suggest} from './Suggest'
 type Options={acquisitions:string[],statuses:string[],kinds:string[],stages:string[]}
+import {CustomerOrders} from './Service'
 import {Equipment} from './Equipment'
 import {Files} from './files/Files'
 type Card={photo?:string,id:string,name:string,number:string,status:string,kind:string,email:string,phone:string,industry:string}
@@ -27,7 +28,7 @@ type Child={id:string,name:string,archived:boolean,person?:Person,shared?:boolea
 type Group='contacts'|'locations'|'opportunities'
 import {ProjectList,SiteGallery} from './Projects'
 import {Inbox} from './Inbox'
-type Tab='agreements'|'correspondence'|'projects'|'summary'|Group|'activity'|'files'|'equipment'|'websites'
+type Tab='agreements'|'correspondence'|'projects'|'service'|'summary'|Group|'activity'|'files'|'equipment'|'websites'
 type Event={correspondence?:boolean,id:string,origin:string,version:number,actor:string,created:string,action:string,reason:string,subject:string,
   changes:Record<string,true|[string|null,string]>}
 type Comparison={name?:string,keep:unknown,retire:unknown}
@@ -42,8 +43,8 @@ type Editor={group:'profile'|Group,row?:Child,archive?:boolean}
 type Issue={detail:string,id?:string,duplicate?:string}
 const DNE='Do Not Engage'
 const labels={profile:'customer',contacts:'contact',locations:'location',opportunities:'opportunity'}
-const tabs:Tab[]=['summary','contacts','locations','opportunities','projects','equipment','websites','files','agreements','correspondence','activity']
-const titles={agreements:'Agreements',correspondence:'Correspondence',projects:'Projects',websites:'Websites',summary:'Overview',contacts:'Contacts',locations:'Locations',opportunities:'Opportunities',files:'Files',equipment:'Equipment',activity:'Activity'}
+const tabs:Tab[]=['summary','contacts','locations','opportunities','projects','service','equipment','websites','files','agreements','correspondence','activity']
+const titles={agreements:'Agreements',correspondence:'Correspondence',projects:'Projects',service:'Service',websites:'Websites',summary:'Overview',contacts:'Contacts',locations:'Locations',opportunities:'Opportunities',files:'Files',equipment:'Equipment',activity:'Activity'}
 const groups:Group[]=['contacts','locations','opportunities']
 
 function describe(data:unknown):string {
@@ -289,7 +290,7 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
           <Button onClick={()=>changeTab('activity')}>All activity <ArrowRight/></Button></section>
       </div></div>
       <RecordExtras scope="customer" id={c.id} version={c.version} csrf={csrf} disabled={c.status===DNE||c.status==='Archived'} onSaved={()=>{void record.refetch()}}/>
-      </>:tab==='agreements'?<Agreements key={c.id} customer={c.id}/>:tab==='correspondence'?<Inbox csrf={csrf} customer={c.id}/>:tab==='projects'?<ProjectList csrf={csrf} customer={c.id}/>:tab==='websites'?<SiteGallery key={c.id} csrf={csrf} customer={c.id}/>:tab==='equipment'?<Equipment key={c.id} csrf={csrf} customer={c}/>:tab==='files'?<Files key={c.id} csrf={csrf} customer={c}/>:tab==='activity'?<section className="panel"><h2>Activity timeline</h2><Timeline c={c}/></section>:
+      </>:tab==='agreements'?<Agreements key={c.id} customer={c.id}/>:tab==='correspondence'?<Inbox csrf={csrf} customer={c.id}/>:tab==='service'?<CustomerOrders key={c.id} customer={c.id}/>:tab==='projects'?<ProjectList csrf={csrf} customer={c.id}/>:tab==='websites'?<SiteGallery key={c.id} csrf={csrf} customer={c.id}/>:tab==='equipment'?<Equipment key={c.id} csrf={csrf} customer={c}/>:tab==='files'?<Files key={c.id} csrf={csrf} customer={c}/>:tab==='activity'?<section className="panel"><h2>Activity timeline</h2><Timeline c={c}/></section>:
       <Related csrf={csrf} version={c.version} customer={c.id} restricted={c.status===DNE||c.status==='Archived'} key={tab} group={tab} rows={c[tab]} edit={edit} reload={()=>{void record.refetch()}}/>}
     {editor&&<EditDialog options={c} csrf={csrf} customer={c} editor={editor} close={()=>edit(undefined)}/>}
   </>

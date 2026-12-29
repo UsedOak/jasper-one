@@ -873,6 +873,29 @@ def projects(request):
     if action in ("terms", "saveTerm", "reviewRenewal", "endCoverage"):
         from .terms import endpoint
         return endpoint(d, actor)
+    if action == "reachability":
+        from django.core.cache import cache
+        from hashlib import sha256
+        site = get(Website.objects.select_related("customer"), pk=uid(d.get("id")))
+        require_new_business(site.customer)
+        check(site.lifecycle == "Live" and not site.domain_review and site.domain == d.get("domain"),
+              "Choose a live website with a confirmed primary domain.")
+        host = domain(site.domain)
+        if any(host == suffix or host.endswith("." + suffix)
+               for suffix in ("example.org", "example.net", "example.com", "test")):
+            return Response({"error": "Example domain"})
+        key = "reach:" + str(site.pk) + ":" + sha256(host.encode()).hexdigest()
+        result = cache.get(key)
+        if result is None:
+            if not cache.add(key + ":busy", True, 15):
+                return Response({"error": "Check in progress"})
+            try:
+                probe = test_site(host)
+                result = {"status": probe["status"]} if "status" in probe else {"error": probe["error"]}
+                cache.set(key, result, 60)
+            finally:
+                cache.delete(key + ":busy")
+        return Response(result)
     if action == "siteDetail":
         return site_detail(get(Website.objects.select_related("customer"), pk=uid(d.get("id"))))
     if action in ("registerSite", "updateSite", "siteMaterial"):

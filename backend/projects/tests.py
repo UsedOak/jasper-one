@@ -191,6 +191,21 @@ class Projects(TestCase):
         self.assertEqual(site.version, 2)
         self.assertEqual(site.project_set.count(), 2)
 
+    def test_reachability_is_scoped_and_transient(self):
+        site = self.post(dict(self.site, action="registerSite", intent=str(uuid4()), aliases=[],
+                              lifecycle="Live", domain="public-site.org"))
+        data = dict(action="reachability", id=site["id"], domain=site["domain"])
+        with patch("projects.api.test_site", return_value={"status": 204, "tls": "private"}) as probe:
+            self.post(dict(data, domain="different.org"), 400)
+            self.assertEqual(self.post(data), {"status": 204})
+            self.post(data)
+            probe.assert_called_once_with("public-site.org")
+            self.c.status = "Do Not Engage"
+            self.c.save()
+            self.post(data, 403)
+            self.assertEqual(probe.call_count, 1)
+        self.assertEqual(Website.objects.get(pk=site["id"]).version, site["version"])
+
     def test_standalone_registration_and_alias_history(self):
         data = dict(self.site, action="registerSite", intent=str(uuid4()), aliases=["WWW.Example.org"],
                     lifecycle="Live", platformType="WordPress")
