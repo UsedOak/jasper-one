@@ -13,7 +13,15 @@ from django.db import connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 executor=MigrationExecutor(connection)
 executor.migrate([target for target in executor.loader.graph.leaf_nodes() if target[0]!="finance"])
-for name in ("0001_initial","0002_integrity","0003_paymentreview_paymentshare_and_more"):
+for name in ("0001_initial","0002_integrity","0003_paymentreview_paymentshare_and_more","0004_source_claims"):
+    if name == "0004_source_claims":
+        from datetime import date
+        old=executor.loader.project_state([("finance","0003_paymentreview_paymentshare_and_more")]).apps
+        start=date(2026,1,31)
+        schedule=old.get_model("finance","Schedule").objects.create(vendor="Synthetic",category="Hosting",cents=4800,anchor=start,interval=12)
+        for year,state in enumerate(("Draft","Reversed","Posted"),2026):
+            item=old.get_model("finance","Occurrence").objects.create(schedule=schedule,nominal=start.replace(year=year),expected=4800,state="Recorded")
+            old.get_model("finance","Expense").objects.create(reference="Synthetic-"+state,occurrence=item,vendor="Synthetic",category="Hosting",cents=4800,paid=start,status=state)
     with transaction.atomic():
         executor=MigrationExecutor(connection)
         executor.migrate([("finance",name)])
@@ -21,6 +29,10 @@ for name in ("0001_initial","0002_integrity","0003_paymentreview_paymentshare_an
     executor=MigrationExecutor(connection)
     assert ("finance",name) not in executor.loader.applied_migrations
     executor.migrate([("finance",name)])
+from finance.models import SourceClaim,Occurrence
+assert SourceClaim.objects.filter(released=None).count()==2
+assert Occurrence.objects.filter(state="Review").count()==2
+assert SourceClaim.objects.get(expense__status="Reversed").released
 PY
 python backend/manage.py migrate --noinput
 psql -Xq -v ON_ERROR_STOP=1 -d jasperone -c "CREATE ROLE jasperone"

@@ -152,7 +152,7 @@ class Register(TestCase):
         ]
         self.day = str(today())
         self.data = dict(
-            vendor="=Formula",
+            allowRemainder=True, vendor="=Formula",
             category="Hosting",
             paid=self.day,
             amount="48.00",
@@ -405,6 +405,53 @@ class Register(TestCase):
         self.call("stop", **switched, reason="Account disabled")
         self.assertFalse(Work.objects.filter(seconds=None).exists())
 
+    def test_occurrence_draft_release(self):
+        self.call("schedule",vendor="Hosting",category="Hosting",amount="48",anchor=self.day,
+                  interval=1,splits=[])
+        periods()
+        item=self.call("review")["occurrences"][0]
+        draft=self.call("expense",occurrence=item["id"],occurrenceVersion=item["version"],draft=True,**self.data)
+        self.assertEqual(self.call("summary")["costs"],0)
+        self.assertEqual(self.call("review")["occurrences"][0]["expense"]["id"],draft["id"])
+        self.call("discard",reason="Duplicate",**draft)
+        self.assertEqual(Occurrence.objects.get().state,"Review")
+
+    def test_source_pagination(self):
+        for i in range(27):
+            self.call("expense",**dict(self.data,vendor="Bill "+str(i)))
+        data=self.call("summary",sourcePage=2)
+        self.assertEqual(data["sourceCount"],27)
+        self.assertEqual(len(data["source"]),2)
+        self.assertEqual(data["costs"],129600)
+
+    def test_intent_status_and_precision(self):
+        request=dict(self.data,intent=token(),action="expense")
+        self.assertFalse(self.call("intentStatus",request=request)["committed"])
+        result=self.call(**request)
+        self.assertEqual(self.call("intentStatus",request=request)["result"],result)
+        self.call("intentStatus",409,request=dict(request,amount="49"))
+        for value in ("48.001","-5","0","42.01"):
+            self.call("expense",400,**dict(self.data,amount=value,allowRemainder=False))
+        self.call("expense",**dict(self.data,amount="42.01"))
+        self.assertEqual(self.call("summary")["unallocated"],601)
+
+    def test_independent_pages_and_csv(self):
+        for i in range(26):
+            self.call("time",day=self.day,project=self.a,category="Work",seconds=i+1)
+            self.call("mileage",day=self.day,miles="1.01",purpose="Trip")
+            self.call("schedule",vendor="Monthly",category="Hosting",amount="48",anchor=self.day,interval=12)
+        periods()
+        result=self.call("summary",workPage=2)
+        self.assertEqual(len(result["labor"]["work"]),1)
+        self.assertEqual(len(result["labor"]["trips"]),25)
+        self.assertEqual(result["labor"]["seconds"],351)
+        review=self.call("review",schedulePage=2)
+        self.assertEqual(len(review["schedules"]),1)
+        self.assertEqual(len(review["occurrences"]),25)
+        self.assertIn(b"351",self.call("download",preview=result["preview"]))
+        self.call("time",day=self.day,project=self.a,category="Work",seconds=100)
+        self.call("download",409,preview=result["preview"])
+
     def test_recurring_review(self):
         schedule = self.call(
             "schedule",
@@ -428,8 +475,8 @@ class Register(TestCase):
         )
         self.assertFalse(Expense.objects.exists())
         item = self.call("review")["occurrences"][0]
-        self.call("expense", occurrence=item["id"], **self.data)
-        self.call("expense", 404, occurrence=item["id"], **self.data)
+        self.call("expense", occurrence=item["id"],occurrenceVersion=item["version"], **self.data)
+        self.call("expense", 409, occurrence=item["id"],occurrenceVersion=item["version"], **self.data)
         self.assertEqual(Expense.objects.count(), 1)
 
     def test_renewal_source_is_unique_and_independent(self):
@@ -490,6 +537,23 @@ class Register(TestCase):
             self.call("reverse", **posted, reason="Correction")
             row.refresh_from_db()
             self.assertEqual(row.state, "Resolved")
+            self.call("schedule",vendor="Hosting",category="Hosting",amount="48",anchor=self.day,interval=12)
+            periods()
+            item=self.call("review")["occurrences"][0]
+            draft=self.call("expense",draft=True,occurrence=item["id"],occurrenceVersion=item["version"],**self.data)
+            self.call("expense",409,**dict(data,intent=token()))
+            saved=self.call("post",**draft,**self.data)
+            link=dict(**saved,renewal=str(row.pk),site=str(site.pk),intent=token())
+            linked=self.call("link",**link)
+            self.assertEqual(self.call("link",**link),linked)
+            self.assertEqual(self.call("review")["history"][0]["expense"]["reference"],saved["reference"])
+            self.assertEqual(self.call("summary")["costs"],4800)
+            self.call("reverse",**linked,reason="Mistaken posting")
+            self.assertEqual(self.call("summary")["costs"],0)
+            item=self.call("review")["occurrences"][0]
+            replaced=self.call("expense",**dict(data,intent=token(),amount="49",allowRemainder=True))
+            self.call("link",**replaced,occurrence=item["id"],occurrenceVersion=item["version"])
+            self.assertEqual(self.call("summary")["costs"],4900)
 
     def test_posted_evidence_and_negative_access(self):
         from django.db import transaction, DatabaseError
@@ -563,7 +627,7 @@ class Competition(TransactionTestCase):
                 "expense",
                 intent=token(),
                 vendor="Lab",
-                amount="8",
+                amount="8", allowRemainder=True,
                 paid=str(today()),
                 category="Hosting",
                 confirmed=True,

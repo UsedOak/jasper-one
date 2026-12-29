@@ -7,12 +7,13 @@ root=$(mktemp -d)
 trap 'rm -rf -- "$root"' EXIT
 umask 077
 case "${1:-stage8}" in
+    previous) git archive 97e433b6fd074287a029c297eb9b094753fa9977 | tar -xf - -C "$root" ;;
     websites) git archive d4ade8f46f78337f9413703a1c272a3d9fc278c9 | tar -xf - -C "$root" ;;
     baseline) git archive 31ee783b9e234da9c7f661f342c367864562af6e | tar -xf - -C "$root" ;;
     stage8) git archive 2d786dfcc822bf64568b047258aa79cafcbac4bb | tar -xf - -C "$root" ;;
     stage9) git archive da3ac7848209f4ac7f5eea20de1e0fb2c8476a77 | tar -xf - -C "$root" ;;
     fresh) cp -R backend VERSION "$root/" ;;
-    *) echo 'Choose baseline, websites, stage8, stage9 or fresh' >&2; exit 1 ;;
+    *) echo 'Choose previous, baseline, websites, stage8, stage9 or fresh' >&2; exit 1 ;;
 esac
 export JASPER_MODE=development JASPER_HOSTS=localhost CREDENTIALS_DIRECTORY="$root" JASPER_STORAGE="$root/objects"
 JASPER_SECRET=$(openssl rand -hex 40)
@@ -62,7 +63,20 @@ record_history(Event,actor=actor.pk,action="login")
 raw=b"Test"
 key=hashlib.sha256(raw).hexdigest()
 (Path(os.environ["JASPER_STORAGE"])/key).write_bytes(raw)
-Blob.objects.create(digest=key,size=len(raw),kind="text",pages=1)
+blob=Blob.objects.create(digest=key,size=len(raw),kind="text",pages=1)
+from django.apps import apps
+if apps.is_installed("finance"):
+    from finance.models import Expense,Work,Receipt
+    draft=Expense.objects.create(reference="Upgrade",vendor="Synthetic",category="Hosting",cents=4800,status="Draft")
+    Work.objects.create(actor=actor,project=p,category="Testing",day=stamp.date(),seconds=3600)
+    Receipt.objects.create(actor=actor,expense=draft,blob=blob,name="fixture.txt",number=1)
+from projects import models as project_models
+if hasattr(project_models,"RenewalDecision"):
+    from projects.models import RenewalDecision,ProviderService,Website,Coverage
+    site=Website.objects.create(customer=c,name="Synthetic",domain="fixture.example.org",platform="Static")
+    term=ProviderService.objects.create(category="Hosting",resource=site.domain,state="Active",renewal="2028-01-08")
+    Coverage.objects.create(service=term,site=site,included_through="2028-01-31")
+    RenewalDecision.objects.create(service=term,due="2028-01-08",cycle=1)
 PY
 (cd "$root" && { sha256sum -- extra-hosts tls.* *.key; find objects -type f -exec sha256sum {} +; } > checks)
 psql -Xq -d jasperone -c 'CREATE ROLE jasperone'
@@ -77,7 +91,7 @@ for pass in 1 2; do
     psql -Xq -v ON_ERROR_STOP=1 -d jasperone -f scripts/runtime.sql
     PGOPTIONS="-c role=jasperone" python "$root/backend/manage.py" verify_installation
     PGOPTIONS="-c role=jasperone" python "$root/backend/manage.py" process_workflows --verify-build "$JASPER_BUILD"
-    PGOPTIONS="-c role=jasperone" python "$root/backend/manage.py" shell <<'PY'
+    UPGRADE_CASE="${1:-stage8}" PGOPTIONS="-c role=jasperone" python "$root/backend/manage.py" shell <<'PY'
 from core.models import Account
 from credentials import crypto
 from credentials.models import Entry
@@ -93,6 +107,13 @@ assert SettingsRevision.objects.count()>0
 assert usage(verify=True)["objects"]==1
 assert usage(verify=True)["branding_bytes"]>0
 assert verify()[0]>=1
+import os
+if os.environ["UPGRADE_CASE"] in ("previous","fresh","websites"):
+    from projects.models import RenewalDecision
+    assert str(RenewalDecision.objects.get().due)=="2028-01-08"
+if os.environ["UPGRADE_CASE"] in ("previous","fresh"):
+    from finance.models import Receipt,Work
+    assert Receipt.objects.get().expense.status=="Draft" and Work.objects.get().seconds==3600
 from unittest.mock import patch
 with patch.object(health,"service_state",return_value="active"):
     health.pulse(True)

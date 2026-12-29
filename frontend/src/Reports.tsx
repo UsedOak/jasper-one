@@ -745,7 +745,7 @@ function ExportPanel({
 }
 
 export function Reports({ csrf }: { csrf: string }) {
-  const [section, choose] = useState("")
+  const [section, choose] = useState((new URLSearchParams(location.search).has("expense")||new URLSearchParams(location.search).has("finance")||new URLSearchParams(location.search).has("month"))?"profitability":"")
   const [fromInput, setFromInput] = useState('')
   const [toInput, setToInput] = useState('')
   const [range, setRange] = useState<{ from: string; to: string } | null>(null)

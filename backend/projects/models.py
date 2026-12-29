@@ -272,3 +272,12 @@ class SiteMaterial(Identity):
             m.UniqueConstraint(fields=["site","revision","role"], name="site_revision_role"),
             m.CheckConstraint(condition=m.Q(role__in=("Document","Screenshot")),name="site_material_role"),
         ]
+
+
+class ForegroundCheck(m.Model):
+    """One replaceable, short-lived reading per site. Separate from verification."""
+    site = m.OneToOneField(Website, primary_key=True, on_delete=m.CASCADE)
+    version = m.PositiveBigIntegerField()
+    checked = m.DateTimeField()
+    category = m.CharField(max_length=24)
+    status = m.PositiveSmallIntegerField(null=True)

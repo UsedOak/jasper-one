@@ -83,13 +83,12 @@ def view(site, actor, page=1, focus=None):
                                    renewal=expense_source(h)) for h in s.recent_revisions]
         rows.append(row)
     if owner:
-        from finance.models import Expense
+        from finance.sources import claims
         sources = [h["renewal"] for row in rows for h in row["history"] if h["renewal"]]
-        linked = {str(k): (ref, status) for k, ref, status in Expense.objects.filter(
-            renewal_id__in=[item["id"] for item in sources]).values_list("renewal_id","reference","status")}
+        linked = claims("renewal",[item["id"] for item in sources])
         for item in sources:
             if item["id"] in linked:
-                item["expense"] = " · ".join(linked[item["id"]])
+                item["expense"] = linked[item["id"]]
     return Response(dict(items=rows, more=len(page_links)>25, administrator=owner,
                          today=timezone.now().astimezone(zone()).date(), bands=BANDS))
 
@@ -101,7 +100,8 @@ def expense_source(revision):
     service=revision.snapshot["service"]
     if not reviewed or reviewed["coverage"] or service["payer"]!="Jasper":
         return None
-    return dict(id=reviewed["id"],provider=service["provider"],category=service["category"],
+    return dict(id=reviewed["id"],cycle=reviewed["cycle"],
+                shared=sum(not c["ended"] for c in revision.snapshot["coverage"])>1,provider=service["provider"],category=service["category"],
                 expected_cents=service["expected_cents"])
 
 

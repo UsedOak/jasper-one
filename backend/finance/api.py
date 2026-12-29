@@ -25,7 +25,7 @@ from .writes import check, labor, schedule, expense
 from .reports import read
 
 LABOR = {"start", "stop", "switch", "time", "adjust", "mileage"}
-COST = {"expense", "post", "credit", "correct", "allocate", "reverse", "link"}
+COST = {"discard", "expense", "post", "credit", "correct", "allocate", "reverse", "link"}
 
 
 def fingerprint(d):
@@ -45,6 +45,10 @@ def begin(actor, d):
 def finish(row, actor, d, intent, digest, reason):
     result = dict(id=str(row.pk), version=getattr(row, "version", 1))
     snapshot = dict(values=model_to_dict(row), duplicateReason=words(d, "duplicateReason", 500))
+    if isinstance(row,Expense):
+        snapshot["claims"] = list(row.claims.values())
+        snapshot["shared"] = d.get("shared") is True
+        result["reference"] = row.reference
     if d["action"] == "paymentReview":
         snapshot["shares"] = list(row.shares.values())
     if hasattr(row, "splits"):
@@ -78,6 +82,11 @@ def finance(request):
         return read(actor, d)
     if action not in LABOR and not is_owner(actor):
         raise PermissionDenied()
+    if action == "intentStatus":
+        payload=d.get("request")
+        check(isinstance(payload,dict))
+        prior,_,_=begin(actor,payload)
+        return Response(dict(committed=bool(prior),result=prior.result if prior else None))
     prior, intent, digest = begin(actor, d)
     if prior:
         return Response(prior.result)
@@ -96,6 +105,8 @@ def finance(request):
         row = get(Occurrence, pk=uid(d.get("id")), state="Review")
         expect_version(row.version, d.get("version"))
         check(reason, "Explain why this occurrence was skipped.")
+        from .models import SourceClaim
+        check(not SourceClaim.objects.filter(occurrence=row,released=None).exists(),"Discard the reserved draft first.")
         row.state = "Skipped"
         row.version += 1
         row.save()

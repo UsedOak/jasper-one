@@ -91,6 +91,8 @@ def test_site(host):
                 if not match:
                     raise ConnectionError()
                 result["status"] = int(match[1])
+    except ssl.SSLCertVerificationError:
+        result["error"] = "Certificate verification failed"
     except ssl.SSLError:
         result["error"] = "TLS validation or handshake failed"
     except (TimeoutError, subprocess.TimeoutExpired):
@@ -101,3 +103,24 @@ def test_site(host):
         result["error"] = "Connection failed or invalid response"
     result["ms"] = round((time.monotonic() - start) * 1000)
     return result
+
+
+def category(result):
+    code = result.get("status")
+    if not code:
+        return {"Certificate verification failed": "certificate",
+                "TLS validation or handshake failed": "tls",
+                "Timed out": "timeout"}.get(result.get("error"), "unavailable")
+    if 200 <= code < 300:
+        return "responding"
+    if code in (301, 302, 303, 307, 308):
+        return "redirect"
+    if code in (401, 403):
+        return "restricted"
+    if code in (404, 410):
+        return "missing"
+    if code in (405, 501):
+        return "unsupported"
+    if code == 429:
+        return "limited"
+    return "server" if code >= 500 else "response"

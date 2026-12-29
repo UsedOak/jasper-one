@@ -34,6 +34,7 @@ export function WebsiteServices({csrf,site,disabled}:Props) {
   const [params] = useSearchParams()
   const focus = params.get('decision')
   const setup = ['Domain','Hosting'].find(k=>k===params.get('setup'))
+  const [opened,open]=useState("")
   const [editing,edit] = useState<Edit>()
   useWebsiteDraft(!!editing)
   const [page,go] = useState(1)
@@ -42,7 +43,7 @@ export function WebsiteServices({csrf,site,disabled}:Props) {
   if(query.isError&&!query.data)return <p role="alert">Services unavailable. <Button onClick={()=>query.refetch()}>Retry</Button></p>
   if(!query.data)return <p role="status">Loading services…</p>
   const {items,administrator} = query.data
-  if(editing)return <ServiceForm timing={query.data} {...editing} site={site} csrf={csrf} administrator={administrator} close={()=>edit(undefined)}/>
+  if(editing)return <ServiceForm timing={query.data} {...editing} site={site} csrf={csrf} administrator={administrator} close={()=>{open(editing.term?.id||"");edit(undefined)}}/>
   return <section className="websiteServices">
     <div className="projectLine"><h2>Hosting and services</h2>
       {administrator&&!disabled&&<Button onClick={()=>edit({setup})}>{setup?'Add '+setup.toLowerCase()+' service':'Add service'}</Button>}
@@ -63,7 +64,7 @@ export function WebsiteServices({csrf,site,disabled}:Props) {
         {!disabled&&(administrator||t.providerReview||r.purpose==='Coverage')&&
           <Button variant="primary" onClick={()=>edit({term:t,decision:r})}>Review renewal</Button>}
       </div>)}
-      <details open={t.decisions.some(r=>r.id===focus)}><summary>Dates and coverage</summary>
+      <details open={opened===t.id||t.decisions.some(r=>r.id===focus)}><summary>Dates and coverage</summary>
         <p>Effective · {readable(t.effective)}</p>
         {Object.entries(providerDates).map(([k,label])=><p key={k}>{label} · {readable(t[k as keyof typeof providerDates])}</p>)}
         <p>Customer included through · {readable(t.included_through)}</p>

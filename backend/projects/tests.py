@@ -191,19 +191,36 @@ class Projects(TestCase):
         self.assertEqual(site.version, 2)
         self.assertEqual(site.project_set.count(), 2)
 
+    def test_status_vocabulary(self):
+        from .checks_https import category
+        for name, codes in {"responding":[204],"redirect":[301,307],"response":[304],
+            "restricted":[401,403],"missing":[404,410],"unsupported":[405,501],
+            "limited":[429],"server":[500,503]}.items():
+            for code in codes:
+                self.assertEqual(category({"status":code}),name)
+
     def test_reachability_is_scoped_and_transient(self):
         site = self.post(dict(self.site, action="registerSite", intent=str(uuid4()), aliases=[],
                               lifecycle="Live", domain="public-site.org"))
-        data = dict(action="reachability", id=site["id"], domain=site["domain"])
+        data = dict(action="reachability", id=site["id"], domain=site["domain"], version=site["version"])
         with patch("projects.api.test_site", return_value={"status": 204, "tls": "private"}) as probe:
             self.post(dict(data, domain="different.org"), 400)
-            self.assertEqual(self.post(data), {"status": 204})
-            self.post(data)
+            result = self.post(data)
+            self.assertEqual(result["status"],204)
+            self.assertNotIn("tls",result)
+            self.assertTrue(self.post(dict(data,refresh=True))["cached"])
+            from .models import ForegroundCheck
+            from datetime import timedelta
+            from django.utils.timezone import now
+            ForegroundCheck.objects.update(checked=now()-timedelta(seconds=59))
+            self.assertTrue(self.post(data)["cached"])
             probe.assert_called_once_with("public-site.org")
+            ForegroundCheck.objects.update(checked=now()-timedelta(seconds=61))
+            self.assertFalse(self.post(data)["cached"])
             self.c.status = "Do Not Engage"
             self.c.save()
             self.post(data, 403)
-            self.assertEqual(probe.call_count, 1)
+            self.assertEqual(probe.call_count, 2)
         self.assertEqual(Website.objects.get(pk=site["id"]).version, site["version"])
 
     def test_standalone_registration_and_alias_history(self):
@@ -277,6 +294,13 @@ class Projects(TestCase):
                 ("8.8.8.8", 443)
             )
             tls.sendall.assert_called_once()
+            import ssl
+            from .checks_https import category
+            tls.recv.return_value=b"invalid\n"
+            self.assertEqual(category(probe("example.org")), "unavailable")
+            for error, expected in ((ssl.SSLCertVerificationError,"certificate"),(ssl.SSLError,"tls"),(TimeoutError,"timeout")):
+                tls.recv.side_effect=error
+                self.assertEqual(category(probe("example.org")), expected)
 
     def test_reference_website_lifecycle(self):
         from .models import RenewalDecision, ProviderService

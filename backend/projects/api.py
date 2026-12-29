@@ -617,7 +617,7 @@ def websites(d):
         items=[
             dict(
                 id=s.id,
-                siteName=s.name, lifecycle=s.lifecycle, review=s.domain_review,
+                version=s.version, siteName=s.name, lifecycle=s.lifecycle, review=s.domain_review,
                 draft=s.draft, days=(s.deadline-local).days if s.deadline else None,
                 obligation="Customer coverage" if s.promise else s.category,
                 renewer=s.renewer,
@@ -874,28 +874,7 @@ def projects(request):
         from .terms import endpoint
         return endpoint(d, actor)
     if action == "reachability":
-        from django.core.cache import cache
-        from hashlib import sha256
-        site = get(Website.objects.select_related("customer"), pk=uid(d.get("id")))
-        require_new_business(site.customer)
-        check(site.lifecycle == "Live" and not site.domain_review and site.domain == d.get("domain"),
-              "Choose a live website with a confirmed primary domain.")
-        host = domain(site.domain)
-        if any(host == suffix or host.endswith("." + suffix)
-               for suffix in ("example.org", "example.net", "example.com", "test")):
-            return Response({"error": "Example domain"})
-        key = "reach:" + str(site.pk) + ":" + sha256(host.encode()).hexdigest()
-        result = cache.get(key)
-        if result is None:
-            if not cache.add(key + ":busy", True, 15):
-                return Response({"error": "Check in progress"})
-            try:
-                probe = test_site(host)
-                result = {"status": probe["status"]} if "status" in probe else {"error": probe["error"]}
-                cache.set(key, result, 60)
-            finally:
-                cache.delete(key + ":busy")
-        return Response(result)
+        return foreground_check(d)
     if action == "siteDetail":
         return site_detail(get(Website.objects.select_related("customer"), pk=uid(d.get("id"))))
     if action in ("registerSite", "updateSite", "siteMaterial"):
@@ -931,3 +910,49 @@ def projects(request):
         expect_version(p.site.version, d.get("siteVersion"))
         return change(d, actor, action, test_site(p.site.domain))
     return change(d, actor, action)
+
+
+def foreground_check(d):
+    from datetime import timedelta
+    from django.db import connection
+    from .models import ForegroundCheck
+    from .checks_https import category
+
+    def current():
+        site = get(Website.objects.select_related("customer"), pk=uid(d.get("id")))
+        require_new_business(site.customer)
+        check(site.lifecycle == "Live" and not site.domain_review and site.domain == d.get("domain")
+              and d.get("version") == site.version, "Refresh the website to check its primary domain.")
+        return site
+
+    def empty(reason):
+        return Response(dict(category=reason, status=None, checkedAt=None, cached=False,
+                             retryAt=timezone.now()+timedelta(seconds=15)))
+
+    site = current()
+    host = domain(site.domain)
+    if any(host == suffix or host.endswith("." + suffix)
+           for suffix in ("example.org", "example.net", "example.com", "test")):
+        return empty("skipped")
+    # A session lock spans the bounded HEAD without holding any transaction or row lock.
+    key = int.from_bytes(hashlib.sha256(site.pk.bytes+b"foreground").digest()[:8],signed=True)
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_try_advisory_lock(%s)", [key])
+        if not cursor.fetchone()[0]:
+            return empty("busy")
+        try:
+            current()
+            reading = ForegroundCheck.objects.filter(site=site,version=site.version).first()
+            lifetime = 15 if d.get("refresh") is True else 60
+            cached = bool(reading and timezone.now() < reading.checked+timedelta(seconds=lifetime))
+            if not cached:
+                result = test_site(host)
+                current()
+                reading, _ = ForegroundCheck.objects.update_or_create(site=site, defaults=dict(
+                    checked=timezone.now(), version=site.version, category=category(result),
+                    status=result.get("status")))
+            return Response(dict(category=reading.category, status=reading.status,
+                                 checkedAt=reading.checked, cached=cached,
+                                 retryAt=reading.checked+timedelta(seconds=15)))
+        finally:
+            cursor.execute("SELECT pg_advisory_unlock(%s)", [key])

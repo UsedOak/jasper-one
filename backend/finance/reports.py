@@ -3,7 +3,8 @@
 from collections import defaultdict
 import csv
 from datetime import date, timedelta
-import json, re
+import hashlib, json, re
+from django.core import signing
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db.models import Q, F, Sum, Prefetch
 from django.http import HttpResponse
@@ -19,7 +20,7 @@ from foundation.policy import Conflict, is_owner
 from foundation.ledger import record_audit_event
 from projects.models import Project, Website, Coverage
 from .writes import check, CATEGORIES
-from .models import Allocation, Expense, Work, Mileage, Receipt, Revision, Schedule, Occurrence
+from .models import SourceClaim, Allocation, Expense, Work, Mileage, Receipt, Revision, Schedule, Occurrence
 from .calculations import occurrence, midnight, seconds_in_period, summarize, read_evidence
 
 
@@ -43,7 +44,7 @@ def split_data(row):
             cents=a.cents,
         )
         for a in row.splits.all()
-        if a.revision == row.version
+        if a.revision == (1 if isinstance(row,Occurrence) else row.version)
     ]
 
 
@@ -68,12 +69,17 @@ def choices(d, owner):
     models = {"project": Project, "customer": Customer, "site": Website}
     if kind == "expense" and owner:
         rows = (
-            Expense.objects.filter(status="Posted", credit=None, renewal=None, occurrence=None)
+            Expense.objects.filter(status="Posted", credit=None)
+            .exclude(pk__in=Expense.objects.filter(credit__isnull=False,status="Posted").values("credit_id"))
+            .exclude(pk__in=SourceClaim.objects.filter(released=None, **{
+                ("occurrence" if d.get("occurrence") else "renewal")+"__isnull":False}).values("expense_id"))
+            .prefetch_related(splits())
             .filter(Q(vendor__icontains=q) | Q(reference__icontains=q))
             .order_by("-paid", "pk")
         )
         return options(
-            rows, lambda r: dict(id=r.pk, name=f"{r.reference} · {r.vendor}", version=r.version)
+            rows, lambda r: dict(id=r.pk, name=f"{r.reference} · {r.vendor} · {r.paid} · ${dollars(r.cents)} · " +
+                (", ".join(s["name"]+" $"+dollars(s["cents"]) for s in split_data(r)) or "Unallocated"), version=r.version)
         )
     if kind == "service" and owner:
         rows = (
@@ -106,9 +112,12 @@ def choices(d, owner):
             .filter(customer__retirement=None)
             .exclude(customer__status__in=["Archived", "Do Not Engage"])
         )
+    if d.get("customer") and kind in ("project","site"):
+        rows=rows.filter(customer_id=uid(d["customer"]))
     return options(
         rows,
         lambda r: dict(
+            customer=str(r.customer_id) if kind!="customer" else str(r.pk),
             id=r.pk,
             name=r.name
             + " · "
@@ -154,6 +163,11 @@ def labor_data(actor, owner, project, first, until, tz, at, d):
             Q(start=None, day__gte=first, day__lt=until)
             | (Q(start__lt=midnight(until, tz)) & (Q(end__gt=midnight(first, tz)) | Q(end=None)))
         )
+    records = hashlib.sha256()
+    for pk, version in work.order_by("pk").values_list("pk","version").iterator():
+        records.update(f"{pk}:{version};".encode())
+    for pk in miles.order_by("pk").values_list("pk",flat=True).iterator():
+        records.update(pk.bytes)
     running = work.filter(seconds=None).exists()
     work = work.exclude(seconds=None)
     grouped = defaultdict(int)
@@ -189,8 +203,8 @@ def labor_data(actor, owner, project, first, until, tz, at, d):
             long=bool(r.start and (r.end or at) - r.start > timedelta(hours=12)),
         )
 
-    entries, more = page(work.order_by("-day", "-created", "pk"), d)
-    journeys, more_miles = page(miles.order_by("-day", "-created", "pk"), d)
+    entries, more = page(work.order_by("-day", "-created", "pk"), {"page":d.get("workPage",1)})
+    journeys, more_miles = page(miles.order_by("-day", "-created", "pk"), {"page":d.get("tripPage",1)})
     timer = active.filter(actor=actor).first()
     return (
         dict(
@@ -213,7 +227,7 @@ def labor_data(actor, owner, project, first, until, tz, at, d):
                 )
                 for r in journeys
             ],
-            more=more or more_miles,
+            more=more, moreTrips=more_miles, records=records.hexdigest(),
         ),
         grouped,
         names,
@@ -230,7 +244,9 @@ def register(d, project, first, until):
                 project=project, revision=F("expense__version")
             ).values("expense_id")
         )
-    if first and not d.get("all"):
+    if d.get("expense"):
+        rows=rows.filter(pk=uid(d["expense"]))
+    if first and not d.get("all") and not d.get("expense"):
         rows = rows.filter(Q(paid__gte=first, paid__lt=until) | Q(status="Draft"))
     if d.get("q"):
         q = words(d, "q", 120)
@@ -251,7 +267,9 @@ def register(d, project, first, until):
                 cents=row.cents,
                 description=row.description,
                 transaction=row.transaction,
-                status=row.status,
+                status="Discarded" if row.discarded else row.status,
+                customerId=row.customer_id,siteId=row.site_id,serviceId=row.service_id,
+                share=sum(a["cents"] for a in split_data(row) if a["id"]==project.pk) if project else None,
                 credit=row.credit.reference if row.credit_id else None,
                 customer=row.customer.name if row.customer_id else None,
                 site=row.site.name if row.site_id else None,
@@ -264,37 +282,43 @@ def register(d, project, first, until):
 
 
 def review(d):
+    def section(key):
+        return {"page":d.get(key+"Page",1)}
     schedules, more = page(
-        Schedule.objects.prefetch_related(splits()).order_by("next_due", "pk"), d
+        Schedule.objects.prefetch_related(splits()).order_by("next_due", "pk"), section("schedule")
     )
     due, more_due = page(
         Occurrence.objects.filter(state="Review")
         .select_related("schedule")
         .prefetch_related(splits())
         .order_by("nominal", "pk"),
-        d,
+        section("review"),
     )
     from projects.models import RenewalDecision
 
+    from django.db.models import Subquery, OuterRef
     forecast, more_forecast = page(
         RenewalDecision.objects.filter(
             service__payer="Jasper", service__state="Active", coverage=None
         )
         .exclude(state="Resolved")
         .select_related("service")
+        .annotate(site=Subquery(Coverage.objects.filter(service_id=OuterRef("service_id"),ended=None).order_by("pk").values("site_id")[:1]))
         .order_by("due", "pk"),
-        d,
+        section("forecast"),
     )
     history, more_history = page(
         Occurrence.objects.exclude(state="Review")
         .select_related("schedule")
         .order_by("-nominal", "pk"),
-        d,
+        section("history"),
     )
+    from .sources import claims
+    linked=claims("occurrence",[r.pk for r in due+history])
     return dict(
-        more=more or more_due or more_forecast or more_history,
+        more=dict(schedule=more,review=more_due,forecast=more_forecast,history=more_history),
         history=[
-            dict(id=r.pk, vendor=r.schedule.vendor, nominal=r.nominal, state=r.state)
+            dict(id=r.pk, vendor=r.schedule.vendor, nominal=r.nominal, state=r.state,expense=linked.get(str(r.pk)))
             for r in history
         ],
         forecasts=[
@@ -303,7 +327,7 @@ def review(d):
                 vendor=r.service.provider,
                 category=r.service.category,
                 cents=r.service.expected_cents,
-                due=r.due,
+                due=r.due, site=r.site,
             )
             for r in forecast
         ],
@@ -330,7 +354,7 @@ def review(d):
                 vendor=r.schedule.vendor,
                 category=r.schedule.category,
                 cents=r.expected,
-                nominal=r.nominal,
+                nominal=r.nominal,expense=linked.get(str(r.pk)),
                 splits=split_data(r),
             )
             for r in due
@@ -353,6 +377,7 @@ def summary(actor, d, project, first, until):
         project=project.name if project else None,
     )
     if not owner:
+        labor.pop("records")
         return result
     rows = period(Expense.objects.filter(status="Posted"), first, until, "paid").prefetch_related(
         splits()
@@ -364,7 +389,7 @@ def summary(actor, d, project, first, until):
             ).values("expense_id")
         )
     breakdown = defaultdict(int)
-    sites = defaultdict(int)
+    sites = {}
     costs = defaultdict(int)
     unallocated = overhead = total = 0
     basis = []
@@ -381,7 +406,7 @@ def summary(actor, d, project, first, until):
                 if project and s["id"] == project.pk:
                     applied += n
             elif s["kind"] == "site":
-                sites[s["name"]] += sign * n
+                sites.setdefault(str(s["id"]),dict(name=s["name"], cents=0))["cents"] += sign * n
             else:
                 overhead += sign * n
         unallocated += sign * remainder
@@ -390,7 +415,7 @@ def summary(actor, d, project, first, until):
             total += sign * value
             breakdown[row.category] += sign * value
             basis.append(
-                (row.reference, row.version, sign * value, row.paid, row.category, row.vendor)
+                (row.reference, row.version, sign * value, row.paid, row.category, row.vendor, row.pk, sign*row.cents, bool(row.credit_id))
             )
     observed = read_evidence(at)
     # Only independently verified dated cash events can enter the cash calculation.
@@ -462,7 +487,7 @@ def download(result):
     writer.writerow(
         [
             text(result["project"] or "Business"),
-            result["first"],
+            result["first"] or "Lifetime",
             result["until"],
             result["zone"],
             result["asOf"],
@@ -512,11 +537,11 @@ def download(result):
         for item in result["comparisons"]:
             writer.writerow([text(item["name"]), dollars(item["costs"]), item["seconds"]])
         writer.writerow(["Website operations", "Cost USD"])
-        for name, n in result["sites"].items():
-            writer.writerow([text(name), dollars(n)])
-    writer.writerow(["Reference", "Version", "Posted USD", "Date", "Category", "Vendor"])
-    for ref, version, n, paid, category, vendor in result["source"]:
-        writer.writerow([ref, version, dollars(n), paid, category, text(vendor)])
+        for site in result["sites"].values():
+            writer.writerow([text(site["name"]), dollars(site["cents"])])
+    writer.writerow(["Reference", "Version", "Posted USD", "Date", "Category", "Vendor", "Parent USD","Entry"])
+    for ref, version, n, paid, category, vendor, pk, parent, credit in result["source"]:
+        writer.writerow([ref, version, dollars(n), paid, category, text(vendor), dollars(parent), "Credit" if credit else "Payment"])
     return response
 
 
@@ -558,16 +583,25 @@ def read(actor, d):
         storage.lock()
     result = summary(actor, d, project, first, until)
     if owner:
+        facts = {k:v for k,v in result.items() if k not in ("asOf","labor")}
+        facts["projectId"] = project.pk if project else None
+        facts["labor"] = {k:result["labor"][k] for k in ("seconds","miles","running","records")}
+        result["labor"].pop("records")
         digest = storage.sha(
             json.dumps(
-                {k: v for k, v in result.items() if k != "asOf"},
+                facts,
                 sort_keys=True,
                 cls=DjangoJSONEncoder,
             ).encode()
         )
         if action == "download":
-            if d.get("preview") != digest:
+            try:
+                original=signing.loads(words(d,"preview",500,True),salt="finance.preview")
+            except signing.BadSignature:
+                original={}
+            if original.get("digest") != digest:
                 raise Conflict("Report changed. Refresh the preview before downloading.")
+            result["asOf"]=original["at"]
             response = download(result)
             record_audit_event(
                 actor=actor,
@@ -575,8 +609,9 @@ def read(actor, d):
                 metadata={"format": "csv", "report": "operating", "preview": digest},
             )
             return response
-        result["preview"] = digest
-        result["source"] = result["source"][:25]
+        result["preview"] = signing.dumps(dict(digest=digest,at=result["asOf"].isoformat()),salt="finance.preview")
+        result["sourceCount"] = len(result["source"])
+        result["source"], result["sourceMore"] = page(result["source"],{"page":d.get("sourcePage",1)})
         payments, more = page(result["evidence"]["payments"], d)
         result["evidence"].update(payments=payments, more=more)
     return Response(result)

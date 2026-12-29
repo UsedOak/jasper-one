@@ -4,7 +4,7 @@ import { Button } from './Button'
 
 export function RepeatRows<T extends { key: string }>({
   title,
-  noun,
+  noun, addLabel,
   rows,
   render,
   remove,
@@ -14,6 +14,7 @@ export function RepeatRows<T extends { key: string }>({
 }: {
   title: string
   noun: string
+  addLabel?:string
   rows: T[]
   render: (row: T) => ReactNode
   remove: (key: string) => void
@@ -38,7 +39,7 @@ export function RepeatRows<T extends { key: string }>({
       <div aria-live="polite">{total}</div>
       <Button type="button" disabled={disabled} onClick={add}>
         <Plus />
-        Add {noun}
+        {addLabel||'Add '+noun}
       </Button>
     </div>
   )

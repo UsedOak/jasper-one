@@ -8,6 +8,8 @@ def link(target, optional=True):
 
 
 class Schedule(Identity):
+    retry_at = m.DateTimeField(null=True, db_index=True)
+    failures = m.PositiveIntegerField(default=0)
     vendor = m.CharField(max_length=180)
     category = m.CharField(max_length=48)
     cents = m.PositiveBigIntegerField()
@@ -47,6 +49,7 @@ class Occurrence(Identity):
 
 
 class Expense(Identity):
+    discarded = m.BooleanField(default=False)
     reference = m.CharField(max_length=32, unique=True)
     vendor = m.CharField(max_length=180)
     category = m.CharField(max_length=48)
@@ -76,6 +79,24 @@ class Expense(Identity):
             ),
         ]
         indexes = [m.Index(fields=["vendor", "paid", "cents"], name="expense_duplicate")]
+
+
+class SourceClaim(Identity):
+    """A payment can cover one occurrence and one provider cycle, never two of either."""
+    expense = m.ForeignKey(Expense, on_delete=m.PROTECT, related_name="claims")
+    renewal = link("projects.RenewalDecision")
+    occurrence = link(Occurrence)
+    released = m.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            m.CheckConstraint(condition=Q(renewal=None, occurrence__isnull=False) |
+                              Q(occurrence=None, renewal__isnull=False), name="one_claim_source"),
+            *[m.UniqueConstraint(fields=[field], condition=Q(released=None),
+                                 name="active_source_"+field) for field in ("renewal","occurrence")],
+            *[m.UniqueConstraint(fields=["expense"], condition=Q(released=None, **{field+"__isnull":False}),
+                                 name="one_claim_"+field) for field in ("renewal","occurrence")],
+        ]
 
 
 class Allocation(Identity):

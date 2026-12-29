@@ -126,48 +126,15 @@ def save_splits(row, values):
     )
 
 
-def service_source(key):
-    decision = get(
-        RenewalDecision.objects.select_related("service"),
-        pk=uid(key),
-        state="Resolved",
-        coverage=None,
-    )
-    revision = get(
-        TermRevision,
-        service=decision.service,
-        action="Renewed",
-        snapshot__reviewed__id=str(decision.pk),
-    )
-    service = revision.snapshot["service"]
-    check(
-        service["payer"] == "Jasper", "Only confirmed Jasper-paid provider renewals are eligible."
-    )
-    return decision, service
-
-
-def bind_source(row, d):
-    if d.get("renewal"):
-        check(not row.occurrence_id and not d.get("occurrence") and not row.credit_id)
-        decision, service = service_source(d["renewal"])
-        check(not row.renewal_id or row.renewal_id == decision.pk)
-        check(not row.service_id or row.service_id == decision.service_id)
-        if Expense.objects.exclude(pk=row.pk).filter(renewal=decision).exists():
-            raise Conflict("An expense is already linked to this renewal.")
-        row.renewal = decision
-        row.service = decision.service
-    if d.get("occurrence"):
-        check(not row.renewal_id and not row.credit_id and not row.occurrence_id)
-        period = get(Occurrence, pk=uid(d["occurrence"]), state="Review")
-        period.state = "Recorded"
-        period.version += 1
-        period.save()
-        row.occurrence = period
-    if row.service_id and row.site_id:
-        check(
-            Coverage.objects.filter(service=row.service, site=row.site).exists(),
-            "Check the service website.",
-        )
+def validate_scope(row, values, d):
+    customers = {c for c in (row.customer_id,row.site.customer_id if row.site_id else None) if c}
+    for model,kind in [(Project,"project"),(Website,"site")]:
+        ids = [pk for k,pk in values if k==kind]
+        if ids:
+            customers.update(model.objects.filter(pk__in=ids).values_list("customer_id",flat=True))
+    check(len(customers)<=1 or d.get("shared") is True, "Confirm a shared cost across customers.")
+    if row.status=="Posted" and values.get(("unallocated",None)):
+        check(d.get("allowRemainder") is True,"Confirm that the remainder stays unallocated.")
 
 
 def credit_limits(source, values):
@@ -182,6 +149,7 @@ def credit_limits(source, values):
 
 
 def expense(d, reason):
+    from .sources import bind, release
     action = d["action"]
     if action in ("expense", "credit"):
         row = Expense()
@@ -193,20 +161,23 @@ def expense(d, reason):
             row.customer, row.site, row.service = source.customer, source.site, source.service
             row.category, row.vendor = source.category, source.vendor
     else:
-        row = get(Expense, pk=uid(d.get("id")))
+        row = get(Expense.objects.select_for_update(), pk=uid(d.get("id")),discarded=False)
         expect_version(row.version, d.get("version"))
         check(row.status != "Reversed", "This entry has already been reversed.")
         values = existing(row)
         row.version += 1
-        if action == "link":
-            check(
-                row.status == "Posted"
-                and not row.credit_id
-                and d.get("renewal")
-                and not row.renewal_id
-            )
-            bind_source(row, d)
+        if action == "discard":
+            check(row.status=="Draft" and reason, "Explain why you are discarding this draft.")
+            row.discarded = True
+            release(row)
             row.save()
+            save_splits(row,values)
+            return row
+        if action == "link":
+            check(row.status=="Posted" and not row.credit_id and bool(d.get("renewal")) != bool(d.get("occurrence")))
+            check(not Expense.objects.filter(credit=row,status="Posted").exists(),"Review credited payments first.")
+            check(not row.claims.filter(released=None, **{("renewal" if d.get("renewal") else "occurrence")+"__isnull":False}).exists())
+            bind(row,d)
             save_splits(row, values)
             return row
         check(
@@ -217,6 +188,7 @@ def expense(d, reason):
             check(
                 row.status == "Posted" and reason, "Choose a posted entry and explain the reversal."
             )
+            release(row)
             row.status = "Reversed"
             row.save()
             save_splits(row, values)
@@ -225,7 +197,9 @@ def expense(d, reason):
         if action == "allocate":
             check(row.status == "Posted" and reason, "Explain the allocation change.")
             row.save()
-            save_splits(row, allocate(row, split_list(d)))
+            values = allocate(row,split_list(d))
+            validate_scope(row,values,d)
+            save_splits(row,values)
             return row
         check(
             (action == "post" and row.status == "Draft")
@@ -249,13 +223,15 @@ def expense(d, reason):
             row.service = get(
                 Coverage, site=row.site, service_id=uid(d["service"]), ended=None
             ).service
-        bind_source(row, d)
+        if "service" in d and not d["service"] and not row.claims.filter(renewal__isnull=False).exists():
+            row.service = None
     row.cents = amount(d.get("amount"))
     row.transaction = words(d, "transaction", 180)
     row.description = words(d, "description", 2000)
     row.status = "Draft" if action == "expense" and d.get("draft") is True else "Posted"
     row.paid = day(d.get("paid")) if row.status == "Posted" or d.get("paid") else None
     values = allocate(row, split_list(d))
+    validate_scope(row,values,d)
     if row.status == "Posted":
         check(d.get("confirmed") is True, "Confirm the actual payment or credit.")
         if row.credit_id:
@@ -273,7 +249,15 @@ def expense(d, reason):
             raise Conflict(
                 "Possible duplicate. Review the date, vendor, amount and reference or explain the difference."
             )
-    row.save()
+    if not row.credit_id:
+        if d.get("renewal") or d.get("occurrence"):
+            possible = Expense.objects.filter(status="Draft",discarded=False,vendor__iexact=row.vendor,
+                category=row.category,claims__released=None,claims__isnull=False).exclude(pk=row.pk)
+            if possible.exists() and not words(d,"duplicateReason",500):
+                raise Conflict("Possible duplicate draft. Resume it or explain the separate charge.")
+        bind(row,d)
+    else:
+        row.save()
     save_splits(row, values)
     return row
 
@@ -317,27 +301,38 @@ def schedule(d):
 def periods():
     storage.lock()
     now = today()
-    for item in Schedule.objects.filter(paused=False, next_due__lte=now).order_by("next_due", "pk")[
-        :100
-    ]:
-        values = existing(item)
-        for _ in range(12):
-            due = item.next_due
-            if not due or due > now:
-                break
-            row, created = Occurrence.objects.get_or_create(
-                schedule=item, nominal=due, defaults={"expected": item.cents}
-            )
-            if created:
-                save_splits(row, values)
-            index = (
-                (due.year - item.anchor.year) * 12 + due.month - item.anchor.month
-            ) // item.interval
-            next_due = occurrence(item.anchor, item.interval, index + 1)
-            item.next_due = None if item.until and next_due > item.until else next_due
-        item.save(update_fields=["next_due"])
+    at = timezone.now()
+    rows = Schedule.objects.filter(paused=False,next_due__lte=now).filter(
+        Q(retry_at=None)|Q(retry_at__lte=at)).order_by("next_due","pk")
+    for item in rows[:100]:
+        try:
+            with transaction.atomic():
+                advance(item,now)
+                if item.failures:
+                    Schedule.objects.filter(pk=item.pk).update(failures=0,retry_at=None)
+        except Exception:
+            from datetime import timedelta
+            Schedule.objects.filter(pk=item.pk).update(failures=item.failures+1,
+                retry_at=at+timedelta(minutes=2**min(item.failures+1,9)))
 
 
+def advance(item,now):
+    values = existing(item)
+    for _ in range(12):
+        due = item.next_due
+        if not due or due > now:
+            break
+        row, created = Occurrence.objects.get_or_create(
+            schedule=item, nominal=due, defaults={"expected": item.cents}
+        )
+        if created:
+            save_splits(row, values)
+        index = (
+            (due.year - item.anchor.year) * 12 + due.month - item.anchor.month
+        ) // item.interval
+        next_due = occurrence(item.anchor, item.interval, index + 1)
+        item.next_due = None if item.until and next_due > item.until else next_due
+    item.save(update_fields=["next_due"])
 def labor(d, actor, reason):
     action = d["action"]
     at = timezone.now().replace(microsecond=0)

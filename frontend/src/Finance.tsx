@@ -1,6 +1,7 @@
+import {useWebsiteDraft} from './useWebsiteDraft'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from './Button'
 import { RepeatRows } from './RepeatRows'
 import { RelationshipPicker, Select } from './Selection'
@@ -8,7 +9,7 @@ import { useTask } from './equipmentApi'
 import { useAdministrator, useBusinessDate } from './business'
 import './finance.css'
 
-type Option = { id: string; name: string; version?: number }
+type Option = { id: string; name: string; version?: number; customer?: string }
 type Split = { kind: string; name: string; id: string; cents: number }
 type Entry = {
   id: string
@@ -22,13 +23,16 @@ type Entry = {
   transaction: string
   status: string
   credit: string | null
+  customerId: string; siteId: string; serviceId: string; share:number
   customer: string
   site: string
   service: string
   receipts: { id: string; name: string; number: number }[]
   splits: Split[]
 }
+type Claim = {id:string; reference:string; status:string}
 type Period = {
+  expense?:Claim
   id: string
   version: number
   vendor: string
@@ -83,7 +87,10 @@ type Summary = {
   overhead: number
   unallocated: number
   breakdown: Record<string, number>
-  sites: Record<string, number>
+  sites: Record<string, {name:string;cents:number}>
+  sourceCount:number
+  sourceMore:boolean
+  source:[string,number,number,string,string,string,string,number,boolean][]
   comparisons: { id: string; name: string; costs: number; seconds: number }[]
   evidence: {
     more: boolean
@@ -97,6 +104,7 @@ type Summary = {
   labor: {
     timer: Job | null
     work: Job[]
+    moreTrips:boolean
     trips: { id: string; actor: string; purpose: string; hundredths: number; day: string }[]
     abandoned: Job[]
     running: boolean
@@ -106,7 +114,8 @@ type Summary = {
   }
 }
 type Renewal = {
-  expense?: string
+  expense?: Claim
+  shared?:boolean; cycle?:number
   id: string
   provider: string
   category: string
@@ -138,7 +147,7 @@ const categories = [
 const labels: Record<string, string> = {
   paymentReview: 'Review payment allocation',
   expense: 'Add expense',
-  post: 'Post draft',
+  post: 'Resume draft', discard:'Discard draft',
   correct: 'Correct expense',
   credit: 'Record credit',
   reverse: 'Reverse expense',
@@ -177,24 +186,24 @@ function Picker({
   kind,
   value,
   choose,
-  site,
+  site, customer, occurrence,
 }: {
   csrf: string
   kind: string
   value: Option | null
   choose: (s: Option | null) => void
-  site?: string
+  site?: string; customer?:string; occurrence?:string
 }) {
   const search = useMemo(
     () => async (q: string, page: number, signal: AbortSignal) => {
       const result = await call<{ count: number; items: Option[] }>(
         csrf,
-        { action: 'choices', q, page, kind, site },
+        { action: 'choices', q, page, kind, site, customer, occurrence },
         signal,
       )
       return result
     },
-    [csrf, kind, site],
+    [csrf, kind, site, customer, occurrence],
   )
   return (
     <RelationshipPicker
@@ -209,33 +218,14 @@ function Picker({
   )
 }
 
-function useGuard() {
-  useEffect(() => {
-    function warn(e: BeforeUnloadEvent) {
-      e.preventDefault()
-      e.returnValue = true
-    }
-    function click(e: MouseEvent) {
-      if (
-        e.target instanceof Element &&
-        e.target.closest('a[href], [role=tab], .tabs button') &&
-        !confirm('Discard changes?')
-      ) {
-        e.preventDefault()
-        e.stopPropagation()
-      }
-    }
-    window.addEventListener('beforeunload', warn)
-    document.addEventListener('click', click, true)
-    return () => {
-      window.removeEventListener('beforeunload', warn)
-      document.removeEventListener('click', click, true)
-    }
-  }, [])
+function cents(value:string) {
+  if(!/^\d{1,10}(?:\.\d{1,2})?$/.test(value)) return null
+  const [whole, fraction=''] = value.split('.')
+  return Number(whole)*100 + Number(fraction.padEnd(2,'0'))
 }
 
-function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: () => void }) {
-  useGuard()
+function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: (saved?:Claim) => void }) {
+  useWebsiteDraft(true,true)
   const { action, entry, period, renewal, job, payment } = draft
   const cost = ['expense', 'post', 'credit', 'correct', 'allocate', 'schedule'].includes(action)
   const labor = ['start', 'switch', 'time', 'adjust'].includes(action)
@@ -247,12 +237,15 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
     'Other'
   const initial = action === 'credit' ? undefined : (entry?.cents ?? period?.cents ?? renewal?.expected_cents)
   const [total, setTotal] = useState(initial != null ? fixed(initial) : '')
-  const [customer, setCustomer] = useState<Option | null>(null)
-  const [site, setSite] = useState<Option | null>(null)
-  const [service, setService] = useState<Option | null>(null)
+  const [customer, setCustomer] = useState<Option | null>(entry?.customerId ? {id:entry.customerId,name:entry.customer} : null)
+  const [site, setSite] = useState<Option | null>(entry?.siteId ? {id:entry.siteId,name:entry.site} : null)
+  const [service, setService] = useState<Option | null>(entry?.serviceId ? {id:entry.serviceId,name:entry.service} : null)
   const [linked, setLinked] = useState<Option | null>(null)
   const [timed, setTimed] = useState(!!job?.start && manual)
   const [isDraft, setDraft] = useState(false)
+  const [shared,setShared] = useState(!!renewal?.shared)
+  const [automatic,suggest] = useState(action==='expense' && !period && !renewal?.shared)
+  const [retry,setRetry] = useState(false)
   const [intent] = useState(() => crypto.randomUUID())
   const task = useTask()
   const cache = useQueryClient()
@@ -270,10 +263,34 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
       return (entry?.splits || period?.splits || []).map((s) =>
         split(s.kind, { id: s.id, name: s.name }, action === 'credit' ? '' : fixed(s.cents)),
       )
-    if (draft.site) return [split('site', { id: draft.site, name: 'Website operations' }, total)]
-    return project ? [split('project', project)] : []
+    if (draft.site && !renewal?.shared) return [split('site', { id: draft.site, name: 'Website operations' }, total)]
+    return project ? [split('project', project,total)] : []
   })
+  const actual = cents(total)
+  const assigned = rows.reduce((n,r)=>n+(cents(r.amount)??0),0)
+  const remaining = (actual??0)-assigned
+  function selectSite(next: Option|null){
+    if(service && site?.id!==next?.id && !confirm('Remove the related service '+service.name+'?')) return
+    setSite(next)
+    setService(null)
+    if(automatic && !project) {
+      setRows(next?[split('site', next, total)]:[])
+      if(!next) suggest(false)
+    }
+  }
+  function changeCustomer(next: Option|null){
+    if(next && !shared && next.id!==customer?.id && (site || rows.length)){
+      const incompatible=rows.filter(r=>r.kind!=='overhead' && r.record?.customer!==next.id)
+      const removeSite=site && site.customer!==next.id
+      const names=[...(removeSite?[site.name,service?.name]:[]),...incompatible.map(r=>r.record?.name||r.kind)].filter(Boolean)
+      if(names.length && !confirm('Remove these links and shares? '+names.join(', '))) return
+      if(removeSite){setSite(null);setService(null)}
+      setRows(rows.filter(r=>!incompatible.includes(r)))
+    }
+    setCustomer(next)
+  }
   function update(r: Allocation, changes: Partial<Allocation>) {
+    suggest(false)
     setRows(rows.map((x) => (x === r ? { ...x, ...changes } : x)))
   }
   const identity = entry || job || linked || (action !== 'expense' ? period : undefined)
@@ -289,14 +306,15 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
         version: payment?.version ?? identity?.version,
         snapshot: payment?.snapshot,
         identity: payment?.identity,
+        shared, allowRemainder:values.allowRemainder==='on',
         confirmed: values.confirmed === 'on',
         draft: isDraft,
         project: project?.id || job?.project,
-        customer: customer?.id,
-        site: site?.id || draft.site,
-        service: service?.id,
+        customer: customer?.id ?? (entry?.customerId?null:undefined),
+        site: site?.id || draft.site || (entry?.siteId?null:undefined),
+        service: service?.id===entry?.serviceId ? undefined : service?.id ?? null,
         renewal: renewal?.id,
-        occurrence: action === 'expense' ? period?.id : undefined,
+        occurrence: ['expense','link'].includes(action) ? period?.id : undefined, occurrenceVersion:period?.version,
         interval: values.interval ? Number(values.interval) : undefined,
         startFold: values.startFold ? Number(values.startFold) : undefined,
         endFold: values.endFold ? Number(values.endFold) : undefined,
@@ -308,10 +326,12 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
             : undefined,
         splits: rows.map((r) => ({ kind: r.kind, id: r.record?.id, amount: r.amount })),
       }
-      await call(csrf, body)
-      if (renewal) await cache.invalidateQueries({ queryKey: ['websiteTerms'] })
+      const prior=retry && await call<{committed:boolean;result?:Claim}>(csrf,{action:'intentStatus',request:body})
+      setRetry(true)
+      const saved=prior && prior.committed ? prior.result : await call<Claim>(csrf, body)
+      await cache.invalidateQueries({ queryKey: ['websiteTerms'] })
       await cache.invalidateQueries({ queryKey: ['finance'] })
-      close()
+      close(saved?.reference?saved:undefined)
     })
   }
   return (
@@ -319,7 +339,7 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
       <h3>{labels[action]}</h3>
       {renewal && (
         <p>
-          {renewal.provider} · {renewal.category} · Renewal saved independently
+          {renewal.provider} · {renewal.category} · Cycle {renewal.cycle} · Renewal saved independently
         </p>
       )}
       {entry && (
@@ -327,7 +347,7 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
           {entry.reference} · {entry.vendor} · {usd(entry.cents)}
         </p>
       )}
-      {action === 'link' && <Picker csrf={csrf} kind="expense" value={linked} choose={setLinked} />}
+      {action === 'link' && <Picker csrf={csrf} kind="expense" occurrence={period?.id} value={linked} choose={setLinked} />}
       {payment && (
         <>
           <p>
@@ -339,7 +359,7 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
             noun="project"
             rows={rows}
             disabled={rows.length >= 100}
-            add={() => setRows([...rows, split('project', null)])}
+            add={() => {suggest(false);setRows([...rows, split('project', null,remaining>0?fixed(remaining):'')])}}
             remove={(key) => setRows(rows.filter((x) => x.key !== key))}
             render={(r) => (
               <>
@@ -369,7 +389,7 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
       )}
       {cost && (
         <>
-          {action === 'expense' && !renewal && !period && (
+          {action === 'expense' && (
             <label className="toggle">
               <input type="checkbox" checked={isDraft} onChange={(e) => setDraft(e.target.checked)} />
               Save as draft
@@ -404,7 +424,11 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
                   inputMode="decimal"
                   name="amount"
                   value={total}
-                  onChange={(e) => setTotal(e.target.value)}
+                  onChange={(e) => {
+                    const value=e.target.value
+                    setTotal(value)
+                    if(automatic && rows.length===1 && cents(value)!=null) setRows([{...rows[0],amount:value}])
+                  }}
                 />
               </label>
             )}
@@ -456,34 +480,33 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
                   </>
                 )}
           </div>
-          {action === 'expense' && !renewal && (
+          {['expense','post','correct'].includes(action) && !renewal && (
             <section>
               <h4>Related records · optional</h4>
               <div className="financeGrid">
-              <Picker csrf={csrf} kind="customer" value={customer} choose={setCustomer} />
+              <Picker csrf={csrf} kind="customer" value={customer} choose={changeCustomer} />
               <Picker
                 csrf={csrf}
                 kind="site"
                 value={site}
-                choose={(s) => {
-                  setSite(s)
-                  setService(null)
-                }}
+                customer={customer?.id} choose={selectSite}
               />
               {site && (
                 <Picker csrf={csrf} kind="service" site={site.id} value={service} choose={setService} />
               )}
               </div>
-              <p>Link a customer directly, or add a share below to assign costs to a project or website.</p>
+              <p>Related records help you find the expense. Shares decide where the cost counts.</p>
             </section>
           )}
+          <label className="toggle"><input type="checkbox" checked={shared} onChange={e=>setShared(e.target.checked)}/>Shared across customers</label>
           <RepeatRows
-            title="Allocate to projects, websites or overhead"
+            addLabel={rows.length?'Split cost':'Add share'}
+            title="Charged to"
             noun="share"
             rows={rows}
             disabled={rows.length >= 100}
             add={() => setRows([...rows, split('project', null)])}
-            remove={(key) => setRows(rows.filter((x) => x.key !== key))}
+            remove={(key) => {suggest(false);setRows(rows.filter((x) => x.key !== key))}}
             render={(r) => (
               <>
                 <label>
@@ -497,7 +520,7 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
                 {r.kind !== 'overhead' && (
                   <Picker
                     csrf={csrf}
-                    kind={r.kind}
+                    kind={r.kind} customer={shared?undefined:customer?.id}
                     value={r.record}
                     choose={(record) => update(r, { record })}
                   />
@@ -514,10 +537,12 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
                 <Button type="button" onClick={() => update(r, { amount: total })}>
                   Full amount
                 </Button>
+                {remaining>0 && rows.length>1 && <Button type="button" onClick={()=>update(r,{amount:fixed(remaining+(cents(r.amount)??0))})}>Use remaining</Button>}
               </>
             )}
           />
-          <p>Any remaining amount stays unallocated.</p>
+          {actual!=null && <p aria-live="polite">Assigned {usd(assigned)} · {remaining<0?'Over by '+usd(-remaining):'Remaining '+usd(remaining)}</p>}
+          {remaining>0 && !isDraft && action!=='schedule' && <label className="toggle" key={remaining}><input type="checkbox" name="allowRemainder" required/>Leave {usd(remaining)} unallocated · business costs only</label>}
           {!isDraft && !['schedule', 'allocate'].includes(action) && (
             <>
               <label className="toggle">
@@ -527,7 +552,7 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
                   : 'Jasper paid this amount on the selected date'}
               </label>
               <details open={task.error.includes('duplicate')}>
-                <summary>Possible duplicate</summary>
+                <summary>Separate charge</summary>
                 <label>
                   Why this is a separate payment
                   <input name="duplicateReason" />
@@ -627,7 +652,7 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
           <textarea name="notes" defaultValue={action === 'adjust' ? job?.notes : ''} />
         </label>
       )}
-      {['correct', 'reverse', 'adjust', 'credit', 'allocate', 'skip'].includes(action) && (
+      {['correct', 'reverse', 'adjust', 'credit', 'allocate', 'skip', 'discard'].includes(action) && (
         <label>
           Reason
           <textarea required name="reason" />
@@ -647,7 +672,7 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
         <Button
           variant="primary"
           disabled={
-            task.busy ||
+            task.busy || (cost && (!actual || remaining<0 || rows.some(r=>!cents(r.amount)))) ||
             rows.some((s) => s.kind !== 'overhead' && !s.record) ||
             (action === 'link' && !linked)
           }
@@ -659,18 +684,24 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
   )
 }
 
+function ExpenseLink({claim}:{claim?:Claim}){
+  if(!claim)return null
+  return <Link to={'/reports?expense='+claim.id}>Expense · {claim.reference} · {claim.status} · Open expense{claim.status==='Draft'?' · Resume draft':claim.status==='Reversed'?' · review required':''}</Link>
+}
+
 export function RenewalExpense({ csrf, site, renewal }: { csrf: string; site: string; renewal: Renewal }) {
   const [action, choose] = useState('')
   if (!useAdministrator()) return null
-  if (renewal.expense) return <p>Expense · {renewal.expense}</p>
+  if (renewal.expense && ['Posted','Draft'].includes(renewal.expense.status)) return <ExpenseLink claim={renewal.expense}/>
   return (
     <div className="finance">
+      <ExpenseLink claim={renewal.expense}/>
       {action ? (
         <Editor csrf={csrf} draft={{ action, renewal, site }} close={() => choose('')} />
       ) : (
         <div className="financeActions">
           <Button onClick={() => choose('expense')}>Record Expense</Button>
-          <Button onClick={() => choose('link')}>Link existing expense</Button>
+          Already recorded? <Button onClick={() => choose('link')}>Link existing expense</Button>
         </div>
       )}
     </div>
@@ -783,18 +814,28 @@ function Pages({ page, go, more }: { page: number; go: (n: number) => void; more
 function Register({ csrf, project, month, edit }: Props & { month: string; edit: (d: Draft) => void }) {
   const [page, go] = useState(1)
   const [q, find] = useState('')
+  const [params,navigate]=useSearchParams()
+  const expense=project?null:params.get('expense')
+  function unfocus(){
+    if(!expense)return
+    const next=new URLSearchParams(params)
+    next.delete('expense')
+    next.set('finance','Expenses')
+    navigate(next,{replace:true})
+  }
   const [all, show] = useState(false)
   const query = useQuery({
-    queryKey: ['finance', 'register', project?.id, month, page, q, all],
+    queryKey: ['finance', 'register', project?.id, month, page, q, all, expense],
     queryFn: ({ signal }) =>
       call<{ items: Entry[]; more: boolean }>(
         csrf,
-        { action: 'register', project: project?.id, month, page, q, all },
+        { action: 'register', project: project?.id, month, page, q, all, expense },
         signal,
       ),
   })
   return (
     <div>
+      {expense&&<Button onClick={unfocus}>All expenses</Button>}
       <label>
         Search expenses
         <input
@@ -802,6 +843,7 @@ function Register({ csrf, project, month, edit }: Props & { month: string; edit:
           value={q}
           placeholder="Vendor or reference"
           onChange={(e) => {
+            unfocus()
             find(e.target.value)
             go(1)
           }}
@@ -837,18 +879,21 @@ function Register({ csrf, project, month, edit }: Props & { month: string; edit:
                 {e.credit && ' · Credit for ' + e.credit}
               </p>
               <p>
-                {[e.customer, e.site, e.service, e.transaction, e.description].filter(Boolean).join(' · ')}
+                {e.customer&&<Link to={'/customers/'+e.customerId}>{e.customer} </Link>}
+                {e.site&&<Link to={'/websites/'+e.siteId}>{e.site} </Link>}
+                {[e.service, e.transaction, e.description].filter(Boolean).join(' · ')}
               </p>
+              {project && <p>Your share {usd(e.share)} of {usd(e.cents)}</p>}
               {e.splits.map((s) => (
                 <p key={s.kind + s.id}>
-                  {s.name} · {usd(s.cents)}
+                  {s.id?<Link to={(s.kind==='site'?'/websites/':'/projects/')+s.id}>{s.name}</Link>:s.name} · {usd(s.cents)}
                 </p>
               ))}
               <Receipts csrf={csrf} entry={e} />
               <History csrf={csrf} id={e.id} />
               <div className="financeActions">
                 {(e.status === 'Draft'
-                  ? ['post']
+                  ? ['post','discard']
                   : e.status === 'Posted'
                     ? e.credit
                       ? ['reverse']
@@ -878,18 +923,20 @@ function Recurring({
   edit: (d: Draft) => void
   mutate: (b: object) => void
 }) {
-  const [page, go] = useState(1)
+  const [pages,turn]=useState<Record<string,number>>({})
   const q = useQuery({
-    queryKey: ['finance', 'review', page],
+    queryKey: ['finance', 'review', pages],
     queryFn: () =>
       call<{
-        forecasts: { id: string; category: string; vendor: string; cents: number | null; due: string }[]
-        history: { id: string; vendor: string; nominal: string; state: string }[]
+        forecasts: { id: string; site:string; category: string; vendor: string; cents: number | null; due: string }[]
+        history: { id: string; vendor: string; nominal: string; state: string; expense?:Claim }[]
         occurrences: Period[]
         schedules: Period[]
-        more: boolean
-      }>(csrf, { action: 'review', page }),
+        more: Record<string,boolean>
+      }>(csrf, { action: 'review', ...pages }),
   })
+  const controls=(key:string)=><Pages page={pages[key+'Page']||1} more={!!q.data?.more[key]}
+    go={n=>turn({...pages,[key+'Page']:n})}/>
   if (q.isError) return <Button onClick={() => q.refetch()}>Retry upcoming expenses</Button>
   if (!q.data) return <p>Loading upcoming expenses…</p>
   return (
@@ -902,29 +949,34 @@ function Recurring({
           <strong>
             {p.nominal} · {p.vendor} · Expected {usd(p.cents)}
           </strong>
-          <div className="financeActions">
+          <ExpenseLink claim={p.expense}/>
+          {p.expense?.status!=='Draft' && <div className="financeActions">
             <Button onClick={() => edit({ period: p, action: 'expense' })}>Record payment</Button>
+            Already recorded? <Button onClick={()=>edit({period:p,action:'link'})}>Link existing expense</Button>
             <Button onClick={() => edit({ period: p, action: 'skip' })}>Skip occurrence</Button>
-          </div>
+          </div>}
         </article>
       ))}
-      <details>
+      {controls('review')}
+      <details open={pages.forecastPage>1}>
         <summary>Website renewal decisions</summary>
         {!q.data.forecasts.length && <p>No upcoming Jasper-paid renewals.</p>}
         {q.data.forecasts.map((r) => (
           <p key={r.id}>
-            {r.due} · {r.category} · {r.vendor} ·{' '}
+            {r.site&&<Link to={'/websites/'+r.site+'?decision='+r.id}>Review renewal</Link>} {r.due} · {r.category} · {r.vendor} ·{' '}
             {r.cents == null ? 'Cost unknown' : 'Projected ' + usd(r.cents)}
           </p>
         ))}
+        {controls('forecast')}
       </details>
-      <details>
+      <details open={pages.historyPage>1}>
         <summary>Occurrence history</summary>
         {q.data.history.map((r) => (
           <p key={r.id}>
-            {r.nominal} · {r.vendor} · {r.state}
+            {r.nominal} · {r.vendor} · {r.state} <ExpenseLink claim={r.expense}/>
           </p>
         ))}
+        {controls('history')}
       </details>
       <h3>Recurring expenses</h3>
       {q.data.schedules.map((p) => (
@@ -943,7 +995,7 @@ function Recurring({
           </div>
         </article>
       ))}
-      <Pages page={page} go={go} more={q.data.more} />
+      {controls('schedule')}
     </>
   )
 }
@@ -958,7 +1010,7 @@ function Timer({ timer, stop }: { timer: Job; stop: () => void }) {
   return (
     <div className="financeActions">
       <strong>
-        {timer.name} · {duration(seconds)}
+        <Link to={'/projects/'+timer.project}>{timer.name}</Link> · {duration(seconds)}
       </strong>
       {seconds >= 43200 && <span role="alert">Check this long timer.</span>}
       <Button onClick={stop}>Stop timer</Button>
@@ -971,11 +1023,22 @@ export function Finance({ csrf, project }: Props) {
   const cache = useQueryClient()
   const task = useTask()
   const when = useBusinessDate()
-  const [month, setMonth] = useState('')
+  const [params,navigate]=useSearchParams()
+  const month=params.get('month')||''
+  function view(key:string,value:string){
+    const next=new URLSearchParams(params)
+    next.set(key,value)
+    next.delete('expense')
+    navigate(next,{replace:true})
+  }
   const [draft, edit] = useState<Draft>()
-  const [tab, choose] = useState('Summary')
+  const [saved,setSaved]=useState<Claim>()
+  const tab=!project && params.has('expense')?'Expenses':params.get('finance')||'Summary'
+  const [sourcePage,sourceGo]=useState(1)
+  const [workPage,workGo]=useState(1)
+  const [tripPage,tripGo]=useState(1)
   const [page, go] = useState(1)
-  const scope = { project: project?.id, month, page }
+  const scope = { project: project?.id, month, page, sourcePage,workPage,tripPage }
   const q = useQuery({
     queryKey: ['finance', 'summary', admin, scope],
     queryFn: ({ signal }) => call<Summary>(csrf, { action: 'summary', ...scope }, signal),
@@ -991,7 +1054,7 @@ export function Finance({ csrf, project }: Props) {
   if (draft)
     return (
       <section className="finance projectArea">
-        <Editor {...{ csrf, project, draft }} close={() => edit(undefined)} />
+        <Editor {...{ csrf, project, draft }} close={(result) => {setSaved(result);edit(undefined)}} />
       </section>
     )
   if (q.isError)
@@ -1011,7 +1074,8 @@ export function Finance({ csrf, project }: Props) {
     'Labor and mileage',
   ]
   const select = (name: string) => {
-    choose(name)
+    setSaved(undefined)
+    view('finance',name)
     go(1)
   }
   function csv() {
@@ -1032,6 +1096,7 @@ export function Finance({ csrf, project }: Props) {
   }
   return (
     <section className="finance">
+      {owner&&saved&&<p role="status" tabIndex={-1} ref={el=>{if(el&&document.activeElement===document.body)el.focus()}}>Saved {saved.reference} · <Link to={'/reports?expense='+saved.id}>Open expense</Link></p>}
       <h2>{project ? (owner ? 'Project contribution' : 'Time and mileage') : 'Profitability'}</h2>
       {!project && (
         <label>
@@ -1040,7 +1105,8 @@ export function Finance({ csrf, project }: Props) {
             type="month"
             value={month || r.first?.slice(0, 7) || ''}
             onChange={(e) => {
-              setMonth(e.target.value)
+              view('month',e.target.value)
+              sourceGo(1);workGo(1);tripGo(1)
               go(1)
             }}
           />
@@ -1087,7 +1153,7 @@ export function Finance({ csrf, project }: Props) {
               ? 'Lifetime before overhead, owner labor and income taxes. '
               : 'Posted expenses include overhead and unallocated costs. '}
             {r.evidence.collections == null
-              ? 'Collection evidence incomplete.'
+              ? r.evidence.undated!=null?usd(r.evidence.undated)+' applied to invoices. Payment dates unavailable.':'Collection evidence incomplete.'
               : r.margin != null
                 ? 'Margin · ' + r.margin + '%'
                 : ''}
@@ -1098,6 +1164,12 @@ export function Finance({ csrf, project }: Props) {
               Download CSV
             </Button>
           </div>
+          <details open={sourcePage>1}>
+            <summary>Posted costs · {r.sourceCount} entries · {usd(r.costs)}</summary>
+            {r.source.map(([ref,version,value,day,category,vendor,id,parent,credit])=>
+              <p key={id}><Link to={'/reports?expense='+id}>{ref}</Link> · {day} · {vendor} · {category} · {credit?'Credit':'Posted'} · {usd(value)}{project?' of '+usd(parent):''} · Revision {version}</p>)}
+            <Pages page={sourcePage} go={sourceGo} more={r.sourceMore}/>
+          </details>
           {!project && (
             <>
               <details>
@@ -1111,7 +1183,7 @@ export function Finance({ csrf, project }: Props) {
                 <p>Unallocated · {usd(r.unallocated)}</p>
                 {Object.entries(r.sites).map(([k, n]) => (
                   <p key={k}>
-                    Website operations · {k} · {usd(n)}
+                    Website operations · <Link to={'/websites/'+k}>{n.name}</Link> · {usd(n.cents)}
                   </p>
                 ))}
               </details>
@@ -1226,12 +1298,13 @@ export function Finance({ csrf, project }: Props) {
               {owner && <History csrf={csrf} id={w.id} />}
             </article>
           ))}
+          <Pages page={workPage} go={workGo} more={labor.more} />
           {labor.trips.map((t) => (
             <article key={t.id}>
               {t.day} · {t.purpose} · {t.actor} · {fixed(t.hundredths)} miles
             </article>
           ))}
-          <Pages page={page} go={go} more={labor.more} />
+          <Pages page={tripPage} go={tripGo} more={labor.moreTrips} />
         </>
       )}
       <small>

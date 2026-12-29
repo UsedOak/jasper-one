@@ -122,8 +122,8 @@ const network = {
   placement: 'Equipment location',
 }
 const stages = () => states.map((v) => <option key={v}>{v}</option>)
-export async function request<T>(csrf: string, data: object): Promise<T> {
-  const response = await fetch('/api/projects', {
+export async function request<T>(csrf: string, data: object, signal?:AbortSignal): Promise<T> {
+  const response = await fetch('/api/projects', {signal,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
     body: JSON.stringify(data),
@@ -148,28 +148,65 @@ function DirectoryEmpty({name,exists,clear,customer}:{name:string,exists:boolean
 // Limit foreground checks so the rest of the workspace stays responsive.
 const lanes: Promise<unknown>[] = [Promise.resolve(),Promise.resolve()]
 let nextLane = 0
-function Reachability({site,csrf}:Props & {site: Site & {customer:CustomerOption}}) {
-  const enabled = site.lifecycle==='Live' && !site.review && !blocked(site.customer)
+type Reading={category:string;status:number|null;checkedAt:string|null;retryAt:string;cached:boolean}
+const checkLabels:Record<string,string>={
+  responding:'Responding · HTTPS', redirect:'Redirect ·', restricted:'Access restricted ·',
+  missing:'Page missing ·', unsupported:'Check unsupported ·', limited:'Rate limited ·',
+  server:'Server error ·', response:'HTTP response ·', certificate:'Certificate check failed',
+  tls:'TLS check failed', timeout:'Timed out', unavailable:'Check unavailable',
+  skipped:'Not checked', busy:'Already checking',
+}
+function Reachability({site,csrf,detail=false,saved=false}:Props & {site: Site & {customer:CustomerOption};detail?:boolean;saved?:boolean}) {
+  const node=useRef<HTMLSpanElement>(null)
+  const [visible,show]=useState(false)
+  const [now,tick]=useState(Date.now)
+  const manual=useRef(false)
+  const eligible=site.lifecycle==='Live' && !site.review && !blocked(site.customer) &&
+    !/(^|\.)(example\.(com|org|net)|test)$/i.test(site.domain)
+  useEffect(()=>{
+    const observer=new IntersectionObserver(([entry])=>show(entry.isIntersecting && !document.hidden))
+    if(node.current)observer.observe(node.current)
+    const hide=()=>{if(document.hidden)show(false);tick(Date.now())}
+    document.addEventListener('visibilitychange',hide)
+    return ()=>{observer.disconnect();document.removeEventListener('visibilitychange',hide)}
+  },[])
   const check = useQuery({
-    queryKey:['reachability',site.id,site.domain],
-    enabled, staleTime:60000, retry:false, refetchOnWindowFocus:false, refetchOnReconnect:false,
+    queryKey:['reachability',site.id,site.domain,site.version,site.lifecycle,eligible],
+    enabled:visible && eligible && !saved, staleTime:60000, retry:false, refetchOnWindowFocus:false, refetchOnReconnect:false,
     queryFn:({signal})=>{
       const lane = nextLane++ % lanes.length
+      const refresh=manual.current
+      manual.current=false
       const probe = lanes[lane].then(()=>{
         signal.throwIfAborted()
-        return request<{status?:number;error?:string}>(csrf,{action:'reachability',id:site.id,domain:site.domain})
+        const box=node.current?.getBoundingClientRect()
+        if(document.hidden || !box || box.bottom<=0 || box.top>=innerHeight)throw Error('Not visible')
+        return request<Reading>(csrf,{action:'reachability',id:site.id,domain:site.domain,version:site.version,refresh},signal)
       })
       lanes[lane] = probe.catch(()=>undefined)
       return probe
     },
   })
-  if(!enabled)return null
-  const status = check.data?.status
-  const ok = !!status && status>=200 && status<400
-  return <span className="siteReach" data-ok={ok&&!check.isFetching&&!check.isError}>
-    {check.isFetching?'Checking HTTPS…':check.isError?'Check unavailable':ok?'Reachable · HTTPS '+status:
-      status?'HTTPS response · '+status:check.data?.error||'Check unavailable'}
-  </span>
+  const reading=check.data
+  const retry=Date.parse(reading?.retryAt||'')
+  const checked=Date.parse(reading?.checkedAt||'')
+  const stale=now>=checked+60000
+  useEffect(()=>{
+    const due=[retry,checked+60000].filter(t=>t>now)
+    if(!due.length)return
+    const handle=setTimeout(()=>tick(Date.now()),Math.max(0,Math.min(...due)-Date.now()+10))
+    return ()=>clearTimeout(handle)
+  },[retry,checked,now])
+  const label=!eligible?'Not checked':check.isFetching?'Checking HTTPS…':check.isError?'Check unavailable':
+    !reading?'Not checked':stale?'Previous check expired':(checkLabels[reading.category]||'Check unavailable')+(reading.status?' '+reading.status:'')
+  return <div><span ref={node} className="siteReach" data-ok={eligible&&!check.isFetching&&!check.isError&&!stale&&reading?.category==='responding'}>{label}</span>
+    {detail&&eligible&&<div className="projectLine">
+      <small>{checked?new Date(checked).toLocaleString()+' · ':''}
+        {reading?.category==='redirect'?'Destination not followed.':'HTTPS HEAD only. Page content unverified.'}
+        {retry>now?' Retry after '+new Date(retry).toLocaleTimeString():''}</small>
+      <Button disabled={check.isFetching||retry>now} onClick={()=>{manual.current=true;void check.refetch()}}>Check again</Button>
+    </div>}
+  </div>
 }
 
 export function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
@@ -1315,7 +1352,7 @@ function Workspace({ csrf, p, save, reload }: { p: Detail; save: (p: Detail) => 
       />
       {task.error && <p role="alert">{task.error}</p>}
       {task.busy && <p role="status">Working…</p>}
-      {tab==='summary'&&<><Finance csrf={csrf} project={{id:p.id,name:p.name}}/><WorkPanel website={p.website?.id} key={p.id} version={p.version} project={p.id} csrf={csrf}/><RecordExtras scope="project" id={p.id} version={p.version} csrf={csrf} disabled={!write} onSaved={reload}/></>}
+      {tab==='summary'&&<><Finance csrf={csrf} project={{id:p.id,name:p.name+" · "+p.customer.name,customer:p.customer.id}}/><WorkPanel website={p.website?.id} key={p.id} version={p.version} project={p.id} csrf={csrf}/><RecordExtras scope="project" id={p.id} version={p.version} csrf={csrf} disabled={!write} onSaved={reload}/></>}
       {tab === 'summary' && (
         <div className="projectGrid rich">
           <ProjectCloseout csrf={csrf} p={p} restricted={!write} test={test}/>
@@ -1535,7 +1572,7 @@ export function WebsiteWorkspace({csrf,vault}: Props & {vault?:boolean}) {
         cache.setQueryData(['managedSite',result.id],result)
         for(const key of ['projects','project','projectOptions']) cache.invalidateQueries({queryKey:[key]})
         edit(undefined)
-        nav('/websites/'+result.id,{replace:true,state:route.state})
+        nav('/websites/'+result.id,{replace:true,state:{...route.state,justSaved:true}})
       })
     }}>
       {draft ? <strong>{draft.customer.name}</strong> :
@@ -1569,7 +1606,7 @@ export function WebsiteWorkspace({csrf,vault}: Props & {vault?:boolean}) {
       <div><small>Website</small><h2>{s.domain}</h2></div>
       {s.siteName!==s.customer.name&&s.siteName!==s.domain&&<h2>{s.siteName}</h2>}
       <div className="projectLine"><span>{s.platform} · {s.lifecycle||'Status unknown'}</span>
-        <Reachability site={s} csrf={csrf}/></div>
+        <Reachability key={s.id+s.version} detail saved={route.state?.justSaved} site={s} csrf={csrf}/></div>
       {s.aliases.length>0&&<p>Additional domains · {s.aliases.join(', ')}</p>}
     </section>
     <WebsiteServices key={s.id} csrf={csrf} site={s} disabled={blocked(s.customer)}/>
