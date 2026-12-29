@@ -425,22 +425,11 @@ function SessionGate(){
   const theme=session.data?.account?.theme||guest
   const dark=theme==='dark'||theme==='system'&&systemDark
   useEffect(() => {
-    const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
-    if (!link) return
-    const fallback = () => {
-      link.sizes.value = '192x192'
-      link.href = '/icons/icon-192.png'
+    const version = brand.logo?.split('?v=')[1] || 'default'
+    for(const rel of ['icon','apple-touch-icon','manifest']){
+      const link=document.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`)
+      if(link)link.href=new URL(link.href).pathname+'?v='+encodeURIComponent(version)
     }
-    if (!brand.logo?.startsWith('/api/brand/logo?v=')) return fallback()
-    const src = brand.logo + '&icon=64'
-    const icon = new Image()
-    icon.onload = () => {
-      link.sizes.value = '64x64'
-      link.href = src
-    }
-    icon.onerror = fallback
-    icon.src = src
-    return () => { icon.onload = icon.onerror = null }
   }, [brand.logo])
   useEffect(()=>{document.title='Jasper One · '+brand.display_name},[brand.display_name])
   const accentStyle={'--accent':dark ? brand.accent_colors.dark : brand.accent_colors.light} as CSSProperties

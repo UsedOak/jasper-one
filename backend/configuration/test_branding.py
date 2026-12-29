@@ -70,6 +70,38 @@ class Branding(TestCase):
         }
         return client.post("/api/business/settings/logo", payload, secure=True)
 
+    def test_install_assets_follow_public_logo(self):
+        anonymous = Client()
+        for color in [(235,50,40,255),(30,65,190,255)]:
+            response = self.upload(self.client,png_bytes((120,32),color))
+            revision = response.json()["brand"]["logo"].split("=")[1]
+            for route in ("/","/websites/"+str(uuid4())):
+                page = anonymous.get(route,secure=True)
+                self.assertContains(page,"/brand/icon/180.png?v="+revision)
+                self.assertContains(page,"/manifest.webmanifest?v="+revision)
+            manifest = anonymous.get("/manifest.webmanifest",secure=True)
+            self.assertEqual(manifest["Content-Type"],"application/manifest+json")
+            self.assertEqual(manifest.json()["scope"],"/")
+            for entry in manifest.json()["icons"]:
+                self.assertTrue(entry["src"].endswith(revision))
+            for key in ("64","180","192","512","maskable"):
+                asset = anonymous.get("/brand/icon/"+key+".png",secure=True)
+                self.assertEqual(asset["Content-Type"],"image/png")
+                self.assertIn("no-cache",asset["Cache-Control"])
+                with Image.open(io.BytesIO(asset.content)) as image:
+                    size = 512 if key=="maskable" else int(key)
+                    self.assertEqual(image.size,(size,size))
+                    self.assertEqual(image.getpixel((size//2,size//2)),color[:3])
+                    self.assertNotEqual(image.getpixel((0,0)),color[:3])
+                    self.assertFalse(image.info)
+        with patch("configuration.icons.logo_bytes",return_value=b"corrupt"):
+            fallback = anonymous.get("/brand/icon/180.png",secure=True)
+            self.assertEqual(Image.open(io.BytesIO(fallback.content)).size,(180,180))
+        from configuration.services import remove_logo
+        remove_logo(self.owner,response.json()["brand"]["logo"],"Reset")
+        self.assertContains(anonymous.get("/",secure=True),"180.png?v=default")
+        self.assertEqual(anonymous.get("/brand/icon/180.png?v="+revision,secure=True).content,fallback.content)
+
     def test_public_icon_is_square_and_only_available_for_current_logo(self):
         anonymous = Client()
         url = self.upload(self.client, png_bytes(size=(80, 40))).json()["brand"]["logo"] + "&icon=64"

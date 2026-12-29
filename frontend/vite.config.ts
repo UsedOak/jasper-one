@@ -21,7 +21,7 @@ function pwa(): Plugin {
     closeBundle() {
       const dist = resolve(import.meta.dirname, 'dist')
       const precache = files(dist)
-        .filter(path => path === 'index.html' || path === 'manifest.webmanifest'
+        .filter(path => path === 'index.html'
           || path.startsWith('assets/') || path.startsWith('icons/'))
         .filter(path => path !== 'sw.js')
         .map(path => '/' + path)

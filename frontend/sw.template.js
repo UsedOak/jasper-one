@@ -23,7 +23,7 @@ self.addEventListener('activate', event => {
 })
 
 function allowedStatic(path) {
-  if (path === '/index.html' || path === '/manifest.webmanifest') return true
+  if (path === '/index.html') return true
   return STATIC_PREFIXES.some(prefix => path.startsWith(prefix))
 }
 
@@ -65,23 +65,26 @@ self.addEventListener('push', event => {
     service_followup: 'Service follow-up',
     test: 'Test notification',
   }
-  const title = kinds[payload.kind] || 'Jasper One'
+  if (!payload || typeof payload !== 'object') payload = {}
+  const title = typeof payload.kind === 'string' && Object.hasOwn(kinds,payload.kind) ? kinds[payload.kind] : 'Jasper One'
   const id = typeof payload.id === 'string' && /^[0-9a-f-]{36}$/i.test(payload.id) ? payload.id : ''
   event.waitUntil(
     self.registration.showNotification(title, {
       body: id ? 'Open Jasper One to review this notification.' : 'Open Jasper One to review your notifications.',
       tag: id ? 'jasper-notice-' + id : 'jasper-notice',
       renotify: false,
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
+      icon: '/brand/icon/192.png',
       data: {id},
-    })
+    }).catch(() => self.registration.showNotification('Jasper One', {
+      body:'Open Jasper One to review your notifications.', data:{id}, tag:'jasper-notice-'+id,
+    }))
   )
 })
 
 self.addEventListener('notificationclick', event => {
   event.notification.close()
-  const id = event.notification.data && event.notification.data.id
+  const raw = event.notification.data?.id
+  const id = typeof raw==='string' && /^[0-9a-f-]{36}$/i.test(raw) ? raw : ''
   const target = id ? '/notifications?focus=' + encodeURIComponent(id) : '/notifications'
   const url = new URL(target, self.location.origin).href
   event.waitUntil((async () => {

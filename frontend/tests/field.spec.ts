@@ -54,8 +54,8 @@ test('PWA shell cache, manifest and quick field note with photo are retry-safe',
   await page.setViewportSize({width: 390, height: 844})
   await signIn(page)
 
-  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest')
-  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/icons/apple-touch-icon.png')
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', /^\/manifest\.webmanifest\?v=/)
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', /^\/brand\/icon\/180\.png\?v=/)
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#155de0')
 
   const sw = await page.request.get('/sw.js')

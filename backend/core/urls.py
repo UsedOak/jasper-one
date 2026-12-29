@@ -5,7 +5,8 @@ from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.models import User
 from django.db import transaction, DatabaseError
-from django.http import JsonResponse, FileResponse
+from django.http import JsonResponse, HttpResponse
+from configuration import icons
 from django.middleware.csrf import get_token
 from django.urls import path
 from django.utils import timezone
@@ -28,7 +29,8 @@ from credentials.api import credentials_endpoint, credentials_options
 
 @require_GET
 def index(request):
-    return FileResponse(open(settings.WHITENOISE_ROOT / "index.html", "rb"))
+    html = (settings.WHITENOISE_ROOT / "index.html").read_text()
+    return HttpResponse(html.replace("?v=install-brand", "?v=" + icons.revision()))
 
 
 @require_GET
@@ -224,6 +226,8 @@ urlpatterns = [
     path("api/business/service-defaults", configuration.service_defaults),
     path("api/business/calendar", configuration.calendar_info),
     path("api/business/records/<str:scope>/<str:record_id>", record_api.record_values),
+    path("manifest.webmanifest", icons.manifest),
+    path("brand/icon/<str:key>.png", icons.icon),
     path("api/brand", configuration.brand),
     path("api/brand/logo", configuration.brand_logo),
     path("api/projects",projects),

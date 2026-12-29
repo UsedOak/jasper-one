@@ -159,7 +159,7 @@ test('Administrator logo changes update navigation and retain history on removal
     await page.getByRole('button',{name:'Upload logo'}).click()
     const saved=await (await response).json()
     await expect(logo).toHaveAttribute('src',saved.brand.logo)
-    await expect(page.locator('link[rel=icon]')).toHaveAttribute('href',saved.brand.logo + '&icon=64')
+    await expect(page.locator('link[rel=icon]')).toHaveAttribute('href',saved.brand.logo.replace('/api/brand/logo','/brand/icon/64.png'))
     await expect.poll(()=>logo.evaluate((node:HTMLImageElement)=>node.naturalWidth)).toBe(100)
     return saved
   }
@@ -170,7 +170,7 @@ test('Administrator logo changes update navigation and retain history on removal
   expect(before.brand.logo).not.toBe(after.brand.logo)
   page.once('dialog',dialog=>dialog.accept())
   await page.getByRole('button',{name:'Remove logo'}).click()
-  await expect(page.locator('link[rel=icon]')).toHaveAttribute('href','/icons/icon-192.png')
+  await expect(page.locator('link[rel=icon]')).toHaveAttribute('href','/brand/icon/64.png?v=default')
   await expect(page.locator('aside .brand svg')).toBeVisible()
   expect((await page.request.get(after.logo.url)).status()).toBe(200)
   await page.reload()

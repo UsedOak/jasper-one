@@ -69,6 +69,8 @@ class Headers:
         if request.path == "/sw.js":
             response["Content-Type"] = "text/javascript; charset=utf-8"
             response["Cache-Control"] = "no-cache"
+        elif request.path.startswith("/brand/icon/") and response.status_code == 200:
+            response["Cache-Control"] = "public, no-cache, must-revalidate"
         elif request.path == "/manifest.webmanifest":
             response["Content-Type"] = "application/manifest+json"
             response["Cache-Control"] = "no-cache"

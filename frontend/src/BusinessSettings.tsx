@@ -749,6 +749,14 @@ export function BusinessSettings({csrf}:{csrf:string}) {
           {brand?.logo ? <img className="settingsBrandLogo" src={brand.logo} alt="Current business logo"/> :
             <span className="settingsBrandFallback">No logo uploaded yet.</span>}
         </div>
+        <div className="settingsBrandPreview">
+          <img width={64} height={64} alt="Home Screen icon preview" src={'/brand/icon/180.png?v='+(brand?.logo?.split('?v=')[1]||'default')}/>
+          <span>Home Screen preview · Wide logos may be hard to read at this size.</span>
+        </div>
+        <details><summary>Refresh an iPhone icon</summary>
+          <p>Reopen Jasper One first. If the old icon stays, save your work and verify sign-in. In Safari open the same trusted HTTPS address and check Share → Add to Home Screen. Confirm the new preview before removing the old app. Removal can clear local data, login and notification permission.</p>
+          <p>Enable Open as Web App, tap Add and launch from the icon. Sign in and check Notification settings on this device.</p>
+        </details>
         <label className="settingsField">Logo image (PNG, JPEG or WebP, up to 2 MiB)
           <input key={logoKey} type="file" accept="image/png,image/jpeg,image/webp"
             onChange={event=>setLogoFile(event.target.files?.[0] ?? null)}/>
