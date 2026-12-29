@@ -84,6 +84,7 @@ class Notification(m.Model):
     reference = m.CharField(max_length=32, blank=True)
     target = m.CharField(max_length=200, blank=True)
     source_version = m.PositiveBigIntegerField(null=True, blank=True)
+    push_gate = m.CharField(max_length=64, blank=True)
     dedupe_key = m.CharField(max_length=240)
     created = m.DateTimeField(auto_now_add=True, db_index=True)
     read_at = m.DateTimeField(null=True, blank=True)

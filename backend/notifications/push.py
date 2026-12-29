@@ -42,6 +42,7 @@ from rest_framework.response import Response
 
 from foundation.policy import can_use_vault
 from .center import source_state
+from . import diagnostics
 from .models import Notification, NotificationLog, PushDelivery, PushSubscription
 from .preferences import (
     KIND_CATEGORY,
@@ -241,8 +242,29 @@ def _key_path():
     return Path(directory) / "push.key"
 
 
+def contact():
+    from django.core.exceptions import ValidationError as Invalid
+    from django.core.validators import URLValidator, validate_email
+    value = os.getenv("JASPER_VAPID_SUBJECT", VAPID_SUBJECT)
+    try:
+        if not value.isascii() or len(value)>512 or any(c.isspace() for c in value):
+            raise ValueError
+        if value.startswith("mailto:"):
+            validate_email(value[7:])
+        else:
+            URLValidator(schemes=["https"])(value)
+            parsed = urlsplit(value)
+            if parsed.username is not None or parsed.query or parsed.fragment:
+                raise ValueError
+    except (ValueError, Invalid):
+        raise PushUnavailable("Check the server push contact address.") from None
+    return value
+
+
 def load_vapid():
-    """Load the P-256 signing key from the systemd credential. Fail closed."""
+    """Validate the public contact and load the original signing credential."""
+    contact()
+
     try:
         data = _key_path().read_bytes()
         if data.lstrip().startswith(b"-----BEGIN"):
@@ -375,6 +397,10 @@ def _public_ip(value):
     return not any(address in network for network in networks)
 
 
+class ResolutionUnavailable(EndpointError):
+    """A transient resolver outage gives no authority to connect or revoke."""
+
+
 def _safe_lookup(host, port):
     executor = ThreadPoolExecutor(max_workers=1)
     try:
@@ -382,7 +408,7 @@ def _safe_lookup(host, port):
         try:
             results = future.result(timeout=3.0)
         except Exception:  # noqa: BLE001 - fail closed on resolver failure or timeout
-            raise EndpointError("Push endpoint could not be resolved.") from None
+            raise ResolutionUnavailable("Push endpoint could not be resolved.") from None
     finally:
         executor.shutdown(wait=False, cancel_futures=True)
     addresses = []
@@ -452,7 +478,7 @@ def endpoint_targets(endpoint, resolver=None):
         except EndpointError:
             raise
         except Exception:  # noqa: BLE001 - fail closed on resolver failure
-            raise EndpointError("Push endpoint could not be resolved.") from None
+            raise ResolutionUnavailable("Push endpoint could not be resolved.") from None
         if isinstance(raw, str):
             raw = [raw]
         try:
@@ -465,8 +491,10 @@ def endpoint_targets(endpoint, resolver=None):
                 if address not in addresses:
                     addresses.append(address)
         except ValueError:
-            raise EndpointError("Push endpoint could not be resolved.") from None
-        if not addresses or len(addresses) > 16:
+            raise ResolutionUnavailable("Push endpoint could not be resolved.") from None
+        if not addresses:
+            raise ResolutionUnavailable("Push endpoint could not be resolved.")
+        if len(addresses) > 16:
             raise EndpointError("Push endpoint could not be resolved.")
         if any(not _public_ip(address) for address in addresses):
             raise EndpointError("Push endpoints must use public HTTPS addresses.")
@@ -501,7 +529,7 @@ def _send_via_pywebpush(
             },
             data=payload,
             vapid_private_key=vapid,
-            vapid_claims={"sub": VAPID_SUBJECT},
+            vapid_claims={"sub": contact()},
             ttl=86400,
             timeout=timeout,
             requests_session=session,
@@ -861,6 +889,15 @@ def _process_delivery(pk, token, at, sender, resolver, vapid):
         return "failed"
     try:
         endpoint, addresses = endpoint_targets(endpoint, resolver)
+    except ResolutionUnavailable:
+        attempts = _attempts(delivery)
+        retry = attempts < 5
+        _finish_delivery(pk, token, at, status="queued" if retry else "failed", failure="network",
+                         attempted=True, attempt_status="dns",
+                         next_attempt=at + timedelta(seconds=_backoff(attempts)) if retry else None,
+                         log_action="push.retry" if retry else "push.failed",
+                         log_status="queued" if retry else "failed")
+        return "queued" if retry else "failed"
     except EndpointError:
         _finish_delivery(
             pk,
@@ -875,6 +912,15 @@ def _process_delivery(pk, token, at, sender, resolver, vapid):
             log_status="failed",
         )
         return "failed"
+    # DNS and earlier items in this batch can consume a lease. Recheck ownership
+    # immediately before transport and reserve a full attempt window.
+    if not PushDelivery.objects.filter(pk=pk, status="queued", lease_owner=token,
+            subscription__disabled_at=None, subscription__version=subscription.version,
+            subscription__account__user__is_active=True,
+            subscription__account__generation=account.generation,
+            notification__resolved_at=None, notification__dismissed_at=None,
+            notification__read_at=None).update(lease_expires=max(now(),at)+timedelta(seconds=LEASE_SECONDS)):
+        return "skipped"
     payload = json.dumps(
         {
             "v": 1,
@@ -978,6 +1024,10 @@ def _process_delivery(pk, token, at, sender, resolver, vapid):
             log_status="sent",
         )
         return "sent"
+    if status in (401,403):
+        _finish_delivery(pk,token,at,status="failed",failure="rejected",attempted=True,
+                         attempt_status=str(status),log_action="push.failed",log_status="failed")
+        return "failed"
     if status in (404, 410):
         _finish_delivery(
             pk,
@@ -1110,7 +1160,14 @@ def _claim(at, limit):
     return token, claimed
 
 
-def run_push_worker(
+def run_push_worker(*args, **kwargs):
+    from core.platform.health import observe
+    summary = _run_push_worker(*args, **kwargs)
+    observe("push",str(summary["skipped"] or "verified"),summary)
+    return summary
+
+
+def _run_push_worker(
     transport=None,
     resolver=None,
     at=None,
@@ -1289,6 +1346,7 @@ def subscription_payload(account):
     reason = ""
     try:
         public = public_key(load_vapid())
+        _storage_cipher()
         available = True
     except PushUnavailable as exc:
         reason = str(exc)
@@ -1322,6 +1380,7 @@ def subscription_payload(account):
             }
         )
     return {
+        **diagnostics.overview(account,os.getenv("JASPER_VAPID_SUBJECT",VAPID_SUBJECT)==VAPID_SUBJECT),
         "available": available,
         "reason": reason,
         "publicKey": public,
@@ -1345,6 +1404,20 @@ def _check(condition, message):
         raise ValidationError({"detail": message})
 
 
+def checked_uuid(value):
+    try:
+        return UUID(str(value))
+    except ValueError:
+        raise ValidationError({"detail":"Check the test or device selection."}) from None
+
+
+def test_payload(account, notice):
+    payload = subscription_payload(account)
+    payload["test"] = diagnostics.result(notice)
+    payload["queued"] = len(payload["test"]["devices"])
+    return Response(payload)
+
+
 def _body(data):
     _check(isinstance(data, dict), "Expected an object.")
     action = data.get("action")
@@ -1363,6 +1436,22 @@ def notifications_subscriptions(request):
         return Response(subscription_payload(account))
     action = _body(request.data)
     data = request.data
+    if action == "result":
+        key = checked_uuid(data.get("id"))
+        item = get_object_or_404(Notification,account=request.user.account,kind="test",pk=key)
+        return Response({"test":diagnostics.result(item)})
+    if action == "match":
+        endpoint = data.get("endpoint")
+        _check(isinstance(endpoint,str) and 0<len(endpoint)<=MAX_ENDPOINT_LENGTH,"Check the browser subscription.")
+        keys = _browser_keys(data.get("keys"))
+        account = request.user.account
+        item = PushSubscription.objects.filter(account=account,disabled_at=None,
+            generation=account.generation,endpoint_hash=endpoint_hash(endpoint)).first()
+        try:
+            matched = item and unseal_subscription(item)==(endpoint,*keys)
+        except (PushUnavailable,InvalidTag,ValueError,TypeError,UnicodeError):
+            matched = False
+        return Response({"subscriptionId":str(item.pk) if matched else None})
     if action == "subscribe":
         _check(
             set(data) == {"action", "endpoint", "keys", "label"},
@@ -1578,10 +1667,13 @@ def notifications_subscriptions(request):
             return Response({"detail": str(exc)}, status=503)
     if action == "test":
         _check(
-            set(data) == {"action", "confirm"},
+            set(data) in ({"action","confirm"},{"action","confirm","intent","target"}),
             "Confirm the test notification.",
         )
         _check(data.get("confirm") is True, "Confirm the test notification.")
+        intent = checked_uuid(data["intent"]) if "intent" in data else uuid4()
+        target = data.get("target","all")
+        selected = None if target=="all" else checked_uuid(target)
         try:
             load_vapid()
             _storage_cipher()
@@ -1592,11 +1684,16 @@ def notifications_subscriptions(request):
 
             account = locked(request)
             at = now()
-            subscriptions = list(
-                PushSubscription.objects.select_for_update().filter(
-                    account=account, disabled_at__isnull=True
-                )
-            )
+            dedupe = "test:" + intent.hex
+            prior = Notification.objects.filter(account=account,dedupe_key=dedupe).first()
+            if prior:
+                if prior.reference != ("single" if selected else "all") or (
+                    selected and not prior.deliveries.filter(subscription_id=selected).exists()):
+                    raise Conflict("Test selection changed. Confirm a new test.")
+                return test_payload(account,prior)
+            rows = PushSubscription.objects.select_for_update().filter(
+                account=account,disabled_at=None,generation=account.generation)
+            subscriptions = list(rows.filter(pk=selected) if selected else rows)
             if not subscriptions:
                 raise ValidationError(
                     {
@@ -1621,14 +1718,13 @@ def notifications_subscriptions(request):
                 source_type="test",
                 source_id=uuid4(),
                 subject="Test notification",
-                reference="",
+                reference="single" if selected else "all",
                 target="",
-                dedupe_key="test:" + uuid4().hex,
+                dedupe_key=dedupe,
             )
             _log_delivery("notification.created", notification, "created")
-            queued = 0
             for subscription in subscriptions:
-                _, made = PushDelivery.objects.get_or_create(
+                PushDelivery.objects.get_or_create(
                     notification=notification,
                     subscription=subscription,
                     defaults={
@@ -1637,11 +1733,7 @@ def notifications_subscriptions(request):
                         "next_attempt": at,
                     },
                 )
-                if made:
-                    queued += 1
             _log_delivery("push.test.queued", notification, "queued")
             event(request.user, account, "notifications.push.test")
-            payload = subscription_payload(account)
-            payload["queued"] = queued
-            return Response(payload)
+            return test_payload(account,notification)
     raise ValidationError({"detail": "Choose a valid device action."})

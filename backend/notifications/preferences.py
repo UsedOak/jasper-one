@@ -255,18 +255,25 @@ def quiet_not_before(preferences, at, kind, priority, calendar=None):
     return at.astimezone(UTC)
 
 
+def push_gate(account, kind, priority):
+    prefs = view(account)
+    category = KIND_CATEGORY.get(kind)
+    if not prefs["push_enabled"]:
+        return "Account push disabled"
+    if not category or not prefs["categories"].get(category, False):
+        return "Category filtered"
+    if not prefs["priorities"].get(priority, False):
+        return "Priority filtered"
+    if kind == "work_escalated" and not prefs["escalations"]:
+        return "Escalation notices disabled"
+    return "Eligible"
+
+
 def queue_deliveries(notification):
     """Queue per-device rows for allowed active subscriptions. No network call."""
     account = notification.account
     prefs = view(account)
-    category = KIND_CATEGORY.get(notification.kind)
-    if not prefs["push_enabled"] or not category:
-        return 0
-    if not prefs["categories"].get(category, False):
-        return 0
-    if not prefs["priorities"].get(notification.priority, False):
-        return 0
-    if notification.kind == "work_escalated" and not prefs["escalations"]:
+    if push_gate(account, notification.kind, notification.priority) != "Eligible":
         return 0
     subscriptions = list(
         PushSubscription.objects.filter(account=account, disabled_at__isnull=True)

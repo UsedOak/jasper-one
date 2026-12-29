@@ -179,6 +179,34 @@ class PushSubscriptionApiTests(PushBase, TestCase):
         self.other_client = Client()
         self.other_client.force_login(self.other)
 
+    def test_selected_device_proof_and_idempotency(self):
+        first,body,_=self.subscribe(self.client)
+        second,_,_=self.subscribe(self.client,"https://push.example.test/phone")
+        match=dict(body,action="match")
+        self.assertEqual(self.post_sub(self.client,match).json()["subscriptionId"],first)
+        self.assertIsNone(self.post_sub(self.other_client,match).json()["subscriptionId"])
+        self.assertFalse(PushDelivery.objects.exists())
+        request=dict(action="test",confirm=True,target=first,intent=str(uuid4()))
+        self.assertEqual(self.post_sub(self.other_client,request).status_code,400)
+        self.assertEqual(self.post_sub(self.client,dict(request,target="")).status_code,400)
+        data=self.post_sub(self.client,request).json()
+        self.assertEqual(data["queued"],1)
+        self.assertEqual(self.post_sub(self.client,request).json()["test"]["id"],data["test"]["id"])
+        self.assertEqual(self.post_sub(self.client,dict(request,target=second)).status_code,409)
+        self.assertEqual(str(PushDelivery.objects.get().subscription_id),first)
+        lookup=dict(action="result",id=data["test"]["id"])
+        self.assertEqual(self.post_sub(self.other_client,lookup).status_code,404)
+        push.run_push_worker(transport=lambda **k:push.PushReply(201))
+        result=self.post_sub(self.client,lookup).json()["test"]
+        self.assertEqual(result["devices"][0]["state"],"Provider accepted")
+        self.assertNotIn(body["endpoint"],json.dumps(result))
+        for status in (401,403):
+            request.update(intent=str(uuid4()),target="all")
+            self.assertEqual(self.post_sub(self.client,request).json()["queued"],2)
+            push.run_push_worker(transport=lambda **k:push.PushReply(status))
+            self.assertEqual(PushSubscription.objects.filter(disabled_at=None).count(),2)
+        self.assertEqual(self.post_sub(self.client,dict(request,intent=str(uuid4()))).status_code,429)
+
     def test_public_key_validation_encryption_and_device_rules(self):
         listed = self.client.get("/api/notifications/subscriptions", secure=True)
         self.assertEqual(listed.status_code, 200, listed.content)
@@ -767,6 +795,26 @@ class PushWorkerTests(PushBase, TransactionTestCase):
             return reply or push.PushReply(201)
 
         return send
+
+    def test_dns_outage_and_worker_interruption_preserve_identity(self):
+        _,delivery=self.queue_notification(self.owner.account,self.subscription)
+        calls=[]
+        blocked=push.run_push_worker(resolver=lambda *_:[],transport=self._transport(calls=calls))
+        self.assertEqual(blocked["queued"],1)
+        delivery.refresh_from_db()
+        self.assertEqual(delivery.last_status,"dns")
+        self.subscription.refresh_from_db()
+        self.assertIsNone(self.subscription.disabled_at)
+        start=delivery.next_attempt
+        token,claimed=push._claim(start,1)
+        self.assertEqual(claimed,[delivery.pk])
+        self.assertFalse(push._claim(start,1)[1])
+        later=start+timedelta(seconds=push.LEASE_SECONDS+1)
+        retry,claimed=push._claim(later,1)
+        for owner,result in ((token,"skipped"),(retry,"sent")):
+            self.assertEqual(push._process_delivery(delivery.pk,owner,later,self._transport(calls=calls),
+                self.public_resolver,push.load_vapid()),result)
+        self.assertEqual(len(calls),1)
 
     def test_success_minimal_payload_and_transaction_boundary(self):
         notification, delivery = self.queue_notification(

@@ -7,7 +7,7 @@ root=$(mktemp -d)
 trap 'rm -rf -- "$root"' EXIT
 umask 077
 case "${1:-stage8}" in
-    previous) git archive 97e433b6fd074287a029c297eb9b094753fa9977 | tar -xf - -C "$root" ;;
+    previous) git archive b9fdc69bcb1885d2957423c69d43cc867ddbfed5 | tar -xf - -C "$root" ;;
     websites) git archive d4ade8f46f78337f9413703a1c272a3d9fc278c9 | tar -xf - -C "$root" ;;
     baseline) git archive 31ee783b9e234da9c7f661f342c367864562af6e | tar -xf - -C "$root" ;;
     stage8) git archive 2d786dfcc822bf64568b047258aa79cafcbac4bb | tar -xf - -C "$root" ;;
@@ -25,7 +25,7 @@ openssl req -nodes -newkey ec -pkeyopt ec_paramgen_curve:P-256 -x509 -days 1 -su
 echo localhost >"$root/extra-hosts"
 createdb jasperone
 python "$root/backend/manage.py" migrate --noinput >/dev/null
-python "$root/backend/manage.py" shell <<'PY'
+UPGRADE_CASE="${1:-stage8}" python "$root/backend/manage.py" shell <<'PY'
 from django.contrib.auth.models import User
 from core.models import Account
 import uuid,hashlib,os
@@ -76,7 +76,26 @@ if hasattr(project_models,"RenewalDecision"):
     site=Website.objects.create(customer=c,name="Synthetic",domain="fixture.example.org",platform="Static")
     term=ProviderService.objects.create(category="Hosting",resource=site.domain,state="Active",renewal="2028-01-08")
     Coverage.objects.create(service=term,site=site,included_through="2028-01-31")
-    RenewalDecision.objects.create(service=term,due="2028-01-08",cycle=1)
+    decision=RenewalDecision.objects.create(service=term,due="2028-01-08",cycle=1)
+if os.environ["UPGRADE_CASE"] in ("previous","fresh"):
+    from notifications.models import PushSubscription,PushDelivery,Notification
+    from notifications.push import seal_subscription_fields,endpoint_hash
+    from finance.models import SourceClaim
+    from django.utils.timezone import now
+    decision.follow_up="2028-01-05"
+    decision.save()
+    historical=RenewalDecision.objects.create(service=term,due="2027-01-08",cycle=2,state="Resolved")
+    SourceClaim.objects.create(expense=draft,renewal=historical)
+    account=Account.objects.get(user=actor)
+    account.notifications={"push_enabled":True}
+    account.save()
+    endpoint="https://push.example.test/synthetic"
+    device=PushSubscription(account=account,label="Synthetic",endpoint_hash=endpoint_hash(endpoint))
+    seal_subscription_fields(device,endpoint,os.urandom(65),os.urandom(16))
+    device.save()
+    notice=Notification.objects.create(account=account,kind="test",priority="Standard",source_type="test",
+        source_id=uuid.uuid4(),subject="Synthetic",dedupe_key="synthetic")
+    PushDelivery.objects.create(notification=notice,subscription=device,next_attempt=now())
 PY
 (cd "$root" && { sha256sum -- extra-hosts tls.* *.key; find objects -type f -exec sha256sum {} +; } > checks)
 psql -Xq -d jasperone -c 'CREATE ROLE jasperone'
@@ -84,6 +103,10 @@ for pass in 1 2; do
     mkdir -p "$root/previous-$pass"
     mv "$root/backend" "$root/previous-$pass/"
     cp -R backend VERSION "$root/"
+    if [[ $pass == 1 && ${1:-} == previous ]]; then
+        # Simulate a stop between independently committed schema changes.
+        python "$root/backend/manage.py" migrate projects 0011 --noinput
+    fi
     python "$root/backend/manage.py" migrate --noinput
     python "$root/backend/manage.py" migrate --check
     export JASPER_BUILD=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -110,9 +133,17 @@ assert verify()[0]>=1
 import os
 if os.environ["UPGRADE_CASE"] in ("previous","fresh","websites"):
     from projects.models import RenewalDecision
-    assert str(RenewalDecision.objects.get().due)=="2028-01-08"
+    assert str(RenewalDecision.objects.exclude(state="Resolved").get().due)=="2028-01-08"
 if os.environ["UPGRADE_CASE"] in ("previous","fresh"):
-    from finance.models import Receipt,Work
+    from finance.models import Receipt,Work,SourceClaim
+    from notifications.models import PushDelivery
+    from notifications.push import unseal_subscription
+    delivery=PushDelivery.objects.get()
+    assert delivery.status=="queued" and not delivery.attempts and not delivery.notification.push_gate
+    assert delivery.notification.account.notifications["push_enabled"]
+    assert unseal_subscription(delivery.subscription)[0]=="https://push.example.test/synthetic"
+    assert SourceClaim.objects.get().expense.status=="Draft"
+    assert str(RenewalDecision.objects.get(cycle=1).follow_up)=="2028-01-05"
     assert Receipt.objects.get().expense.status=="Draft" and Work.objects.get().seconds==3600
 from unittest.mock import patch
 with patch.object(health,"service_state",return_value="active"):

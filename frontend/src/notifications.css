@@ -584,3 +584,8 @@
   }
 }
 .noticeOffset select {min-width:0;min-height:44px;background:var(--bg);color:var(--ink);border:1px solid var(--edge);border-radius:10px;padding:8px;font-size:16px}
+.pushRegister > button { justify-self: start; }
+.pushProof { border-inline-start: 3px solid var(--accent); padding-inline-start: 12px; min-width: 0; }
+.pushPanel .noticeCheck { min-height: 44px; align-items: center; }
+.pushPanel .noticeCheck input[type=radio] { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
+.pushPanel summary { cursor:pointer; padding-block:12px; }

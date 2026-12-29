@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.4 · Installed branding, notification checks and renewal corrections
+
+- Show due follow-ups for waiting renewals and keep reminders through holds.
+- Review similar drafts without bypassing a reserved source. Validate project allocations against covered websites and flag historic differences for Administrator review.
+- Render current business artwork for Home Screen installation, browser tabs and supported push surfaces.
+- Verify the current device, preview account-wide alert choices and confirm one-device or all-device tests. Inspect worker, queue and provider outcomes separately from banner display.
+- Keep the existing HTTPS address and keys. Reopen installed apps and follow the device checklist in the user guide. No automatic push opt-in or test. Cash reporting limitations remain unchanged.
+
 ## 1.2.3 · Renewals, expense matching and report detail
 
 - Keep follow-ups separate from contract dates and retain urgent work across reminder changes. Page large renewal queues.

@@ -159,6 +159,9 @@ test('Administrator logo changes update navigation and retain history on removal
     await page.getByRole('button',{name:'Upload logo'}).click()
     const saved=await (await response).json()
     await expect(logo).toHaveAttribute('src',saved.brand.logo)
+    const preview=page.getByAltText('Home Screen icon preview')
+    await expect(preview).toHaveAttribute('src',saved.brand.logo.replace('/api/brand/logo','/brand/icon/180.png'))
+    if(process.env.CAPTURE)await preview.screenshot({path:process.env.CAPTURE+'/'+page.context().browser()?.browserType().name()+'-preview.png'})
     await expect(page.locator('link[rel=icon]')).toHaveAttribute('href',saved.brand.logo.replace('/api/brand/logo','/brand/icon/64.png'))
     await expect.poll(()=>logo.evaluate((node:HTMLImageElement)=>node.naturalWidth)).toBe(100)
     return saved

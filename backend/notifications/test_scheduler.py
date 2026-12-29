@@ -147,6 +147,34 @@ class NotificationScheduler(TestCase):
     def _by(self, account, **filters):
         return Notification.objects.filter(account=account, **filters)
 
+    def test_push_pipeline_from_new_work(self):
+        from .test_push import PushBase
+        from . import push
+        fixture = PushBase()
+        fixture.addCleanup = self.addCleanup
+        fixture.assertEqual = self.assertEqual
+        fixture.setUpPush()
+        fixture.subscribe(self.client)
+        account = Account.objects.get(user=self.owner)
+        self._save(spec(outcome("prompt",title="New task",notify=True,priority="High",
+                                unit="Hours",amount=25,anchor="Event")))
+        self._record(str(uuid4()),now())
+        self.assertEqual(self._by(account,kind="task_ready").get().push_gate,"Account push disabled")
+        self.assertFalse(PushDelivery.objects.exists())
+        self._prefs(account,push_enabled=True,categories={"task_ready":True,"reminders":True})
+        self._record(str(uuid4()),now())
+        sent=[]
+        def transport(**request):
+            sent.append(json.loads(request["payload"])["kind"])
+            return push.PushReply(201)
+        push.run_push_worker(transport=transport)
+        self.assertEqual(sent,["task_ready"])
+        at=now()+timedelta(hours=1,minutes=1)
+        run_notification_pass(at=at)
+        push.run_push_worker(transport=transport,at=at)
+        self.assertEqual(sent,["task_ready","reminder","reminder"])
+        self.assertEqual(PushDelivery.objects.filter(status="sent").count(),3)
+
     def test_notify_flag_ready_reminders_overdue_dedupe_and_no_backfill(self):
         cfg = spec(
             outcome(

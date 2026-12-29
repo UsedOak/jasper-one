@@ -80,6 +80,59 @@ class TermsTests(TestCase):
             if not i:
                 self.assertEqual(row.state,"Waiting")
 
+    def test_shared_restricted_followup_retries_without_moving_contract(self):
+        from notifications.center import restrict_customer
+        from notifications.models import PushDelivery
+        from notifications.test_push import PushBase
+        from notifications import push
+        from unittest.mock import patch
+        from rest_framework.exceptions import PermissionDenied
+        from core.models import Account
+        fixture=PushBase()
+        fixture.addCleanup=self.addCleanup
+        fixture.assertEqual=self.assertEqual
+        fixture.setUpPush()
+        self.client.force_login(self.actor)
+        fixture.subscribe(self.client)
+        Account.objects.filter(user=self.actor).update(notifications={
+            "push_enabled":True,"categories":{"reminders":True}})
+        customer=Customer.objects.create(name="Second",kind="Business",status="Client")
+        other=Website.objects.create(customer=customer,name="Second",domain="second.example.org",platform="Static")
+        endpoint(dict(self.data,sites=[dict(id=str(x.pk)) for x in (self.site,other)]),self.actor)
+        row=RenewalDecision.objects.get(coverage=None)
+        def review(version,action,days):
+            endpoint(dict(action="reviewRenewal",intent=str(uuid4()),site=str(self.site.pk),
+                service=str(row.service_id),version=version,decision=str(row.pk),reason="Contact review",
+                outcome=action,follow_up=str(today()+timedelta(days=days))),self.actor)
+        review(1,"Waiting for customer",2)
+        for version,days in enumerate([2,4,2],2):
+            review(version,"Remind me later",days)
+        customer.status="Do Not Engage"
+        customer.save()
+        restrict_customer(customer)
+        with self.assertRaises(PermissionDenied):
+            review(5,"Remind me later",5)
+        later=timezone.now()+timedelta(days=3)
+        run(later)
+        row.refresh_from_db()
+        self.assertEqual(row.follow_up,today()+timedelta(days=2))
+        self.assertFalse(PushDelivery.objects.filter(status="queued").exists())
+        customer.status="Client"
+        customer.save()
+        restrict_customer(customer)
+        with patch("django.utils.timezone.now",return_value=later):
+            run(later)
+            run(later)
+        current=PushDelivery.objects.get(status="queued")
+        self.assertEqual(current.notification.subject,"Follow up on waiting renewal")
+        self.assertIn(str(row.pk),current.notification.target)
+        self.assertEqual(push.run_push_worker(at=later,transport=lambda **kw:push.PushReply(503))["queued"],1)
+        current.refresh_from_db()
+        self.assertEqual(push.run_push_worker(at=current.next_attempt,transport=lambda **kw:push.PushReply(201))["sent"],1)
+        row.refresh_from_db()
+        self.assertEqual((row.state,row.due),("Waiting",self.due))
+        self.assertEqual(PushDelivery.objects.filter(status="sent").count(),1)
+
     def test_defer_independent_followup(self):
         from foundation.policy import Conflict
         endpoint(self.data,self.actor)

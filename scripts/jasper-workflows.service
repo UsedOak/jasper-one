@@ -9,6 +9,7 @@ User=jasperone
 Group=jasperone
 WorkingDirectory=/opt/jasper-one/backend
 EnvironmentFile=/etc/jasper-one/development.env
+EnvironmentFile=-/etc/jasper-one/push-contact.env
 Environment=PYTHONDONTWRITEBYTECODE=1
 LoadCredential=vault.key:/etc/jasper-one/vault.key
 LoadCredential=push.key:/etc/jasper-one/push.key

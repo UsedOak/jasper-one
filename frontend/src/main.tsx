@@ -123,6 +123,7 @@ function Login({session}:{session:Session}){
 }
 
 function Releases(){return <section className="panel sectionTitle">
+      <h2>1.2.4 · Installed logo and notification checks</h2><p>Preview your Home Screen icon in Business settings. Check registration, choose regular alerts and confirm a test for one device in Notification settings. Waiting renewals retain follow-ups. Review similar drafts separately and assign renewal costs to projects on covered sites.</p>
       <h2>1.2.3 · Renewal follow-ups and costs</h2><p>Set a follow-up without moving a renewal deadline. Check the latest HTTPS response, match a recurring expense to a renewal and open posted costs from Profitability. Verified invoice applications remain separate from dated collections.</p>
       <h2>1.2.2 · Customer service orders and website details</h2><p>Review orders on each customer’s Service tab. See live website reachability when opening Websites. Expense forms now show customer and website selectors alongside clearer allocation controls.</p>
       <h2>1.2.1 · Website navigation</h2><p>Open Websites beside Equipment in the sidebar or on a customer record. Register a site directly from the customer’s Websites tab.</p>
@@ -288,17 +289,24 @@ function Workspace({session}:{session:Session}){
     try {
       const pending=await pendingDraftCount(accountId).catch(()=>0)
       if(pending>0 && !window.confirm(`You have ${pending} unsynced field draft${pending===1?'':'s'} on this device. Signing out removes these drafts and cached app storage. Continue?`))return
-      let subscriptionId=''
-      try{subscriptionId=localStorage.getItem('jasper.pushSubscriptionId')||''}catch{}
-      if(subscriptionId){
+      // Prefer the current browser binding over a stale cached identifier.
+      let fallback=''
+      try{fallback=localStorage.getItem('jasper.pushSubscriptionId')||''}catch{}
+      let endpoint=''
+      if(fallback || ('Notification' in window && Notification.permission==='granted')){
         try{
-          const registration = await navigator.serviceWorker?.getRegistration?.('/')
-          const manager = (registration as (ServiceWorkerRegistration & {pushManager?: PushManager}) | undefined)?.pushManager
-          const existing = manager ? await manager.getSubscription() : null
-          if(existing) await existing.unsubscribe()
-        }catch{}
+          const current=async()=>{
+            const registration=await navigator.serviceWorker?.getRegistration?.('/')
+            return registration?.pushManager?.getSubscription()
+          }
+          const existing=await Promise.race([current(),new Promise<null>(resolve=>setTimeout(()=>resolve(null),1500))])
+          if(existing){
+            endpoint=existing.endpoint
+            void existing.unsubscribe().catch(()=>{})
+          }
+        }catch{/* Server revocation can still use the saved identifier. */}
       }
-      const body=subscriptionId?JSON.stringify({subscription:subscriptionId}):undefined
+      const body=endpoint?JSON.stringify({endpoint}):fallback?JSON.stringify({subscription:fallback}):undefined
       const response=await fetch('/api/logout',{method:'POST',
         headers:{'X-CSRFToken':session.csrf,...(body?{'Content-Type':'application/json'}:{})},
         body,cache:'no-store',signal:AbortSignal.timeout(12000)})

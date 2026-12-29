@@ -174,6 +174,19 @@ class DeliveryTransportTests(SimpleTestCase):
                 version="aes128gcm",
             )
 
+    def test_browser_provider_addresses_and_contact(self):
+        for origin in ("https://web.push.apple.com","https://fcm.googleapis.com"):
+            server = SyntheticPushServer(self.private_key,self.auth)
+            endpoint = origin + "/synthetic"
+            push.endpoint_targets(endpoint,resolver=lambda host,port:["93.184.216.34"])
+            self.assertEqual(self._send(server,endpoint=endpoint).status,201)
+            self._verify_vapid(server.requests[0]["headers"],endpoint)
+        for invalid in ("http://example.org", "https://user:pass@example.org", "mailto:invalid",""):
+            with patch.dict(os.environ,JASPER_VAPID_SUBJECT=invalid),self.assertRaises(push.PushUnavailable):
+                push.contact()
+        with patch.dict(os.environ,JASPER_VAPID_SUBJECT="mailto:ops@example.org"):
+            self.assertEqual(push.contact(),"mailto:ops@example.org")
+
     def test_failure_statuses_are_returned_without_raising(self):
         for status, header, expected_status in (
             (410, {}, 410),

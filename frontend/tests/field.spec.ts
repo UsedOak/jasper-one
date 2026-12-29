@@ -288,6 +288,8 @@ test('QR permission fallback, internal share, print and pending draft sign-out c
   await page.emulateMedia({media: 'screen'})
 
   await page.goto('/service')
+  await expect(page.getByRole('heading',{name:title})).toBeVisible()
+  await expect(page.getByText('No local drafts yet.')).toBeVisible()
   await button(page, 'New field draft').click()
   await label(page, 'Field note').fill('Synthetic unsaved field draft')
   await button(page, 'Save note').click()

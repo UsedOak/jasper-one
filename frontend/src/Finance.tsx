@@ -250,6 +250,7 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
   const [shared,setShared] = useState(!!renewal?.shared)
   const [automatic,suggest] = useState(action==='expense' && !period && !renewal?.shared)
   const previous=useRef<Record<string,unknown> & {intent:string} | null>(null)
+  const [recovered,recover]=useState<Claim>()
   const [warning,warn]=useState<{code:string;candidates:Claim[]}>()
   const source=renewal?.id || (action!=='credit'?entry?.renewal:undefined)
   const task = useTask()
@@ -333,7 +334,13 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
       }
       const last=previous.current
       const prior=last && await call<{committed:boolean;result?:Claim}>(csrf,{action:'intentStatus',request:last})
-      if(last && JSON.stringify(last)!==JSON.stringify(body))body.intent=crypto.randomUUID()
+      if(last && JSON.stringify(last)!==JSON.stringify(body)){
+        if(prior?.committed&&prior.result){
+          recover(prior.result)
+          return
+        }
+        body.intent=crypto.randomUUID()
+      }
       let saved=prior?.result
       if(!prior?.committed){
         previous.current=body
@@ -574,6 +581,9 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
           )}
         </>
       )}
+      {recovered&&<p role="alert">The earlier submission was saved. Later edits are still shown here and have not been applied.
+        {recovered.reference&&<a target="_blank" rel="noopener" href={'/reports?expense='+recovered.id}> Open saved expense · {recovered.reference} ↗</a>}
+      </p>}
       {warning && <section aria-label="Matching expenses">
         {warning.candidates.map(c=><p key={c.id}><a target="_blank" rel="noopener" href={'/reports?expense='+c.id}>
           {c.status==='Draft'?'Open existing draft':'Open existing expense'} · {c.reference} ↗</a></p>)}
@@ -691,7 +701,7 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
         <Button
           variant="primary"
           disabled={
-            task.busy || (cost && (!actual || remaining<0 || rows.some(r=>!cents(r.amount)))) ||
+            task.busy || !!recovered || (cost && (!actual || remaining<0 || rows.some(r=>!cents(r.amount)))) ||
             rows.some((s) => s.kind !== 'overhead' && !s.record) ||
             (action === 'link' && !linked)
           }
@@ -1047,7 +1057,7 @@ function Timer({ timer, stop }: { timer: Job; stop: () => void }) {
         <Link to={'/projects/'+timer.project}>{timer.name}</Link> · {duration(seconds)}
       </strong>
       {seconds >= 43200 && <span role="alert">Check this long timer.</span>}
-      <Button onClick={stop}>Stop timer</Button>
+      <Button disabled={seconds===0} onClick={stop}>Stop timer</Button>
     </div>
   )
 }

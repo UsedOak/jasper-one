@@ -135,6 +135,43 @@ test('private cost, receipt and work survive navigation without invented collect
   await button('Confirm and save').click()
   await button('Expenses').click()
   await expect(panel.locator('article').filter({hasText:'Customer only'})).toContainText('Synthetic Ledger')
+  await button('Add expense').click()
+  await panel.getByLabel('Save as draft').check()
+  await field('vendor').fill('Separate synthetic')
+  await field('amount').fill('12.99')
+  let initial=''
+  let committed=''
+  await page.route('**/api/finance',async route=>{
+    const body=route.request().postDataJSON()
+    if(body.action!=='expense')return route.continue()
+    if(!initial){
+      initial=body.intent
+      return route.fulfill({status:409,json:{code:'possible_duplicate',detail:'Review match',
+        candidates:[{id:'22222222-2222-4222-8222-222222222222',reference:'EXP-MATCH',status:'Draft'}]}})
+    }
+    expect(body.intent).not.toEqual(initial)
+    expect(body.duplicateReason).toEqual('Second site')
+    expect(committed).toBe('')
+    committed=body.intent
+    const response=await route.fetch()
+    expect(response.ok()).toBeTruthy()
+    await route.abort()
+  })
+  await button('Save draft').click()
+  await expect(panel.getByText(/Open existing draft/)).toBeVisible()
+  await expect(field('amount')).toHaveValue('12.99')
+  await field('duplicateReason').fill('Second site')
+  await layout('duplicate',true)
+  await button('Save draft').click()
+  await expect.poll(()=>committed).not.toBe('')
+  await expect(button('Save draft')).toBeEnabled()
+  await field('amount').fill('13.00')
+  await button('Save draft').click()
+  await expect(panel.getByText(/earlier submission was saved/)).toBeVisible()
+  await expect(field('amount')).toHaveValue('13.00')
+  page.once('dialog',dialog=>dialog.accept())
+  await button('Cancel').click()
+  await expect(button('Save draft')).toHaveCount(0)
   await page.getByRole('button',{name:'Sign out',exact:true}).click()
   await expect(page.getByLabel('Username')).toBeVisible()
   await page.goBack()

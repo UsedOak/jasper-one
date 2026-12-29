@@ -40,7 +40,11 @@ type Device = {
   guidance: string
   version: number
 }
+type Proof={id:string;seconds:number;devices:{label:string;state:string;pending:boolean;attempts:number;next:string|null;reason:string;active:boolean}[]}
 type SubPayload = {
+  test?:Proof
+  ordinary?:string
+  worker?:{last:string|null;placeholder:boolean;status:string;delayed:boolean;oldest:string|null}
   available: boolean
   reason: string
   publicKey: string
@@ -57,6 +61,9 @@ type SubPayload = {
   queued?: number
 }
 type BrowserState = {
+  match?:string
+  replace?:boolean
+  checked?:string
   kind: 'checking' | 'insecure' | 'unsupported' | 'denied' | 'needs-sw' | 'default' | 'granted' | 'subscribed'
   message: string
 }
@@ -142,13 +149,88 @@ function urlBase64ToUint8Array(base64String: string) {
   return output
 }
 
-async function inspectBrowserPush(): Promise<BrowserState> {
+function deliveryIssue(p:Preferences){
+  if(!p.push_enabled)return 'Account push is disabled'
+  if(!Object.values(p.priorities).some(Boolean))return 'Choose at least one priority'
+  if(!categoryFields.some(([key])=>p.categories[key]&&(key!=='escalations'||p.escalations)))return 'No effective categories selected'
+  return ''
+}
+
+async function browserRead<T>(read:Promise<T>){
+  let timer=0
+  try{
+    return await Promise.race([read,new Promise<never>((_,reject)=>{
+      timer=window.setTimeout(()=>reject(Error('Browser did not respond. Reload and check site permission.')),5000)
+    })])
+  }finally{window.clearTimeout(timer)}
+}
+
+function keyMatches(sub:PushSubscription, key:string){
+  const current=sub.options?.applicationServerKey
+  if(!current||!key)return false
+  const bytes=new Uint8Array(current)
+  const expected=urlBase64ToUint8Array(key)
+  return expected.length===bytes.length && bytes.every((b,i)=>b===expected[i])
+}
+
+function TestStatus({csrf,initial}:{csrf:string;initial:Proof}){
+  const [proof,setProof]=useState(initial)
+  const [error,setError]=useState('')
+  const [refresh,recheck]=useState(0)
+  const [seen,confirm]=useState('')
+  useEffect(()=>{
+    let stopped=false, timer=0, remaining=15
+    async function check(){
+      if(stopped||document.hidden||remaining--<=0)return
+      try{
+        const result=await requestSubscriptions(csrf,{action:'result',id:initial.id})
+        if(stopped||!result.test)return
+        setProof(result.test)
+        setError('')
+        if(result.test.devices.some(d=>d.pending))timer=window.setTimeout(check,10000)
+      }catch{if(!stopped)setError('Result unavailable. Check your connection and refresh.')}
+    }
+    function resume(){
+      window.clearTimeout(timer)
+      if(!document.hidden){remaining=15;void check()}
+    }
+    document.addEventListener('visibilitychange',resume)
+    if(refresh)void check()
+    else if(initial.devices.some(d=>d.pending))timer=window.setTimeout(check,4000)
+    return ()=>{stopped=true;window.clearTimeout(timer);document.removeEventListener('visibilitychange',resume)}
+  },[csrf,initial,refresh])
+  return <div className="pushProof">
+    <strong>Test {proof.id.slice(0,8)} · {proof.seconds}s elapsed at last check</strong>
+    <div aria-live="polite">{proof.devices.map((d,i)=><p key={i}>{d.label} · {d.state} · {d.attempts} attempts
+      {!d.active&&' · Inactive'}{d.next&&d.pending&&' · Scheduled '+formatTime(d.next)}
+      {d.state.includes('delayed')&&' · Ask the Administrator to check the workflow timer.'}
+      {d.state.includes('signing')&&' · Check server clock, signing identity and contact.'}
+      {d.state==='Expired'&&' · Check enrollment before retrying.'}
+      {d.reason==='network'&&' · Check network access to the push service.'}
+      {d.state==='Cancelled'&&' · Check sign-out, device removal and whether the notice was already read.'}
+      {d.state==='Failed'&&' · Review device guidance and server health.'}
+    </p>)}</div>
+    {error&&<p role="alert">{error}</p>}
+    <Button type="button" onClick={()=>recheck(v=>v+1)}>Refresh test</Button>
+    {proof.devices.some(d=>d.state==='Provider accepted')&&<>
+      <p>Acceptance does not prove a banner appeared. Your observation stays on this screen.</p>
+      <Button type="button" onClick={()=>confirm('Banner observed')}>I saw it</Button>
+      <Button type="button" onClick={()=>confirm('Check browser and system permissions, Focus, delivery settings and any paired watch.')}>No banner appeared</Button>
+      <p>{seen}</p>
+    </>}
+  </div>
+}
+
+async function inspectBrowserPush(csrf:string, key?:string): Promise<BrowserState> {
   if (typeof window === 'undefined' || !window.isSecureContext) {
     return {
       kind: 'insecure',
       message: 'Push needs a trusted HTTPS connection. Open Jasper One over trusted HTTPS to register this browser.',
     }
   }
+  const mobileApple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+  if(mobileApple&&!matchMedia('(display-mode: standalone)').matches&&!(navigator as Navigator&{standalone?:boolean}).standalone)
+    return {kind:'unsupported',message:'In Safari choose Share → Add to Home Screen, enable Open as Web App and launch from that icon.'}
   if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) {
     return {
       kind: 'unsupported',
@@ -163,12 +245,12 @@ async function inspectBrowserPush(): Promise<BrowserState> {
   }
   let registration: ServiceWorkerRegistration | undefined
   try {
-    registration = await navigator.serviceWorker.getRegistration('/')
+    registration = await browserRead(navigator.serviceWorker.getRegistration('/'))
   } catch {
     registration = undefined
   }
   const manager = (registration as (ServiceWorkerRegistration & {pushManager?: PushManager}) | undefined)?.pushManager
-  if (!registration || !manager) {
+  if (!registration?.active || registration.scope!==location.origin+'/' || registration.waiting || !manager) {
     return {
       kind: 'needs-sw',
       message: 'Push setup needs the app service worker. Reload this page or check that the app shell is up to date. No permission prompt was shown.',
@@ -176,14 +258,20 @@ async function inspectBrowserPush(): Promise<BrowserState> {
   }
   let existing: PushSubscription | null = null
   try {
-    existing = await manager.getSubscription()
+    existing = await browserRead(manager.getSubscription())
   } catch {
-    existing = null
+    return {kind:'needs-sw',message:'Cannot read this browser subscription. Reload and check site permissions.'}
   }
-  if (existing) {
+  if (existing && Notification.permission==='granted' && key) {
+    if(!keyMatches(existing,key))return {kind:'subscribed',replace:true,message:'Signing identity changed or unavailable. Confirm replacement on this browser to repair.'}
+    try{
+      const {endpoint,keys}=existing.toJSON()
+      const result=await requestSubscriptions(csrf,{action:'match',endpoint,keys})
+      if(result.subscriptionId)return {kind:'subscribed',match:result.subscriptionId,checked:new Date().toISOString(),message:'Permission granted and registration verified.'}
+    }catch{return {kind:'needs-sw',message:'Unable to verify the saved registration. Check your session and refresh.'}}
     return {
       kind: 'subscribed',
-      message: 'This browser already has a push subscription. Registering it again reconciles this device.',
+      message: 'Browser permission granted. No matching account registration. Register here on your usual HTTPS address.',
     }
   }
   if (Notification.permission === 'default') {
@@ -222,7 +310,7 @@ function DeviceRow({
       </div>
       <p className="pushFacts">
         <span>Created {formatTime(device.created)}</span>
-        <span>Last success {formatTime(device.lastSuccess)}</span>
+        <span>Last provider acceptance {formatTime(device.lastSuccess)}</span>
         <span>Last attempt {formatTime(device.lastAttempt)}</span>
         <span>Failures {device.failures}</span>
       </p>
@@ -283,6 +371,9 @@ export function NotificationSettings({csrf}: {csrf: string}) {
   const [deviceNotice, setDeviceNotice] = useState('')
   const [browser, setBrowser] = useState<BrowserState>({kind: 'checking', message: 'Checking browser push support…'})
   const [registerLabel, setRegisterLabel] = useState('This browser')
+  const [proof,setProof]=useState<Proof>()
+  const [all,setAll]=useState(false)
+  const [testIntent,newIntent]=useState('')
   const [confirmTest, setConfirmTest] = useState(false)
 
   useEffect(() => {
@@ -328,13 +419,24 @@ export function NotificationSettings({csrf}: {csrf: string}) {
 
   useEffect(() => {
     let active = true
-    void inspectBrowserPush().then((state) => {
-      if (active) setBrowser(state)
+    void inspectBrowserPush(csrf,subData?.publicKey).then((state) => {
+      if (active){
+        setBrowser(state)
+        if(state.match)try{localStorage.setItem(PUSH_ID_KEY,state.match)}catch{/* optional cache */}
+      }
     })
     return () => {
       active = false
     }
-  }, [subData?.available])
+  }, [csrf,subData])
+
+  useEffect(()=>{
+    function refresh(){if(!document.hidden){setConfirmTest(false);setSubLoadKey(v=>v+1)}}
+    document.addEventListener('visibilitychange',refresh)
+    window.addEventListener('online',refresh)
+    return ()=>{document.removeEventListener('visibilitychange',refresh);window.removeEventListener('online',refresh)}
+  },[])
+  useEffect(()=>{setConfirmTest(false);newIntent('')},[browser.match,all])
 
   useEffect(() => {
     if (typeof navigator.serviceWorker?.addEventListener !== 'function') return
@@ -342,7 +444,7 @@ export function NotificationSettings({csrf}: {csrf: string}) {
       if (event.data?.type !== 'PUSH_SUBSCRIPTION_CHANGED') return
       setDeviceError('')
       setDeviceNotice('This browser push subscription changed. Register this browser again to restore delivery.')
-      void inspectBrowserPush().then(setBrowser)
+      setSubLoadKey(v=>v+1)
     }
     navigator.serviceWorker.addEventListener('message', changed)
     return () => navigator.serviceWorker?.removeEventListener?.('message', changed)
@@ -380,7 +482,7 @@ export function NotificationSettings({csrf}: {csrf: string}) {
   }
 
   async function refreshBrowserState() {
-    setBrowser(await inspectBrowserPush())
+    setSubLoadKey(v=>v+1)
   }
 
   async function postDevice(body: {action: string; [key: string]: unknown}, success: string) {
@@ -431,9 +533,14 @@ export function NotificationSettings({csrf}: {csrf: string}) {
           return
         }
       }
-      const registration = (await navigator.serviceWorker.ready) as ServiceWorkerRegistration & {pushManager?: PushManager}
-      if (!registration?.pushManager) throw Error('Push setup needs the app service worker. Try again after the app shell update.')
-      let subscription = await registration.pushManager.getSubscription()
+      const registration = (await browserRead(navigator.serviceWorker.getRegistration('/'))) as ServiceWorkerRegistration & {pushManager?: PushManager}
+      if (!registration?.active || registration.waiting || registration.scope!==location.origin+'/' || !registration.pushManager) throw Error('Push setup needs the app service worker. Try again after the app shell update.')
+      let subscription = await browserRead(registration.pushManager.getSubscription())
+      if(subscription&&!keyMatches(subscription,subData.publicKey)){
+        if(!window.confirm('Replace the local subscription on this browser? Other devices will keep their registrations.'))return
+        if(!await subscription.unsubscribe())throw Error('Replacement failed. Check this browser’s site permission.')
+        subscription=null
+      }
       if (!subscription) {
         subscription = await registration.pushManager.subscribe({
           userVisibleOnly: true,
@@ -446,6 +553,7 @@ export function NotificationSettings({csrf}: {csrf: string}) {
       if (!endpoint || !keys?.p256dh || !keys?.auth) {
         throw Error('The browser did not return a complete push subscription.')
       }
+      if(!keyMatches(subscription,subData.publicKey))throw Error('Cannot verify this browser’s signing identity. Check for a browser update.')
       const saved = await requestSubscriptions(csrf, {
         action: 'subscribe',
         endpoint,
@@ -460,9 +568,9 @@ export function NotificationSettings({csrf}: {csrf: string}) {
           // Local storage can be unavailable in private browsing.
         }
       }
-      setDeviceNotice('This browser is registered for push notifications.')
+      setDeviceNotice('')
     } catch (err) {
-      setDeviceError(err instanceof Error ? err.message : 'This browser could not be registered.')
+      setDeviceError(err instanceof DOMException?'Registration failed. Check site permissions and tap Register this browser again.':err instanceof Error ? err.message : 'This browser could not be registered.')
     } finally {
       setDeviceBusy('')
       await refreshBrowserState()
@@ -477,8 +585,8 @@ export function NotificationSettings({csrf}: {csrf: string}) {
     const result = await postDevice({action: 'remove', id}, 'Device removed. Server delivery is disabled for it.')
     if (!result) return
     try {
-      if (localStorage.getItem(PUSH_ID_KEY) === id) {
-        localStorage.removeItem(PUSH_ID_KEY)
+      if (browser.match === id) {
+        try{localStorage.removeItem(PUSH_ID_KEY)}catch{/* storage unavailable */}
         const registration = await navigator.serviceWorker?.getRegistration?.('/')
         const manager = (registration as (ServiceWorkerRegistration & {pushManager?: PushManager}) | undefined)?.pushManager
         const existing = manager ? await manager.getSubscription() : null
@@ -494,11 +602,28 @@ export function NotificationSettings({csrf}: {csrf: string}) {
       setDeviceError('Confirm the test notification first.')
       return
     }
+    if(deviceBusy)return
+    if(!all){
+      setDeviceBusy('verify')
+      const checked=await inspectBrowserPush(csrf,subData?.publicKey)
+      setDeviceBusy('')
+      if(!checked.match || checked.match!==browser.match){
+        setBrowser(checked)
+        setConfirmTest(false)
+        setDeviceError('Registration changed. Recheck setup before testing.')
+        return
+      }
+    }
+    setProof(undefined)
+    const intent=testIntent||crypto.randomUUID()
+    newIntent(intent)
     const result = await postDevice(
-      {action: 'test', confirm: true},
+      {action: 'test', confirm: true, intent, target:all?'all':browser.match},
       'Test notification queued for your devices. It will appear in your notification center.',
     )
     if (result) {
+      setProof(result.test)
+      newIntent('')
       setConfirmTest(false)
       if (result.queued !== undefined) {
         setDeviceNotice(`Test notification queued for ${result.queued} device${result.queued === 1 ? '' : 's'}. It will appear in your notification center.`)
@@ -547,6 +672,8 @@ export function NotificationSettings({csrf}: {csrf: string}) {
   }
 
   const activeDevices = (subData?.devices || []).filter((device) => device.active)
+  const matched=activeDevices.find(d=>d.id===browser.match)
+  const savedIssue=data?deliveryIssue(data.preferences):'Checking account settings'
   const canRegister = browser.kind === 'default' || browser.kind === 'granted' || browser.kind === 'subscribed'
 
   return (
@@ -556,8 +683,7 @@ export function NotificationSettings({csrf}: {csrf: string}) {
           <p className="eyebrow">Workspace</p>
           <h1>Notification settings</h1>
           <p className="noticeIntro">
-            Personal choices for reminders, push categories and quiet hours. Your account version
-            changes when these settings are saved.
+            Register each browser separately. Alert choices apply to all your devices.
           </p>
         </div>
         <Link className="noticeBack" to="/notifications">Back to notifications</Link>
@@ -576,9 +702,7 @@ export function NotificationSettings({csrf}: {csrf: string}) {
       <section className="panel pushPanel" aria-labelledby="push-devices-title">
         <h2 id="push-devices-title">Push devices</h2>
         <p className="noticeNote">
-          Register a browser to receive push for your notifications. Endpoints and browser keys are
-          encrypted at rest and never shown here. Sent means the push service accepted the message;
-          it does not prove the device displayed it.
+          Stay signed in for delivery. Signing out revokes this device and cancels pending alerts across your account.
         </p>
         {subError && (
           <p role="alert" className="noticeError">
@@ -599,8 +723,16 @@ export function NotificationSettings({csrf}: {csrf: string}) {
               </p>
             )}
             <div className="pushRegister">
-              <p className="noticeNote" aria-live="polite">{browser.message}</p>
-              {canRegister && subData.available && (
+              {!matched&&<p className="noticeNote" aria-live="polite">{browser.message}</p>}
+              {matched&&<><strong>This device · {matched.label} · Checked {formatTime(browser.checked||null)}</strong>
+                <p>Device registered · regular alerts {savedIssue?'off':'enabled for selected events'}</p></>}
+              {savedIssue&&<p>{savedIssue} · See Choose alerts below.</p>}
+              <p>Last ordinary alert · {subData.ordinary||'Unknown'}</p>
+              <Button type="button" onClick={()=>setSubLoadKey(v=>v+1)}>Recheck setup</Button>
+              {subData.worker&&<details><summary>Worker health · {subData.worker.delayed?'Check workflow timer':subData.worker.status}</summary>
+                <p>Last successful pass {formatTime(subData.worker.last)} · Earliest queued attempt {formatTime(subData.worker.oldest)}</p>
+                {subData.worker.placeholder&&<p>The signing contact is a reserved placeholder. Configure a reachable VAPID contact on the server.</p>}</details>}
+              {!matched && canRegister && subData.available && (
                 <>
                   <label>
                     Device label
@@ -622,7 +754,7 @@ export function NotificationSettings({csrf}: {csrf: string}) {
                         ? 'Registering…'
                         : browser.kind === 'default'
                           ? 'Enable push notifications'
-                          : 'Register this browser'}
+                          : browser.replace?'Replace subscription':'Register this browser'}
                     </Button>
                   </div>
                 </>
@@ -648,13 +780,15 @@ export function NotificationSettings({csrf}: {csrf: string}) {
             <fieldset className="noticePrefsGroup">
               <legend>Test notification</legend>
               <p className="noticeNote">
-                A test is labelled Test notification and goes only to your own active devices. It
-                does not create business work or change any source record. Limit three per ten
-                minutes.
+                Tests bypass category, priority and quiet-hour filters. Limit three per ten minutes.
               </p>
+              {matched&&<label className="noticeCheck"><input type="radio" disabled={!!deviceBusy} checked={!all} onChange={()=>setAll(false)}/>Test this device · {matched.label}</label>}
+              <label className="noticeCheck"><input type="radio" disabled={!!deviceBusy} checked={all} onChange={()=>setAll(true)}/>All my active devices ({activeDevices.length})</label>
+              {proof&&<TestStatus key={proof.id} csrf={csrf} initial={proof}/>}
               <label className="noticeCheck">
                 <input
                   type="checkbox"
+                  disabled={!!deviceBusy||(!all&&!matched)}
                   checked={confirmTest}
                   onChange={(event) => setConfirmTest(event.target.checked)}
                 />
@@ -666,7 +800,7 @@ export function NotificationSettings({csrf}: {csrf: string}) {
               <div className="pushDeviceActions">
                 <Button
                   type="button"
-                  disabled={deviceBusy !== '' || !confirmTest || activeDevices.length === 0 || !subData.available}
+                  disabled={deviceBusy !== '' || !confirmTest || (!all&&!matched) || activeDevices.length === 0 || !subData.available}
                   onClick={() => void sendTest()}
                 >
                   {deviceBusy === 'test' ? 'Queueing…' : 'Send test notification'}
@@ -685,6 +819,14 @@ export function NotificationSettings({csrf}: {csrf: string}) {
         <p role="status">Loading notification settings…</p>
       ) : data && prefs ? (
         <form className="panel noticePrefsForm" onSubmit={save}>
+          <h2>Choose alerts · all my devices</h2>
+          <p>Select regular alerts to enable push for all categories and priorities, including escalation notices. Save to apply to future events. Quiet hours stay unchanged. Website renewals use Reminders and Overdue on the business calendar.</p>
+          <Button type="button" onClick={()=>update(p=>({...p,push_enabled:true,escalations:true,
+            categories:{task_ready:true,reminders:true,overdue:true,escalations:true,service_followups:true},
+            priorities:Object.fromEntries(priorityFields.map(([name])=>[name,true]))}))}>Select regular alerts</Button>
+          {JSON.stringify(prefs)!==JSON.stringify(data.preferences)&&<strong>Unsaved changes · Save notification settings to apply on all devices.</strong>}
+          {deliveryIssue(prefs)&&<p>{deliveryIssue(prefs)}</p>}
+          {prefs.categories.escalations&&!prefs.escalations&&<p>Turn on Receive escalation notifications to include Work escalations.</p>}
           <fieldset className="noticePrefsGroup">
             <legend>Escalations</legend>
             <label className="noticeCheck">

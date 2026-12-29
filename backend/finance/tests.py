@@ -511,6 +511,49 @@ class Register(TestCase):
         self.call("expense", 409, occurrence=item["id"],occurrenceVersion=item["version"], **self.data)
         self.assertEqual(Expense.objects.count(), 1)
 
+    def test_two_renewals_draft_review_and_shared_membership(self):
+        from projects.models import Website, RenewalDecision, Coverage
+        from projects.terms import endpoint
+        from .models import SourceClaim
+
+        sites=[Website.objects.create(customer=self.customer,name=key,domain=key+".example.org",
+                                      platform="Static") for key in ("first","second","third")]
+        def renew(group):
+            site=str(group[0].pk)
+            endpoint(dict(action="saveTerm",site=site,intent=token(),provider="Shared",
+                sites=[dict(id=str(x.pk)) for x in group],category="Hosting",resource=group[0].domain,
+                payer="Jasper",renewal=str(today()+timedelta(days=8))),self.actor)
+            row=RenewalDecision.objects.get(service__resource=group[0].domain)
+            endpoint(dict(action="reviewRenewal",site=site,intent=token(),service=str(row.service_id),
+                decision=str(row.pk),version=1,outcome="Renewed",evidence="Receipt",
+                renewal=str(today()+timedelta(days=370)),expires="",cancellation=""),self.actor)
+            return str(row.pk)
+        a,b=renew(sites[:1]),renew(sites[1:])
+        Project.objects.filter(pk=self.a).update(kind="Website",site=sites[0])
+        Project.objects.filter(pk=self.b).update(kind="Website",site=sites[1])
+        values=dict(vendor="Shared",amount="48",category="Hosting",draft=True,shared=True)
+        self.call("expense",400,renewal=a,splits=self.data["splits"],**values)
+        self.assertFalse(SourceClaim.objects.exists())
+        first=self.call("expense",renewal=a,splits=self.data["splits"][:1],**values)
+        other=dict(values,renewal=b,splits=[self.data["splits"][1],
+            dict(kind="site",id=str(sites[2].pk),amount="30")])
+        warning=self.call("expense",409,**other)
+        self.assertEqual(warning["candidates"][0]["reference"],first["reference"])
+        second=self.call("expense",duplicateReason="Separate customer agreement",**other)
+        self.assertEqual(SourceClaim.objects.count(),2)
+        self.assertEqual(self.call("summary")["costs"],0)
+        self.assertEqual(self.call("review")["mismatchCount"],0)
+        Project.objects.filter(pk=self.b).update(site=sites[0])
+        # A later addition cannot rewrite the earlier snapshot.
+        Coverage.objects.create(service=RenewalDecision.objects.get(pk=b).service,site=sites[0])
+        self.assertEqual(self.call("review")["mismatchCount"],1)
+        self.call("post",400,**second,**dict(other,draft=False,confirmed=True,allowRemainder=True,
+                                            paid=self.day,duplicateReason="Second bill"))
+        self.assertEqual(Expense.objects.get(pk=second["id"]).version,1)
+        self.assertEqual(self.call("summary")["costs"],0)
+        self.client.force_login(self.power)
+        self.call("choices",403,kind="project",renewal=b)
+
     def test_renewal_source_is_unique_and_independent(self):
         from projects.models import Website, RenewalDecision
         from projects.terms import endpoint

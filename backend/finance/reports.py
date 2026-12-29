@@ -354,8 +354,15 @@ def review(d):
     )
     from .sources import claims
     from django.db.models import Exists
-    # Compare current shares to the actual service membership. Never rewrite historical costs.
-    members = Coverage.objects.filter(service_id=OuterRef("renewal__service_id"), ended=None)
+    from django.db.models.functions import JSONArray, JSONObject
+    from projects.models import TermRevision
+    # Require the same uninterrupted membership as the renewed cycle. A later
+    # addition to this service does not legitimize a historical mismatch.
+    original = TermRevision.objects.filter(
+        service_id=OuterRef("service_id"), action="Renewed",
+        snapshot__contains=JSONObject(reviewed=JSONObject(id=OuterRef(OuterRef("renewal_id"))),
+            coverage=JSONArray(JSONObject(id=OuterRef("pk"), ended=None))))
+    members = Coverage.objects.filter(Exists(original), service_id=OuterRef("renewal__service_id"), ended=None)
     suspect = SourceClaim.objects.filter(released=None, renewal__isnull=False,
         expense__splits__revision=F("expense__version")).alias(
         project_id=F("expense__splits__project_id"), project_site=F("expense__splits__project__site_id"),

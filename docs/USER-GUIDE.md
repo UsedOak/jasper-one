@@ -55,3 +55,24 @@ Administrators can open Reports, choose a scope and check its date basis and sou
 Review the trigger, scope, prerequisites, deadlines and resulting actions before saving a revision. Check active instances independently. Review existing commitments before applying changes to running work. Both operating roles can revise shared workflows.
 
 [Administration and troubleshooting](OPERATIONS.md) · [Workflow reference](modules/WORKFLOWS.md)
+
+## Install the business icon and check notifications
+
+The Administrator can preview the square icon under **Business settings → Branding → Business logo**. A compact mark is easiest to read. Reopen the installed app after updating. A phone can retain the old icon. If it does, save work and verify access to sign in again. In Safari visit the same trusted HTTPS address, open Share (under More if needed) and choose Add to Home Screen. Confirm the correct preview before removing the old app. Removal may clear local app data, sign-in and permission. Enable Open as Web App, tap Add and launch from the new icon. Leave other devices and Safari data alone. Check enrollment again.
+
+### Register a device
+
+- On iPhone or iPad with iOS or iPadOS 16.4 or later, launch the Home Screen web app and sign in. Check Settings → Notifications → Jasper One (or the installed name). Enable the Lock Screen, Notification Center and banners as desired. Check Focus, Scheduled Summary and a paired watch.
+- In regular desktop Chrome, open the same trusted HTTPS address in your usual profile. Use the site controls beside the address to allow notifications. Also check Settings → Privacy and security → Site settings → Notifications, system notifications for Chrome and Do Not Disturb.
+- Go to **Notifications → Notification settings**. Give the device a distinctive label. Tap **Enable push notifications**, allow the prompt and tap **Register this browser** if needed. Use **Recheck setup**. Look for **This device**, its label and check time. An existing label alone can belong to another device. If repair is needed, reload after a shell update. Only confirm **Replace subscription** for this browser after checking the address and account.
+- Under **Choose alerts**, use **Select regular alerts** or choose individual categories and priorities. Enable push delivery and at least one category and priority. Work escalations also require Receive escalation notifications. Review reminder offsets and quiet hours in the displayed business timezone. Critical, overdue and escalation notices can bypass quiet hours. Website follow-ups and renewal checkpoints use Reminders or Overdue independently of task offsets. **Save notification settings**, reload and verify. This changes delivery on every registered device on your account. It does not replay history.
+- Choose **Test this device**, confirm and use **Send test notification**. All my active devices is a separate option. The account limit is three tests in ten minutes. A test bypasses ordinary filters and quiet hours. Leave the app signed in and background it or lock the phone. Reading the inbox item before delivery can cancel it. Check the banner and tap it to open the matching notification. On return use **Refresh test**. Provider accepted confirms handoff only. I saw it and No banner appeared are local observations. Sign-out revokes the identified browser registration and cancels outstanding queued deliveries across the account. Other device registrations remain.
+- Check **Last ordinary alert** separately when new eligible work arises. A task must have notifications enabled and become ready or cross a reminder offset. If no event is recorded, leave the ordinary check pending. Record the device label, build, local time, category, queue result, visible banner and destination. Keep keys, endpoints and private details out of notes.
+
+See [Apple installation](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios), [WebKit Home Screen push](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/), [Apple notifications](https://support.apple.com/guide/iphone/change-notification-settings-iph7c3d96bab/ios) and [Chrome permissions](https://support.google.com/chrome/answer/3220216).
+
+## Review renewal reminders and costs
+
+In Websites, choose Review renewal → Remind me later. Waiting preserves the customer decision. On hold keeps the scheduled date visible and suppresses delivery until Resume. Review older service history if an expected date was cleared by a prior version. Set a new follow-up only if still needed.
+
+Open an existing expense to review a likely match in a separate tab. For a genuinely separate bill explain the difference under Separate charge. The same renewal cannot be claimed twice. Choose website operations, a project actually linked to a covered site or an explicit unallocated remainder. Review flagged historical assignments in Reports → Profitability → Upcoming. A flag alone changes no totals.

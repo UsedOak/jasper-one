@@ -212,10 +212,12 @@ def emit(
             continue
         try:
             with transaction.atomic():
+                from .preferences import push_gate
                 row, made = Notification.objects.get_or_create(
                     account=account,
                     dedupe_key=dedupe_key,
                     defaults={
+                        "push_gate": "Internal only" if internal_only else push_gate(account,kind,priority),
                         "kind": kind,
                         "priority": priority,
                         "source_type": source_type,

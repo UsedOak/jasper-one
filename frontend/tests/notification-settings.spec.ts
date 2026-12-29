@@ -202,6 +202,10 @@ test('push device states, registration, rename, remove and test push are guarded
     if (request.method() === 'POST') {
       const body = request.postDataJSON() as Record<string, unknown>
       posts.push(body)
+      if(body.action==='match'){
+        await route.fulfill({json:{subscriptionId:devices[1]?.id}})
+        return
+      }
       if (body.action === 'subscribe') {
         devices = [
           ...devices,
@@ -241,7 +245,8 @@ test('push device states, registration, rename, remove and test push are guarded
         return
       }
       if (body.action === 'test') {
-        await route.fulfill({json: {...initial, devices, queued: devices.filter((d) => d.active).length}})
+        await route.fulfill({json: {...initial, devices, queued: body.target==='all'?devices.filter((d) => d.active).length:1,
+          test:{id:'22222222-2222-4222-8222-222222222222',seconds:3,devices:[{label:'Desktop browser',state:'Provider accepted',active:true,attempts:1}] }}})
         return
       }
     }
@@ -249,39 +254,55 @@ test('push device states, registration, rename, remove and test push are guarded
   })
 
   await page.addInitScript(
-    ({endpoint, keys}) => {
-      Object.defineProperty(Notification, 'permission', {get: () => 'default', configurable: true})
-      Notification.requestPermission = async () => 'granted'
+    ({endpoint, keys, publicKey}) => {
+      let registered=false
+      let allowed=false
+      Object.defineProperty(Notification, 'permission', {get: () => allowed?'granted':'default', configurable: true})
+      Notification.requestPermission = async () => {allowed=true;return 'granted'}
       const fakeSubscription = {
+        options:{applicationServerKey:Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')),v=>v.charCodeAt(0)).buffer},
         endpoint,
         toJSON: () => ({endpoint, keys}),
         unsubscribe: async () => true,
       }
       const fakeManager = {
-        getSubscription: async () => null,
-        subscribe: async () => fakeSubscription,
+        getSubscription: async () => registered?fakeSubscription:null,
+        subscribe: async () => {registered=true;return fakeSubscription},
       }
-      const fakeRegistration = {pushManager: fakeManager}
+      const fakeRegistration = {active:{},scope:location.origin+'/',pushManager: fakeManager}
       const fakeContainer = {
         getRegistration: async () => fakeRegistration,
         ready: Promise.resolve(fakeRegistration),
       }
       Object.defineProperty(navigator, 'serviceWorker', {value: fakeContainer, configurable: true})
     },
-    {endpoint, keys},
+    {endpoint, keys,publicKey:initial.publicKey},
   )
 
   await page.goto('/notifications/settings')
   await expect(page.getByRole('heading', {name: 'Push devices', exact: true})).toBeVisible()
   await expect(page.getByText('Phone browser', {exact: true}).first()).toBeVisible()
-  await expect(page.getByText('Last success Never')).toBeVisible()
+  await expect(page.getByText('Last provider acceptance Never')).toBeVisible()
   await expect(page.getByRole('button', {name: 'Enable push notifications', exact: true})).toBeVisible()
 
   const labelInput = page.getByLabel('Device label', {exact: true})
   await labelInput.fill('Desktop browser')
   await page.getByRole('button', {name: 'Enable push notifications', exact: true}).click()
-  await expect(page.getByRole('status').filter({hasText: 'This browser is registered for push notifications.'})).toBeVisible()
+  await expect(page.getByText(/This device · Desktop browser · Checked/)).toBeVisible()
   await expect(page.getByText('Desktop browser', {exact: true}).first()).toBeVisible()
+  await expect(page.getByText(/Device registered · regular alerts off/)).toBeVisible()
+  expect(posts.some(body=>body.action==='test')).toBe(false)
+  for(const width of [320,390,430,440,844,1024,1440]){
+    await page.setViewportSize({width,height:width===844?390:900})
+    await page.evaluate((width)=>{
+      document.documentElement.style.fontSize=width===440?'200%':''
+      document.querySelector('.app')?.classList.toggle('dark',width%3!==0)
+    },width)
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1)
+    if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+'/'+page.context().browser()?.browserType().name()+'-'+width+'.png'})
+  }
+  await page.getByRole('button',{name:'Select regular alerts'}).click()
+  await expect(page.getByText(/Unsaved changes · Save notification/)).toBeVisible()
   const subscribePost = posts.find((body) => body.action === 'subscribe')
   expect(subscribePost).toMatchObject({
     action: 'subscribe',
@@ -304,8 +325,12 @@ test('push device states, registration, rename, remove and test push are guarded
   await page.getByRole('checkbox', {name: /Confirm sending a test notification now/}).check()
   await expect(testButton).toBeEnabled()
   await testButton.click()
-  await expect(page.getByRole('status').filter({hasText: 'Test notification queued for 2 devices.'})).toBeVisible()
-  expect(posts.some((body) => body.action === 'test' && body.confirm === true)).toBe(true)
+  await expect(page.getByRole('status').filter({hasText: 'Test notification queued for 1 device.'})).toBeVisible()
+  expect(posts.some((body) => body.action === 'test' && body.confirm === true && body.target===devices[1].id)).toBe(true)
+  await expect(page.getByText(/Provider accepted/)).toBeVisible()
+  await expect(page.getByText(/Device registered · regular alerts off/)).toBeVisible()
+  await page.getByRole('button',{name:'No banner appeared'}).click()
+  await expect(page.getByText(/any paired watch/)).toBeVisible()
   await expect(testButton).toBeDisabled()
 
   // Remove the phone device; server delivery is disabled for it.
@@ -365,4 +390,32 @@ test('denied browser permission shows steps and no register prompt loop', async 
   await expect(page.getByRole('button', {name: /Register this browser|Enable push notifications/})).toHaveCount(0)
   const asked = await page.evaluate(() => (window as unknown as {__asked?: () => number}).__asked?.() ?? 0)
   expect(asked).toBe(0)
+})
+
+test('setup distinguishes a tab, unavailable worker, dismissed permission and stale identity',async({page})=>{
+  await signIn(page)
+  const actions:string[]=[]
+  await page.route('**/api/notifications/subscriptions',async route=>{
+    if(route.request().method()==='POST')actions.push(route.request().postDataJSON().action)
+    await route.fulfill({json:{available:true,publicKey:'AQID',requirements:{note:'Synthetic setup'},devices:[],rateLimits:{testPerTenMinutes:3}}})
+  })
+  await page.addInitScript(()=>{
+    const mode=location.hash
+    if(mode==='#tab')Object.defineProperty(navigator,'userAgent',{value:'iPhone'})
+    if(mode==='#http')Object.defineProperty(window,'isSecureContext',{value:false})
+    Object.defineProperty(Notification,'permission',{get:()=>mode==='#dismiss'?'default':'granted',configurable:true})
+    Notification.requestPermission=async()=>'default'
+    Object.defineProperty(navigator,'serviceWorker',{value:{
+      getRegistration:async()=>({active:mode!=='#absent',scope:location.origin+'/',waiting:mode==='#old',
+        pushManager:{getSubscription:async()=>mode==='#key'?{options:{applicationServerKey:new Uint8Array([9]).buffer}}:null}})
+    },configurable:true})
+  })
+  for(const [mode,text] of [['tab','Add to Home Screen'],['http','trusted HTTPS connection'],['old','app service worker'],['absent','app service worker'],['key','Signing identity changed'],['dismiss','ask this browser']]){
+    await page.goto('/notifications/settings#'+mode)
+    await page.reload()
+    await expect(page.getByText(text,{exact:false}).first()).toBeVisible()
+  }
+  await page.getByRole('button',{name:'Enable push notifications'}).click()
+  await expect(page.getByText(/permission was not granted/)).toBeVisible()
+  expect(actions).toEqual([])
 })

@@ -2,6 +2,11 @@
 
 ## Current development handoff
 
+### 1.2.4 · Corrective maintenance
+
+See [progress and evidence](PROGRESS-1.2.4.md), [device setup](USER-GUIDE.md#register-a-device) and [upgrade](INSTALLATION.md#upgrading-to-124). Keep live provider checks owner-triggered.
+
+
 ### 1.2.3 · Renewals and operating costs
 
 See [verification](PROGRESS-1.2.3.md), [payment evidence](modules/FINANCE.md#123-evidence-matrix) and [upgrade procedure](INSTALLATION.md#upgrading-to-123). New source claims are authoritative. Keep the legacy single-source fields for historical evidence. Apply both project migrations and the finance migration before starting the application or workflow timer. Never run the previous workers against new claims.
