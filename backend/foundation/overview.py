@@ -101,7 +101,7 @@ def dashboard():
     alerts, center = dashboard_actions()
     return dict(
         alerts=alerts[:20],
-        alertCount=len(alerts),
+        alertCount=alerts.total,
         actionCenter=center,
         actions=overview(),
         verification=website_attention(),

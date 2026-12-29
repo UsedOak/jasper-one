@@ -183,6 +183,20 @@ class Monitoring(fixtures.Protected):
         self.assertEqual(allocate("60",1).status_code,200)
         self.assertEqual(read_evidence(now())["undated"],10000)
         self.assertEqual(read_evidence(now())["payments"][0]["remainder"],0)
+        from django.test import Client
+        self.client = Client()
+        self.client.force_login(self.owner)
+        with patch("core.connections.exchange") as exchange:
+            def report(**body):
+                return self.client.post("/api/finance",body,secure=True,content_type="application/json")
+            business=report(action="summary").json()
+            self.assertEqual(business["evidence"]["undated"],10000)
+            self.assertIsNone(business["evidence"]["collections"])
+            csv=report(action="download",preview=business["preview"])
+            self.assertEqual(csv.status_code,200)
+            self.assertIn(b"100.00",csv.content)
+            self.assertIn(b"payment_date_missing",csv.content)
+            exchange.assert_not_called()
 
     def test_lifecycle(self):
         self.link(400)

@@ -354,31 +354,41 @@ def _order(alerts):
     return sorted(alerts, key=rank)
 
 
-def projected_alerts(at=None, *, tasks=None):
-    """All current alerts with an overridden flag for the matching fingerprint."""
+class AlertPage(list):
+    total = 0
+
+
+def projected_alerts(at=None, *, tasks=None, page=1, active=False, lookup=None):
+    """Stream renewals in due/UUID order and apply overrides before paging."""
+    from itertools import batched
+    from projects.renewals import stream_alerts
     at = at or now()
     if tasks is None:
         tasks = _open_tasks(at)
-    alerts = _task_alerts(at, tasks) + _website_alerts() + _service_alerts()
-    from projects.renewals import alerts as renewal_alerts
-    alerts.extend(renewal_alerts(at))
-    current = {alert["key"]: alert for alert in alerts}
-    if current:
-        stored = {
-            (str(key), fingerprint)
-            for key, fingerprint in AlertOverride.objects.filter(
-                alert_key__in=[UUID(key) for key in current]
-            ).values_list("alert_key", "fingerprint")
-        }
-    else:
-        stored = set()
-    for alert in alerts:
-        alert["overridden"] = (alert["key"], alert["fingerprint"]) in stored
-    return _order(alerts)
+    base = _order(_task_alerts(at, tasks) + _website_alerts() + _service_alerts())
+    result = AlertPage()
+    def collect(batch):
+        if not batch:
+            return
+        stored = {(str(key), fp) for key, fp in AlertOverride.objects.filter(
+            alert_key__in=[UUID(item["key"]) for item in batch]
+        ).values_list("alert_key","fingerprint")}
+        for item in batch:
+            item["overridden"] = (item["key"],item["fingerprint"]) in stored
+            if active and item["overridden"]:
+                continue
+            if (item["key"] == lookup if lookup else (page-1)*100 <= result.total < page*100):
+                result.append(item)
+            result.total += 1
+    collect(base)
+    for batch in batched(stream_alerts(at),200):
+        collect(batch)
+    result[:] = _order(result)
+    return result
 
 
-def required_alerts(at=None, *, tasks=None):
-    return [alert for alert in projected_alerts(at, tasks=tasks) if not alert["overridden"]]
+def required_alerts(at=None, *, tasks=None, page=1):
+    return projected_alerts(at,tasks=tasks,page=page,active=True)
 
 
 def dashboard_actions():
@@ -454,8 +464,10 @@ def _check(condition, message):
 @permission_classes([BusinessAccess])
 def alerts_endpoint(request):
     if request.method == "GET":
-        active = required_alerts()
-        return Response({"alerts": active, "count": len(active)})
+        raw = request.query_params.get("page","1")
+        _check(raw.isascii() and raw.isdigit() and 0 < len(raw) <= 6 and int(raw)>0,"Invalid alert page.")
+        active = required_alerts(page=int(raw))
+        return Response({"alerts": active, "count": active.total})
 
     data = justified(request.user, request.data)
     _check(
@@ -482,7 +494,7 @@ def alerts_endpoint(request):
     )
 
     with transaction.atomic():
-        current = {alert["key"]: alert for alert in projected_alerts()}
+        current = {alert["key"]: alert for alert in projected_alerts(lookup=str(key))}
         alert = current.get(str(key))
         if alert is None or alert["fingerprint"] != fingerprint:
             raise Conflict("This alert changed. Reload and review it again.")
@@ -526,6 +538,6 @@ def alerts_endpoint(request):
                 "created": override.created,
             },
             "alerts": active,
-            "count": len(active),
+            "count": active.total,
         }
     )

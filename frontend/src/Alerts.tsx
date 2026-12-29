@@ -38,11 +38,12 @@ function alertFacts(alert: AlertRow | CenterRow) {
 }
 
 export function AlertBanner({
-  alerts,
+  alerts, page, turn, total,
   csrf,
   onChanged,
 }: {
   alerts: AlertRow[]
+  page:number; turn:(page:number)=>void; total:number
   csrf: string
   onChanged: () => void
 }) {
@@ -151,18 +152,23 @@ export function AlertBanner({
     }
   }
 
-  if (!alerts.length) return result?<p role="status">{result}</p>:null
+  if (!alerts.length) return page>1?<Button onClick={()=>turn(1)}>First alert page</Button>:result?<p role="status">{result}</p>:null
   return (
     <section className="alertBanner" role="region" aria-label="Required alerts">
       {result && <p role="status">{result}</p>}
       <details>
-        <summary>{alerts.length} required alert{alerts.length===1?'':'s'}{critical.length ? ` · ${critical.length} critical` : ''} · {lead.summary}</summary>
+        <summary>{total} required alert{total===1?'':'s'}{critical.length ? ` · ${critical.length} critical` : ''} · {lead.summary}</summary>
+        {total>100&&<div className="shortcuts">
+          <Button disabled={page===1} onClick={()=>turn(page-1)}>Previous alerts</Button>
+          Page {page} of {Math.ceil(total/100)}
+          <Button disabled={page*100>=total} onClick={()=>turn(page+1)}>Next alerts</Button>
+        </div>}
         <p>Overrides hide this condition for everyone. Work stays open. Personal dismissals are in Notifications.</p>
         {admin && <div className="alertBannerHead">
           <label>Bulk reason (optional)<input maxLength={500} value={bulkReason} disabled={busy}
             onChange={e=>setBulkReason(e.target.value)}/></label>
           <Button disabled={busy||!picked.length} onClick={()=>{if(confirm(`Override ${picked.length} selected alerts for everyone?`))void dismiss(picked,bulkReason.trim())}}>Override selected ({picked.length})</Button>
-          <Button disabled={busy} onClick={()=>{if(confirm(`Override all ${alerts.length} current alerts for everyone?`))void dismiss(alerts,bulkReason.trim())}}>Override all ({alerts.length})</Button>
+          <Button disabled={busy} onClick={()=>{if(confirm(`Override all ${alerts.length} current alerts for everyone?`))void dismiss(alerts,bulkReason.trim())}}>{total>100?'Override page':'Override all'} ({alerts.length})</Button>
         </div>}
       <ul className="alertBannerList">
         {alerts.map((alert) => (

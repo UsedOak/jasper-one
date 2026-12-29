@@ -41,7 +41,7 @@ def projection(row, today):
     links = [c for c in service.active_sites if not row.coverage_id or c.pk == row.coverage_id]
     if not links:
         return None
-    site = min(links, key=lambda c: c.created).site
+    site = min(links, key=lambda c: (c.created,c.pk)).site
     shared = len(links) > 1
     restricted = any(customer_restriction(c.site.customer) for c in links)
     band = checkpoint(row.due, today)
@@ -55,6 +55,8 @@ def projection(row, today):
 
     purpose = "Customer coverage" if row.coverage_id else service.category
     timing = ("Overdue" if overdue else "Due today" if band == 0 else "Due") + " · " + row.due.isoformat()
+    if row.follow_up:
+        timing += " · Follow-up " + row.follow_up.isoformat()
     return dict(
         key=str(key_for("renewal", row.pk, "renewal_review")),
         sourceType="renewal", sourceId=str(row.pk), condition="renewal_review",
@@ -67,10 +69,16 @@ def projection(row, today):
     )
 
 
-def alerts(at):
+def stream_alerts(at):
     today = at.astimezone(zone()).date()
     rows = decisions().filter(due__lte=today + timedelta(days=90)).order_by("due","pk")
-    return [item for row in rows[:500] if (item := projection(row, today))]
+    for row in rows.iterator(chunk_size=200):
+        if item := projection(row, today):
+            yield item
+
+
+def alerts(at):
+    return list(stream_alerts(at))
 
 
 def delivery_state(notification, at):
@@ -86,7 +94,8 @@ def delivery_state(notification, at):
 
 
 def token(row, band):
-    return f"renewal:{row.pk}:{row.due}:{band}"
+    base = f"renewal:{row.pk}:{row.due}:{band}"
+    return base if row.version == 1 else f"{base}:v{row.version}"
 
 
 def process(row, at, today):
@@ -98,17 +107,26 @@ def process(row, at, today):
         raise ValueError("Missing coverage")
     if band is not None and row.state == "Upcoming":
         row.state = "Ready"
-    if band is not None and item["lane"] == "actionable":
-        _, created = RenewalCheckpoint.objects.get_or_create(decision=row, due=row.due, band=band)
-        if created:
+    wake = row.follow_up and row.follow_up <= today
+    if wake:
+        row.follow_up = None
+        row.version += 1
+    if (band is not None or wake) and item["lane"] == "actionable":
+        fresh = False
+        if band is not None:
+            _, fresh = RenewalCheckpoint.objects.get_or_create(decision=row, due=row.due, band=band)
+        if fresh or wake or row.version > 1:
+            key = token(row, band)
             _resolve_rows(Notification.objects.filter(source_type="renewal", source_id=row.pk,
-                                                       resolved_at=None), "deadline_changed", at=at)
+                          resolved_at=None).exclude(dedupe_key=key), "deadline_changed", at=at)
             emit(kind="overdue" if band == -1 else "reminder", priority=item["priority"],
                  source_type="renewal", source_id=row.pk, source_version=row.version,
                  subject="Review website renewal", reference="Website renewal",
-                 target=item["nextAction"]["url"], dedupe_key=token(row, band))
-    row.next_check = next((row.due-timedelta(days=b) for b in BANDS
-                           if row.due-timedelta(days=b) > today), None)
+                 target=item["nextAction"]["url"], dedupe_key=key, internal_only=not (fresh or wake))
+    dates = [row.due-timedelta(days=b) for b in BANDS]
+    if row.follow_up:
+        dates.append(row.follow_up)
+    row.next_check = min((d for d in dates if d > today), default=None)
     row.checked, row.failures, row.retry_at = at, 0, None
     row.save()
 

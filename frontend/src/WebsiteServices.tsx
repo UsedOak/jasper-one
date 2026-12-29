@@ -11,7 +11,7 @@ import {request} from './Projects'
 
 type Site = {id:string;siteName:string;domain:string;metadata:Record<string,string>}
 type Link = {id:string;name:string;included_through?:string}
-type Decision = {id:string;due:string;purpose:string;state:string}
+type Decision = {follow_up?:string;id:string;due:string;purpose:string;state:string}
 type Term = {
   id:string;version:number;state:string;category:string;provider:string;providerReview:boolean
   resource:string;expected_cents:number|null;sites:Link[];gap:number|null
@@ -59,7 +59,7 @@ export function WebsiteServices({csrf,site,disabled}:Props) {
       {t.state==='Draft'&&<strong>Review existing coverage before reminders start.</strong>}
       {t.gap!==null&&t.gap>0&&<strong role="alert">Provider coverage ends {t.gap} days before the customer promise.</strong>}
       {t.decisions.map(r=><div className="projectLine" key={r.id}>
-        <strong>{r.id===focus?'Selected · ':''}{r.purpose} · {readable(r.due)} · {r.state}</strong>
+        <strong>{r.id===focus?'Selected · ':''}{r.purpose} · {readable(r.due)} · {r.state}{r.follow_up&&' · Follow-up '+readable(r.follow_up)}</strong>
         {!disabled&&(administrator||t.providerReview||r.purpose==='Coverage')&&
           <Button variant="primary" onClick={()=>edit({term:t,decision:r})}>Review renewal</Button>}
       </div>)}
@@ -93,7 +93,7 @@ function ServiceForm({csrf,site,term:t,decision,administrator,close,ending,setup
   const search = useMemo(()=>(q:string,page:number)=>request<{items:Site[];count:number}>(csrf,{action:'websites',q,page}),[csrf])
   const dates = Object.entries(providerDates).map(([key,label])=><label key={key}>{label}
     <input name={key} type="date" defaultValue={decision&&outcome==='Renewed'?'':t?.[key as keyof typeof providerDates]||(!t&&setup&&key==='renewal'?site.metadata[setup==='Domain'?'domainRenewal':'hostingRenewal']:'')}/></label>)
-  const next = ['Renewed','Corrected','Rescheduled'].includes(outcome)
+  const next = ['Renewed','Corrected'].includes(outcome)
   const evidence = next||['Transferred','Discontinued'].includes(outcome)
   return <form data-website-draft className="panel projectForm" onChange={()=>show(undefined)} onSubmit={e=>{
     e.preventDefault()
@@ -116,8 +116,9 @@ function ServiceForm({csrf,site,term:t,decision,administrator,close,ending,setup
     </>:decision?<><p>{t?.provider} · {decision.purpose} · {readable(decision.due)}</p>
       <label>Outcome<Select required name="outcome" value={outcome} onChange={e=>setOutcome(e.target.value)}>
         <option value="">Choose outcome</option>
-        {['Waiting for customer','On hold','Resume',...(administrator?['Renewed','Corrected','Rescheduled','Transferred','Discontinued']:[])].map(x=><option key={x}>{x}</option>)}
+        {['Waiting for customer','On hold','Resume','Remind me later',...(administrator?['Renewed','Corrected','Transferred','Discontinued']:[])].map(x=><option key={x} value={x}>{x==='Renewed'?'Confirm renewal':x==='Corrected'?'Correct dates':x}</option>)}
       </Select></label>
+      {outcome==='Remind me later'&&<label>Follow-up date<input required type="date" name="follow_up" min={new Date(Date.parse(timing.today)+86400000).toISOString().slice(0,10)}/></label>}
       {next&&(decision.purpose==='Coverage'?<label>Updated customer coverage through<input type="date" name="included_through" required/></label>:
         <div className="projectFields" key={outcome}>{dates}</div>)}
       {evidence&&<label>Evidence and actual outcome<textarea name="evidence" maxLength={1000} required/></label>}
@@ -150,9 +151,16 @@ function ServiceForm({csrf,site,term:t,decision,administrator,close,ending,setup
       <RelationshipPicker compact label="Add covered website" hint="Search by name or domain" search={search} selected={null}
         render={s=>s.siteName+' · '+s.domain} onSelect={s=>{if(s&&!sites.some(x=>x.id===s.id)){show(undefined);setSites([...sites,{id:s.id,name:s.siteName}])}}}/>
     </>}
-    <label>Reason<AuditReason maxLength={500}/></label>
+    <label>Reason<AuditReason substantive={outcome==='Remind me later'} maxLength={500}/></label>
     {preview&&<section role="status">
       <h3>{outcome||'Confirm coverage'}</h3>
+      {decision&&<p>Current deadline · {readable(decision.due)}</p>}
+      {preview.follow_up&&decision&&<>
+        <p>Follow-up · {readable(preview.follow_up)}. Contract dates stay unchanged.</p>
+        {(decision.due<=timing.today||preview.follow_up>=decision.due)&&<strong role="alert">The deadline is due or falls before this follow-up. Escalations continue.</strong>}
+      </>}
+      {decision&&t&&<p>Paid by {t.payer} · Renewed by {t.renewer} · Expiry {readable(t.expires)} · Promised through {readable(t.included_through)}{t.gap?' · '+t.gap+' days uncovered':''}</p>}
+      {decision?.purpose==='Provider'&&sites.map(s=><p key={s.id}>{s.name} · Included through {readable(s.included_through||'')}</p>)}
       {('renewal' in preview)&&<ReminderPlan label="First provider decision" timing={timing}
         day={[preview.renewal,preview.expires,preview.cancellation].filter(Boolean).sort()[0]}/>}
       {('included_through' in preview)&&<ReminderPlan label="Customer included through" day={preview.included_through} timing={timing}/>}

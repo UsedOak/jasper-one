@@ -73,7 +73,7 @@ def view(site, actor, page=1, focus=None):
             row.update(expected_cents=s.expected_cents, agreement=s.agreement, notes=s.notes,
                        sites=[dict(id=c.site_id,name=c.site.name, included_through=c.included_through)
                               for c in covered])
-        row["decisions"] = [dict(id=r.pk, due=r.due, state=r.state,
+        row["decisions"] = [dict(id=r.pk, due=r.due, state=r.state, follow_up=r.follow_up,
                                   purpose="Coverage" if r.coverage_id else "Provider")
                             for r in s.renewaldecision_set.all()
                             if r.coverage_id == link.pk or not r.coverage_id]
@@ -149,13 +149,14 @@ def configure(s, d, site):
 def close(row, at):
     row.state = "Resolved"
     row.version += 1
+    row.follow_up = None
     row.next_check = None
     row.save()
     _resolve_rows(Notification.objects.filter(source_type="renewal",source_id=row.pk),
                   "source_closed",at=at)
 
 
-def synchronize(s, at, today):
+def synchronize(s, at, today, moved=False):
     due = provider_deadline(s.cancellation,s.renewal,s.expires)
     targets = {None:due}
     targets.update({c.pk:c.included_through for c in s.coverage_set.filter(ended=None)})
@@ -169,9 +170,11 @@ def synchronize(s, at, today):
         if not deadline:
             continue
         row = existing.get(key)
-        if row and row.due == deadline:
+        if row and row.due == deadline and not (moved and key is None):
             continue
         if row:
+            if row.due != deadline:
+                row.follow_up = None
             row.due = deadline
             row.version += 1
             _resolve_rows(Notification.objects.filter(source_type="renewal",source_id=row.pk),
@@ -203,6 +206,7 @@ def endpoint(d, actor):
     owner = is_owner(actor)
     reason = words(justified(actor,d),"reason",500,True)
     evidence = words(d,"evidence",1000) if owner else ""
+    moved = False
     reviewed = None
     at = timezone.now()
     today = at.astimezone(zone()).date()
@@ -219,15 +223,15 @@ def endpoint(d, actor):
         if not owner:
             raise PermissionDenied()
         if s.pk and s.state == "Active":
-            for key in ("renewal","expires","cancellation"):
-                if getattr(s,key) and parse_date(d,key) != getattr(s,key):
+            for key in DATES:
+                if parse_date(d,key) != getattr(s,key):
                     check(evidence, "Record evidence for corrected provider dates.")
             check(isinstance(d.get("sites"),list) and 1 <= len(d["sites"]) <= 100)
             prior_dates = dict(s.coverage_set.filter(ended=None).values_list("site_id","included_through"))
             for item in d["sites"]:
                 check(isinstance(item,dict))
                 old = prior_dates.get(uid(item.get("id")))
-                if old and parse_date(item,"included_through") != old:
+                if uid(item["id"]) in prior_dates and parse_date(item,"included_through") != old:
                     check(evidence, "Record evidence for corrected coverage.")
         action = "Terms confirmed"
         configure(s,d,site)
@@ -239,6 +243,7 @@ def endpoint(d, actor):
               "Choose an outcome and record the evidence.")
         check(not link.included_through, "Resolve the customer promise first.")
         if s.coverage_set.filter(ended=None).count() > 1:
+            moved = link.pk == s.coverage_set.filter(ended=None).order_by("created","pk").first().pk
             link.ended = at
             link.save()
         else:
@@ -252,16 +257,27 @@ def endpoint(d, actor):
                   service=s,pk=uid(d.get("decision")))
         check(not row.coverage_id or row.coverage_id == link.pk)
         reviewed = dict(id=row.pk,cycle=row.cycle,due=row.due,coverage=row.coverage_id)
-        if not owner and (action not in STATES or
+        if action == "Rescheduled":
+            raise Conflict("Reload and choose Remind me later or Correct dates.")
+        if not owner and ((action not in STATES and action != "Remind me later") or
                           (not row.coverage_id and s.coverage_set.filter(ended=None).count()>1)):
             raise PermissionDenied()
-        if action in STATES:
-            row.state = STATES[action]
+        if action in STATES or action == "Remind me later":
+            row.follow_up = None
+            if action == "Remind me later":
+                check(not any(k in d for k in (*DATES,"included_through")), "Review contractual dates separately.")
+                check(words(d,"reason",500,True).strip(), "Explain the follow-up.")
+                row.follow_up = parse_date(d,"follow_up")
+                check(row.follow_up and row.follow_up > today, "Choose a future follow-up.")
+                reviewed["follow_up"] = row.follow_up
+            else:
+                row.state = STATES[action]
             row.version += 1
             row.next_check = today
             row.save()
             _resolve_rows(Notification.objects.filter(source_type="renewal",source_id=row.pk),
                           "condition_cleared",at=at)
+            process(decisions().get(pk=row.pk),at,today)
         elif action in ("Transferred","Discontinued"):
             check(evidence,"Record the outcome evidence.")
             if row.coverage_id:
@@ -274,7 +290,7 @@ def endpoint(d, actor):
                 check(s.coverage_set.filter(ended=None).count()==1,
                       "Review each shared site before ending the provider service.")
                 s.state = action
-        elif action in ("Renewed","Corrected","Rescheduled"):
+        elif action in ("Renewed","Corrected"):
             check(evidence,"Record the outcome evidence.")
             if row.coverage_id:
                 next_date = parse_date(d,"included_through")
@@ -296,7 +312,7 @@ def endpoint(d, actor):
         else:
             check(False,"Choose a renewal outcome.")
         s.save()
-    synchronize(s,at,today)
+    synchronize(s,at,today,moved)
     snapshot = dict(reviewed=reviewed,service=model_to_dict(s),coverage=list(s.coverage_set.values()),
                     decisions=list(s.renewaldecision_set.filter(state__in=["Upcoming","Ready","Waiting","On hold"]).values()))
     record_history(TermRevision,service=s,actor=actor,action=action,reason=reason,evidence=evidence,

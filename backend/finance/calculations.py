@@ -56,6 +56,7 @@ def seconds_in_period(start, end, first, until, zone):
 def evidence(account, records, origins, at):
     from core.provider_sync import CLOSED
 
+    applications = {}
     seen = {}
     conflicts = set()
     reasons = set()
@@ -92,6 +93,9 @@ def evidence(account, records, origins, at):
             if len(candidates) == 1:
                 project = candidates[0]
         for key, cents in applied.items():
+            applications.setdefault(key,set()).add(job.identity)
+            if len(applications[key]) > 1:
+                reasons.add("multi_invoice_payment_review")
             identity = salted_hmac(
                 "finance.payment", f"{account}:{job.identity}:{key}", algorithm="sha256"
             ).hexdigest()
@@ -217,7 +221,7 @@ def apply_reviews(result):
         if prior:
             p["project"] = None
             shares = list(prior.shares.all())
-            if prior.cents != p["cents"] or any(
+            if prior.snapshot_id != p["snapshot"] or prior.cents != p["cents"] or any(
                 str(s.project.customer_id) != p["customer"] for s in shares
             ):
                 reasons.add("allocation_changed")

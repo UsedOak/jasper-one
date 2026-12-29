@@ -240,7 +240,8 @@ function Setup({session}:{session:Session}){
 function Workspace({session}:{session:Session}){
   const accountId=session.account.id
   const info=useQuery({queryKey:['overview'],queryFn:()=>request<Data>('overview'),refetchInterval:60000})
-  const alerts=useQuery({queryKey:['alerts'],queryFn:()=>request<AlertSummary>('alerts'),refetchInterval:()=>document.visibilityState==='visible'?60000:false})
+  const [alertPage,setAlertPage]=useState(1)
+  const alerts=useQuery({queryKey:['alerts',alertPage],queryFn:()=>request<AlertSummary>(alertPage===1?'alerts':'alerts?page='+alertPage),refetchInterval:()=>document.visibilityState==='visible'?60000:false})
   const noticeSummary=useQuery({queryKey:['notificationSummary'],queryFn:()=>request<{unread:number;open:number;urgent:number}>('notifications/summary'),refetchInterval:()=>document.visibilityState==='visible'?60000:false})
   const alertCount=alerts.data?.count??info.data?.alertCount??0
   const unreadCount=noticeSummary.data?.unread??0
@@ -344,7 +345,7 @@ function Workspace({session}:{session:Session}){
     <main className="content" id="main-content" tabIndex={-1}>
       <div className="account"><Command csrf={session.csrf}/><NavLink className="profileLink" to="/profile" aria-label="Your profile"><Portrait a={session.account}/>{session.account.display}</NavLink></div>
       {failed && <p role="alert">Sign-out failed. Reconnect and try again.</p>}
-      <AlertBanner alerts={alerts.data?.alerts||[]} csrf={session.csrf} onChanged={alertsChanged}/>
+      <AlertBanner page={alertPage} turn={setAlertPage} total={alertCount} alerts={alerts.data?.alerts||[]} csrf={session.csrf} onChanged={alertsChanged}/>
       <Routes>
         <Route path="/" element={overview()}/>
         <Route path="/opportunities" element={<Customers key="pipeline" csrf={session.csrf}/>}/>

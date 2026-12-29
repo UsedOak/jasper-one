@@ -160,6 +160,7 @@ def emit(
     dedupe_key,
     accounts=None,
     actor=None,
+    internal_only=False,
 ):
     """Server-only creation helper. Never accepts client recipients or targets."""
     _require(kind in NOTIFICATION_KINDS, "Invalid notification kind.")
@@ -234,7 +235,8 @@ def emit(
             _log(actor, "notification.created", row, "created")
             from .preferences import queue_deliveries
 
-            queue_deliveries(row)
+            if not internal_only:
+                queue_deliveries(row)
             created.append(row)
     return created
 

@@ -38,3 +38,23 @@ Open Reports → Profitability. Choose a business month. Review posted costs, ca
 Use a project summary for lifetime results. Add costs deliberately, start a timer or log work, then review Labor and mileage. Mileage affects distance only. Open Evidence to inspect missing information and assign verified undated applications. The reporting download rechecks its calculation before streaming. A changed result requires another review.
 
 After a Jasper-paid provider renewal, open Dates and coverage in the website. Use Record Expense or Link existing expense on the saved renewal. Confirm the actual amount and payment date. The initial allocation targets ongoing website operations. Changing the allocation requires explicit input. Cancelling leaves the recorded renewal intact.
+
+## 1.2.3 evidence matrix
+
+The authorized Inkvoice v1 invoice reads in core/provider_sync.observe and the sanitized core.test_provider_sync.Monitoring.poll fixture establish the following contract. Test A is test_finance_reads_only_current_undated_observations, B is test_cutoff_account_and_pause, C is finance.tests.Evidence.test_snapshot_is_never_a_cash_date. The fresh observation window is five minutes for open states and 35 for CLOSED. Recheck source and customer eligibility on every read. Stale observations are historical and require review.
+
+| Fact | Verified source and scope | Use and failure rule | Test |
+|---|---|---|---|
+| Provider account and stream | configuration("inkvoice"), InboxStream.account and snapshot.stream_id, active monitor | Scope identities, unavailable when disconnected | A, B |
+| Activation floor | InboxStream.eligible_from vs invoice and application created_at in eligible | Eligibility only. Unknown or early records excluded | B |
+| Invoice | v1 invoices/{key} data.id, ProviderLink.identity, repeat read equality | Active deposit, invoice or balance only. Review changes, exclude draft and void | A |
+| Application | v1 invoices/{key}/payments data[].invoice_id and nonempty unique id | Digest of account, invoice and ID. Cross-invoice payment scope is undocumented. Flag reuse for review and never infer receipt count | A, C |
+| Currency and applied amount | invoice currency USD, total, amount_paid and sum of application amount in cents | Undated applied subtotal only. Conflicting amounts excluded, disappeared application does not imply refund | A, C |
+| Freshness | ProviderLink.checked plus encrypted InboxItem snapshot | Oldest verification and stale flag. Recheck review on snapshot change | A, C |
+| Attribution | Validated subject, matching customer, direct project or unique opportunity origin and reviewed shares | Unmatched amount stays unallocated. Never infer attribution from customer alone | A, C |
+| Cash event and effective date | No production event contract. paymentTimes is trial-only eligibility time | No dated collections, project contribution, margin, hourly or monthly result | A, C |
+| Settlement and gross/net basis | No verified settlement date or basis field | No payout or gross inference | A, C |
+| Taxes and fees | No verified pass-through or processing breakdown | No inferred zero or extra fee deduction | A, C |
+| Adjustments and completeness | No verified refund or chargeback identity, date, original payment relationship or completeness cursor | No verified empty period or adjustment inference | A, C |
+
+To qualify cash, supply a versioned sanitized example describing a single USD receipt split across two invoice applications, with stable account, receipt and application keys, gross and net cents, tax and fee amounts, effective and settlement times with offsets, one linked dated partial refund and chargeback treatment, plus authoritative period completeness and revision semantics. This describes required facts, not proposed provider field names. Require parser, atomic encrypted snapshot, replay, replacement, partial-read, eligibility, cross-invoice conservation, split refund, period boundary, summary and CSV tests before enabling a new adapter. Keep historical undated observations and the existing Reporting Center basis unchanged.

@@ -44,6 +44,51 @@ class TermsTests(TestCase):
                          category="Hosting",resource="Plan",cost="48.00",renewer="Jasper",
                          cancellation=self.due.isoformat(),expires=(self.due+timedelta(days=7)).isoformat())
 
+    def test_defer_independent_followup(self):
+        from foundation.policy import Conflict
+        endpoint(self.data,self.actor)
+        row=RenewalDecision.objects.get(coverage=None)
+        change=dict(action="reviewRenewal",intent=str(uuid4()),site=str(self.site.pk),
+                    service=str(row.service_id),version=1,decision=str(row.pk),reason="Review later")
+        with self.assertRaises(Conflict):
+            endpoint(dict(change,outcome="Rescheduled",renewal=str(self.due),expires="",cancellation="",
+                          evidence="Legacy date"),self.actor)
+        follow=today()+timedelta(days=2)
+        endpoint(dict(change,outcome="Remind me later",follow_up=str(follow)),self.actor)
+        row.refresh_from_db()
+        self.assertEqual((row.due,row.next_check,row.cycle),(self.due,follow,1))
+        at=timezone.now()+timedelta(days=2)
+        run(at)
+        run(at)
+        self.assertEqual(Notification.objects.filter(source_id=row.pk,resolved_at=None).count(),1)
+        row.refresh_from_db()
+        self.assertIsNone(row.follow_up)
+        self.assertEqual(row.service.cancellation,self.due)
+        endpoint(dict(change,intent=str(uuid4()),version=2,outcome="Remind me later",
+                      follow_up=str(self.due+timedelta(days=2))),self.actor)
+        run(timezone.now()+timedelta(days=12))
+        self.assertTrue(Notification.objects.filter(source_id=row.pk,resolved_at=None).exists())
+
+    def test_renewal_scale(self):
+        from .models import Coverage
+        from .renewals import alerts
+        from django.test.utils import CaptureQueriesContext
+        from django.db import connection
+        from time import monotonic
+        service=ProviderService.objects.create(category="Hosting",resource="Shared",state="Active")
+        Coverage.objects.create(service=service,site=self.site)
+        RenewalDecision.objects.bulk_create([RenewalDecision(service=service,due=self.due,cycle=i+1)
+                                             for i in range(507)])
+        start=monotonic()
+        with CaptureQueriesContext(connection) as queries:
+            items=list(alerts(timezone.now()))
+        print("BENCH renewals",len(items),len(queries),round(monotonic()-start,3))
+        self.assertEqual(len(items),507)
+        self.assertLess(len(queries),12)
+        from notifications.alerts import required_alerts
+        last=required_alerts(page=6)
+        self.assertEqual((last.total,len(last)),(507,7))
+
     def test_independent_cycles_and_replay(self):
         result = endpoint(self.data,self.actor).data["items"][0]
         endpoint(self.data,self.actor)
@@ -200,6 +245,18 @@ class TermsTests(TestCase):
                       evidence="Promise ended by agreement",outcome="Discontinued"),self.actor)
         self.assertEqual(ProviderService.objects.get().state,"Active")
         self.assertEqual(RenewalDecision.objects.exclude(state="Resolved").get().coverage,None)
+
+    def test_hold_and_restore_without_repeating_delivery(self):
+        endpoint(self.data,self.actor)
+        provider=RenewalDecision.objects.get(coverage=None)
+        for i,outcome in enumerate(("On hold","Resume","Corrected","Corrected")):
+            endpoint(dict(action="reviewRenewal",intent=str(uuid4()),site=str(self.site.pk),
+                          version=i+1,decision=str(provider.pk),service=str(provider.service_id),
+                          outcome=outcome,evidence="Corrected deadline",renewal="",expires="",
+                          cancellation=str(self.due+timedelta(days=1 if i==2 else 0))),self.actor)
+        notice=Notification.objects.get(source_id=provider.pk,resolved_at=None)
+        self.assertFalse(delivery_state(notice,timezone.now())["resolution"])
+        self.assertEqual(provider.renewalcheckpoint_set.count(),2)
 
     def test_shared_transfer_preserves_remaining_provider_work(self):
         other = Website.objects.create(customer=Customer.objects.create(
