@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Jasper One · Motion study</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;color:#f7f8ff;background:#10111c}main{display:flex;align-items:center;justify-content:center;gap:clamp(20px,6vw,100px);padding:28px 16px;min-height:100dvh}section{max-width:420px}h1{font-size:clamp(32px,4vw,52px);line-height:1.02;letter-spacing:-.045em;margin:14px 0}small{color:#b3a4ff;font-weight:700;letter-spacing:.08em;text-transform:uppercase}p{color:#c6cadd}#phone{width:min(94vw,40vh,390px);border-radius:28px;box-shadow:0 0 0 4px #414054,0 14px 55px #0005;overflow:hidden}svg{display:block}button{border:1px solid #56576c;color:inherit;background:#202335;cursor:pointer;min-height:44px;border-radius:12px;padding:7px 13px;font:inherit;font-weight:600}button[aria-current=true]{background:#403a67;border-color:#b3a4ff}#play{background:#ac98ff;color:#14152c;border:none;min-width:95px}nav,footer{display:flex;gap:7px;flex-wrap:wrap}footer{margin:22px 0 12px;align-items:center}output{font-variant-numeric:tabular-nums;font-size:14px}input{min-width:64px;flex:1;accent-color:#ac98ff;height:44px}button:focus-visible,input:focus-visible{outline:3px solid #8cd5ff;outline-offset:2px}#description{min-height:5em}
+@media(max-width:740px){main{flex-direction:column;padding-top:14px}h1{font-size:24px}#phone{width:min(88vw,30svh)}footer{margin-top:6px}section{width:100%}section>p:first-of-type{display:none}button{font-size:14px}#description{font-size:14px;margin-bottom:0}}
+</style>
+<main>
+<div id="phone" role="img" aria-label="Animated Jasper One design reference with synthetic records"></div>
+<section>
+<small>Jasper One · 1.4 design reference</small>
+<h1>Beautiful &amp; Functional</h1>
+<p>A 16.5-second study of one project, from the Work screen to a confirmed save. Fictional records. Use the controls to inspect the motion.</p>
+<footer><button id="play">Play</button><input type="range" id="time" aria-label="Time in seconds" min="0" max="16.5" step=".01" value="0"><output id="counter"></output></footer>
+<nav aria-label="Scenes"></nav>
+<p id="description"></p>
+</section></main>
+<script>
+'use strict'
+// Original synthetic illustration and animation. This file has no connection to the app.
+const paths=[
+'M3 18v-2c0-4 11-4 11 0v2M16 5q6 3 0 6m2 2q4 0 4 5M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
+'M3 5h18v14H3zM8 9v6M12 9v2M16 9v4',
+'M14 4a6 6 0 0 0-4 7l-7 7q-1 3 3 3l7-7a6 6 0 0 0 7-8l-4 4-3-3 4-4z',
+'M2 19V5Q2 4 4 4h5l3 3h8q2 0 2 2v9q0 2-2 2H4Q2 20 2 19M3 10h18',
+'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3Q4 12 12 21 20 12 12 3',
+'M3 4h18v6H3zM3 14h18v6H3zM6 7h1M6 17h1',
+'M4 20v-6m6 6V4m6 16V8m5 12V6',
+'M3 5a2 2 0 0 1 2-2h14v18H5a2 2 0 0 1-2-2zM7 3v18m4-13h4m-4 4h3',
+'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+'M3 7h18v13H3zM8 7V4h8v3M3 12q9 4 18 0M12 13v2',
+'M3 14l3-9h12l3 9v6H3zM3 14h5l2 3h4l2-3h5',
+'M17 17l4 4M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0',
+'M9 6l6 6-6 6','M15 5l-7 7 7 7','M5 12l5 5 9-10','M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10',
+'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1','M6 6l12 12M6 18L18 6']
+const colors=['28cdbf 007f92','ad89ff 6930de','ff996b e13e6b','ffbd47 f3750f','36cafa 1463de','97a8c3 455278','f381bd b53695','81a1ff 414dcc']
+const labels=['Customers','Projects','Service','Files','Websites','Equipment','Reports','Forms']
+let seed=5,rand=()=>((seed=seed*16807%2147483647)/2147483647)
+let trees=''
+for(let i=0;i<74;i++){let x=rand()*390,h=Math.abs(x-202)/180,y=152-h*h*47+rand()*12,s=(5+rand()*26)*h+5;if(x>146&&x<251)continue;trees+='<path fill="'+(i<40?'#494383':'#272758')+'" transform="translate('+x+' '+y+') scale('+s/30+')" d="M0-30l-5 12h2l-5 10h3l-6 10h22L5-8h3L3-18h2z"/>'}
+let art=`<svg viewBox="0 0 390 174" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+<defs><linearGradient id="evening" x2="0" y2="1"><stop stop-color="#5742c2"/><stop offset=".35" stop-color="#cf76cb"/><stop offset=".68" stop-color="#ffac77"/><stop offset="1" stop-color="#ffe7b8"/></linearGradient>
+<radialGradient id="shine"><stop stop-color="#fff3a7" stop-opacity=".95"/><stop offset="1" stop-color="#ffab76" stop-opacity="0"/></radialGradient></defs>
+<rect width="390" height="174" fill="url(#evening)"/><circle cx="239" cy="90" r="100" fill="url(#shine)"/>
+<circle cx="239" cy="85" r="25" fill="#fff7c9"/>
+<path d="M4 56l132 5H16m242-15 110-4h-34m-212 30 89 4h-26" fill="#ffd3c4" opacity=".7"/>
+<path stroke="#5d3877" d="M171 53q4-1 6 3q2-4 6-4m-23-6q3 0 4 2q1-3 4-3m32 16q2 0 4 2q1-3 4-3" fill="none" stroke-width="1.4"/>
+<path fill="#b3629a" d="M0 95L56 67 80 75 94 69 137 87 171 78 230 107 258 90 273 93 330 55 391 75V140H0"/>
+<path fill="#8453a3" d="M0 51L91 90 130 85 230 124 318 85 350 92 390 70V154H0"/>
+<path fill="#5a4295" d="M0 78Q69 83 106 116L184 134 299 114 390 69V174H0"/>
+<path fill="#ffb598" d="M98 118H312L169 143 266 175H123L213 133Z"/>
+<path fill="#ffe3ac" d="M207 119l53 2-41 2 27 1-35 7 12-7z"/>
+<path fill="#494383" d="M0 65L49 89 89 115 208 139 108 174H0M390 69L316 109 214 133 253 142 390 100"/> ${trees}
+<path fill="#272758" d="M0 93L50 122 85 144 186 153 130 174H0M390 87L315 138 230 154 277 174H390"/>
+</svg>`
+const sat=x=>Math.min(1,Math.max(0,x)),ease=x=>1-(1-sat(x))**3,step=(x,l=.38)=>ease(x/l),mix=(x,y,p)=>x+(y-x)*p
+function frame(t,dark=t>=8.84){
+const a=step(t-1.63,.48)-step(t-7.45,.47), d=step(t-10.4,.41)-step(t-15.13,.36)
+const stamp=step(t-3.38,.22),save=step(t-4.99,.33),done=step(t-5.43,.54),pulse=1-.035*Math.sin(Math.PI*sat((t-1.47)/.25)),final=t>=5.43
+const [bg,ink,sub,line,card,blue,green,purple,tint,glow]=dark?['#10111b','#faf9ff','#b2b5cf','#333549','#202235','#8cbcff','#68e7b2','#b7a2ff','#24385d','#282547']:['#f5f6fb','#182035','#62687e','#e8e9f1','#ffffff','#135fdd','#007b59','#7453d7','#e5efff','#eae7ff']
+let out=`<defs>${colors.map((c,i)=>'<linearGradient id="grad'+i+'" x2=".55" y2="1"><stop stop-color="#'+c.split(' ')[0]+'"/><stop offset="1" stop-color="#'+c.split(' ')[1]+'"/></linearGradient>').join('')}<linearGradient id="top" x2=".25" y2="1"><stop stop-color="${glow}"/><stop offset="1" stop-color="${bg}"/></linearGradient></defs>`
+const put=v=>out+=v
+function group(x=0,y=0,scale=1,op=1,angle=0){put(`<g transform="translate(${x} ${y}) scale(${scale}) rotate(${angle})" opacity="${op}">`)}
+const end=()=>put('</g>')
+function rect(x,y,w,h,r,fill,op=1){put(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" opacity="${op}"/>`)}
+function panel(x,y,w,h,r){for(let j=1;j<=8;j++)rect(x-j,y-j+4,w+2*j,h+2*j,r+j,'#0b1434',.006);rect(x-1,y,w+2,h+1,r+1,'#0b1434',.045);rect(x,y,w,h,r,card)}
+function txt(x,y,s,size=15,bold=false,c=ink,anchor='start'){put(`<text font-family="Inter,system-ui,sans-serif" x="${x}" y="${y}" font-size="${size}" letter-spacing="${size>23?-1.1:-.26}" font-weight="${bold?700:400}" fill="${c}" text-anchor="${anchor}">${s}</text>`)}
+function icon(i,x,y,size=23,c=ink,w=1.9){group(x-size/2,y-size/2,size/24);put(`<path d="${paths[i]}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`);end()}
+function tile(i,x,y,s=56){
+group(x,y,s/56)
+for(let j=1;j<=5;j++)rect(-28-j,-24-j,56+2*j,56+2*j,17+j,'#'+colors[i].split(' ')[1],.025)
+rect(-28,-28,56,56,17,'url(#grad'+i+')')
+put('<path d="M-28 3v-14q0-17 17-17h22q11 0 15 10Z" fill="white" opacity=".115"/>')
+icon(i,0,1.7,31,'#1b174438',2);icon(i,0,0,31,'white',1.8);end()}
+rect(0,0,390,844,0,bg);rect(0,0,390,295,0,'url(#top)')
+group(0,a*26,1,sat(1-a*1.8))
+txt(20,39,'Jasper One',18,true)
+panel(275,14,38,38,19);group(294,33,1-.36*Math.sin(Math.PI*sat((t-8.68)/.35)),1,180*(step(t-8.68,.35)-1));icon(dark?16:15,0,0,21,dark?'#ffd693':ink);end()
+rect(327,14,38,38,19,'url(#grad4)');txt(346,38,'JO',14,true,'white','middle')
+txt(20,102,'Work',35,true)
+for(let i=0;i<4;i++){let x=59+i*90.5;tile(i,x,159);txt(x,210,labels[i],13,true,ink,'middle')}
+txt(20,252,'Pick up where you left off',19,true)
+txt(20,495,'More tools',19,true)
+panel(20,511,350,232,20)
+for(let j=0;j<4;j++){let y=540+58*j;tile(j+4,55,y,35);txt(86,y+5,labels[j+4],15,true);icon(12,344,y,17,sub);if(j)rect(86,y-29,284,1,0,line)}
+end()
+group(0,(1-a)*36,1,sat(a*1.9-.9))
+icon(13,26,34,22,blue);txt(42,40,'Work',17,false,blue);txt(370,39,'Projects',14,true,sub,'end')
+txt(20,101,'Oak Street Studio',34,true)
+txt(20,402,'Internal checklist',19,true);txt(370,402,final?'Saved':save?'Saving…':stamp?'Unsaved changes':'Last 4 items',13,false,final?green:stamp?purple:sub,'end')
+panel(20,422,350,232,20)
+;['Confirm domain settings','Test contact form','Review mobile layout','Check all page links'].forEach((s,i)=>{
+let y=451+i*58
+if(i)rect(80,y-29,290,1,0,line)
+group(50,y,i===3?1+.17*Math.sin(Math.PI*stamp):1)
+if(i===3&&!stamp){rect(-12,-12,24,24,12,sub);rect(-10,-10,20,20,10,card)}
+else{rect(-12,-12,24,24,12,final?green:purple);icon(14,0,0,17,'white',3)}
+end()
+txt(78,y+5,s,15,false,i<3||final?sub:ink)
+})
+group(195,701,1-.04*Math.sin(Math.PI*sat((t-4.85)/.26)))
+rect(-175,-27,350,54,17,final?'#dcf6eb':stamp?blue:line)
+txt(final?209-195:0,6,final?'Project saved':save?'Saving…':'Save changes',16,true,final?green:stamp?'white':sub,'middle');if(final)icon(14,-59,0,22,green,2.7)
+end();end()
+const h=mix(181,245,a),sky=mix(109,165,a)
+group(195,mix(272,122,a)+h/2,pulse);group(-175,-h/2)
+panel(0,0,350,h,22)
+put(`<defs><clipPath id="hero"><rect width="350" height="${h}" rx="22"/></clipPath></defs><g clip-path="url(#hero)">`)
+put(art.replace('width="100%" height="100%"','width="350" height="'+sky+'"'))
+rect(0,sky,350,h-sky,0,card);end()
+const cy=(sky+h)/2
+group(40,cy,1+.15*Math.sin(Math.PI*sat((t-5.44)/.42)))
+put(`<circle r="19" fill="none" stroke="${line}" stroke-width="4"/><circle r="19" fill="none" stroke="${final?green:purple}" stroke-width="4" stroke-dasharray="${119.39*(.875+.125*done)} 120" transform="rotate(-90)" stroke-linecap="round"/>`)
+if(final){group(0,0,Math.max(.01,step(t-5.5,.29)));icon(14,0,0,26,green,3);end()}else txt(0,4,'7/8',12,true,purple,'middle')
+const star=step(t-5.53,.69)
+if(star>0&&star<1)for(let j=0;j<12;j++){group(0,0,1,1-sat((star-.48)*2),30*j);rect(-2,-(21+star*(15+j%2*13)),4,10*Math.sin(Math.PI*star),2,['#22ceac','#ad8bff','#feb454'][j%3]);end()}
+end()
+txt(76,cy-3,a>.5?(final?'Checklist complete':'Website launch'):'Oak Street Studio',17,true)
+txt(76,cy+17,a>.5?(final?'8 of 8 items saved':'7 of 8 items saved'):(final?'Website  ·  Checklist complete':'Website  ·  7 of 8 items complete'),13,false,sub)
+if(a<.5)icon(12,326,cy,18,sub)
+end();end()
+panel(13,757,364,71,36)
+rect(19+88*(1+d*2),763,88,59,30,tint)
+;['Overview','Work','Inbox','Search'].forEach((s,i)=>{let c=i===(d>.5?3:1)?blue:sub;icon(8+i,63+i*88,783,23,c);txt(63+i*88,810,s,11.5,true,c,'middle')})
+if(d>0){
+ rect(0,0,390,844,0,'#060717',.65*d)
+ group(0,356+(1-d)*490)
+ rect(0,0,390,540,30,card);rect(175,11,40,5,3,sub,.45);txt(20,62,'Search',25,true);icon(17,350,53,24)
+ let q=t<11.64?'':t<11.86?'o':t<12.07?'oa':'oak',ready=t>=12.26
+ rect(16,85,358,52,14,bg);icon(11,40,111,22,sub);txt(60,117,q||'Search Jasper One',17,false,q?ink:sub);rect(58+[0,13,22,33][q.length],99,2,24,1,blue)
+ txt(24,173,ready?'Matching records':q?'Searching…':'Quick actions',13,true,sub)
+ let rows=ready?[[0,'Oak Street Studio','Customer'],[1,'Oak Street Studio','Website project'],[3,'Oak Street proposal.pdf','File']]:[[1,'Open projects','Work'],[4,'View websites','Work'],[6,'Open reports','Business']]
+ rect(15,187+70*step(t-13.44,.32),360,70,15,tint,step(t-12.26,.18))
+ rows.forEach(([i,s,l],j)=>{group(0,222+70*j,1,ready?step(t-12.26-j*.037,.2):1);tile(i,46,0,36);txt(78,-3,s,15,true);txt(78,16,l,13,false,sub);icon(12,345,0,18,sub);end()})
+ end()
+}
+for(let [when,x,y] of [[1.62,297,397],[3.38,49,626],[4.99,195,701],[7.45,43,33],[8.84,294,34],[10.4,323,790],[15.13,349,408]]){
+ let p=sat((t-when+.16)/.35)
+ if(p>0&&p<1){group(x,y,1.2-.65*Math.sin(Math.PI*p),Math.sin(Math.PI*p));put('<circle r="16" fill="#91aeff" fill-opacity=".45" stroke="white" stroke-width="2"/>');end()}
+ }
+return out
+}
+function svg(t){
+let v=frame(t)
+if(t>8.81&&t<9.33){let r=890*step(t-8.81,.52);v=frame(t,true).replace(/id="([^"]+)"/g,'id="dark-$1"').replace(/url\(#/g,'url(#dark-')+'<defs><mask id="wipe"><rect width="390" height="844" fill="white"/><circle cx="294" cy="34" r="'+r+'" fill="black"/></mask></defs><g mask="url(#wipe)">'+frame(t,false)+'</g>'}
+return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 844">${v}</svg>`
+}
+const el=id=>document.getElementById(id)
+const scenes=[
+ [0,'Work','Colored tiles, a real way back to work, and a dock with a stable footprint.'],
+ [2.4,'Project','The same cover travels up. The checklist is a separate measure from the project lifecycle.'],
+ [3.9,'Draft','Tapping an item changes the draft. The saved total stays at seven.'],
+ [5.12,'Saving','The label remains visible as the server processes the save.'],
+ [5.65,'Finish','One confirmed completion closes the ring, draws a check and releases a small burst.'],
+ [8,'Return','The card settles back into its place with the confirmed count.'],
+ [9.5,'Dark','The palette changes from the theme control. Use instant switching with reduced motion.'],
+ [10.95,'Search','Open a compact command surface. Preserve access to the full search destination.'],
+ [14,'Results','The highlight moves. Icons distinguish a customer, a project and a file with similar names.']
+]
+let time=0, request=0, anchor=0
+function paint(t){
+ time=Math.min(16.5,Math.max(0,t))
+ el('phone').innerHTML=svg(time)
+ el('counter').textContent=time.toFixed(1)+' s'
+ el('time').value=time
+ const active=scenes.filter(s=>s[0]<=time).length-1
+ Array.from(document.querySelectorAll('nav button')).forEach((b,i)=>b.setAttribute('aria-current',String(active===i)))
+ el('description').textContent=scenes[active][2]
+}
+function stop(){
+ cancelAnimationFrame(request)
+ request=0
+ el('play').textContent=time>=16.5?'Replay':'Play'
+}
+function tick(now){
+ paint((now-anchor)/1000)
+ if(time>=16.5)stop()
+ else request=requestAnimationFrame(tick)
+}
+function seek(t){paint(t);stop()}
+scenes.forEach(([t,label])=>{
+ const b=document.createElement('button')
+ b.textContent=label
+ b.onclick=()=>seek(t)
+ document.querySelector('nav').appendChild(b)
+})
+el('play').onclick=()=>{
+ if(request){stop();return}
+ if(time>=16.5)paint(0)
+ anchor=performance.now()-time*1000
+ el('play').textContent='Pause'
+ request=requestAnimationFrame(tick)
+}
+el('time').oninput=e=>seek(+e.target.value)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
+paint(0)
+</script>
+</html>
