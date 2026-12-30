@@ -38,3 +38,107 @@ EXPERIENCE="$OUT" IDENTITY=1 MEASURE=1 pg_virtualenv -v 18 bash scripts/browser.
 ```
 
 The original study remains a separately labeled design reference. The product retains the configured brand, project number, customer, milestones and health, permission-aware actions and links, and localized text. The 390px screen scrolls for the task. Completion confirms the project write and leaves the Planning lifecycle in place. The review media is local and separate from the distribution.
+
+## Release qualification · b46183e
+
+The production build passed. Chromium initially passed 112 with 6 failures and 8 opt-in skips. WebKit initially passed 110 with 7 failures and 9 skips. Focused reruns resolved all failures across both engines, including Admin and notification style assertions, the five-width customer lifecycle in each engine and WebKit 390px legacy phone data (wait for the intercepted read at teardown). Counts across runs are 118 Chromium and 117 WebKit eligible original cases, not two clean single passes. The two-tab cache replacement is Chromium only and passed. Both module galleries, both filmed paths, opt-in experience and trust checks ran separately on both engines. A fresh account with no business records passed the light and dark Work and Overview check on Chromium. The normal fixture and clean-start fixture remain separate.
+
+Final focused evidence includes 4 Chromium trust tests, WebKit delayed-save and conflict checks, the file collector mixed input test (npm --prefix frontend test -- --browser=chromium drop.spec.js), active transfer accessibility, genuine file writes and image inspection. Axe reported no violations on the sampled Work, command, project, upload, gallery dialog, chart and appearance views. No physical device, screen reader or owner acceptance is inferred.
+
+The final 25 fps H.264 recordings are 390 × 844 for 10.52 s and 1440 × 900 for 21.76 s. Inspected the sequences and intermediate frames around travel, draft, confirmation, return and theme. Local synthetic archive Jasper-One-1.4-Review.zip includes the labeled study, same-fixture comparisons, clean start and the two real-time recordings. No evidence media in the package.
+
+## Matched production bundles
+
+Chromium on the same VM using the same isolated experience fixture, HTTPS, worker policy and compiled Vite configuration. Times are nearest-rank p50 / p75 / p95 in ms. Five fresh browser contexts per width with a second warm visit and offline reload. Five samples make the upper percentiles descriptive only. Actions have 20 measured repetitions after two warmups. These are browser timings including automation overhead. Ready includes data and the next frame. Request is the save network interval. afterResponse measures the remainder after seeing the response. They do not time a decorative spring to completion.
+
+- 1.3.0 worker manifest contains 18 local files totaling 1,679,759 bytes (658,342 bytes if gzip compressed separately).
+- 1.4.0 worker manifest contains 18 local files totaling 1,733,470 bytes (673,811 bytes if gzip compressed separately).
+
+### Chromium 160.0.8195.19 · 390px
+
+|Task|1.3.0|1.4.0|
+|---|---|---|
+|cold|261 / 278 / 279|215 / 216 / 231|
+|coldReady|323 / 327 / 342|280 / 284 / 300|
+|coldUpdate|334 / 336 / 366|288 / 292 / 318|
+|warm|154 / 158 / 164|150 / 151 / 152|
+|warmReady|159 / 163 / 169|154 / 154 / 156|
+|warmUpdate|167 / 170 / 178|162 / 162 / 162|
+|offline|60 / 60 / 64|59 / 61 / 71|
+|loginToAction|637 / 647 / 650|253 / 256 / 260|
+|firstLayout|63 / 64 / 69|87 / 91 / 92|
+|modal|47 / 50 / 56|53 / 61 / 74|
+|close|26 / 39 / 40|41 / 51 / 53|
+|resume|25 / 26 / 27|25 / 36 / 40|
+|menu|52 / 54 / 55|64 / 66 / 69|
+|move|43 / 44 / 59|43 / 44 / 44|
+|pickup|34 / 35 / 36|32 / 34 / 36|
+|drop|38 / 39 / 54|25 / 38 / 39|
+|typing|28 / 43 / 44|27 / 28 / 29|
+|search|43 / 44 / 44|28 / 42 / 43|
+|searchReady|235 / 235 / 236|235 / 236 / 251|
+|section|58 / 59 / 60|57 / 60 / 62|
+|save|43 / 48 / 56|38 / 40 / 47|
+|request|56 / 61 / 75|51 / 53 / 58|
+|saveReady|131 / 137 / 168|131 / 137 / 149|
+|afterResponse|32 / 37 / 51|37 / 46 / 54|
+|finance|27 / 27 / 28|27 / 28 / 43|
+|scroll|27 / 28 / 28|27 / 28 / 28|
+
+- 1.3.0 observed long tasks during 0 of 286 sampling windows, including warmups.
+- 1.4.0 observed long tasks during 0 of 286 sampling windows, including warmups.
+
+### Chromium 160.0.8195.19 · 1440px
+
+|Task|1.3.0|1.4.0|
+|---|---|---|
+|cold|283 / 284 / 286|218 / 225 / 271|
+|coldReady|343 / 408 / 408|295 / 297 / 300|
+|coldUpdate|351 / 417 / 420|303 / 306 / 308|
+|warm|159 / 161 / 162|155 / 158 / 182|
+|warmReady|165 / 166 / 167|159 / 163 / 186|
+|warmUpdate|174 / 179 / 183|170 / 172 / 195|
+|offline|76 / 76 / 86|60 / 66 / 71|
+|loginToAction|613 / 620 / 632|254 / 254 / 278|
+|firstLayout|66 / 70 / 75|77 / 83 / 84|
+|modal|40 / 42 / 51|43 / 56 / 59|
+|close|28 / 39 / 43|34 / 39 / 41|
+|resume|25 / 27 / 37|27 / 28 / 28|
+|move|44 / 59 / 59|43 / 44 / 44|
+|pickup|35 / 35 / 36|35 / 35 / 36|
+|drop|25 / 40 / 52|25 / 39 / 40|
+|typing|43 / 44 / 44|28 / 43 / 43|
+|search|43 / 43 / 44|27 / 43 / 44|
+|searchReady|235 / 251 / 251|60 / 75 / 75|
+|section|59 / 72 / 88|59 / 60 / 60|
+|save|48 / 56 / 67|39 / 41 / 46|
+|request|72 / 80 / 112|52 / 53 / 58|
+|saveReady|165 / 178 / 207|135 / 139 / 162|
+|afterResponse|45 / 47 / 57|45 / 49 / 53|
+|finance|27 / 28 / 29|27 / 27 / 28|
+|scroll|27 / 28 / 28|27 / 27 / 28|
+
+- 1.3.0 observed long tasks during 0 of 264 sampling windows, including warmups.
+- 1.4.0 observed long tasks during 0 of 264 sampling windows, including warmups.
+
+### 1.4 pointer and keyboard pass at 1440px
+
+First column starts at the capturing input event, second includes Playwright positioning and waiting for a stable target. Both end at the sampled frame after the task, including the round trip for Work, project detail and theme, image decoding for gallery, or the insertion marker for drag. These steps are new in this harness. Two warmups then 20 measurements. CPU throttling and latency each run five opens separately.
+
+|Task|Input through sampled frame|Including driver|
+|---|---|---|
+|work|107 / 108 / 110|145 / 147 / 148|
+|return|121 / 127 / 131|157 / 165 / 169|
+|draft|11 / 12 / 12|407 / 409 / 413|
+|theme|45 / 61 / 65|87 / 103 / 107|
+|drag|191 / 192 / 192|193 / 194 / 194|
+|gallery|85 / 85 / 90|152 / 202 / 220|
+|inspect|12 / 12 / 12|14 / 14 / 14|
+|cpu4Open|63 / 65 / 91|65 / 68 / 95|
+|delay400Open|19 / 20 / 35|21 / 22 / 37|
+
+Frame spacing 17 / 17 / 17 ms. 52 of 1599 gaps exceeded 50 ms including garbage collection checks. 0 long tasks, longest 0 ms.
+Heap after forced collections in MiB (before, after 22 returns, after 22 viewers, after constrained runs) 5.0, 7.3, 8.6, 8.8.
+One document, zero open dialogs at every checkpoint. Different routes retain different module caches. This is a bounded test, not a lifetime memory guarantee.
+
+The added worker assets cost about 15 KiB compressed. The phone command and layout editor take slightly longer. The full search has a 150 ms debounce and the search-ready probe waits for a matching visible row, which may already be present on alternating queries. Do not interpret the low desktop number as a guaranteed server improvement. The real draft click took 11 ms median after input. Driver time includes waiting for positioning and scrolling to the checkbox after route change. Keyboard drag includes waiting for the insertion marker. The 390 ms artwork motion and palette reveal are interruptible and do not gate data requests. Keep the richer artwork and local feedback. Physical device frame pacing still needs review.
