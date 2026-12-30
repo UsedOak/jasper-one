@@ -63,6 +63,7 @@ export function WebsiteServices({csrf,site,disabled}:Props) {
     </div>
     {!items.length&&<p>No services recorded.</p>}
     {focus&&page===1&&!items.some(t=>t.decisions.some(r=>r.id===focus))&&<p role="status">This decision is no longer open.</p>}
+    {query.isRefetchError&&<p role="alert">Refresh unavailable. Showing earlier service terms. <Button onClick={()=>query.refetch()}>Retry</Button></p>}
     {items.map(t=><article className="panel projectCard" key={t.id}>
       <h3>{t.category} · {t.provider||'Provider unknown'}</h3>
       {['Transferred','Discontinued'].includes(t.state)&&<strong>{t.state}</strong>}
@@ -72,7 +73,7 @@ export function WebsiteServices({csrf,site,disabled}:Props) {
       <p>Paid by {t.payer} · Renewed by {t.renewer} · Decision by {t.decider}</p>
       {t.state==='Draft'&&<strong>Review existing coverage before reminders start.</strong>}
       {t.gap!==null&&t.gap>0&&<strong role="alert">Provider coverage ends {t.gap} days before the customer promise.</strong>}
-      {t.decisions.map(r=><div className="projectLine" key={r.id}>
+      {[...t.decisions].sort((a,b)=>a.due.localeCompare(b.due)).map(r=><div className="projectLine" key={r.id}>
         <strong>{r.id===focus?'Selected · ':''}{r.purpose} · {readable(r.due)} · {r.state}{r.follow_up && r.follow_up<=query.data!.today && r.state==='On hold'?' · Follow-up due · on hold':
           r.follow_up?' · Follow-up '+readable(r.follow_up):r.followed_on===query.data!.today?' · Follow up today':''}</strong>
         {!disabled&&(administrator||t.providerReview||r.purpose==='Coverage')&&
@@ -198,7 +199,7 @@ function ServiceForm({csrf,site,term:t,decision,administrator,close,ending,setup
     </section>}
     {task.error&&<p role="alert">{task.error}</p>}
     <div className="projectLine"><Button type="button" disabled={task.busy} onClick={()=>{if(confirm('Discard changes?'))close()}}>Cancel</Button>
-      <Button variant="primary" disabled={task.busy}>{task.busy?'Saving…':preview?'Confirm and save':'Preview changes'}</Button></div>
+      <Button variant="primary" pending={task.busy}>{preview?'Confirm and save':'Preview changes'}</Button></div>
   </form>
 }
 

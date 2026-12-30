@@ -88,11 +88,11 @@ function useDrafts(accountId: string) {
 
 const STATE_LABELS: Record<DraftState, string> = {
   draft: 'Draft on this device',
-  pending: 'Pending sync',
+  pending: 'Pending sync · Saved on this device',
   syncing: 'Syncing…',
-  synced: 'Saved',
+  synced: 'Synced · Saved on the server',
   failed: 'Needs retry',
-  needs_review: 'Conflict review',
+  needs_review: 'Needs review · Conflict review',
   discarded: 'Discarded',
 }
 

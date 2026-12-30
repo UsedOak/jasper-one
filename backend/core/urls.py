@@ -208,6 +208,7 @@ urlpatterns = [
     path("business",index),path("api/workflows",endpoint),
     path("vault", index),
     path("search", index),
+    path("work", index),
     path("api/search/library", search_library),
     path("reports", index),
     path("api/finance", finance_api.finance),

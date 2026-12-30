@@ -1,7 +1,8 @@
+import {Ordering,useOrderItem} from './Ordering'
 import {useAdministrator} from './business'
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, ChevronUp, Copy, GripVertical, MoreVertical, Pencil, Plus, Trash2, TriangleAlert, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Copy, MoreVertical, Pencil, Plus, Trash2, TriangleAlert, X } from 'lucide-react'
 import { Button } from './Button'
 import { useBusiness } from './business'
 import './workflows.css'
@@ -334,24 +335,16 @@ function describeChanges(oldSpec:Spec,newSpec:Spec){
   return changes
 }
 
-function ActionCard({r,index,count,rows,internal,onEdit,onMove,onDuplicate,onRemove,dragKey,setDragKey,onDropKey}:{
+function ActionCard({r,index,count,rows,internal,onEdit,onMove,onDuplicate,onRemove}:{
   r:Row,index:number,count:number,rows:Row[],internal:boolean,onEdit:(timing?:boolean)=>void,onMove:(key:string,target:number)=>void,
-  onDuplicate:()=>void,onRemove:()=>void,dragKey:string,setDragKey:(key:string)=>void,onDropKey:(dragged:string,target:string)=>void
+  onDuplicate:()=>void,onRemove:()=>void
 }){
   const title = r.title.trim() || 'Untitled outcome'
   const conditions = r.condition !== 'Always' ? conditionText(r.condition) : ''
-  return <article className="actionCard"
-    onDragOver={event => { if(dragKey){ event.preventDefault(); event.dataTransfer.dropEffect = 'move' } }}
-    onDrop={event => {
-      event.preventDefault()
-      const dragged = dragKey || event.dataTransfer.getData('text/plain')
-      if(dragged && dragged !== r.key) onDropKey(dragged,r.key)
-      setDragKey('')
-    }}>
+  const {row,handle}=useOrderItem(r.key,title)
+  return <article className="actionCard" {...row}>
     <div className="actionRail">
-      <span className="dragHandle" draggable role="img" aria-label={`Drag to reorder ${title}`} title="Drag to reorder"
-        onDragStart={event => { event.dataTransfer.setData('text/plain',r.key); event.dataTransfer.effectAllowed = 'move'; setDragKey(r.key) }}
-        onDragEnd={() => setDragKey('')}><GripVertical aria-hidden size={18}/></span>
+      {handle}
       <span className="actionNumber" aria-hidden="true">{String(index + 1).padStart(2,'0')}</span>
     </div>
     <div className="actionBody">
@@ -649,7 +642,7 @@ export function Builder({c,csrf,initial,close,template}:{template:boolean,c:Cata
   const [busy,setBusy] = useState(false)
   const [lastAction,setLastAction] = useState<'save'|'simulate'|null>(null)
   const [moveError,setMoveError] = useState('')
-  const [dragKey,setDragKey] = useState('')
+  const [moved,announceMove]=useState('')
   const [pendingFocus,setPendingFocus] = useState<string|null>(null)
   const [holidayDate,setHolidayDate] = useState('')
   const [holidayError,setHolidayError] = useState('')
@@ -823,12 +816,10 @@ export function Builder({c,csrf,initial,close,template}:{template:boolean,c:Cata
       index = nextIndex
     }
     patch({rows})
+    announceMove((rows[to].title||'Outcome')+', position '+(to+1)+' of '+rows.length)
   }
   function moveKey(key:string,target:number){
     moveTo(s.rows.findIndex(item => item.key === key),target)
-  }
-  function dropKey(dragged:string,target:string){
-    moveTo(s.rows.findIndex(item => item.key === dragged),s.rows.findIndex(item => item.key === target))
   }
   function askRemove(r:Row){
     setRemoving({row:r,dependents:s.rows.filter(item => item.deps.includes(r.key))})
@@ -995,12 +986,14 @@ export function Builder({c,csrf,initial,close,template}:{template:boolean,c:Cata
         </div>
         {moveError && <p className="fieldError" role="alert">{moveError}</p>}
         {!s.rows.length && <p className="hint">No outcomes yet. Add an action to start.</p>}
+        <span className="sr-only" aria-live="polite">{moved}</span>
+        <Ordering items={s.rows.map(r=>({key:r.key,label:r.title||'Outcome'}))} move={moveKey}>
         <div className="actionList">{s.rows.map((item,index) => <ActionCard key={item.key} r={item} index={index} count={s.rows.length} rows={s.rows} internal={internal}
           onEdit={timing => setEdit({row:clone(item),isNew:false,timing})}
           onMove={moveKey}
           onDuplicate={() => duplicateRow(item)}
           onRemove={() => askRemove(item)}
-          dragKey={dragKey} setDragKey={setDragKey} onDropKey={dropKey}/>)}</div>
+          />)}</div></Ordering>
         <div className="projectLine actionsAdd">
           {s.rows.length < 24 && <Button type="button" data-builder-add="" onClick={() => openNew(false)}><Plus aria-hidden size={16}/>Add action</Button>}
           {!internal && !websiteRelease && s.rows.length < 24 && <Button type="button" onClick={() => openNew(true)}><Plus aria-hidden size={16}/>Add event</Button>}

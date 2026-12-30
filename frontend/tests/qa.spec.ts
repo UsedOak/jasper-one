@@ -9,7 +9,7 @@ const parentNotes='Customer note must stay on this profile'
 const button=(page:Page,name:string)=>page.getByRole('button',{name,exact:true})
 const field=(page:Page,key:string)=>page.locator('dialog [name="'+key+'"]')
 const dialog=(page:Page)=>page.getByRole('dialog')
-const submit=(page:Page)=>dialog(page).locator('footer .w-full')
+const submit=(page:Page)=>dialog(page).locator('footer button:not([type=button])')
 
 async function login(page:Page){
   await page.goto('/customers')

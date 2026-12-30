@@ -2,6 +2,12 @@
 
 Use a dedicated Ubuntu Server 26.04 x86-64 host, a non-root account with sudo, an assigned IPv4 address and access to Ubuntu and Python package repositories. Development builds also need access to npm. Reserve TCP 8443 on the trusted network. The installer configures native systemd units, PostgreSQL 18, an application virtual environment and a host-wide journald retention policy. It needs at least 2 GiB free for staging. Allow additional capacity for documents, database growth and recovery operations.
 
+## Upgrading to 1.3.0
+
+Use the signed-in installation's existing profile and origin with the matching release package and source pin. The supported installer checks both fresh and existing installations. No new schema, grant, identity, enrollment or provider setup is required from 1.2.4. Save open work before refreshing installed tabs. The new server adds /work to shell routes and the worker includes all locally built motion chunks.
+
+Retry an interruption with the same package and source pin. Prefer a forward repair. While 1.2.4 and 1.3.0 share a schema, the installer rejects downgrades. If restoring a matched pre-upgrade installation through the recovery procedure, use the old backend and static files together, return to /, refresh all clients and verify health and audit. Do not clear browser storage with unsynced field drafts.
+
 ## Upgrading to 1.2.4
 
 Keep the original profile, HTTPS origin, application secret, vault and push keys. The installer applies projects 0011 and notifications 0007. An interrupted run can repeat the same pinned installer with services paused. Recheck migrations, permissions, ledger and both service builds before resuming. No historic reminder replay, payment reassignment, key replacement or subscription reset is needed. Use a compatible forward repair. Earlier binaries lack the new notification insert column and can lose follow-ups. Never drop fields from populated tables to roll back. See [recovery](SECURITY_RECOVERY.md).

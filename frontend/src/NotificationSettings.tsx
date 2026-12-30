@@ -801,9 +801,9 @@ export function NotificationSettings({csrf}: {csrf: string}) {
                 <Button
                   type="button"
                   disabled={deviceBusy !== '' || !confirmTest || (!all&&!matched) || activeDevices.length === 0 || !subData.available}
-                  onClick={() => void sendTest()}
+                  pending={deviceBusy==='test'} onClick={() => void sendTest()}
                 >
-                  {deviceBusy === 'test' ? 'Queueing…' : 'Send test notification'}
+                  Send test notification
                 </Button>
               </div>
               {activeDevices.length === 0 && (

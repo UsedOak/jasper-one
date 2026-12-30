@@ -567,7 +567,7 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
               </>
             )}
           />
-          {actual!=null && <p aria-live="polite">Assigned {usd(assigned)} · {remaining<0?'Over by '+usd(-remaining):'Remaining '+usd(remaining)}</p>}
+          {actual!=null && <p className="costBalance" data-over={remaining<0} aria-live="polite">Assigned {usd(assigned)} · {remaining<0?'Over by '+usd(-remaining):'Remaining '+usd(remaining)}</p>}
           {remaining>0 && !isDraft && action!=='schedule' && <label className="toggle" key={remaining}><input type="checkbox" name="allowRemainder" required/>Leave {usd(remaining)} unallocated · business costs only</label>}
           {!isDraft && !['schedule', 'allocate'].includes(action) && (
             <>
@@ -1327,14 +1327,18 @@ export function Finance({ csrf, project }: Props) {
           {labor.abandoned.map((t) => (
             <article key={t.id}>
               {t.actor} · {t.name} · Disabled account
-              <Button
-                onClick={() => {
-                  const reason = prompt('Reason for stopping this timer')
-                  if (reason) mutate({ action: 'stop', id: t.id, version: t.version, reason })
-                }}
-              >
-                Stop abandoned timer
-              </Button>
+              <details className="timerReview">
+                <summary>Stop abandoned timer</summary>
+                <form onSubmit={event=>{
+                  event.preventDefault()
+                  const reason=String(new FormData(event.currentTarget).get('reason')||'').trim()
+                  if(reason)mutate({action:'stop',id:t.id,version:t.version,reason})
+                }}>
+                  <label>Reason for stopping this timer<input name="reason" required pattern=".*\S.*" maxLength={500}/></label>
+                  <Button type="button" disabled={task.busy} onClick={e=>e.currentTarget.closest('details')?.removeAttribute('open')}>Cancel</Button>
+                  <Button variant="primary" pending={task.busy}>Confirm stop</Button>
+                </form>
+              </details>
             </article>
           ))}
           {labor.work.map((w) => (

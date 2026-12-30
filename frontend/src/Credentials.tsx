@@ -187,6 +187,7 @@ export function Credentials({ csrf }: { csrf: string }) {
 
   useEffect(
     () => () => {
+      deadline.current=0
       clearRevealTimer()
     },
     [],
@@ -308,11 +309,13 @@ export function Credentials({ csrf }: { csrf: string }) {
         index: field.index,
         mode,
       })
+      if(Date.now()>=deadline.current)return
       if (mode === 'copy') {
         try {
           if (!navigator.clipboard?.writeText) throw Error('Clipboard unavailable')
           await navigator.clipboard.writeText(result.value)
         } catch {
+          if(Date.now()>=deadline.current)return
           const area = document.createElement('textarea')
           area.value = result.value
           area.setAttribute('readonly', '')
@@ -321,11 +324,12 @@ export function Credentials({ csrf }: { csrf: string }) {
           document.body.appendChild(area)
           area.select()
           try {
-            document.execCommand('copy')
+            if(!document.execCommand('copy'))throw Error('Clipboard unavailable. Check browser permissions.')
           } finally {
             area.remove()
           }
         }
+        if(Date.now()>=deadline.current)return
         setNotice(`Copied ${result.label} to the clipboard.`)
       } else {
         setRevealed({

@@ -11,9 +11,10 @@ function Transfer({j,queue,open,revise}:Actions&{j:Job}){
   return <div className="transfer">
     <div className="fmRow">
       <Button aria-expanded={more} onClick={()=>toggle(!more)}>{more?<ChevronDown/>:<ChevronRight/>}{j.name}</Button>
-      <span>{j.status} · {j.progress}%</span>
+      <span>{j.status==='Verifying'?'Uploaded · verifying storage':j.status}
+        {j.status==='Uploading'&&j.total?' · '+j.progress+'%':''}</span>
       {j.status==='Saved'?<Check/>:!j.error&&<>
-        <progress aria-label={j.name} value={j.progress} max="100"/><Button onClick={()=>queue.cancel(j)}>Cancel</Button></>}
+        <progress aria-label={j.name} value={j.total?j.loaded:undefined} max={j.total}/><Button onClick={()=>queue.cancel(j)}>Cancel</Button></>}
     </div>
     {more&&<p>{j.path&&j.path+'/'}{j.file.name} · {j.file.size.toLocaleString('en-US')} bytes · {j.fields.id?'Revision':'Upload'}</p>}
     {j.error&&<>

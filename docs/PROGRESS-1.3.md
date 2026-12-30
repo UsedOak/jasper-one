@@ -32,3 +32,35 @@ Motion React for selection, NumberFlow for one confirmed numerator and dnd kit c
 ## Shared layer and first project path
 
 B1–3, D1 in progress. The 1.2.4 regression failed on launch and Search. Chromium 160.0.8195.19 completed five worker launches and 22 samples per paired control on both profiles. WebKit 27.2 also confirmed missing base styles. Built shared controls, lossless pending states, confirmed project summary, repeat-row focus and workflow refresh. Six Chromium experience/dashboard/project checks passed. Visual inspection still caught NumberFlow React 0.6.2 rendering the entire digit strip in the built app. Removed it, retain the direct numerator and brief ring movement. Do not weaken CSP. Rebuilt and reran experience.spec.ts in Chromium, all three passed including conflict, slow response, double submit and five through eight with unchanged Planning state. Reviewed saved phone output. Next C1–2 and D2–3, then full integration. No release published yet.
+
+## Integration matrix
+
+C1–2 and D2–3. The authenticated route /work uses the same account flags as the grouped sidebar. Bottom links reduce Inbox, Overview and Search to one tap. Work opens a favorite or a module in two taps. The existing Menu is still available. Reuse the server's allowed favorites, with no background fetch of recent records. Search term, selected scope, Inbox filters and position belong to an in-memory workspace keyed by identity, role and vault grant. Native history remains authoritative for journeys. Use RecordTabs as a pressed section selector and Reports as manual-activation tabs. The latter separates arrow focus from expensive activation.
+
+Dnd kit core 6.3.1, sortable 10.0.0 and utilities 3.2.2 use one adapter and sensors in both editors. No drop saves a profile or workflow. Grips use an eight-pixel pickup threshold and keyboard coordinates. Dashboard actions can move but cannot be hidden. Preview includes the actual equipment and shortcut placement. Workflow moves use the same adjacent prerequisite checks. Native file drops remain independent. Motion 15.0.3 is confined to scoped section selection with a static alternative. No protected content is kept for exit animation. See docs/licenses for retained notices. Axe Playwright 4.14.1 is a test dependency only.
+
+|Family and routes|Visible change and retained boundary|Regression suites under frontend/tests|
+|---|---|---|
+|E01 /, /work, /profile|Login light wash, immediate password entry, phone roots and alternate Menu. Setup remains isolated.|roots, accounts, workspace|
+|E02 /|Action lanes and editable draft order, visible lock, undo and pending Save. Preserve urgency and favorites.|dashboard, shared|
+|E03 /search, Ctrl+K|Visible submit, composition-safe suggestions, saved scope on return, error retry.|search, roots|
+|E04 /customers, /opportunities|Contact copy after permission, activity anchor, evidence controls, private directory filters. Retain restrictions.|workspace, integrations|
+|E05 /projects|Project receipt, internal count and next item, repeat row removal focus, failed save review.|projects, experience|
+|E06 /websites|Deadline order, cached HTTPS label, stale term retry, empty illustration. Keep independent coverage dates.|website-registry|
+|E07 /business|Outcome handles and Move use dependency checks, status and refresh recovery after action persistence.|shared, projects|
+|E08 /service|Order titles, actions and intake status hierarchy. Preserve customer-scoped and provisional states.|service, field|
+|E09 /equipment|Photo fitting, warranty type size, scan busy response. Keep unknown and camera denial.|equipment, field|
+|E10 /files, /forms|Native byte progress and storage verification. Failed transfer remains retryable.|files|
+|E11 /reports and project finance|Manual report tabs, static cost balance, inline abandoned timer confirmation. No change to evidence or posting.|finance, reports, exports|
+|E12 /notifications and /notifications/settings|Filter memory, separate unread count, device proof and pending explicit test. Simulated delivery only.|notification-center, notification-settings|
+|E13 /vault|Late result expiry checks and clipboard failure. Existing auditable reveal and lock remain authoritative.|credentials|
+|E14 /admin descendants, /system, /business/settings|Grouped access, return targets, reason fields and disclosure spacing. Setup shell independent.|accounts, platform, network, settings|
+|E15 field, offline shell|Sheet clearance and pending, review and synced text. Existing static-only worker and device queue.|field, push-worker.mjs|
+
+First integration run exposed ambiguous headings and two status regions in the layout panel. Group names and the drag announcement portal were corrected. Isolated Chromium rerun passed all 32 cases across accounts, dashboard, field, finance, notification-settings, service, website-registry and workspace (211 ledger entries). A new focus test identified a race with Recent items after returning from a customer. Match the actual result group and wait for its link to mount. Recheck in both engines.
+
+PG18 fresh and populated previous upgrade with scripts/test-stage9-upgrade.sh passed, as did test-setup.sh, ten scripts/test_release.py tests, push-worker.mjs, and 272 manage.py tests covering customers files equipment foundation projects workflows service configuration notifications credentials finance core.test_accounts. Core and extended engine runs pending.
+
+## Integrated review
+
+The remaining 149 core tests passed on isolated PG18 (421 backend tests total). Rebuilt after correcting dialog specificity and reserving file preview space to prevent the revision action moving under a click. Customer policy and QA tests now locate the actual submit button independently of width utilities. Both engines passed all five roots and notification-center cases including result focus, keyboard pickup, move, cancel and undo, clipboard denial and notification height. No axe violations reported in the tested Work and open command views. Mid-transition images showed content bleeding through the opening command sheet. Retain travel and remove the opacity change. Extended engine runs and worker turnover still under review.

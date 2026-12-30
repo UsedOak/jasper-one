@@ -49,7 +49,7 @@
 .fmQueue .fmRow{padding:8px 0;border-top:1px solid var(--edge)}
 .fmQueue .fmRow>span:first-child{margin-right:auto}
 .fmQueue input{max-width:260px}
-.fmPreview{margin:auto;max-height:48dvh;object-fit:contain;border-radius:8px}
+.fmPreview{margin:auto;width:100%;height:48dvh;object-fit:contain;border-radius:8px}
 .fmLink{color:var(--accent);min-height:44px;font-weight:600}
 .fm .editorBody .fmRow{margin-block:12px}
 .fm .editorBody h3{margin-bottom:8px;font-size:18px}

@@ -3,6 +3,8 @@ import {Readiness} from './Readiness'
 import {CustomerSync} from './CustomerSync'
 import {ProviderLinks,Agreements} from './ProviderLinks'
 import {useMemo} from 'react'
+import {Copy as ContactCopyIcon,Check as ContactCheckIcon} from 'lucide-react'
+import {useRemembered} from './Navigation'
 import {RelationshipPicker,customerLabel,customerSearch,type CustomerOption} from './Selection'
 import {RecordHeader,RecordTabs} from './Overview'
 import {RecordExtras} from './RecordExtras'
@@ -83,11 +85,34 @@ function dialTarget(phone:string){
   const digits=value.replace(/[^0-9]/g,'')
   return digits.length>=3&&digits.length<=15?(value.startsWith('+')?'+':'')+digits:''
 }
+function CopyContact({label,value}:{label:string,value:string}){
+  const [state,set]=useState('Copy')
+  useEffect(()=>{if(state==='Copied'){
+    const timer=setTimeout(()=>set('Copy'),2200)
+    return ()=>clearTimeout(timer)
+  }},[state])
+  return <span className="contactCopy">
+    <Button type="button" pending={state==='Copying'} aria-label={'Copy '+label}
+      onClick={async()=>{
+        set('Copying')
+        try{await navigator.clipboard.writeText(value);set('Copied')}
+        catch{set('Failed')}
+      }}>
+      {state==='Copied'?<ContactCheckIcon aria-hidden/>:<ContactCopyIcon aria-hidden/>}{state==='Copied'?'Copied':'Copy'}
+    </Button>
+    <span aria-live="polite" className={state==='Failed'?'':'sr-only'}>
+      {state==='Failed'?'Select the text and copy manually.':state==='Copied'?'Copied':''}
+    </span>
+  </span>
+}
+
 function Reach({item}:{item:{email?:string,phone?:string}}){
   const dial=dialTarget(item.phone||'')
   return <div className="reach">
     {item.email && <a href={'mailto:'+item.email}><Mail/>{item.email}</a>}
+    {item.email&&<CopyContact key={item.email} value={item.email} label="email"/>}
     {dial?<a href={'tel:'+dial}><Phone/>{item.phone}</a>:item.phone&&<p>{item.phone}</p>}
+    {item.phone&&<CopyContact key={item.phone} value={item.phone} label="phone"/>}
   </div>
 }
 function Choices({values}:{values:string[]}){
@@ -138,16 +163,18 @@ function DirectoryView({csrf}:{csrf:string}){
   const navigate=useNavigate()
   const [paramsFromHistory,setFilters]=useSearchParams()
   const location=useLocation()
+  const [privateFilters,remember]=useRemembered<{query:string,facets:Record<string,string>}>('directory',{query:'',facets:{}})
   // Keep keystrokes and rapid filter changes synchronous while navigation commits.
   const [{filters,query},setView]=useState(()=>({
-    filters:new URLSearchParams([...(location.pathname==="/opportunities"&&!paramsFromHistory.has("view")?new URLSearchParams("view=pipeline"):new URLSearchParams()),...paramsFromHistory,...Object.entries(location.state?.facets||{}) as [string,string][]]),query:String(location.state?.customerSearch||'')
+    filters:new URLSearchParams([...(location.pathname==="/opportunities"&&!paramsFromHistory.has("view")?new URLSearchParams("view=pipeline"):new URLSearchParams()),...paramsFromHistory,...Object.entries(location.state?.directory?privateFilters.facets:{})]),query:location.state?.directory?privateFilters.query:''
   }))
   const [switching, setSwitching] = useState(false)
   function replaceView(next:URLSearchParams,search:string){
     const address=new URLSearchParams(next),facets:Record<string,string>={}
     for(const k of ['industry','tag'])if(address.has(k)){facets[k]=address.get(k)!;address.delete(k)}
     const path=address.get('view')==='pipeline'?'/opportunities':'/customers'
-    const options={replace:true,state:{customerSearch:search,facets}}
+    remember({query:search,facets})
+    const options={replace:true,state:{directory:true}}
     if(path!==location.pathname&&next.get('view')!==filters.get('view')){
       setSwitching(true)
       navigate(path+'?'+address,options)

@@ -1,3 +1,5 @@
+import {useState,type ReactNode} from 'react'
+import {Ordering,useOrderItem} from './Ordering'
 import {Button} from './Button'
 import './dashboard.css'
 
@@ -37,6 +39,11 @@ export function defaultDashboard(current: DashboardPreference): DashboardPrefere
   }
 }
 
+function Widget({item,children}:{item:DashboardWidget,children:ReactNode}){
+  const {row,handle}=useOrderItem(item.key,item.label)
+  return <li {...row}>{handle}{children}</li>
+}
+
 export function LayoutEditor({
   value,
   destinations,
@@ -46,12 +53,19 @@ export function LayoutEditor({
   destinations: Destination[]
   onChange: (next: DashboardPreference) => void
 }) {
+  const [undo,saveUndo]=useState<WidgetKey[]>()
+  const [feedback,say]=useState('')
+  const order=value.widgets.filter(w=>w.visible||w.key===LOCKED).flatMap(w=>
+    w.key==='actions'?[w.label,'Shortcuts']:w.key==='activity'?['Equipment and warranty',w.label]:[w.label])
+  if(!value.widgets.some(w=>w.key==='activity'&&w.visible))order.push('Equipment and warranty')
   function move(index: number, offset: number) {
     const target = index + offset
     if (target < 0 || target >= value.widgets.length) return
+    saveUndo(value.widgets.map(w=>w.key))
     const widgets = [...value.widgets]
     const [item] = widgets.splice(index, 1)
     widgets.splice(target, 0, item)
+    say(item.label+', position '+(target+1)+' of '+widgets.length)
     onChange({...value, widgets})
   }
   function toggleWidget(key: WidgetKey, visible: boolean) {
@@ -92,9 +106,22 @@ export function LayoutEditor({
           Choose what appears on your Overview and the order. Required alerts and Action required
           always stay visible.
         </p>
+        <div className="orderPreview"><strong>Draft order</strong>
+          <p>{order.join(' → ')}</p>
+          <span aria-live="polite">{feedback}</span>
+          {undo&&<Button type="button" onClick={()=>{
+            onChange({...value,widgets:undo.map(k=>value.widgets.find(w=>w.key===k)!)})
+            say('Move undone')
+            saveUndo(undefined)
+          }}>Undo last move</Button>}
+        </div>
+        <Ordering items={value.widgets} move={(key,to)=>{
+          const from=value.widgets.findIndex(w=>w.key===key)
+          move(from,to-from)
+        }}>
         <ol className="widgetOrder">
           {value.widgets.map((w, i) => (
-            <li key={w.key}>
+            <Widget key={w.key} item={w}>
               <label className="tick">
                 <input
                   type="checkbox"
@@ -125,9 +152,10 @@ export function LayoutEditor({
                   Move down
                 </Button>
               </div>
-            </li>
+            </Widget>
           ))}
         </ol>
+        </Ordering>
       </fieldset>
       <fieldset>
         <legend>Favorites on Overview</legend>

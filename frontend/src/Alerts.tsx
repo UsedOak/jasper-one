@@ -252,8 +252,8 @@ export function AlertBanner({
             <Button type="button" onClick={() => dialog.current?.close()}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" disabled={busy}>
-              {busy ? 'Saving…' : 'Save override'}
+            <Button type="submit" variant="primary" pending={busy}>
+              Save override
             </Button>
           </footer>
         </form>

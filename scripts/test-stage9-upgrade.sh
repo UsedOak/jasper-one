@@ -7,7 +7,7 @@ root=$(mktemp -d)
 trap 'rm -rf -- "$root"' EXIT
 umask 077
 case "${1:-stage8}" in
-    previous) git archive b9fdc69bcb1885d2957423c69d43cc867ddbfed5 | tar -xf - -C "$root" ;;
+    previous) git archive 306124cb30a24c8d727cd116e86a99c069297f34 | tar -xf - -C "$root" ;;
     websites) git archive d4ade8f46f78337f9413703a1c272a3d9fc278c9 | tar -xf - -C "$root" ;;
     baseline) git archive 31ee783b9e234da9c7f661f342c367864562af6e | tar -xf - -C "$root" ;;
     stage8) git archive 2d786dfcc822bf64568b047258aa79cafcbac4bb | tar -xf - -C "$root" ;;

@@ -23,6 +23,7 @@ export function Suggest({
   all = false,
   ...props
 }: Props) {
+  const [composing,compose]=useState(false)
   const id = useId(),
     input = useRef<HTMLInputElement>(null)
   const [value, set] = useState(initial),
@@ -36,7 +37,7 @@ export function Suggest({
   useEffect(() => {
     show([])
     select(-1)
-    if (!active || (!all && !q)) return
+    if (composing||!active || (!all && !q)) return
     const ctrl = new AbortController()
     const timer = setTimeout(async () => {
       try {
@@ -58,7 +59,7 @@ export function Suggest({
       clearTimeout(timer)
       ctrl.abort()
     }
-  }, [active, q, csrf, maker, component, field, all])
+  }, [active, q, csrf, maker, component, field, all,composing])
   function change(next: string) {
     set(next)
     update?.(next)
@@ -78,6 +79,7 @@ export function Suggest({
         {...props}
         id={id}
         ref={input}
+        onCompositionStart={()=>compose(true)} onCompositionEnd={()=>compose(false)}
         role="combobox"
         aria-autocomplete="list"
         autoComplete="off"

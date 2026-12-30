@@ -2,6 +2,14 @@
 
 These workflows describe the operating workspace. Before first use, the Administrator completes [production setup](OPERATIONS.md#one-time-activation). Use fictional records in the evaluation workspace.
 
+## Getting around
+
+On a phone, **Work** opens favorites and your permitted modules. **Inbox** opens Notifications. **Search** brings back the search you were using during this signed-in visit. Use Menu for the full list and your profile for personal choices. On wider screens, look for the same modules grouped at the left. Ctrl+K or ⌘K opens quick search. Use Escape to close it. On a record, use arrows or Home and End to focus a section and Enter or Space to open it.
+
+In **Overview → Customize layout**, drag by the grip, use Move up or Move down, or focus the grip and press Space, an arrow and Space. Escape cancels a drag. Undo last move changes the draft. Save layout commits it. Actions can move but remain visible. A profile conflict requires reviewing the latest preferences before saving again.
+
+**Edit project** contains the Internal checklist. The count changes after Save project succeeds. The next unchecked item appears beside the ring. Completing this list leaves project status and workflow actions independent. In Files, wait for Saved after transfer verification. In Website services, compare provider and customer dates before confirming a decision.
+
 ## Start with Overview
 
 Check critical alerts, overdue actions and upcoming commitments. Open the linked record for context. Reading or dismissing a personal notification changes your inbox. Overriding a required alert affects the business and leaves the work open. A changed condition can reopen the alert.

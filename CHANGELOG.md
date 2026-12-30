@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0 · Interface & Experience
+
+- Open Work and Inbox directly on compact screens. Return to the current search and use keyboard section navigation.
+- Reorder dashboard sections and workflow outcomes by grip or buttons. Review unsaved layout changes and undo a move.
+- See confirmed checklist progress and the next item. Distinguish transfer verification from storage, review abandoned timers in context and copy customer contact details.
+- Improve field contrast, press and focus states, reduced motion, business branding and compact sheets.
+
 ## 1.2.4 · Installed branding, notification checks and renewal corrections
 
 - Show due follow-ups for waiting renewals and keep reminders through holds.

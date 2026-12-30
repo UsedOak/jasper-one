@@ -1,3 +1,4 @@
+import {Journey,Roots,Sidebar,Work} from './Navigation'
 import {NetworkAccess} from './Network'
 import {System,Audit,AdminAttention,Maintenance,Recovery,Development} from './Platform'
 import {Integrations} from './Integrations'
@@ -125,6 +126,7 @@ function Login({session}:{session:Session}){
 }
 
 function Releases(){return <section className="panel sectionTitle">
+      <h2>1.3.0 · Interface &amp; Experience</h2><p>Use Work for shortcuts and modules on phones. Return to Search with your filters intact. Reorder Overview by its handles or Move controls. Project saves show the confirmed checklist and next item.</p>
       <h2>1.2.4 · Installed logo and notification checks</h2><p>Preview your Home Screen icon in Business settings. Check registration, choose regular alerts and confirm a test for one device in Notification settings. Waiting renewals retain follow-ups. Review similar drafts separately and assign renewal costs to projects on covered sites.</p>
       <h2>1.2.3 · Renewal follow-ups and costs</h2><p>Set a follow-up without moving a renewal deadline. Check the latest HTTPS response, match a recurring expense to a renewal and open posted costs from Profitability. Verified invoice applications remain separate from dated collections.</p>
       <h2>1.2.2 · Customer service orders and website details</h2><p>Review orders on each customer’s Service tab. See live website reachability when opening Websites. Expense forms now show customer and website selectors alongside clearer allocation controls.</p>
@@ -331,34 +333,19 @@ function Workspace({session}:{session:Session}){
     {info.data ? <Dashboard data={info.data} session={session}/> :
       !info.isError && <p role="status">Loading overview…</p>}
   </>
-  return <Administrator.Provider value={admin}><div className="shell">
+  return <Administrator.Provider value={admin}><Journey><div className="shell">
     <aside className={open?'expanded':''}><Brand/>
       <div className="menuToggle"><Button aria-expanded={open} aria-controls="navigation" onClick={()=>setOpen(!open)}>
         {open?<X/>:<Menu/>} Menu</Button></div>
-      <nav id="navigation">
-      <NavLink end to="/"><LayoutDashboard/>Overview{alertCount>0&&<span className="navCount" aria-label={`${alertCount} required alert${alertCount===1?'':'s'}`}>{alertCount}</span>}</NavLink>
-      <NavLink to="/search"><SearchIcon/>Search</NavLink>
-      <NavLink to="/customers"><Users/>Customers</NavLink>
-      <NavLink to="/opportunities"><Target/>Opportunities</NavLink>
-      <NavLink to="/projects"><FolderKanban/>Projects</NavLink>
-      <NavLink to="/service"><Wrench/>Service</NavLink>
-      <NavLink to="/equipment"><Server/>Equipment</NavLink>
-      <NavLink to="/websites"><Globe/>Websites</NavLink>
-      {session.account.vault_access&&<NavLink to="/vault"><KeyRound/>Vault</NavLink>}
-      <NavLink to="/files"><FolderOpen/>Files</NavLink>
-      <NavLink to="/forms"><Forms/>Forms</NavLink>
-      <NavLink end to="/business"><Workflow/>Workflows</NavLink>
-      {admin&&<><NavLink to="/business/settings"><SlidersHorizontal/>Business settings</NavLink>
-      <NavLink to="/reports"><BarChart3/>Reports</NavLink></>}
-      <NavLink to="/notifications"><Bell/>Notifications{unreadCount>0&&<span className="unreadCount" aria-label={`${unreadCount} unread notification${unreadCount===1?'':'s'}`}>{unreadCount}</span>}</NavLink>
-      {session.account.administrator&&<NavLink className="adminLink" to="/admin"><ShieldCheck/>Admin</NavLink>}
-    </nav><Button onClick={leave} aria-label="Sign out"><LogOut/><span>Sign out</span></Button></aside>
+      <Sidebar account={session.account} counts={{alerts:alertCount,unread:unreadCount}}/>
+    <Button onClick={leave} aria-label="Sign out"><LogOut/><span>Sign out</span></Button></aside>
     <main className="content" id="main-content" tabIndex={-1}>
       <div className="account"><Command csrf={session.csrf}/><NavLink className="profileLink" to="/profile" aria-label="Your profile"><Portrait a={session.account}/>{session.account.display}</NavLink></div>
       {failed && <p role="alert">Sign-out failed. Reconnect and try again.</p>}
       <AlertBanner page={alertPage} turn={setAlertPage} total={alertCount} alerts={alerts.data?.alerts||[]} csrf={session.csrf} onChanged={alertsChanged}/>
       <Routes>
         <Route path="/" element={overview()}/>
+        <Route path="/work" element={<Work account={session.account}/>}/>
         <Route path="/opportunities" element={<Customers key="pipeline" csrf={session.csrf}/>}/>
         <Route path="/customers" element={<Customers csrf={session.csrf}/>}/>
         <Route path="/customers/:id" element={<Customers csrf={session.csrf}/>}/>
@@ -391,7 +378,8 @@ function Workspace({session}:{session:Session}){
         {session.account.administrator&&<Route path="/system" element={<System setup={session.production} csrf={session.csrf}>{!session.production&&<Link to="/admin/development">Development Center</Link>}</System>}/>}
       </Routes>
     </main>
-  </div></Administrator.Provider>
+    {!open&&<Roots counts={{alerts:alertCount,unread:unreadCount}}/>}
+  </div></Journey></Administrator.Provider>
 }
 
 function Retry({retry,stale=false,session=false}:{retry:()=>void;stale?:boolean;session?:boolean}){

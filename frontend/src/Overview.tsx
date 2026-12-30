@@ -1,4 +1,7 @@
-import { useState, useEffect, useRef, type ReactNode } from 'react'
+import {useWebsiteDraft} from './useWebsiteDraft'
+import {LayoutGroup} from 'motion/react'
+import {Indicator} from './Experience'
+import { useId,useState, useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Search, X, Users, Server, CloudUpload, Files, ScanLine, Target, ArrowUpRight } from 'lucide-react'
@@ -117,6 +120,7 @@ export function Command({ csrf }: { csrf: string }) {
     [groups, result] = useState<Group[]>(),
     [error, fail] = useState('')
 
+  const [composing,compose]=useState(false)
   const paging = useRef<AbortController | null>(null)
   const [loading, load] = useState('')
   async function more(group: Group) {
@@ -160,7 +164,7 @@ export function Command({ csrf }: { csrf: string }) {
     return () => window.removeEventListener('keydown', hotkey)
   }, [])
   useEffect(() => {
-    if (!q.trim()) return
+    if (composing||!q.trim()) return
     const controller = new AbortController()
     const timer = setTimeout(async () => {
       try {
@@ -186,7 +190,7 @@ export function Command({ csrf }: { csrf: string }) {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [q, csrf])
+  }, [q, csrf, composing])
   function change(value: string) {
     paging.current?.abort()
     load('')
@@ -212,11 +216,12 @@ export function Command({ csrf }: { csrf: string }) {
         ref={dialog}
         className="command"
         aria-label="Command center"
-        onClose={() => change('')}
+        onClose={() => {compose(false);change('')}}
         onClick={(e) => {
           if ((e.target as HTMLElement).closest('a')) dialog.current?.close()
         }}
         onKeyDown={(e) => {
+          if(e.nativeEvent.isComposing||composing)return
           const links = Array.from(e.currentTarget.querySelectorAll('a'))
           if (!links.length) return
           if (e.key === 'Enter' && e.target === input.current && q.trim()) {
@@ -236,6 +241,7 @@ export function Command({ csrf }: { csrf: string }) {
           <Search />
           <input
             ref={input}
+            onCompositionStart={()=>compose(true)} onCompositionEnd={()=>compose(false)}
             aria-label="Search records"
             type="search"
             maxLength={512}
@@ -380,9 +386,16 @@ export function Dashboard({ data: d, session }: { data: Data; session: Session }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [base,setBase]=useState(account)
+  const [revision,resetEditor]=useState(0)
+  const changed=JSON.stringify(storedDashboard(layout))!==JSON.stringify(storedDashboard(base.dashboard))
+  useWebsiteDraft(editing&&changed,true)
   useEffect(() => {
-    setLayout(account.dashboard)
-  }, [account.dashboard])
+    if(!editing||!changed){
+      setLayout(account.dashboard)
+      setBase(account)
+    }
+  }, [account,editing,changed])
 
   function toggleEditor() {
     if (editing) setLayout(account.dashboard)
@@ -392,12 +405,13 @@ export function Dashboard({ data: d, session }: { data: Data; session: Session }
   }
 
   async function saveLayout() {
+    if(busy)return
     setBusy(true)
     setError('')
     setNotice('')
     try {
       const body = new FormData()
-      body.set('version', String(account.version))
+      body.set('version', String(base.version))
       body.set('display', account.display)
       body.set('email', account.email)
       body.set('theme', account.theme)
@@ -405,9 +419,12 @@ export function Dashboard({ data: d, session }: { data: Data; session: Session }
       body.set('dashboard', JSON.stringify(storedDashboard(layout)))
       const updated = await accountRequest<Account>('profile', session.csrf, body)
       cache.setQueryData(['session'], {...session, account: updated})
+      setBase(updated)
+      resetEditor(i=>i+1)
       setNotice('Layout saved.')
     } catch (ex) {
-      setError((ex as Error).message)
+      setError('Layout unsaved. '+(ex as Error).message)
+      void cache.invalidateQueries({queryKey:['session']})
     } finally {
       setBusy(false)
     }
@@ -610,7 +627,7 @@ export function Dashboard({ data: d, session }: { data: Data; session: Session }
         </nav>
       )}
       <div className="layoutBar">
-        <Button type="button" aria-expanded={editing} aria-controls="layout-panel" onClick={toggleEditor}>
+        <Button type="button" disabled={busy} aria-expanded={editing} aria-controls="layout-panel" onClick={toggleEditor}>
           {editing ? 'Close layout editor' : 'Customize layout'}
         </Button>
       </div>
@@ -618,7 +635,14 @@ export function Dashboard({ data: d, session }: { data: Data; session: Session }
         <section id="layout-panel" className="panel layoutPanel" aria-label="Customize layout">
           <h2>Customize layout</h2>
           <p>Changes apply to your account only. Required alerts stay outside this layout.</p>
-          <LayoutEditor value={layout} destinations={account.destinations || []} onChange={setLayout} />
+          {changed&&<strong>Unsaved changes</strong>}
+          <fieldset disabled={busy}>
+            <LayoutEditor key={revision} value={layout} destinations={account.destinations || []}
+              onChange={value=>{setLayout(value);setNotice('')}} />
+          </fieldset>
+          {base.version!==account.version&&changed&&<p role="alert">Profile changed. Review current preferences before saving.
+            <Button onClick={()=>setBase(account)}>Keep draft with updated profile</Button>
+          </p>}
           {error && <p role="alert">{error}</p>}
           {notice && <p role="status">{notice}</p>}
           <div className="layoutActions">
@@ -626,14 +650,16 @@ export function Dashboard({ data: d, session }: { data: Data; session: Session }
               type="button"
               disabled={busy}
               onClick={() => {
+                resetEditor(i=>i+1)
                 setLayout(defaultDashboard(account.dashboard))
                 setNotice('')
               }}
             >
               Reset to defaults
             </Button>
-            <Button type="button" variant="primary" disabled={busy} onClick={saveLayout}>
-              {busy ? 'Saving…' : 'Save layout'}
+            <Button type="button" disabled={busy} onClick={toggleEditor}>Cancel</Button>
+            <Button type="button" variant="primary" pending={busy} disabled={base.version!==account.version} onClick={saveLayout}>
+              Save layout
             </Button>
           </div>
         </section>
@@ -709,17 +735,27 @@ export function RecordTabs<T extends string>({
 }) {
   const [expanded, setExpanded] = useState(false)
   return (
-    <div className="tabs" role="group" aria-label="Record sections">
+    <LayoutGroup id={useId()}>
+    <div className="tabs" role="group" aria-label="Record sections"
+      onKeyDown={event=>{
+        const buttons=Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')).filter(el=>el.offsetWidth)
+        const i=buttons.indexOf(event.target as HTMLButtonElement)
+        if(i<0)return
+        const next=({ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:buttons.length-1} as Record<string,number>)[event.key]
+        if(next===undefined)return
+        event.preventDefault()
+        buttons[(next+buttons.length)%buttons.length].focus()
+      }}>
       {items.map((k) => (
-        <Button key={k} aria-pressed={current === k}
+        <Button key={k} aria-pressed={current === k} tabIndex={current===k?0:-1}
           data-secondary={primary && !expanded && current !== k && !primary.includes(k) || undefined}
           onClick={() => {setExpanded(false); choose(k)}}>
-          {titles[k]}
+          {titles[k]}{current===k&&<Indicator/>}
         </Button>
       ))}
       {primary && <Button data-more-sections aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
         {expanded ? 'Fewer sections' : 'More sections'}
       </Button>}
-    </div>
+    </div></LayoutGroup>
   )
 }

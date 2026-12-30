@@ -189,7 +189,7 @@ export function Codes({
         />
       </label>
       <Button
-        disabled={busy || camera || !payload}
+        pending={busy} disabled={camera || !payload}
         onClick={() =>
           run(async () => {
             confirm(false)

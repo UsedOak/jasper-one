@@ -1,3 +1,4 @@
+import {useRemembered} from './Navigation'
 import {useEffect, useRef, useState} from 'react'
 import {Link, useSearchParams} from 'react-router-dom'
 import {X} from 'lucide-react'
@@ -113,12 +114,12 @@ export function Notifications({
   const [searchParams, setSearchParams] = useSearchParams()
   const focusParam = searchParams.get('focus') || ''
   const focusId = /^[0-9a-f-]{36}$/i.test(focusParam) ? focusParam : ''
-  const [term, setTerm] = useState('')
-  const [q, setQ] = useState('')
-  const [view, setView] = useState('open')
-  const [priority, setPriority] = useState('')
-  const [kind, setKind] = useState('')
-  const [page, setPage] = useState(1)
+  const [term, setTerm] = useRemembered('inbox.term','')
+  const [q, setQ] = useState(term.trim())
+  const [view, setView] = useRemembered('inbox.view','open')
+  const [priority, setPriority] = useRemembered('inbox.priority','')
+  const [kind, setKind] = useRemembered('inbox.kind','')
+  const [page, setPage] = useRemembered('inbox.page',1)
   const [data, setData] = useState<NoticeList | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -136,9 +137,7 @@ export function Notifications({
     return () => clearTimeout(timer)
   }, [term])
 
-  useEffect(() => {
-    setPage(1)
-  }, [term, view, priority, kind])
+
 
   useEffect(() => {
     const controller = new AbortController()
@@ -344,12 +343,12 @@ export function Notifications({
             value={term}
             maxLength={160}
             placeholder="Subject, reference, kind"
-            onChange={(event) => setTerm(event.target.value)}
+            onChange={event=>{setPage(1);setTerm(event.target.value)}}
           />
         </label>
         <label>
           View
-          <select value={view} onChange={(event) => setView(event.target.value)}>
+          <select value={view} onChange={event=>{setPage(1);setView(event.target.value)}}>
             {views.map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
@@ -359,7 +358,7 @@ export function Notifications({
         </label>
         <label>
           Priority
-          <select value={priority} onChange={(event) => setPriority(event.target.value)}>
+          <select value={priority} onChange={event=>{setPage(1);setPriority(event.target.value)}}>
             <option value="">All priorities</option>
             {priorities.map((value) => (
               <option key={value} value={value}>
@@ -370,7 +369,7 @@ export function Notifications({
         </label>
         <label>
           Kind
-          <select value={kind} onChange={(event) => setKind(event.target.value)}>
+          <select value={kind} onChange={event=>{setPage(1);setKind(event.target.value)}}>
             <option value="">All kinds</option>
             {kinds.map(([value, label]) => (
               <option key={value} value={value}>

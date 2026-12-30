@@ -2,6 +2,10 @@
 
 ## Current development handoff
 
+### 1.3.0 · Interface & Experience
+
+See [interface review](PROGRESS-1.3.md), [component map](DESIGN_SYSTEM.md#interface-components) and [upgrade](INSTALLATION.md#upgrading-to-130). Keep production assets and shell routes on the same revision. Run the isolated browser wrapper with EXPERIENCE pointing at an empty absolute directory for the optional comparison fixture.
+
 ### 1.2.4 · Corrective maintenance
 
 See [progress and evidence](PROGRESS-1.2.4.md), [device setup](USER-GUIDE.md#register-a-device) and [upgrade](INSTALLATION.md#upgrading-to-124). Keep live provider checks owner-triggered.

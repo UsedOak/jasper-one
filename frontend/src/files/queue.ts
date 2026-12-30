@@ -7,7 +7,7 @@ export function message(body:any){
 
 export type Existing={id:string,name:string,generation:string,current:string}
 export type Job={existing?:Existing,file:File,path:string,name:string,nonce:string,fields:Record<string,string>,
-  progress:number,status:string,error?:string,abort?:()=>void}
+  loaded?:number,total?:number,progress:number,status:string,error?:string,abort?:()=>void}
 
 export function useUploads(csrf:string,scope:string,refresh:()=>void){
   const [jobs,set]=useState<Job[]>([])
@@ -48,7 +48,9 @@ export function useUploads(csrf:string,scope:string,refresh:()=>void){
         xhr.responseType='json'
         xhr.timeout=300000
         xhr.upload.onprogress=e=>{
-          j.progress=e.total?Math.floor(100*e.loaded/e.total):0
+          j.loaded=e.loaded
+          j.total=e.lengthComputable?e.total:undefined
+          j.progress=j.total?Math.floor(100*e.loaded/e.total):0
           j.status=j.progress===100?'Verifying':'Uploading'
           draw()
         }
@@ -96,13 +98,13 @@ export function useUploads(csrf:string,scope:string,refresh:()=>void){
       j.fields={...j.fields,id:j.existing.id,generation:j.existing.generation,notes,confirm:'yes'}
       j.existing=undefined
       j.nonce=crypto.randomUUID()
-      j.status='Waiting';j.error=undefined;j.progress=0;pump()
+      j.status='Waiting';j.error=undefined;j.progress=0;j.loaded=j.total=undefined;pump()
     },
     cancel(j:Job){if(j.abort)j.abort();else{j.status='Canceled';expand(true);j.error='Canceled';draw()}},
     retry(j:Job,name:string){
       if(j.abort||!j.error)return
       j.existing=undefined
       if(!j.fields.id&&j.name!==name){j.name=name;j.nonce=crypto.randomUUID()}
-      j.status='Waiting';j.error=undefined;j.progress=0;pump()
+      j.status='Waiting';j.error=undefined;j.progress=0;j.loaded=j.total=undefined;pump()
     }}
 }

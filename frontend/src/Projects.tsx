@@ -140,7 +140,7 @@ function Art({ p }: { p: Summary }) {
   return <div className="projectArt">{p.photo ? <img src={p.photo} alt="" /> : <Icon />}</div>
 }
 function DirectoryEmpty({name,exists,clear,customer}:{name:string,exists:boolean,clear:()=>void,customer?:string}){
- return <div className="panel projectCard"><h3>{exists?'No matching '+name:'No '+name+' yet'}</h3>
+ return <div className="panel projectCard directoryEmpty">{name==='websites'?<Globe aria-hidden/>:<Network aria-hidden/>}<h3>{exists?'No matching '+name:'No '+name+' yet'}</h3>
  {exists?<Button onClick={clear}>Clear filters</Button>:name==='websites'?
    <p>Register an existing website to track its domains, hosting and renewals.</p>:
    <><p>Manage website development, infrastructure deployments, milestones and project deliverables in one place.</p>
@@ -202,10 +202,10 @@ function Reachability({site,csrf,detail=false,saved=false}:Props & {site: Site &
     !reading?'Not checked':stale?'Previous check expired':(checkLabels[reading.category]||'Check unavailable')+(reading.status?' '+reading.status:'')
   return <div><span ref={node} className="siteReach" data-ok={eligible&&!check.isFetching&&!check.isError&&!stale&&reading?.category==='responding'}>{label}</span>
     {detail&&eligible&&<div className="projectLine">
-      <small>{checked?new Date(checked).toLocaleString()+' · ':''}
+      <small>{reading?.cached?'Cached result · ':''}{checked?new Date(checked).toLocaleString()+' · ':''}
         {reading?.category==='redirect'?'Destination not followed.':'HTTPS HEAD only. Page content unverified.'}
         {retry>now?' Retry after '+new Date(retry).toLocaleTimeString():''}</small>
-      <Button disabled={check.isFetching||retry>now} onClick={()=>{manual.current=true;void check.refetch()}}>Check again</Button>
+      <Button aria-busy={check.isFetching} disabled={check.isFetching||retry>now} onClick={()=>{manual.current=true;void check.refetch()}}>Check again</Button>
     </div>}
   </div>
 }
@@ -568,6 +568,8 @@ function ProjectForm({
   cancel: () => void
   saved: (d: Detail) => void
 } & Props) {
+  const [dirty,markDirty]=useState(false)
+  useWebsiteDraft(dirty,true)
   const [owner, set] = useState<CustomerOption | null>(p?.customer || initial || null),
     [kind, choose] = useState(p?.kind || 'Website'),
     [source, select] = useState(origin),
@@ -590,7 +592,7 @@ function ProjectForm({
     word = site ? (p?.website || options.data?.sites.find((s) => s.id === site))?.platformType : platform
   return (
     <form
-      className="projectForm panel assignment"
+      className="projectForm panel assignment" onChange={()=>markDirty(true)}
       onSubmit={(e) => {
         const data = formData(e),
           confirmed = new FormData(e.currentTarget).has('confirmed')

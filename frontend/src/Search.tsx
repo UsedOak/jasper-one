@@ -1,3 +1,4 @@
+import {useRemembered} from './Navigation'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -111,11 +112,12 @@ async function postJson<T>(path: string, csrf: string, body: unknown, signal?: A
 export function Search({ csrf }: { csrf: string }) {
   const cache = useQueryClient()
   const [resetKey, reset] = useState(0)
-  const [term, setTerm] = useState('')
-  const [query, setQuery] = useState('')
-  const [category, setCategory] = useState('')
-  const [state, setState] = useState('')
-  const [customer, setCustomer] = useState<CustomerOption | null>(null)
+  const [term, setTerm] = useRemembered('search.term','')
+  const [query, setQuery] = useRemembered('search.query','')
+  const [category, setCategory] = useRemembered('search.category','')
+  const [state, setState] = useRemembered('search.state','')
+  const [customer, setCustomer] = useRemembered<CustomerOption | null>('search.customer',null)
+  const [composing,compose]=useState(false)
   const [groups, setGroups] = useState<Group[] | undefined>()
   const [searching, setSearching] = useState(false)
   const [searchError, setSearchError] = useState('')
@@ -342,6 +344,7 @@ export function Search({ csrf }: { csrf: string }) {
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if(composing)return
     setQuery(term.trim())
     setAttempt((value) => value + 1)
   }
@@ -369,6 +372,7 @@ export function Search({ csrf }: { csrf: string }) {
             <SearchIcon aria-hidden />
             <input
               id="search-page-q"
+              onCompositionStart={()=>compose(true)} onCompositionEnd={()=>compose(false)}
               type="search"
               autoComplete="off"
               maxLength={512}
@@ -512,8 +516,8 @@ export function Search({ csrf }: { csrf: string }) {
                 </Button>
               </p>
             ) : searching && !groups ? null : !groups ? null : groups.length === 0 ? (
-              <p className="searchEmpty" role="status">
-                No matches. Try another name, reference or filter.
+              <p className="searchEmpty">
+                No matches. Try another name, reference or filter. <Button onClick={clearAll}>Clear filters</Button>
               </p>
             ) : (
               <>

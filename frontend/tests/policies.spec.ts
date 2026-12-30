@@ -11,7 +11,7 @@ for(const width of [390,1280]){
     const dialog=page.getByRole('dialog')
     const field=(key:string)=>dialog.locator('[name="'+key+'"]')
     const save=async()=>{
-      await dialog.locator('footer .w-full').click()
+      await dialog.locator('footer button:not([type=button])').click()
       await expect(dialog).toHaveCount(0)
     }
     const fits=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)

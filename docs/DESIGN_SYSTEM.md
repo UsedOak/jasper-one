@@ -31,7 +31,7 @@ Use Select for short option lists. Retain native form, keyboard, focus, viewport
 
 ## Record workspaces and search
 
-Use RecordHeader and RecordTabs for record identity, photo, reference, contextual status and accessible section buttons. Keep the existing directory return links, edit actions, module-specific timelines and error recovery. Use RelationshipPicker with name, context and optional reference for cross-record selection, including merge review. The responsive side navigation folds into Menu. Keep Search visible in the account row. Ctrl+K, Cmd+K and touch open the same dialog. Arrows move between results, Enter follows a selection and Escape closes. Quick actions open workflows without saving. Use live data and empty states, visible restriction text and existing light/dark tokens.
+Use RecordHeader and RecordTabs for record identity, photo, reference, contextual status and accessible section buttons. Keep the existing directory return links, edit actions, module-specific timelines and error recovery. Use RelationshipPicker with name, context and optional reference for cross-record selection, including merge review. On compact screens use Overview, Work, Inbox and Search. Menu retains direct access to the grouped module list. Keep Search visible in the account row. Ctrl+K, Cmd+K and touch open the same dialog. Arrows move between results, Enter follows a selection and Escape closes. Quick actions open workflows without saving. Use live data and empty states, visible restriction text and existing light/dark tokens.
 
 ## Mandatory adaptive layout · JO-22
 
@@ -67,3 +67,11 @@ Center every module in the space left by navigation. Grow fluidly up to 1800px e
 Local limits remain appropriate for text, short fields and individual cards. Center a focused form as a group and keep its labels left aligned. Give remaining space to related work where it helps, such as the Search library or backup destination. Preserve DOM and keyboard order when columns stack. Keep real photos legible and use small icons for records without photos. Check zero, one, two and many records before widening grids.
 
 Use the browser harness with wide.spec.ts for route sizing and overflow checks. Set WIDE_CAPTURE to an absolute path outside source for synthetic 2560px screenshots.
+
+## Interface components
+
+Navigation.tsx owns the ordered destinations and current matching. Use server-provided personal choices and account capabilities. The four phone links are web destinations. The compact Menu remains available. Journey memory is scoped to the account and grants. Keep form fields, vault material and receipts out of it. Native dialogs sit above navigation. Use the observed bottom bar height for scroll clearance.
+
+Button composes cva and caller classes, defaults to natural width and accepts full or pending. Experience and experience.css supply legible status text, ring progress, native press feedback and the selection line. MotionConfig follows system preferences. Use native links for routes, pressed buttons for record section selectors and manual activation for Reports tabs. Ordering owns transforms on reorderable rows. Use the same validated move function for grips and buttons. Never attach these sensors to file transfers.
+
+Follow the [Apple design guidance](https://developer.apple.com/design/human-interface-guidelines/) on reachable destinations, visible controls, sheets, typography, materials and restrained motion. The 44 CSS pixel target and timing curve are web design decisions. Check contrast on actual composited surfaces. Keep browser zoom and native input semantics. Preserve static output with reduced motion and solid surfaces when transparency is reduced.

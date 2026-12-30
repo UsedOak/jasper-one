@@ -881,7 +881,7 @@ export function Reports({ csrf }: { csrf: string }) {
           event.preventDefault()
           const tab=tabs[(next+tabs.length)%tabs.length]
           tab.focus()
-          tab.click()
+          // Enter or Space activates the focused report without fetching on every arrow.
         }}>
         {tabs.map(({key,label})=><button key={key} id={'tab-'+key} role="tab"
           aria-controls="report-panel" aria-selected={current===key} tabIndex={current===key?0:-1}

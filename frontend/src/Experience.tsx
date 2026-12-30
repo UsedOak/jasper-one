@@ -30,7 +30,7 @@ export function Indicator(){
 // affectUI Badge Clean with local tokens, wrapping text and a redundant glyph.
 export function Status({tone,children}:{tone:'ready'|'waiting'|'attention'|'success'|'neutral',children:ReactNode}){
   const Icon=tone==='success'?Check:tone==='waiting'?Clock3:tone==='attention'?TriangleAlert:Info
-  return <span data-tone={tone} className="joStatus"><Icon aria-hidden/>{children}</span>
+  return <span data-tone={tone} className="experienceStatus"><Icon aria-hidden/>{children}</span>
 }
 
 // Magic UI circular progress, with the actual checklist total and no demo clock.
