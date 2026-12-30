@@ -59,6 +59,17 @@ class Projects(TestCase):
         self.assertEqual(result["status"], "Planning")
         self.post(command, 409)
         self.assertEqual(self.client.get(url, secure=True).json()["project"]["done"], 1)
+        card = next(row for row in dashboard()["projects"]["active"] if str(row["id"]) == p["id"])
+        self.assertEqual((card["total"], card["done"], card["next"]), (1, 1, None))
+        self.assertNotIn("details__checklist", card)
+        self.c.status = "Do Not Engage"
+        self.c.save(update_fields=["status"])
+        self.assertIsNone(self.client.get(url, secure=True).json()["project"])
+        card = next(row for row in dashboard()["projects"]["active"] if str(row["id"]) == p["id"])
+        self.assertTrue(card["restricted"])
+        self.assertIsNone(card["total"])
+        self.c.status = "Prospect"
+        self.c.save(update_fields=["status"])
         self.post(dict(action="clear_recent"), path="search/library")
         self.assertIsNone(self.client.get(url, secure=True).json()["project"])
 

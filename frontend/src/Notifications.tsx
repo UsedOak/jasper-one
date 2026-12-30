@@ -1,3 +1,5 @@
+import {motion} from 'motion/react'
+import {Tile,Cover} from './Identity'
 import {useRemembered} from './Navigation'
 import {useEffect, useRef, useState} from 'react'
 import {Link, useSearchParams} from 'react-router-dom'
@@ -116,6 +118,7 @@ export function Notifications({
   const focusId = /^[0-9a-f-]{36}$/i.test(focusParam) ? focusParam : ''
   const [term, setTerm] = useRemembered('inbox.term','')
   const [q, setQ] = useState(term.trim())
+  const [focusFilter,highlight]=useState('')
   const [view, setView] = useRemembered('inbox.view','open')
   const [priority, setPriority] = useRemembered('inbox.priority','')
   const [kind, setKind] = useRemembered('inbox.kind','')
@@ -316,7 +319,7 @@ export function Notifications({
       <div className="noticeHead">
         <div>
           <p className="eyebrow">Workspace</p>
-          <h1>Notifications</h1>
+          <h1 className="moduleHead"><Tile of="/notifications" size={43}/><span>Notifications</span></h1>
           <p className="noticeIntro">
             Reading or dismissing a notification does not close work.
           </p>
@@ -336,7 +339,8 @@ export function Notifications({
       </div>
 
       <div className="noticeFilters">
-        <label>
+        <label onFocus={()=>highlight('Search notifications')}>
+          {focusFilter==='Search notifications'&&<motion.span aria-hidden className="track" layoutId="noticeFilter"/>}
           Search notifications
           <input
             type="search"
@@ -346,7 +350,8 @@ export function Notifications({
             onChange={event=>{setPage(1);setTerm(event.target.value)}}
           />
         </label>
-        <label>
+        <label onFocus={()=>highlight('View')}>
+          {focusFilter==='View'&&<motion.span aria-hidden className="track" layoutId="noticeFilter"/>}
           View
           <select value={view} onChange={event=>{setPage(1);setView(event.target.value)}}>
             {views.map(([value, label]) => (
@@ -356,7 +361,8 @@ export function Notifications({
             ))}
           </select>
         </label>
-        <label>
+        <label onFocus={()=>highlight('Priority')}>
+          {focusFilter==='Priority'&&<motion.span aria-hidden className="track" layoutId="noticeFilter"/>}
           Priority
           <select value={priority} onChange={event=>{setPage(1);setPriority(event.target.value)}}>
             <option value="">All priorities</option>
@@ -367,7 +373,8 @@ export function Notifications({
             ))}
           </select>
         </label>
-        <label>
+        <label onFocus={()=>highlight('Kind')}>
+          {focusFilter==='Kind'&&<motion.span aria-hidden className="track" layoutId="noticeFilter"/>}
           Kind
           <select value={kind} onChange={event=>{setPage(1);setKind(event.target.value)}}>
             <option value="">All kinds</option>
@@ -403,7 +410,7 @@ export function Notifications({
             dismissed
           </p>
           {data.items.length === 0 ? (
-            <p className="noticeEmpty">{focusId ? 'Notification unavailable for this account.' : emptyText(view, filtered)}</p>
+            <div className="noticeSky">{!focusId&&<Cover scene="sea"/>}<p className="noticeEmpty">{focusId ? 'Notification unavailable for this account.' : emptyText(view, filtered)}</p></div>
           ) : (
             <div className="noticeList">
               {data.items.map((notice) => (
@@ -417,7 +424,7 @@ export function Notifications({
                     onClick={(event) => openDetail(notice, event.currentTarget)}
                     aria-label={'Open notification: ' + notice.subject}
                   >
-                    <strong>{notice.subject}</strong>
+                    <strong className="moduleHead"><Tile of={notice.nextAction?.url||'/notifications'} size={30}/>{notice.subject}</strong>
                     <small>
                       {notice.reference || 'No reference'} · {notice.kindLabel} · {notice.priority}{' '}
                       priority

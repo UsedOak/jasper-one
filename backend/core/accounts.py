@@ -291,6 +291,8 @@ def profile(request):
         a.user.save(update_fields=["email"])
         check(d.get("landing") in {url for _, _, url in destinations_for(a)}, "Choose a valid start page.")
         a.landing = d["landing"]
+        check("dashboard" in d or not {"accent", "motion"}.intersection(d),
+              "Submit appearance with dashboard preferences.")
         if "dashboard" in d:
             layout = parse_dashboard(d.get("dashboard"), a)
             choices = a.dashboard if isinstance(a.dashboard, dict) else {}

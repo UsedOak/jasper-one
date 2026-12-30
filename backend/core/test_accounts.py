@@ -120,11 +120,16 @@ class Accounts(TestCase):
                        dashboard=json.dumps(dict(widgets=[dict(key=w["key"],visible=w["visible"])
                          for w in account["dashboard"]["widgets"]], density="compact",favorites=[])),
                        accent="teal", motion="gentle")
+        standalone = {k: v for k, v in payload.items() if k != "dashboard"}
+        self.assertEqual(self.other.post("/api/profile", standalone, secure=True).status_code, 400)
         for bad in (dict(accent="red"), dict(motion="fast")):
             self.assertEqual(self.other.post("/api/profile", {**payload,**bad}, secure=True).status_code,400)
         self.assertEqual(self.other.post("/api/profile",payload,secure=True).status_code,200)
         self.assertEqual(self.other.post("/api/profile",dict(theme="dark",version=1),secure=True).status_code,409)
         self.assertEqual(self.other.post("/api/profile",dict(theme="dark",version=2),secure=True).status_code,200)
+        layout_only = {k: v for k, v in payload.items() if k not in {"accent", "motion"}}
+        layout_only["version"] = 3
+        self.assertEqual(self.other.post("/api/profile", layout_only, secure=True).status_code, 200)
         self.assertEqual((read()["accent"],read()["motion"]),("teal","gentle"))
         self.assertEqual(self.client.get("/api/session",secure=True).json()["account"]["accent"],"business")
 

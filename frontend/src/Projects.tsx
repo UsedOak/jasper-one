@@ -1,4 +1,5 @@
-import {Cover} from './Identity'
+import {Gallery} from './Gallery'
+import {Tile,Cover} from './Identity'
 import {Checklist,Status} from './Experience'
 import {Finance} from './Finance'
 import {useWebsiteDraft} from './useWebsiteDraft'
@@ -138,10 +139,10 @@ export async function request<T>(csrf: string, data: object, signal?:AbortSignal
 }
 function Art({ p }: { p: Summary }) {
   const Icon = p.kind === 'Website' ? Globe : Network
-  return <div className="projectArt">{p.photo ? <img src={p.photo} alt="" /> : <Icon />}</div>
+  return <div className="projectArt">{p.photo ? <img src={p.photo} alt="" /> : <Cover seed={p.id}/>}</div>
 }
 function DirectoryEmpty({name,exists,clear,customer}:{name:string,exists:boolean,clear:()=>void,customer?:string}){
- return <div className="panel projectCard directoryEmpty">{name==='websites'?<Globe aria-hidden/>:<Network aria-hidden/>}<h3>{exists?'No matching '+name:'No '+name+' yet'}</h3>
+ return <div className="panel projectCard directoryEmpty"><Cover scene={name==='websites'?'sea':'ridge'}/><h3>{exists?'No matching '+name:'No '+name+' yet'}</h3>
  {exists?<Button onClick={clear}>Clear filters</Button>:name==='websites'?
    <p>Register an existing website to track its domains, hosting and renewals.</p>:
    <><p>Manage website development, infrastructure deployments, milestones and project deliverables in one place.</p>
@@ -242,7 +243,7 @@ export function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
   return (
     <div className="projectArea">
       <div className="projectLine">
-        {customer ? <h2>Websites</h2> : <h1>Websites</h1>}
+        {customer ? <h2>Websites</h2> : <h1 className="moduleHead"><Tile of="/websites" size={43}/>Websites</h1>}
         <Button asChild variant="primary">
           <Link to={'/websites/new'+(customer?'?customer='+customer:'')} state={{gallery:true}}>
             <Plus/> Register website
@@ -296,7 +297,7 @@ export function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
             {list.data.items.map((s) => (
               <Link className="panel projectCard" key={s.id} id={'site-'+s.id}
                 state={{gallery:true}} onClick={()=>remember(s.id)} to={'/websites/' + s.id}>
-                <div className="projectArt">{s.photo ? <img src={s.photo} alt="" /> : <Globe />}</div>
+                <div className="projectArt siteWindow">{s.photo ? <img src={s.photo} alt="" /> : <Cover scene="sea" seed={s.id}/>}</div>
                 <h2>{s.siteName}</h2>
                 <b>{s.domain}</b>
                 <small>
@@ -345,7 +346,7 @@ export function ProjectList({
   return (
     <div className="projectArea">
       <div className="projectLine">
-        {asset || customer ? <h2>Projects</h2> : <h1>{site ? 'Website projects' : 'Projects'}</h1>}
+        {asset || customer ? <h2>Projects</h2> : <h1 className="moduleHead"><Tile of="/projects" size={43}/>{site ? 'Website projects' : 'Projects'}</h1>}
         {site && <Link to="/projects">All projects</Link>}
         {!asset && (
           <Button variant="primary" asChild>
@@ -908,7 +909,7 @@ function Materials({
       <div className="projectGrid">
         {p.files.map((f) => (
           <article key={f.key} className="panel projectCard">
-            {f.photo ? <img className="projectArt" src={f.photo} alt={f.name} /> : <FileText />}
+            {f.photo ? <Gallery photo={f.photo} photos={p.files.flatMap(x=>x.photo?[{name:x.name,photo:x.photo}]:[])}><img className="projectArt" src={f.photo} alt={f.name} /></Gallery> : <FileText />}
             <b>
               {f.name} · v{f.number}
             </b>
@@ -1282,13 +1283,17 @@ function Workspace({ csrf, p, save, reload }: { p: Detail; save: (p: Detail) => 
     if(!active.current||item.id!==p.id)return
     const old=p.details.checklist, now=item.details.checklist
     const previous=old.filter(x=>x.done).length
-    const finish=old.length===now.length&&previous<old.length&&now.every((x,i)=>x.done&&x.name===old[i].name)
+    const finish=new Set(old.map(x=>x.name)).size===old.length&&old.length===now.length&&previous<old.length&&now.every((x,i)=>x.done&&x.name===old[i].name)
     confirmSave({item,previous,finish})
     revise(undefined)
     save(item)
     set(false)
   }
+  const upcoming=p.milestones.filter(m=>!m.actual&&m.expected).sort((a,b)=>a.expected!.localeCompare(b.expected!))[0]
   const confirmed=receipt?.item===p&&!edit&&!draft
+  useEffect(()=>{
+    if(receipt&&p!==receipt.item)confirmSave(undefined)
+  },[receipt,p])
   const result=useRef<HTMLDivElement>(null)
   useEffect(()=>{
     if(confirmed){
@@ -1384,6 +1389,7 @@ function Workspace({ csrf, p, save, reload }: { p: Detail; save: (p: Detail) => 
         <div ref={result} tabIndex={-1} className="projectReceipt">
           {confirmed&&<div role="status"><Status tone="success">Project saved</Status></div>}
           <Checklist key={p.version} items={d.checklist} finish={confirmed&&receipt?.finish} previous={confirmed?receipt?.previous:undefined}/>
+          {upcoming&&<small className="milestone">Next milestone · {upcoming.name} · {upcoming.expected}</small>}
         </div>
       </RecordHeader>
       </div>
@@ -1575,7 +1581,7 @@ export function Projects({ csrf }: Props) {
         record.data ? (
           <Workspace csrf={csrf} p={record.data} save={save} reload={()=>{void record.refetch()}} />
         ) : (
-          <p>Loading project…</p>
+          <div className="projectCover" role="status"><Cover seed={id}/><p>Loading project…</p></div>
         )
       ) : adding ? (
         customer && !owner.data ? (

@@ -1,3 +1,4 @@
+import {Tile} from './Identity'
 import {useBusinessDate} from './business'
 import {AuditReason} from './AuditReason'
 import { useMemo, useState, type FormEvent } from 'react'
@@ -191,7 +192,7 @@ export function Inbox({ csrf, customer = '' }: { csrf: string; customer?: string
       {customer ? (
         <h2>Customer correspondence</h2>
       ) : (
-        <h1>{thread ? 'Conversation' : 'Correspondence'}</h1>
+        <h1 className="moduleHead"><Tile of="/notifications" size={43}/><span>{thread ? 'Conversation' : 'Correspondence'}</span></h1>
       )}
       <p>
         Review the sender and subject before linking. Matching replies may follow the link. No reply is

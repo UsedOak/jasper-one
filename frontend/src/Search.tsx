@@ -1,3 +1,4 @@
+import {Tile} from './Identity'
 import {useRemembered} from './Navigation'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
@@ -358,7 +359,7 @@ export function Search({ csrf }: { csrf: string }) {
       <header className="searchHead">
         <div>
           <p className="eyebrow">Discovery</p>
-          <h1>Search</h1>
+          <h1 className="moduleHead"><Tile of="/search" size={43}/>Search</h1>
         </div>
       </header>
 
@@ -516,7 +517,7 @@ export function Search({ csrf }: { csrf: string }) {
                 </Button>
               </p>
             ) : searching && !groups ? null : !groups ? null : groups.length === 0 ? (
-              <p className="searchEmpty">
+              <p className="searchEmpty"><Tile of="/search" size={42}/>
                 No matches. Try another name, reference or filter. <Button onClick={clearAll}>Clear filters</Button>
               </p>
             ) : (
@@ -535,7 +536,7 @@ export function Search({ csrf }: { csrf: string }) {
                               to={item.url}
                               onClick={() => recordRecent(group.category, item.id)}
                             >
-                              <span className="searchMain">
+                              <span className="searchMain"><Tile size={30} of={item.url||"/search"}/>
                                 <b>{item.name}</b>
                                 {item.context && <small>{item.context}</small>}
                                 {item.why && !item.why.endsWith(': ' + item.name) && (
@@ -609,7 +610,7 @@ export function Search({ csrf }: { csrf: string }) {
                         to={item.url}
                         onClick={() => recordRecent(item.category, item.id)}
                       >
-                        <span className="searchMain">
+                        <span className="searchMain"><Tile size={30} of={item.url||"/search"}/>
                           <b>{item.name}</b>
                           <small>
                             {item.category}
@@ -700,7 +701,7 @@ export function Search({ csrf }: { csrf: string }) {
                           to={entry.url}
                           onClick={() => recordRecent(entry.category, entry.id)}
                         >
-                          <span className="searchMain">
+                          <span className="searchMain"><Tile size={30} of={entry.url||"/search"}/>
                             <b>{entry.name}</b>
                             <small>
                               {entry.category}

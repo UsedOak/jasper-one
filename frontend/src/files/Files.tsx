@@ -1,3 +1,5 @@
+import {Tile} from '../Identity'
+import {Gallery} from '../Gallery'
 import {useMemo,useState,useRef,useEffect,type FormEvent} from 'react'
 import {createPortal} from 'react-dom'
 import {useQuery,useQueryClient} from '@tanstack/react-query'
@@ -123,6 +125,7 @@ export function Files({customer,csrf,forms,administrator}:Props){
   const lookup=useMemo(()=>customerSearch(csrf),[csrf])
   const [blocked,block]=useState<Blocker[]>([])
   const [pending,resolve]=useState<Job>()
+  const [dragging,drag]=useState(false)
   const [compact,density]=useState(false)
   const [action,show]=useState('')
   const [failure,error]=useState('')
@@ -274,6 +277,8 @@ export function Files({customer,csrf,forms,administrator}:Props){
     </>
   }
   const alert=failure&&<p role="alert" tabIndex={-1} className="feedback" ref={notice}>{failure}</p>
+  const preview=(r:Item)=>'/api/files/'+r.id+'/'+r.current+'/preview'+scope+(scope?'&':'?')+'page=1'
+  const photos=shown.slice(0,limit).filter(r=>r.pages&&r.kind!=='PDF').map(r=>({photo:preview(r),name:r.name}))
   const home=global?'All files':customer?'Linked files':'Library'
   const scopes:[string,string,typeof Star][]=[['active',home,FolderOpen],['favorite','Favorites',Star],['archive','Archive',Archive]]
   if(global)scopes.push(['trash','Recycle bin',Trash2])
@@ -281,7 +286,7 @@ export function Files({customer,csrf,forms,administrator}:Props){
     {missing&&<p role="alert">Record unavailable or access denied.</p>}
     {prompt&&<div className="panel"><h2>Upload file</h2><Button onClick={()=>{promptUpload(false);input.current?.click()}}>Choose files to upload</Button><Button onClick={()=>promptUpload(false)}>Cancel</Button></div>}
     <div className="fmRow fmHeading">
-      <div>{!customer&&<p className="eyebrow">{forms?'Quick launch':'Workspace'}</p>}{customer?<h2>{title}</h2>:<h1>{title}</h1>}</div>
+      <div>{!customer&&<p className="eyebrow">{forms?'Quick launch':'Workspace'}</p>}{customer?<h2>{title}</h2>:<h1 className="moduleHead"><Tile of={forms?'/forms':'/files'} size={43}/>{title}</h1>}</div>
       {global&&administrator&&<Button onClick={()=>open([],'storage')}><HardDrive/> Storage</Button>}
       {section==='active'&&<>
         {global&&<Button onClick={()=>open([],'folder')}><FolderPlus/> New folder</Button>}
@@ -309,11 +314,18 @@ export function Files({customer,csrf,forms,administrator}:Props){
         onClick={()=>navigate('',key)}><Icon/>{name}</Button>)}
         {global&&folders.length>0&&<Folders folders={folders} parent={parent} navigate={navigate}/>}
       </section>
-      <section className="fmMain" onDragOver={e=>e.preventDefault()} onDrop={async e=>{
+      <section className={'fmMain'+(dragging?' receiving':'')}
+        onDragEnter={e=>{if(section==='active'&&e.dataTransfer.types.includes('Files'))drag(true)}}
+        onDragLeave={e=>{if(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))drag(false)}}
+        onDragOver={e=>e.preventDefault()} onDrop={async e=>{
+        drag(false)
         e.preventDefault()
         if(section!=='active'){error('Open the active collection before dropping files.');return}
         try{await collect(await collectFromDataTransfer(e.dataTransfer))}catch{error('Cannot read this folder. Try the file picker.')}
       }}>
+        {section==='active'&&<Button className="dropTarget" onClick={()=>input.current?.click()}>
+          <span className="dropFolder" aria-hidden/><span>{dragging?'Release to upload':'Drop files here or browse'}</span>
+        </Button>}
         <div className="fmRow fmTools">
           <label className="fmSearch"><Search/><input placeholder="Search by name or type" aria-label="Search files" value={query}
             onChange={e=>{search(e.target.value);select([])}}/></label>
@@ -356,6 +368,7 @@ export function Files({customer,csrf,forms,administrator}:Props){
                 {list&&<><span className="fmCol">{r.kind}</span><span className="fmCol">{r.folder?'—':'v'+r.current}</span>
                   <span className="fmCol">{r.folder?'—':fmt(r.size)}</span><time dateTime={r.updated}>{date(r.updated)}</time></>}
               </button>
+              {!!r.pages&&r.kind!=='PDF'&&<Gallery photo={preview(r)} photos={photos}/>}
               <button className="fmPick" aria-label={'Select '+r.name} aria-pressed={picked}
                 onClick={()=>select(picked?selected.filter(s=>s.id!==r.id):[...selected,r])}><span>{picked&&<Check/>}</span></button>
               {forms&&<Button onClick={()=>open([r])}><Printer/>Preview &amp; print</Button>}

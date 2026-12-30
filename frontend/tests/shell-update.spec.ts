@@ -7,7 +7,7 @@ test.use({baseURL:'https://localhost:18443',ignoreHTTPSErrors:true,serviceWorker
   hasTouch:true,viewport:{width:390,height:844}})
 test('two tabs keep the expense draft through a static cache replacement',async({page,context,browserName})=>{
   const path=resolve('dist/sw.js')
-  test.skip(browserName!=='chromium'||process.env.ISOLATED_WORKER!==path||!path.includes('/logs/13/run'))
+  test.skip(browserName!=='chromium'||process.env.ISOLATED_WORKER!==path||!(path.includes('/logs/13/run')||path.includes('/logs/14/run')))
   test.setTimeout(90000)
   const original=readFileSync(path,'utf8')
   const cd=await context.newCDPSession(page)

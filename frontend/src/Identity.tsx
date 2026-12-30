@@ -52,12 +52,13 @@ export function Cover({scene='ridge',seed='',travel=false}:{scene?:Scene,seed?:s
   useLayoutEffect(()=>{
     const el=ref.current!
     const from=journey.current
-    if(!travel||still){journey.current=null;return}
+    if(!travel)return
+    if(still||el.closest('[data-motion="gentle"]')){journey.current=null;return}
     journey.current=null
     let animation:Animation|undefined
     if(from?.seed===seed&&performance.now()-from.at<650&&from.rect.bottom>0&&from.rect.top<innerHeight){
       const r=el.getBoundingClientRect(),old=from.rect
-      if(r.width&&r.height&&el.animate){
+      if(r.width&&r.height&&r.bottom>0&&r.top<innerHeight&&el.animate){
         animation=el.animate([{transformOrigin:'top left',transform:'translate('+(old.x-r.x)+'px,'+(old.y-r.y)+'px) scale('+old.width/r.width+','+old.height/r.height+')'},{transformOrigin:'top left',transform:'none'}],{duration:390,easing:'cubic-bezier(.18,.78,.22,1)'})
       }
     }

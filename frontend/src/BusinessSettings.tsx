@@ -1,3 +1,4 @@
+import {Tile} from './Identity'
 import {useEffect, useState, type ChangeEvent} from 'react'
 import {Button} from './Button'
 import {useBusiness, type CalendarInfo} from './business'
@@ -623,9 +624,9 @@ export function BusinessSettings({csrf}:{csrf:string}) {
     </div>
 
     <nav className="settingsTabs" aria-label="Settings sections">
-      {SECTIONS.map(item=>
+      {SECTIONS.map((item,i)=>
         <button key={item.key} type="button" aria-current={section===item.key ? 'page' : undefined}
-          onClick={()=>setSection(item.key)}>{item.label}</button>
+          onClick={()=>setSection(item.key)}><Tile size={27} of={'/'+['admin','projects','opportunities','workflows','files','service','equipment','customers','notifications','websites'][i%10]}/>{item.label}</button>
       )}
     </nav>
 

@@ -1,5 +1,6 @@
 import {useState,useEffect,type ComponentProps,type ReactNode} from 'react'
-import {Building2,UserRound,Check} from 'lucide-react'
+import {Tile} from './Identity'
+import {Check} from 'lucide-react'
 import {Button} from './Button'
 import './selection.css'
 
@@ -56,7 +57,7 @@ export type CustomerOption={id:string,name:string,number:string,status:string,ki
 function Portrait({item}:{item:CustomerOption}){
   const [failed,set]=useState(false)
   return <span className="avatar">{item.photo&&!failed?<img src={item.photo} alt="" onError={()=>set(true)}/>:
-    item.kind==='Business'?<Building2/>:<UserRound/>}</span>
+    <Tile of="/customers" size={34}/>}</span>
 }
 export function customerLabel(item:CustomerOption){
   return <><Portrait item={item}/><span><b>{item.name}</b>

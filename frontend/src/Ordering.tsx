@@ -35,7 +35,7 @@ export function Ordering({items,move,children}:{
 export function useOrderItem(id:string,title:string){
   const still=useStill()
   const {attributes,listeners,setNodeRef,setActivatorNodeRef,transform,transition,isDragging,isOver}=useSortable({
-    id,transition:still?null:{duration:190,easing:'cubic-bezier(.2,.7,.2,1)'},
+    id,transition:still?null:{duration:255,easing:'cubic-bezier(.23,1.26,.36,1)'},
   })
   return {
     row:{ref:setNodeRef,style:{transform:CSS.Translate.toString(transform),transition:still?'none':transition},

@@ -1,5 +1,5 @@
 import {useState} from 'react'
-import {ChevronDown,ChevronRight,Check} from 'lucide-react'
+import {ChevronDown,ChevronRight,Check,Image,FileText,FileSpreadsheet} from 'lucide-react'
 import {Button} from '../Button'
 import type {Job,useUploads} from './queue'
 
@@ -8,9 +8,10 @@ type Actions={queue:Queue,open:(id:string)=>void,revise:(job:Job)=>void}
 function Transfer({j,queue,open,revise}:Actions&{j:Job}){
   const [name,rename]=useState(j.name)
   const [more,toggle]=useState(false)
-  return <div className="transfer">
+  const Glyph=j.file.type.startsWith('image/')?Image:j.name.endsWith('.csv')?FileSpreadsheet:FileText
+  return <div className="transfer" data-step={j.status}>
     <div className="fmRow">
-      <Button aria-expanded={more} onClick={()=>toggle(!more)}>{more?<ChevronDown/>:<ChevronRight/>}{j.name}</Button>
+      <Button aria-expanded={more} onClick={()=>toggle(!more)}>{more?<ChevronDown/>:<ChevronRight/>}<Glyph aria-hidden/>{j.name}</Button>
       <span>{j.status==='Verifying'?'Uploaded · verifying storage':j.status}
         {j.status==='Uploading'&&j.total?' · '+j.progress+'%':''}</span>
       {j.status==='Saved'?<Check/>:!j.error&&<>
@@ -39,7 +40,7 @@ export function Transfers(props:Actions){
   return <section className="panel fmQueue" aria-label="Uploads">
     <div className="fmRow">
       <Button aria-expanded={expanded} onClick={()=>expand(!expanded)}>
-        {expanded?<ChevronDown/>:<ChevronRight/>}<strong>Uploads · {saved} of {jobs.length} saved</strong>
+        {saved===jobs.length&&<Check className="transferCheck" aria-hidden/>}{expanded?<ChevronDown/>:<ChevronRight/>}<strong>Uploads · {saved} of {jobs.length} saved</strong>
       </Button>
       <span role="status" className={failed||canceled?'needsReview':''}>{failed} failed · {canceled} canceled · {jobs.length-saved-failed-canceled} pending</span>
       {saved>0&&<Button onClick={clear}>Dismiss finished</Button>}

@@ -1,3 +1,4 @@
+import {Tile} from './Identity'
 import {Ordering,useOrderItem} from './Ordering'
 import {useAdministrator} from './business'
 import { useEffect, useRef, useState } from 'react'
@@ -343,7 +344,7 @@ function ActionCard({r,index,count,rows,internal,onEdit,onMove,onDuplicate,onRem
   const conditions = r.condition !== 'Always' ? conditionText(r.condition) : ''
   const {row,handle}=useOrderItem(r.key,title)
   return <article className="actionCard" {...row}>
-    <div className="actionRail">
+    <div className="actionRail"><Tile size={28} of={r.type==='Event'?'/notifications':'/workflows'}/>
       {handle}
       <span className="actionNumber" aria-hidden="true">{String(index + 1).padStart(2,'0')}</span>
     </div>

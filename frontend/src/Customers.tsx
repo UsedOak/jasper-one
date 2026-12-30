@@ -1,3 +1,4 @@
+import {Tile} from './Identity'
 import {AuditReason} from './AuditReason'
 import {Readiness} from './Readiness'
 import {CustomerSync} from './CustomerSync'
@@ -72,7 +73,7 @@ function Badge({status}:{status:string}){
   return <span className="badge" data-state={status}>{status}</span>
 }
 function Avatar({card}:{card:Card}){
-  return <span className="avatar">{card.photo?<img alt="" src={card.photo}/>:card.kind==='Individual'?<UserRound/>:<Building2/>}</span>
+  return <span className="avatar">{card.photo?<img alt="" src={card.photo}/>:<b aria-hidden>{card.name.trim().split(/\s+/).slice(0,2).map(s=>Array.from(s)[0]).join('').toUpperCase()}</b>}</span>
 }
 const businessLocale='en-US'
 const currency=new Intl.NumberFormat(businessLocale,{style:'currency',currency:'USD'})
@@ -215,7 +216,7 @@ function DirectoryView({csrf}:{csrf:string}){
   if(switching||!data)return <p role="status">Loading directory…</p>
   return <>
     <p className="eyebrow">Relationships</p>
-    <div className="heading"><h1>{pipeline?'Sales pipeline':'Customers'}</h1>
+    <div className="heading"><h1 className="moduleHead"><Tile of={pipeline?'/opportunities':'/customers'} size={43}/>{pipeline?'Sales pipeline':'Customers'}</h1>
       <div className="shortcuts">{pipeline&&<Button variant="primary" onClick={()=>start(true)}><Plus/>New opportunity</Button>}<Button variant={pipeline?undefined:'primary'} onClick={()=>add(true)}><Plus/>New customer</Button></div></div>
     {deal&&<NewDeal csrf={csrf} cancel={()=>start(false)}/>}
     <div className="tabs">
@@ -242,14 +243,18 @@ function DirectoryView({csrf}:{csrf:string}){
       {filtered?<Button onClick={()=>replaceView(new URLSearchParams(pipeline?'view=pipeline':''),'')}>Clear filters</Button>:
       pipeline?<Button onClick={()=>start(true)}>Create your first opportunity</Button>:
       <Button onClick={()=>add(true)}><Plus/>Create customer</Button>}
-    </div>:data.pipeline?<div className="gridCards">{data.pipeline.map(d=>
+    </div>:data.pipeline?<><div className="dealRail" aria-label="Filter by stage">
+      {['',...data.stages].map(stage=><button key={stage} data-result={stage} aria-pressed={(filters.get('stage')||'')===stage}
+        ref={node=>{if(node&&stage===filters.get('stage'))node.parentElement!.scrollLeft=node.offsetLeft-16}}
+        onClick={()=>filter('stage',stage)}>{stage||'All stages'}</button>)}
+    </div><div className="gridCards">{data.pipeline.map(d=>
       <Link className="panel customerCard" key={d.id} to={'/customers/'+d.customer+'?tab=opportunities#'+d.id}>
         <header><Badge status={d.stage}/><Target/></header><h2>{d.name}</h2>
         <p>{d.client}</p><div><Badge status={d.status}/></div>
         {d.value&&<p>Estimate · {currency.format(Number(d.value))}</p>}
         {d.next_step&&<p>{d.next_step}</p>}
         <footer><span>{d.follow_up?'Follow up · '+dateOnly(d.follow_up):'No follow-up date'}</span><ChevronRight/></footer>
-      </Link>)}</div>:<div className="gridCards">{data.items.map(c=><Link className="panel customerCard" key={c.id} to={'/customers/'+c.id}>
+      </Link>)}</div></>:<div className="gridCards">{data.items.map(c=><Link className="panel customerCard" key={c.id} to={'/customers/'+c.id}>
       <header><Avatar card={c}/><Badge status={c.status}/></header>
       <h2>{c.name}</h2><p>{c.industry||c.kind}</p>
       <footer><span>{c.number}</span><ChevronRight/></footer>
@@ -360,7 +365,7 @@ function Related({csrf,version,customer,group,rows,edit,restricted,reload}:{csrf
 function Timeline({c,limit}:{c:Workspace,limit?:number}){
   return <ol className="timeline">{c.activity.slice(0,limit).map(event=>{
     const subject=groups.flatMap(g=>c[g]).find(r=>r.id===event.subject)
-    return <li key={event.id}><History/><div><strong>{event.action}</strong>
+    return <li key={event.id}><Tile of={event.correspondence?'/notifications':subject?.stage?'/opportunities':'/customers'} size={28}/><div><strong>{event.action}</strong>
       {event.correspondence&&<p><Link className="mailActivity" to={'/service?inbox=linked&message='+event.subject}>View correspondence</Link></p>}
       {subject&&<p>{subject.person?.name||subject.name}</p>}
       {Object.entries(event.changes).map(([k,v])=>Array.isArray(v)&&v[0]!==null&&k!=='archived'?

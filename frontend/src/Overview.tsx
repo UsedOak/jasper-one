@@ -1,5 +1,5 @@
 import {useWebsiteDraft} from './useWebsiteDraft'
-import {Tile} from './Identity'
+import {Tile,Cover} from './Identity'
 import {LayoutGroup,motion} from 'motion/react'
 import {Indicator} from './Experience'
 import { useId,useState, useEffect, useRef, type ReactNode } from 'react'
@@ -55,7 +55,7 @@ export type Data = {
     attention: number
     due: Due[]
     next: Due[]
-    active: { id: string; name: string; status: string; customer__name: string }[]
+    active: { done:number|null; total:number|null; next?:string; restricted?:boolean; id: string; name: string; status: string; customer__name: string }[]
   }
   today: string
   sales: {
@@ -225,6 +225,7 @@ export function Command({ csrf }: { csrf: string }) {
         }}
         onKeyDown={(e) => {
           if(e.nativeEvent.isComposing||composing)return
+          if(e.key==='Escape'){e.preventDefault();e.currentTarget.close();return}
           const links = Array.from(e.currentTarget.querySelectorAll('a'))
           if (!links.length) return
           if (e.key === 'Enter' && e.target === input.current && q.trim()) {
@@ -280,7 +281,7 @@ export function Command({ csrf }: { csrf: string }) {
         ) : !groups ? (
           <p role="status">Searching…</p>
         ) : !groups.length ? (
-          <p role="status">No matches. Try another name or identifier.</p>
+          <p role="status" className="moduleHead"><Tile of="/search"/>No matches. Try another name or identifier.</p>
         ) : (
           groups.map((g,gi) => (
             <section key={g.category}>
@@ -447,13 +448,13 @@ export function Dashboard({ data: d, session }: { data: Data; session: Session }
 
   const actionPanel = (
     <section key="actions" className="panel actionPrimary">
-      <h2>Action required</h2>
+      <h2 className="moduleHead"><Tile of="/overview"/>Action required</h2>
       {alerts.length > 0 && <h3>Required alerts</h3>}
       {alerts.map((alert) => <ActionRow key={alert.key} row={alert} />)}
       {center ? (
         <>
           {!alerts.length && !center.actionable.length && !center.waiting.length && !center.blocked.length &&
-            <small>No urgent or overdue work.</small>}
+            <Link className="openSky" to="/work"><Cover scene="sea"/><span>No urgent or overdue work.<strong>Open Work →</strong></span></Link>}
           {center.actionable.length > 0 && <>
             <h3>Actionable now · {center.actionable.length}</h3>
             {center.actionable.map((row) => <ActionRow key={row.key} row={row} />)}
@@ -474,7 +475,7 @@ export function Dashboard({ data: d, session }: { data: Data; session: Session }
   )
   const salesPanel = (
     <section key="opportunities" className="panel sales">
-      <h2>Active sales pipeline</h2>
+      <h2 className="moduleHead"><Tile of="/opportunities"/>Active sales pipeline</h2>
       <h3>Follow-ups due through today</h3>
       <FollowRows rows={s.actions} today={d.today} />
       {!s.due && <small>No overdue or current follow-ups.</small>}
@@ -504,7 +505,7 @@ export function Dashboard({ data: d, session }: { data: Data; session: Session }
       </small>
       {Object.entries(s.stages).map(([stage, n]) => (
         <Link className="opRow" key={stage} to={'/opportunities?stage=' + encodeURIComponent(stage)}>
-          {stage}
+          <span className="stageBar"><span style={{width:100*n/Math.max(1,...Object.values(s.stages))+'%'}}/>{stage}</span>
           <b>{n}</b>
         </Link>
       ))}
@@ -517,7 +518,7 @@ export function Dashboard({ data: d, session }: { data: Data; session: Session }
   )
   const projectPanel = (
     <section key="projects" className="panel">
-      <h2>Active project work</h2>
+      <h2 className="moduleHead"><Tile of="/projects"/>Active project work</h2>
       <p>
         {d.projects.late} overdue milestones · {d.projects.attention} projects due for review
       </p>
@@ -539,9 +540,12 @@ export function Dashboard({ data: d, session }: { data: Data; session: Session }
       <h3>Active projects · {d.projects.count}</h3>
       {d.projects.active.map((p) => (
         <Link className="opRow" key={p.id} to={'/projects/' + p.id}>
-          <span>
+          <div className="workView"><Cover seed={p.id}/></div>
+          <span style={{flex:1}}>
             {p.name}
             <small>{p.customer__name}</small>
+            {p.restricted&&<small className="dangerText">Do Not Engage · Review only</small>}
+            {p.total!==null&&p.total>0&&<small>{p.done} of {p.total} complete {p.next&&'· Next · '+p.next}</small>}
           </span>
           <strong>{p.status}</strong>
         </Link>
@@ -552,8 +556,8 @@ export function Dashboard({ data: d, session }: { data: Data; session: Session }
     </section>
   )
   const upcomingPanel = (
-    <section key="upcoming" className="panel">
-      <h2>Upcoming commitments</h2>
+    <section key="upcoming" className="panel commitmentRail">
+      <h2 className="moduleHead"><Tile of="/workflows"/>Upcoming commitments</h2>
       <h3>Upcoming milestones</h3>
       {d.projects.next.map((m) => (
         <Link className="opRow" key={m.id} to={'/projects/' + m.project_id}>
@@ -575,7 +579,7 @@ export function Dashboard({ data: d, session }: { data: Data; session: Session }
   )
   const relationshipsPanel = (
     <section key="relationships" className="panel">
-      <h2>Relationships</h2>
+      <h2 className="moduleHead"><Tile of="/customers"/>Relationships</h2>
       {Object.entries(d.customers).map(([key, n]) => (
         <Link key={key} className="opRow" to={'/customers?status=' + encodeURIComponent(key)}>
           <span className={key === 'Do Not Engage' ? 'dangerText' : ''}>{key}</span>
@@ -587,7 +591,7 @@ export function Dashboard({ data: d, session }: { data: Data; session: Session }
   )
   const equipmentPanel = (
     <section key="equipment" className="panel">
-      <h2>Equipment and warranty</h2>
+      <h2 className="moduleHead"><Tile of="/equipment"/>Equipment and warranty</h2>
       <p>
         {d.equipment} active equipment · {d.dueCount} warranties due
       </p>
@@ -613,7 +617,7 @@ export function Dashboard({ data: d, session }: { data: Data; session: Session }
   )
   const activityPanel = (
     <section key="activity" className="panel">
-      <h2>Recent activity</h2>
+      <h2 className="moduleHead"><Tile of="/notifications"/>Recent activity</h2>
       {d.recent.map((r) => (
         <Link key={r.id} className="opRow" to={r.url}>
           <span>
@@ -633,10 +637,16 @@ export function Dashboard({ data: d, session }: { data: Data; session: Session }
     <div key="shortcuts" className="overviewTools">
       <Actions />
       {view.favorites.length > 0 && (
-        <nav className="favorites" aria-label="Favorite destinations">
+        <nav className="favorites" onPointerMove={e=>{
+          if(e.pointerType!=='mouse')return
+          for(const a of e.currentTarget.querySelectorAll('a')){
+            const rect=a.getBoundingClientRect()
+            a.style.setProperty('--grow',String(1+.18*Math.max(0,1-Math.abs(e.clientX-rect.left-rect.width/2)/235)))
+          }
+        }} onPointerLeave={e=>e.currentTarget.querySelectorAll('a').forEach(a=>a.style.removeProperty('--grow'))} aria-label="Favorite destinations">
           {view.favorites.map((favorite) => (
             <Button key={favorite.key} asChild>
-              <Link to={favorite.url}>{favorite.label}</Link>
+              <Link to={favorite.url}><Tile of={favorite.url}/>{favorite.label}</Link>
             </Button>
           ))}
         </nav>

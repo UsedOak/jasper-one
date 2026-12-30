@@ -567,7 +567,7 @@ function Editor({ csrf, project, draft, close }: Props & { draft: Draft; close: 
               </>
             )}
           />
-          {actual!=null && <p className="costBalance" data-over={remaining<0} aria-live="polite">Assigned {usd(assigned)} · {remaining<0?'Over by '+usd(-remaining):'Remaining '+usd(remaining)}</p>}
+          {actual!=null && <p className="costBalance" data-over={remaining<0} aria-live="polite">{actual>0&&<meter aria-label="Amount allocated" min={0} max={actual} value={assigned}/>}Assigned {usd(assigned)} · {remaining<0?'Over by '+usd(-remaining):'Remaining '+usd(remaining)}</p>}
           {remaining>0 && !isDraft && action!=='schedule' && <label className="toggle" key={remaining}><input type="checkbox" name="allowRemainder" required/>Leave {usd(remaining)} unallocated · business costs only</label>}
           {!isDraft && !['schedule', 'allocate'].includes(action) && (
             <>
@@ -1292,7 +1292,7 @@ export function Finance({ csrf, project }: Props) {
       {(tab === 'Summary' || tab === 'Labor and mileage') && (
         <p>
           {labor.seconds ? duration(labor.seconds) : 'No hours logged'} · {fixed(labor.miles)} miles
-          {labor.running ? ' · Timer running' : ''}
+          {labor.running && <strong className="onClock"> · Timer running</strong>}
         </p>
       )}
       <div className="financeActions">

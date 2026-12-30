@@ -1,3 +1,4 @@
+import {Tile} from './Identity'
 import {useState,type ReactNode} from 'react'
 import {Ordering,useOrderItem} from './Ordering'
 import {Button} from './Button'
@@ -55,9 +56,14 @@ export function LayoutEditor({
 }) {
   const [undo,saveUndo]=useState<WidgetKey[]>()
   const [feedback,say]=useState('')
-  const order=value.widgets.filter(w=>w.visible||w.key===LOCKED).flatMap(w=>
-    w.key==='actions'?[w.label,'Shortcuts']:w.key==='activity'?['Equipment and warranty',w.label]:[w.label])
-  if(!value.widgets.some(w=>w.key==='activity'&&w.visible))order.push('Equipment and warranty')
+  const art:Partial<Record<WidgetKey,string>>={actions:'overview',opportunities:'opportunities',projects:'projects',relationships:'customers',activity:'notifications',upcoming:'workflows'}
+  const equipment={label:'Equipment and warranty',of:'equipment'}
+  const order=value.widgets.filter(w=>w.visible||w.key===LOCKED).flatMap(w=>{
+    const row={label:w.label,of:art[w.key]||'overview'}
+    if(w.key==='actions')return [row,{label:'Shortcuts',of:'work'}]
+    return w.key==='activity'?[equipment,row]:[row]
+  })
+  if(!value.widgets.some(w=>w.key==='activity'&&w.visible))order.push(equipment)
   function move(index: number, offset: number) {
     const target = index + offset
     if (target < 0 || target >= value.widgets.length) return
@@ -107,7 +113,7 @@ export function LayoutEditor({
           always stay visible.
         </p>
         <div className="orderPreview"><strong>Draft order</strong>
-          <p>{order.join(' → ')}</p>
+          <div className="miniOrder">{order.map(({label,of})=><span key={label}><Tile size={24} of={of}/>{label}</span>)}</div>
           <span aria-live="polite">{feedback}</span>
           {undo&&<Button type="button" onClick={()=>{
             onChange({...value,widgets:undo.map(k=>value.widgets.find(w=>w.key===k)!)})

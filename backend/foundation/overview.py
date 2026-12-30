@@ -11,6 +11,15 @@ from django.conf import settings
 import shutil
 
 
+def project_card(row):
+    items = row.pop("details__checklist") or []
+    if row.pop("customer__status") == "Do Not Engage":
+        return dict(row, restricted=True, total=None, done=None, next=None)
+    checks = [x for x in items if isinstance(x, dict)] if isinstance(items, list) else []
+    return dict(row, total=len(checks), done=sum(x.get("done") is True for x in checks),
+                next=next((x.get("name") for x in checks if not x.get("done")), None))
+
+
 def dashboard():
     from service.operations import attention
     from core.kickoff import attention as website_attention
@@ -115,11 +124,9 @@ def dashboard():
             .count(),
             due=targets(dates.filter(expected__lte=today)),
             next=targets(dates.filter(expected__gt=today)),
-            active=list(
-                work.order_by("-created").values(
-                    "id", "name", "status", "customer__name"
-                )[:5]
-            ),
+            active=[project_card(row) for row in work.order_by("-created").values(
+                "id", "name", "status", "customer__name", "customer__status", "details__checklist"
+            )[:5]],
         ),
         sales=dict(
             count=totals["count"],

@@ -1,3 +1,4 @@
+import {Tile} from './Identity'
 import {Finance} from './Finance'
 import { useQuery } from '@tanstack/react-query'
 import { Download, Printer, RefreshCw } from 'lucide-react'
@@ -11,6 +12,37 @@ import {
   type CustomerOption,
 } from './Selection'
 import './reports.css'
+
+export function PipelinePlot({metrics}:{metrics:Metric[]}){
+  const [index,inspect]=useState(0)
+  const rows=['open','accepted','converted'].map(key=>metrics.find(m=>m.key===key+'_opportunities'))
+  const counts=rows.map(m=>m?.unit==='count'&&m.status==='available'&&typeof m.value==='number'&&Number.isSafeInteger(m.value)&&m.value>=0?m.value:null)
+  const max=Math.max(...counts.map(n=>n??0))
+  const selected=rows[index]
+  return <figure className="pipelinePlot">
+    <figcaption className="moduleHead"><Tile of="/reports"/>Pipeline snapshot</figcaption>
+    <p>Opportunity counts · Open includes accepted work. Compare rows separately.</p>
+    {counts.includes(null)?<p>Incomplete comparison · Missing counts are unavailable.</p>:max===0&&<p>No opportunities in these stages.</p>}
+    <div className="plotAxis"><span>0</span>{max>0&&<span>{max.toLocaleString('en-US')}</span>}</div>
+    {['Open','Accepted','Converted'].map((label,i)=><button type="button" aria-pressed={index===i}
+      key={label} onClick={()=>inspect(i)} onFocus={()=>inspect(i)} onPointerEnter={e=>{if(e.pointerType==='mouse')inspect(i)}}
+      onKeyDown={e=>{
+        if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return
+        e.preventDefault()
+        e.currentTarget.parentElement!.querySelectorAll('button')[(i+(['ArrowUp','ArrowLeft'].includes(e.key)?2:1))%3].focus()
+      }}>
+      <span>{label}</span><span className="barTrack"><i style={{width:(counts[i]||0)/Math.max(max,1)*100+'%'}}/></span>
+      <b>{counts[i]?.toLocaleString('en-US')??'N/A'}</b>
+    </button>)}
+    <p className="inspection">{selected?.label} · {counts[index]===null?'Unavailable':selected?.display} · {selected?.exclusions}</p>
+    <details><summary>Comparison table and basis</summary>
+      <table><thead><tr><th>Stage</th><th>Count</th></tr></thead><tbody>
+        {counts.map((n,i)=><tr key={i}><th scope="row">{rows[i]?.label||'Unavailable'}</th><td>{n??'Unavailable'}</td></tr>)}
+      </tbody></table>
+      <p>{selected?.source} · {selected?.dateBasis} · {selected?.timezone}</p>
+    </details>
+  </figure>
+}
 
 type Metric = {
   key: string
@@ -804,7 +836,7 @@ export function Reports({ csrf }: { csrf: string }) {
         <header className="reportHead">
           <div>
             <p className="eyebrow">Reporting center</p>
-            <h1>Reports</h1>
+            <h1 className="moduleHead"><Tile of="/reports" size={43}/>Reports</h1>
           </div>
         </header>
         <p role="alert">
@@ -891,6 +923,7 @@ export function Reports({ csrf }: { csrf: string }) {
       {query.isPlaceholderData && current===metric ? <p role="status">Loading report…</p> : groups.filter(group=>group.key===current).map((group) => (
           <section key={group.key} id={'report-'+group.key} className="reportGroup" aria-label={group.label}>
             <h2>{group.label}</h2>
+            {group.metrics.some(m=>m.key==='open_opportunities')&&<PipelinePlot metrics={group.metrics}/>}
             <div className="reportGrid">
               {group.metrics.map((metric) => (
                 <MetricCard key={metric.key} metric={metric} zone={data.timezone} />

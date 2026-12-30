@@ -1,3 +1,4 @@
+import {Tile} from './Identity'
 import {AuditReason} from './AuditReason'
 import {ProviderLinks} from './ProviderLinks'
 import { Inbox } from './Inbox'
@@ -297,7 +298,7 @@ function Directory({ query, position, csrf, accountId }: { query: string; positi
   return (
     <>
       <div className="svcLine svcHeading">
-        <h1>Service</h1>
+        <h1 className="moduleHead"><Tile of="/service" size={43}/><span>Service</span></h1>
         <Button asChild><Link to="/service?inbox=open">Correspondence</Link></Button>
         <Button asChild><Link to="/equipment?scan=1">Scan equipment QR</Link></Button>
         <Button variant="primary" asChild>
@@ -900,7 +901,7 @@ function Workspace({
         {r.code} · {r.archived ? 'Archived' : r.status}
       </p>
       <div className="svcLine svcTitleLine">
-        <h1>{r.title}</h1>
+        <h1 className="moduleHead"><Tile of="/service" size={43}/><span>{r.title}</span></h1>
         <ShareButton path={'/service/' + r.id} reference={r.code}/>
       </div>
       <div className="svcGrid">

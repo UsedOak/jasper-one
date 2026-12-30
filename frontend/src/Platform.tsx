@@ -1,3 +1,4 @@
+import {Tile} from './Identity'
 import {Destination} from "./Destination"
 import {useState,type ReactNode} from 'react'
 import {useQuery} from '@tanstack/react-query'
@@ -22,7 +23,7 @@ export async function platform<T>(path:string,csrf?:string,data?:object):Promise
 export function Area({title,children}:{title:string,children:ReactNode}){
   return <section className="systemPage identities platform">
     <Link className="backLink" to="/admin"><ArrowLeft aria-hidden size={17}/> Admin</Link>
-    <h1>{title}</h1>{children}
+    <h1 className="moduleHead"><Tile of="/admin" size={43}/><span>{title}</span></h1>{children}
   </section>
 }
 export function Failure({retry}:{retry:()=>void}){

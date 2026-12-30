@@ -95,32 +95,12 @@
   .flow .projectFields.wfFilters { grid-template-columns: 2fr 1fr 1fr }
 }
 
-/* Keep photographic previews. Icon-only records need less space. */
+/* Keep photographs and illustrated covers at the same scale. */
 .projectArea .projectGrid:has(> a.projectCard) {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
 }
 .projectGrid > a.projectCard:only-child { max-inline-size: 38rem }
 .projectGrid > a.projectCard > small:empty { display: none }
-.projectGrid > a.projectCard .projectArt:not(:has(img)) {
-  width: 52px;
-  height: 52px;
-}
-.projectGrid > a.projectCard .projectArt svg { width: 28px; height: 28px }
-@container projects (min-width: 50rem) {
-  .projectGrid > a.projectCard:has(> .projectArt > svg) {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-content: start;
-    align-items: start;
-    column-gap: 16px;
-  }
-  .projectGrid > a.projectCard > .projectArt:has(svg) { grid-row: 1 / span 6 }
-  .projectGrid > a.projectCard:has(> .projectArt > svg) > :not(.projectArt) {
-    grid-column: 2;
-    justify-self: start;
-  }
-}
-
 /* Sparse directories get room for names without turning one record into a banner. */
 .content .crm .gridCards:has(> .customerCard),
 .content .svc .svcCards,

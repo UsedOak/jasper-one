@@ -13,6 +13,13 @@ export function useUploads(csrf:string,scope:string,refresh:()=>void){
   const [jobs,set]=useState<Job[]>([])
   const [expanded,expand]=useState(true)
   const pending=useRef<Job[]>([])
+  useEffect(()=>{
+    if(!jobs.length||jobs.some(j=>j.status!=='Saved'))return
+    const receipt=setTimeout(()=>{
+      if(!document.activeElement?.closest('.transferBody'))expand(false)
+    },1800)
+    return ()=>clearTimeout(receipt)
+  },[jobs])
   const running=useRef(0)
   const live=useRef(true)
   function draw(){if(live.current)set([...pending.current])}
@@ -63,7 +70,6 @@ export function useUploads(csrf:string,scope:string,refresh:()=>void){
         xhr.send(data)
       })
       j.status='Saved';j.progress=100
-      if(pending.current.every(x=>x.status==='Saved'))expand(false)
       refresh()
     }catch(e){
       j.status=cancelled?'Canceled':'Failed';expand(true)

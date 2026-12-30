@@ -1,3 +1,4 @@
+import {Tile,Cover} from './Identity'
 import {Journey,Roots,Sidebar,Work} from './Navigation'
 import {NetworkAccess} from './Network'
 import {System,Audit,AdminAttention,Maintenance,Recovery,Development} from './Platform'
@@ -69,17 +70,6 @@ function Brand() {
     : <span><Layers3 size={25}/></span>}Jasper One</div>
 }
 
-function Waves(){
-  return <svg className="waves" aria-hidden="true" viewBox="0 0 800 650" preserveAspectRatio="none">
-    <defs><linearGradient id="line" x1="0" y1="0" x2="1" y2=".3">
-      <stop stopColor="#246aff"/><stop offset=".48" stopColor="#69dfff"/>
-      <stop offset=".8" stopColor="#5284ff"/><stop offset="1" stopColor="#a99cff"/>
-    </linearGradient></defs>
-    {Array.from({length:90},(_,i)=><path key={i} d={`M-50 ${220+i*4} C230 ${-80+i*8},305 ${720-i*4},510 ${320+i*2} S770 ${30+i*6},900 ${100+i*6}`}
-      fill="none" stroke="url(#line)" strokeWidth="1.3" opacity={.86-i*.007}/>)}
-  </svg>
-}
-
 function Login({session}:{session:Session}){
   const {brand}=useBusiness()
   const [show,toggle]=useState(false)
@@ -103,14 +93,14 @@ function Login({session}:{session:Session}){
     } finally {setBusy(false)}
   }
   return <main className="login">
-    <section className="art"><Brand/><Waves/>
+    <section className="art"><Brand/><Cover scene="city"/>
       <div className="intro"><p className="eyebrow signInBusiness">{brand.display_name}</p>
         <h1>One place for<br/>your work<span>.</span></h1></div>
       <small>Business &amp; IT management</small>
     </section>
     <section className="entry">
       <form onSubmit={submit}>
-        <div className="mobile"><Brand/></div>
+        <div className="mobile"><Brand/><Cover scene="city"/></div>
         <h2>Welcome back</h2><p>Sign in to your Jasper One workspace.</p>
         <label htmlFor="username">Username</label>
         <div className="field"><UserRound/><input autoComplete="username" id="username" name="username" required maxLength={150}/></div>
@@ -126,6 +116,7 @@ function Login({session}:{session:Session}){
 }
 
 function Releases(){return <section className="panel sectionTitle">
+      <h2>1.4.0 · Visual Identity &amp; Interaction</h2><p>Pick up a project in Work, save checklist updates in place, browse photos, compare pipeline counts and personalize appearance in Your profile. Beautiful &amp; Functional guides the new launcher, illustrated covers, transfer queue and compact navigation.</p>
       <h2>1.3.0 · Interface &amp; Experience</h2><p>Use Work for shortcuts and modules on phones. Return to Search with your filters intact. Reorder Overview by its handles or Move controls. Project saves show the confirmed checklist and next item.</p>
       <h2>1.2.4 · Installed logo and notification checks</h2><p>Preview your Home Screen icon in Business settings. Check registration, choose regular alerts and confirm a test for one device in Notification settings. Waiting renewals retain follow-ups. Review similar drafts separately and assign renewal costs to projects on covered sites.</p>
       <h2>1.2.3 · Renewal follow-ups and costs</h2><p>Set a follow-up without moving a renewal deadline. Check the latest HTTPS response, match a recurring expense to a renewal and open posted costs from Profitability. Verified invoice applications remain separate from dated collections.</p>
@@ -198,7 +189,9 @@ function ProductionActivation({session}:{session:Session}){
     }
   }
   return <section className="panel productionActivation">
-    <h1>Production setup</h1>
+    <h1 className="moduleHead"><Tile of="/admin"/>Production setup</h1>
+    <progress aria-label="Activation stage" value={review?2:1} max="3"/>
+    <small>{review?'Step 2 of 3 · Review activation':'Step 1 of 3 · Check readiness'}</small>
     {review==='risk' && <p className="backupRisk" role="alert" id="backup-risk">
       No current independent backup is confirmed. If this server fails, you could permanently lose your data.
     </p>}
@@ -227,7 +220,7 @@ function Setup({session}:{session:Session}){
       <header><Brand/><Button onClick={leave}>Sign out</Button></header>
       {error&&<p role="alert">Sign-out failed. Reconnect and try again.</p>}
       <nav aria-label="Setup">
-        <NavLink end to="/admin">Admin</NavLink><NavLink end to="/business/settings">Business settings</NavLink>
+        <NavLink end to="/admin"><Tile of="/admin"/>Admin</NavLink><NavLink end to="/business/settings">Business settings</NavLink>
         <NavLink end to="/admin/network">Network access</NavLink>
         <NavLink end to="/admin/recovery">Backup and recovery</NavLink><NavLink end to="/system">System details</NavLink>
       </nav>
@@ -433,8 +426,13 @@ function SessionGate(){
   const palette:Record<string,string[]>={blue:['#174ed0','#91beff'],violet:['#6533ce','#c9afff'],teal:['#006962','#6de5cc'],berry:['#a12576','#fface3'],orange:['#a44300','#ffb576']}
   const personal=palette[session.data?.account?.accent||'business']
   const accent=displayAccent(personal?.[dark?1:0]||(dark?brand.accent_colors.dark:brand.accent_colors.light),dark)
-  const accentStyle={'--accent':accent,'--action':dark?accent:accent,'--on-action':dark?'#070915':'white'} as CSSProperties
+  const accentStyle={'--accent':accent,'--action':accent,'--on-action':dark?'#070915':'white'} as CSSProperties
   async function toggleTheme(){
+    if(document.querySelector('[data-profile-draft]')){
+      document.querySelector<HTMLElement>('.appearance input:checked')?.focus()
+      document.querySelector<HTMLElement>('.profileWarning')?.removeAttribute('hidden')
+      return
+    }
     const value=dark?'light':'dark'
     if(!session.data?.user){preview(value);return}
     save(true);report(false)
@@ -443,7 +441,8 @@ function SessionGate(){
       const account=await accountRequest<Account>('profile',session.data.csrf,body)
       if(cache.getQueryData(['session'])!==session.data){void session.refetch();return}
       const target=document.querySelector('.theme button')?.getBoundingClientRect()
-      if(target&&session.data.account.motion!=='reduced'&&!matchMedia('(prefers-reduced-motion:reduce)').matches&&
+      document.querySelectorAll('.app>.reveal').forEach(node=>node.remove())
+      if(target&&CSS.supports('clip-path','circle(10px at 0 0)')&&session.data.account.motion==='expressive'&&!matchMedia('(prefers-reduced-motion:reduce)').matches&&
         /^\/(work|projects|search|customers|profile)?$/.test(location.pathname)){
         const ripple=document.createElement('span')
         ripple.className='reveal'

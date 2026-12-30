@@ -1,3 +1,4 @@
+import {Tile} from './Identity'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from './Button'
@@ -669,7 +670,7 @@ export function Credentials({ csrf }: { csrf: string }) {
       <header className="credHead">
         <div>
           <p className="eyebrow">Secure vault</p>
-          <h1>Credential vault</h1>
+          <h1 className="moduleHead lockPlate" data-open={unlocked}><Tile of="/vault" size={48}/>Credential vault</h1>
           {website&&<p>Filtered to this website · <Link to="/vault">All credentials</Link></p>}
           <p className="credIntro">
             Secrets stay masked until you reveal or copy a field. Use test credentials only.

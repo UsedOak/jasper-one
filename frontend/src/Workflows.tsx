@@ -1,3 +1,4 @@
+import {Tile} from './Identity'
 import {AuditReason} from './AuditReason'
 import {useEffect,useMemo,useState,type MouseEvent} from 'react'
 import {useQuery,useQueryClient} from '@tanstack/react-query'
@@ -374,7 +375,7 @@ export function Business({csrf}:{csrf:string}){
  }
  return <section className="projectArea flow">
   <div className="projectLine flowHeading">
-   <h1>{heading}</h1>
+   <h1 className="moduleHead"><Tile of="/workflows" size={43}/><span>{heading}</span></h1>
    {!builder&&view==='workflows'&&<Button variant="primary" onClick={()=>openBuilder({template:false})}>New workflow</Button>}
   </div>
   {builder?<Builder template={builder.template} c={c} csrf={csrf} initial={builder.initial} close={()=>openBuilder(null)}/>:<>

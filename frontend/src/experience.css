@@ -249,7 +249,7 @@
 .app :is(.returnCard,.joButton,.workLinks a,.pinDeck a) {transition:scale .32s cubic-bezier(.24,1.75,.4,1),background-color .1s}
 .app :is(.returnCard,.joButton:enabled,.workLinks a,.pinDeck a):active {scale:.96;transition-duration:55ms}
 .app .commandResult {display:flex;gap:12px;align-items:center;padding:12px;border-radius:16px;transition:background-color .2s}
-.commandResult>span:nth-child(2){flex:1;min-width:0}
+.commandResult>.gem+span{flex:1;min-width:0}
 .app .commandResult:is(:focus,:hover) {background:var(--soft);color:var(--accent)}
 .app .commandResult strong {font-size:.8rem;max-width:30%}
 .app .command {border-radius:26px;box-shadow:0 22px 90px #07042055}
@@ -278,7 +278,29 @@
 .app[data-motion=gentle] * {animation-duration:.14s!important;transition-timing-function:ease!important}
 html[data-still] *,html[data-still] *::after,html[data-still] *::before,.app[data-motion=reduced] * {animation:none!important;transition:none!important;scroll-behavior:auto!important}
 html[data-still] .app :is(.gem,.returnCard,.joButton,.workLinks a,.pinDeck a){transform:none!important;scale:none!important}
-.app .commandResult {isolation:isolate;position:relative}
+.app .commandResult {isolation:isolate;position:relative;scroll-margin-top:72px}
+.app .commandResult:after {content:'›';color:var(--accent);font-size:1.25rem;opacity:.5}
+.app .commandResult:has(.track):after {opacity:1}
+.app .commandResult .gem {flex:0 0 var(--face)}
+.app .commandResult:has(.track) {background:var(--soft)}
+.app .joResult>.gem {flex:0 0 var(--face)}
+.app .joResult .avatar:has(.gem) {background:none}
+.app .noticeFilters {position:relative}
+.app .noticeFilters label:focus-within {color:var(--accent)}
+.app .noticeFilters label {position:relative}
+.app .noticeFilters .track {inset:auto 5% -5px;height:3px;background:var(--accent);z-index:1}
+.app .providerProgress dl>div {border-inline-start:4px solid #d79425;border-radius:10px;background:#eda41b12;padding:10px}
+.app .providerLinks[open] .providerBody {animation:transferIn .22s ease-out}
+.app .providerGroup {border-top:1px solid var(--edge);padding-top:12px}
+.app .productionActivation progress {accent-color:var(--accent);display:block;margin:12px 0}
+.app .quickChecks h2 button {display:inline-flex;min-height:44px;color:var(--accent);align-items:center}
+.app .projectReceipt .milestone {display:block;margin-top:10px}
+.app .shell [data-moving] {box-shadow:0 17px 40px #14085335,0 0 0 2px var(--accent)}
+.app .shell [data-insertion] {box-shadow:inset 0 4px var(--accent);background:var(--soft)}
+.app .dropTarget:focus-visible .dropFolder {outline:2px solid var(--ink)}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active),(prefers-contrast:more){
+ .app .shell .rootBar {backdrop-filter:none;background:var(--surface)}
+}
 .app .commandResult:has(.track) {color:var(--accent)}
 .app .command>h2:first-child {font-size:1.45rem;margin:2px 0 12px}
 .app .command[open] {min-height:min(500px,72dvh);overflow-y:auto}
@@ -299,3 +321,150 @@ html[data-still] .app :is(.gem,.returnCard,.joButton,.workLinks a,.pinDeck a){tr
  .app .projectCover.resumed .projectHero .profileActions {justify-content:flex-end}
  .app .command[open] {height:min(510px,70dvh);min-height:0;max-height:calc(100dvh - 12px);border-radius:26px 26px 0 0}
 }
+
+/* The same objects in search, the operating dashboard and its draft. */
+.app .moduleHead,.miniOrder,.miniOrder>span,.openSky span {display:flex;align-items:center;gap:11px}
+.app .moduleHead {margin-bottom:16px;font-weight:730}
+.app .opRow .workView {width:clamp(46px,16%,84px);flex:none}
+.app .workView .vista {height:50px;border-radius:12px}
+.app .stageBar {position:relative;flex:1;padding:9px;isolation:isolate}
+.stageBar span {position:absolute;inset:0 auto 0 0;z-index:-1;background:linear-gradient(90deg,#fea53354,#ffd85c2e);border-radius:8px}
+.app .openSky {display:block;border-radius:17px;background:#279fea16;overflow:hidden}
+.app .openSky .vista {height:90px}
+.openSky span {justify-content:space-between;padding:12px;flex-wrap:wrap;color:var(--ink)}
+.openSky strong {color:var(--accent)}
+.app .commitmentRail .opRow {border-inline-start:3px solid var(--violet);padding:12px;margin-block:5px;background:#8150ee0a}
+.miniOrder {flex-wrap:wrap;padding:10px 0}
+.miniOrder>span {padding:7px;font-size:.82rem;background:var(--surface);box-shadow:var(--lift);border-radius:10px}
+.app .searchMain:has(.gem) {position:relative;padding-inline-start:44px}
+.app .searchMain .gem {position:absolute;left:2px;top:4px}
+@media(hover:hover) {
+ html:not([data-still]) .app .shell .favorites a:hover .gem,html:not([data-still]) .app .favorites a:not(:focus-visible) .gem {transform:translateY(calc((1 - var(--grow,1))*30px)) scale(var(--grow,1))}
+}
+.app .appearance {padding:18px 0;container-type:inline-size}
+.app [data-tone=business] {--hue:var(--accent)}
+.app [data-tone=blue] {--hue:#3265ee}
+.app [data-tone=teal] {--hue:#00a295}
+.app [data-tone=violet] {--hue:#9852ed}
+.app [data-tone=berry] {--hue:#c6368a}
+.app [data-tone=orange] {--hue:#ea771c}
+.app .appearance fieldset {border:0;min-width:0;padding:9px 0;margin:10px 0}
+.app .appearance legend {font-size:1rem;color:var(--ink);font-weight:650}
+.sampleGrid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.app .appearance label {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:7px;padding:8px;border-radius:17px;border:1px solid var(--control);min-height:46px;cursor:pointer;color:var(--ink);position:relative}
+.app .appearance label:has(:checked) {box-shadow:0 0 0 2px var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
+.app .appearance label:focus-within {outline:3px solid var(--ink);outline-offset:3px}
+.app .appearance label input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
+.appearance label:has(:checked):after {content:'✓';font-weight:bold}
+.miniScreen {width:100%;height:110px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(145deg,#e3ecff,#ffeefa);box-shadow:inset 0 0 0 1px #8694ac45}
+.miniScreen.Dark {background:linear-gradient(145deg,#182949,#221532)}
+.miniScreen.System {background:linear-gradient(122deg,#eeebff 50%,#1a2241 50%)}
+.miniScreen>span {display:flex;gap:7px}
+.miniScreen i,.miniScreen b,.swatches i {background:var(--hue);width:68%;height:12px;border-radius:10px}
+.miniScreen b {height:19px;background:radial-gradient(circle,var(--hue) 3px,transparent 4px) 50% 50%/33% 100% #fff;box-shadow:0 2px 6px #1113}
+.swatches {display:flex;flex-wrap:wrap;gap:11px}
+.swatches i {width:22px;height:22px}
+@container (width<350px) {
+ .app .sampleGrid label {padding:5px 2px;font-size:.82rem}
+ .miniScreen>span {gap:3px}
+}
+.app .pipelinePlot {display:block;background:var(--surface);padding:clamp(12px,2vw,28px);box-shadow:var(--lift);border-radius:22px;margin:0 0 20px;container-type:inline-size}
+.app .pipelinePlot button,.plotAxis {display:grid;align-items:center;grid-template-columns:24% 1fr 20%;gap:8px;text-align:left;border-radius:12px;min-height:52px;padding:6px 10px;width:100%;font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.app .pipelinePlot button[aria-pressed=true] {background:color-mix(in srgb,var(--accent) 12%,var(--surface));box-shadow:inset 0 0 0 2px var(--accent)}
+.plotAxis span:first-child {grid-column:2;grid-row:1}
+.plotAxis span+span {grid-column:2;grid-row:1;text-align:right}
+.app .pipelinePlot button b {text-align:right}
+.barTrack {height:23px;background:#8e98af20;border-radius:6px;border-left:1px solid var(--muted)}
+.barTrack i {display:block;border-radius:inherit;height:100%;background:linear-gradient(105deg,#4542e8,#789aff);transform-origin:left;animation:drawPlot .38s ease-out}
+button:nth-of-type(2) .barTrack i {background:linear-gradient(105deg,#972ebb,#e783e9)}
+button:nth-of-type(3) .barTrack i {background:linear-gradient(105deg,#007674,#31ccbd)}
+@keyframes drawPlot {from{transform:scaleX(0)}}
+.app .inspection {min-height:4.5em}
+@container (width<440px){
+ .app .pipelinePlot button,.plotAxis {grid-template-columns:1fr auto}
+ .barTrack {grid-area:2/1/3/-1;height:14px}
+ .plotAxis span:first-child {grid-column:1}
+}
+@media print {.pipelinePlot details table{display:table}.barTrack{print-color-adjust:exact}}
+
+/* Real transfer states drive the folder and queue. */
+.app .fmMain .dropTarget {width:100%;min-height:78px;display:flex;align-items:center;justify-content:center;gap:19px;margin:0 0 14px;background:linear-gradient(105deg,#f8b13a26,#ff993310);border:1px dashed #c48725;border-radius:18px;color:var(--ink)}
+.app .fmMain.receiving {outline:3px solid var(--accent);border-radius:16px}
+.app .fmMain.receiving .dropTarget {background:#538aff36}
+.dropFolder {position:relative;display:block;background:#cd6700;width:48px;flex:none;height:34px;border-radius:6px;box-shadow:0 6px 10px #af4c002b}
+.dropFolder:before,.dropFolder:after {position:absolute;content:"";inset:3px 4px;background:white;border-radius:5px;transition:transform .32s cubic-bezier(.22,1.4,.4,1);transform-origin:bottom}
+.dropFolder:after {inset:6px 0 0;background:linear-gradient(#ffdf70,#ff9700);box-shadow:inset 0 1px #fff9}
+:is(.receiving,.dropTarget:hover,.dropTarget:focus-visible) .dropFolder:before {transform:translateY(-11px) rotate(-8deg)}
+:is(.receiving,.dropTarget:hover,.dropTarget:focus-visible) .dropFolder:after {transform:perspective(75px) rotateX(-43deg)}
+.transfer {animation:transferIn .28s ease-out}
+.transfer svg,.fmQueue progress {color:var(--accent);accent-color:var(--accent)}
+.transfer[data-step=Saved] svg,.fmQueue .transferCheck {color:var(--good,var(--accent))}
+.fmQueue .transferCheck {animation:transferIn .42s ease-out}
+@keyframes transferIn {from{transform:translateY(8px) scale(.96)}}
+.app .fmCard .photoExpand {position:absolute;right:2px;top:2px;background:var(--surface);color:var(--ink);width:44px;height:44px;border-radius:15px;box-shadow:var(--lift);display:grid;place-items:center}
+.app .fmList .fmCard:has(.photoExpand) .fmOpen {padding-right:50px}
+.app .photoOpen {display:block;cursor:zoom-in;max-width:100%;padding:0;border-radius:12px;overflow:hidden}
+body:has(.imageViewer[open]) {overflow:hidden}
+.app dialog.imageViewer[open] {position:fixed;inset:0;margin:auto;width:min(94vw,1500px);height:90dvh;max-width:96vw;max-height:94dvh;border:1px solid #ffffff40;border-radius:23px;background:#0b1020;color:#fff;display:grid;grid-template-rows:auto minmax(0,1fr);padding:10px}
+.imageViewer::backdrop {background:#080a19df}
+.viewerBar {display:flex;gap:4px;align-items:center;padding-bottom:8px}
+.viewerBar span {flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app .viewerBar button {background:#293450;display:grid;place-items:center;width:44px;height:44px;color:white;border-radius:50%}
+.viewerStage {overflow:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom}
+.viewerStage.enlarged {touch-action:auto}
+.app .shell dialog .viewerStage img {object-fit:contain;min-height:0;max-height:none;width:100%;height:100%;max-width:none;border-radius:12px}
+.app .shell dialog .viewerStage.enlarged img {width:200%;height:200%}
+
+/* Landscapes and materials carry through the workspaces. */
+.app .login .art .vista {position:absolute;bottom:0;left:0;height:55%;mask-image:linear-gradient(transparent,#000 49%);z-index:-1;animation:dawn .85s ease-out}
+@keyframes dawn {from{filter:brightness(.55)}}
+.app .login .art small {color:white;text-shadow:0 1px 5px #101027}
+.app .login .mobile {margin:0 0 20px}
+.app .login .mobile .vista {height:clamp(56px,12svh,110px);border-radius:18px;margin-top:15px}
+@media(max-height:530px){.app .login .mobile .vista{display:none}}
+.app .setupWorkspace nav,.app .settingsTabs {display:flex;gap:9px;flex-wrap:wrap}
+.app .setupWorkspace nav a,.app .settingsTabs button {display:inline-flex;align-items:center;gap:9px;min-height:47px;border-radius:16px}
+.app .setupWorkspace nav a.active,.app .settingsTabs [aria-current=page] {box-shadow:inset 0 -3px var(--accent)}
+.app .settingsReview,.app .timerReview[open] {border-inline-start:5px solid var(--accent);box-shadow:var(--lift)}
+.app .avatar:has(b) {background:linear-gradient(147deg,#089489,#015363);box-shadow:inset 0 2px #ffffff3f,0 4px 10px #007d7f26;color:#fff}
+.app .contactCopy button svg {animation:transferIn .2s ease}
+.app .dealRail {position:relative;display:flex;gap:10px;overflow:auto;padding:10px 5px 14px;scroll-padding:10px;scroll-snap-type:x proximity}
+.app .dealRail button {background:var(--surface);color:var(--ink);flex:none;border-radius:18px;min-height:46px;border:1px solid var(--edge);padding:9px 17px;scroll-snap-align:start}
+.app .dealRail button[aria-pressed=true] {background:linear-gradient(145deg,#ffde77,#ffae35);color:#352012;box-shadow:0 5px 16px #ffad353f}
+.app .dealRail button[data-result=Lost] {border-color:var(--failure)}
+.app .dealRail button[data-result=Deferred] {border-style:dashed;border-color:var(--muted)}
+.app .projectArt .vista {height:100%}
+.app .projectArt.siteWindow {display:block;position:relative;padding-top:24px;background:linear-gradient(#384767,#16182c)}
+.siteWindow:before {content:"";position:absolute;top:9px;left:12px;width:7px;height:7px;background:#ff7165;border-radius:50%;box-shadow:12px 0 #ffd666,24px 0 #59df9c}
+.app .websiteServices article {border-inline-start:4px solid #4195e8}
+.app .actionList .actionRail {border-inline-start:2px solid #a081ff69;padding-left:6px;gap:6px}
+.app .actionCard:has(.eventTag) .actionRail {border-inline-start-style:dashed}
+.app .actionCard:has(.depList) {box-shadow:inset 4px 0 #907aff}
+.app .svc .moduleHead,.app .svcHeading {background:linear-gradient(108deg,#ff714526,transparent);border-radius:18px;padding:10px}
+.app .svcCard {border-block-start:3px solid #f57562}
+.app .quickPhotos li,.app .fieldState,.app .noticeRow.isRead {animation:transferIn .22s ease-out}
+.app .eqArt {background:linear-gradient(145deg,#a2b4cc,#526588 46%,#212b44);box-shadow:inset 0 1px 2px #fff8}
+.app .eqArt>svg {color:white;filter:drop-shadow(0 5px 6px #202540)}
+.app .eqArt>b {background:#151f36;color:white;border-radius:15px;padding:6px 10px}
+.readerFrame {padding:5px;position:relative;border-radius:14px;overflow:hidden}
+.readerFrame:after {content:"";position:absolute;inset:0;border:5px solid #32c6ed;clip-path:polygon(0 0,20% 0,20% 20%,80% 20%,80% 0,100% 0,100% 20%,80% 20%,80% 80%,100% 80%,100% 100%,80% 100%,80% 80%,20% 80%,20% 100%,0 100%,0 80%,20% 80%,20% 20%,0 20%);animation:frameIn .36s ease-out}
+@keyframes frameIn {from{inset:9%}}
+.app .qrField[data-found=true] {border-color:var(--positive);box-shadow:inset 0 0 0 1px var(--positive)}
+.app .noticeSky {overflow:hidden;max-width:560px;margin:16px auto;text-align:center}
+.app .noticeSky .vista {border-radius:20px;height:120px}
+.app .noticeRow .moduleHead {margin-bottom:6px}
+.app .costBalance meter {display:block;width:100%;height:18px;accent-color:var(--accent)}
+.app .onClock {font-variant-numeric:tabular-nums;color:var(--positive);border:1px solid currentColor;border-radius:14px;padding:6px 9px;display:inline-block}
+.app .lockPlate .gem {box-shadow:inset 0 1px #fffa,0 0 0 4px #8b9bbe55,0 6px 13px #0c141e3d}
+.app .lockPlate[data-open=true] .gem {box-shadow:inset 0 1px #fffa,0 0 0 4px #13c3a7;transform:rotate(-7deg)}
+.app .moduleHead>* {min-width:0;overflow-wrap:anywhere}
+.app .moduleHead .gem {flex-shrink:0;min-width:var(--face)}
+@media(forced-colors:active){
+ .app .gem,.app .barTrack {border:1px solid CanvasText}
+ .app .barTrack i {background:Highlight;forced-color-adjust:none}
+ .app .appearance label:has(:checked) {outline:2px solid Highlight}
+}
+.app .adminRoutes nav a {display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 10px}
+.app .projectGrid a.projectCard .projectArt:has(.vista) {width:100%;height:clamp(120px,32cqi,175px)}
+
+.app .directoryEmpty .vista {height:108px;border-radius:14px}

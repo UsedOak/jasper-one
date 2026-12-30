@@ -1,3 +1,5 @@
+import {useWebsiteDraft} from './useWebsiteDraft'
+import {Tile} from './Identity'
 import {useEffect, useRef, useState, type FormEvent} from 'react'
 import {Link} from 'react-router-dom'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
@@ -56,10 +58,37 @@ function form(e:FormEvent<HTMLFormElement>){
   if(!(data.get('photo') as File)?.size)data.delete('photo')
   return data
 }
+const hues={business:'Business default',blue:'Jasper blue',violet:'Violet',teal:'Teal',berry:'Berry',orange:'Warm orange'}
+function Appearance({a}:{a:Account}){
+  const [accent,choose]=useState(a.accent||'business')
+  return <div className="appearance" data-tone={accent}>
+    <h2>Appearance</h2><p className="profileWarning" role="alert" hidden>Save or cancel profile edits before switching the theme.</p>
+    <fieldset><legend>Theme</legend><div className="sampleGrid">
+      {['System','Light','Dark'].map(mode=><label key={mode}>
+        <input type="radio" name="theme" value={mode.toLowerCase()} defaultChecked={a.theme===mode.toLowerCase()}/>
+        <span aria-hidden className={'miniScreen '+mode}><span><Tile size={24} of="/projects"/><Tile size={24} of="/customers"/></span><i/><b/></span>
+        {mode}</label>)}
+    </div></fieldset>
+    <fieldset><legend>Personal accent</legend><div className="swatches">
+      {Object.entries(hues).map(([key,text])=><label key={key} data-tone={key}>
+        <input type="radio" name="accent" value={key} checked={key===accent} onChange={()=>choose(key)}/>
+        <i aria-hidden/>{text}</label>)}
+    </div></fieldset>
+    <fieldset><legend>Motion</legend><div className="swatches">
+      {['Expressive','Gentle','Reduced'].map(mode=><label key={mode}>
+        <input type="radio" name="motion" value={mode.toLowerCase()} defaultChecked={(a.motion||'expressive')===mode.toLowerCase()}/>{mode}</label>)}
+    </div></fieldset>
+    <small>Preview only until you save your profile. Your device’s Reduce Motion setting always takes priority.</small>
+  </div>
+}
+
 export function Profile({session}:{session:Session}){
-  const a=session.account
+  const [snapshot,hold]=useState<Account>()
+  const a=snapshot||session.account
+  useWebsiteDraft(!!snapshot,true)
   const cache=useQueryClient()
   const [busy,setBusy]=useState(false),[error,fail]=useState(''),[notice,say]=useState('')
+  const [epoch,reset]=useState(0)
   const [layout,setLayout]=useState<DashboardPreference>(a.dashboard)
   useEffect(()=>{setLayout(a.dashboard)},[a.dashboard])
   async function save(e:FormEvent<HTMLFormElement>,path:string){
@@ -73,6 +102,7 @@ export function Profile({session}:{session:Session}){
       }
       const account=await accountRequest<Account>(path,session.csrf,d)
       if(a.required){location.replace(account.landing);return}
+      if(path==='profile')hold(undefined)
       cache.setQueryData(['session'],{...session,account})
       if(path==='password')node.reset()
       say(path==='profile'?'Profile saved.':'Password changed. Other sessions have been revoked.')
@@ -80,19 +110,21 @@ export function Profile({session}:{session:Session}){
   }
   return <section className={'identities'+(a.required?' forced':'')}>
     <p className="eyebrow">{a.username}</p><h1>{a.required?'Change your password':'Your profile'}</h1>
-    {!a.required&&<form className="panel" key={a.version} onSubmit={e=>save(e,'profile')}>
+    {!a.required&&<form className="panel" data-profile-draft={snapshot?'true':undefined} onChange={()=>hold(a)} key={a.version+'-'+epoch} onSubmit={e=>save(e,'profile')}>
       <div className="idLine"><Portrait a={a}/><h2>{a.administrator?'Administrator':'Power User'}</h2></div>
       <div className="idFields"><Identity a={a}/>
-        <label>Theme<select name="theme" defaultValue={a.theme}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
         <label>Start after sign-in<select name="landing" defaultValue={a.landing}>{(a.destinations||[]).map(d=><option key={d.url} value={d.url}>{d.label}</option>)}</select></label>
       </div>
-      <LayoutEditor value={layout} destinations={a.destinations||[]} onChange={setLayout}/>
+      <Appearance a={a}/>
+      <LayoutEditor value={layout} destinations={a.destinations||[]} onChange={value=>{setLayout(value);hold(a)}}/>
+      {a.version!==session.account.version&&<p role="alert">Profile changed elsewhere. Cancel to load the newer settings.</p>}
+      <Button type="button" disabled={busy} onClick={()=>{hold(undefined);setLayout(session.account.dashboard);reset(epoch+1);fail('');say('')}}>Cancel</Button>
       <Button disabled={busy} variant="primary">Save profile</Button>
     </form>}
     {!a.required&&<p className="profileNoticeLink"><Link className="noticeSettingsLink" to="/notifications/settings">Notification settings</Link></p>}
     {!a.required&&<InstallPanel/>}
     {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
-    <form className="panel" onSubmit={e=>save(e,'password')}>
+    <form className="panel" onSubmit={e=>{if(snapshot){e.preventDefault();fail('Save or cancel profile changes before changing your password.');return}void save(e,'password')}}>
       <h2>{a.required?'Choose a personal password to continue':'Change password'}</h2>
       <div className="idFields"><label>Current password<input name="current" type="password" autoComplete="current-password" required maxLength={1024}/></label>
         <NewPassword/></div>
@@ -134,16 +166,16 @@ export function Admin({session}:{session:Session}){
     <div className="idLine adminRoutes">
       <p className="eyebrow">Admin</p>
       <nav aria-label="Administration">
-        {!session.production&&<Link to="/admin/development">Development Center</Link>}
-        <Link to="/admin/recovery">Backup &amp; recovery</Link>
-        <Link to="/admin/maintenance">Maintenance</Link>
-        <Link to="/admin/audit">Global audit</Link>
-        <Link to="/admin/integrations">Integrations</Link>
-        <Link to="/admin/network">Network access</Link>
-        <Link to="/system">System details</Link>
+        {!session.production&&<Link to="/admin/development"><Tile of="/work" size={27}/>Development Center</Link>}
+        <Link to="/admin/recovery"><Tile of="/files" size={27}/>Backup &amp; recovery</Link>
+        <Link to="/admin/maintenance"><Tile of="/equipment" size={27}/>Maintenance</Link>
+        <Link to="/admin/audit"><Tile of="/forms" size={27}/>Global audit</Link>
+        <Link to="/admin/integrations"><Tile of="/workflows" size={27}/>Integrations</Link>
+        <Link to="/admin/network"><Tile of="/websites" size={27}/>Network access</Link>
+        <Link to="/system"><Tile of="/admin" size={27}/>System details</Link>
       </nav>
     </div>
-    <h1>User management</h1>
+    <h1 className="moduleHead"><Tile of="/admin" size={43}/>User management</h1>
     <div className="idLine"><p>Power Users can manage business records and global workflows.</p>
       <Button variant="primary" onClick={()=>open('create')}><UserPlus/>Create Power User</Button></div>
     {notice&&<p role="status">{notice}</p>}

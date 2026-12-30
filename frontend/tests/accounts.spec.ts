@@ -79,7 +79,7 @@ test('Protected administration, independent business access and retirement',asyn
   await power.getByRole('button',{name:'New workflow'}).click()
   await expect(power.getByLabel('Workflow name')).toBeVisible()
   await power.getByRole('link',{name:'Your profile'}).click()
-  await power.getByRole('combobox',{name:'Theme',exact:true}).selectOption('dark')
+  await power.getByRole('radio',{name:'Dark',exact:true}).check()
   await power.getByLabel('Show recent activity').uncheck()
   await power.getByRole('button',{name:'Save profile'}).click()
   await expect(power.getByText('Profile saved.')).toBeVisible()

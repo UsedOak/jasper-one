@@ -1,3 +1,5 @@
+import {Tile} from './Identity'
+import {Gallery} from './Gallery'
 import {AuditReason} from './AuditReason'
 import { RecordHeader, RecordTabs } from './Overview'
 import { RecordExtras } from './RecordExtras'
@@ -621,10 +623,10 @@ function Registry({ csrf, customer, id }: Props & { id?: string }) {
               <h2>Photos & documents</h2>
               <div className="eqGallery">
                 {a.documents.map((f) => (
-                  <a href={f.download} key={f.id}>
-                    {f.photo && <img src={f.photo} alt="" />}
-                    {f.name} · v{f.number}
-                  </a>
+                  <div key={f.id}>
+                    {f.photo && <Gallery photo={f.photo} photos={a.documents.flatMap(x=>x.photo?[{photo:x.photo,name:x.name}]:[])}><img src={f.photo} alt="" /></Gallery>}
+                    <a href={f.download}>{f.name} · v{f.number}</a>
+                  </div>
                 ))}
               </div>
               {!a.documents.length && <p>No linked files.</p>}
@@ -671,7 +673,7 @@ function Registry({ csrf, customer, id }: Props & { id?: string }) {
       <div className="eqRow">
         <div className="eqTitle">
           <p className="eyebrow">{customer?.name || 'Asset registry'}</p>
-          <h1>Equipment</h1>
+          <h1 className="moduleHead"><Tile of="/equipment" size={43}/><span>Equipment</span></h1>
         </div>
         <Button onClick={() => open('qr')}>
           <ScanLine />

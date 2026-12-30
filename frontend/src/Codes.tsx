@@ -140,14 +140,14 @@ export function Codes({
     })
   }
   return (
-    <div className="panel eqForm qrField">
+    <div className="panel eqForm qrField" data-found={!!match?.version}>
       <div className="eqRow">
         <h2>QR identification</h2>
         <Button onClick={close}>Done</Button>
       </div>
       <p>External labels only. Scanned text stays here. Links never open automatically.</p>
       <p>Lookup needs a connection. This screen does not save offline field drafts.</p>
-      {camera && <video ref={video} muted playsInline />}
+      {camera && <div className="readerFrame"><video ref={video} muted playsInline /></div>}
       <div className="eqRow">
         <Button onClick={() => start(!camera)}>{camera ? 'Stop camera' : 'Use camera'}</Button>
         <label>

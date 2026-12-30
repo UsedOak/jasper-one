@@ -357,3 +357,30 @@ test('restricted reports do not expose metrics or retry advice', async ({page}) 
   await expect(page.locator('.reportCard')).toHaveCount(0)
   await expect(page.getByText('hidden reason')).toHaveCount(0)
 })
+
+test('Snapshot comparison handles incomplete, zero, sparse and large counts on a DST date',async({page})=>{
+  test.setTimeout(65000)
+  await page.setViewportSize({width:320,height:740})
+  const source=report.groups[0].metrics[0]
+  let values:(number|null)[]=[1]
+  await page.route('**/api/reports?scope=*',route=>route.fulfill({json:{...report,
+    businessDate:'2026-11-01',generatedAt:'2026-11-01T06:30:00Z',
+    groups:[{...report.groups[0],metrics:values.map((value,index)=>({
+      ...source,key:['open','accepted','converted'][index]+'_opportunities',
+      status:value===null?'unavailable':'available',value,display:value===null?'Unavailable':String(value)
+    }))}]}}))
+  await signIn(page)
+  const chart=page.locator('.pipelinePlot')
+  for(const sample of [[1],[0,0,0],[4,null,0],[1000000000,2,500]]){
+    values=sample
+    await page.goto('/reports')
+    await expect(chart.locator('button')).toHaveCount(3)
+    await expect(chart.getByText(/Incomplete comparison/)).toHaveCount(sample.length!==3||sample.includes(null)?1:0)
+    await expect(chart.getByText(/No opportunities in these stages/)).toHaveCount(sample.every(x=>x===0)?1:0)
+    await chart.locator('button').first().press('ArrowDown')
+    await expect(chart.locator('button').nth(1)).toBeFocused()
+    await chart.locator('summary').click()
+    await expect(chart.getByRole('cell')).toHaveText([0,1,2].map(i=>String(values[i]??'Unavailable')))
+    expect(await chart.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThan(2)
+  }
+})

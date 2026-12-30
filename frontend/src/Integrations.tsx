@@ -1,3 +1,4 @@
+import {Tile} from './Identity'
 import {useBusinessDate} from './business'
 import { useState, useRef, useEffect, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
@@ -200,7 +201,7 @@ export function Integrations({ csrf }: { csrf: string }) {
         <ArrowLeft size={17} />
         Admin
       </Link>
-      <h1>Integrations</h1>
+      <h1 className="moduleHead"><Tile of="/workflows" size={43}/><span>Integrations</span></h1>
       <div className="setupIntro">
         <p className="eyebrow">Manual connections</p>
         <p>

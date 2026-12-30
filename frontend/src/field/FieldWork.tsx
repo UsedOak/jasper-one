@@ -1,3 +1,4 @@
+import {Gallery} from '../Gallery'
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react'
 import {Button} from '../Button'
 import {Plus, X} from 'lucide-react'
@@ -118,9 +119,12 @@ export function QuickNoteSheet({open, onClose, csrf, accountId, record, onSaved,
       setBusy(false)
     }
   }, [open])
-  useEffect(() => () => {
-    photos.forEach(photo => URL.revokeObjectURL(photo.url))
-  }, [photos])
+  const live=useRef<PickedPhoto[]>([])
+  useEffect(()=>{
+    live.current.filter(p=>!photos.includes(p)).forEach(p=>URL.revokeObjectURL(p.url))
+    live.current=photos
+  },[photos])
+  useEffect(()=>()=>live.current.forEach(p=>URL.revokeObjectURL(p.url)),[])
 
   function addPhotos(selected: FileList | null) {
     if (!selected) return
@@ -243,7 +247,7 @@ export function QuickNoteSheet({open, onClose, csrf, accountId, record, onSaved,
       <p className="quickHint">Up to {MAX_PHOTOS} photos, 10 MiB each. Photos upload through Files and link to this Service record.</p>
       {photos.length > 0 && <ul className="quickPhotos" aria-label="Selected photos">
         {photos.map(photo => <li key={photo.key}>
-          <img src={photo.url} alt=""/>
+          <Gallery photo={photo.url} photos={photos.map(p=>({name:p.file.name,photo:p.url}))}><img src={photo.url} alt=""/></Gallery>
           <span>{photo.file.name}</span>
           <small>{(photo.file.size / 1048576).toFixed(2)} MiB</small>
           <Button type="button" aria-label={`Remove ${photo.file.name}`} onClick={() => removePhoto(photo.key)}><X/></Button>

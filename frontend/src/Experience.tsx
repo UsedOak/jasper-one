@@ -17,17 +17,19 @@ export function useStill(){
   const initial=useReducedMotion()
   return useSyncExternalStore(listen,()=>preference.matches||document.hidden||choice==='reduced',()=>!!initial)
 }
+export const settle={type:'spring',stiffness:480,damping:27,mass:.75} as const
 const ease=[.2,.7,.2,1] as const
 export function Experience({children,choice='expressive'}:{children:ReactNode,choice?:string}){
   return <MotionChoice.Provider value={choice}><Policy>{children}</Policy></MotionChoice.Provider>
 }
 function Policy({children}:{children:ReactNode}){
   const still=useStill()
+  const motionLevel=useContext(MotionChoice)
   useEffect(()=>{
     document.documentElement.toggleAttribute('data-still',still)
     if(still)document.querySelectorAll('.app .track,.app .vista,.app .gem,.app .reveal').forEach(el=>el.getAnimations().forEach(a=>a.cancel()))
   },[still])
-  return <MotionConfig reducedMotion={still?"always":"user"} transition={{duration:.17,ease}}>
+  return <MotionConfig reducedMotion={still?"always":"user"} transition={still?{duration:0}:motionLevel==='gentle'?{duration:.13,ease}:settle}>
     {children}
   </MotionConfig>
 }
@@ -51,15 +53,21 @@ export function Checklist({items,previous,finish}:{finish?:boolean,items:{done?:
   const total=items.length
   const animate=!still&&previous!==undefined&&count!==previous
   const [from,setFrom]=useState(animate)
+  const [burst,celebrate]=useState(finish&&!still)
+  useEffect(()=>{
+    if(still||!finish){celebrate(false);return}
+    const id=setTimeout(()=>celebrate(false),680)
+    return ()=>clearTimeout(id)
+  },[finish,still])
   useEffect(()=>{
     if(!from)return
-    const frame=requestAnimationFrame(()=>setFrom(false))
+    let frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>setFrom(false))})
     return ()=>cancelAnimationFrame(frame)
   },[from])
   if(!total)return null
   const n=animate&&from?previous:count
   return <div className="checklistSummary">
-    <span className={finish&&!still?'savedRing finish':'savedRing'}>
+    <span className={burst&&finish&&!still?'savedRing finish':'savedRing'}>
     <svg viewBox="0 0 48 48" fill="none" strokeWidth="4" aria-hidden="true">
       <circle cx="24" cy="24" r="21" stroke="var(--edge)"/>
       <circle cx="24" cy="24" r="21" stroke="currentColor" strokeLinecap="round"
@@ -67,7 +75,7 @@ export function Checklist({items,previous,finish}:{finish?:boolean,items:{done?:
         style={{strokeDashoffset:100-100*n/total,transition:animate?'stroke-dashoffset .2s var(--arrival)':'none'}}/>
       {!next&&<Check x="12" y="12" width="24" height="24"/>}
     </svg>
-    {finish&&!still&&Array.from({length:12},(_,i)=><i key={i} style={{rotate:i*30+'deg'}}/>)}
+    {burst&&finish&&!still&&Array.from({length:12},(_,i)=><i key={i} style={{rotate:i*30+'deg'}}/>)}
     </span>
     <div><strong>Internal checklist</strong>
       <span className="sr-only">{count} of {total} complete</span>
