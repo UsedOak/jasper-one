@@ -1,6 +1,24 @@
-import {test,expect} from '@playwright/test'
+import {test,expect,type Page} from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 test.use({baseURL:'https://localhost:18443',ignoreHTTPSErrors:true,hasTouch:true,viewport:{width:390,height:844}})
+async function pickUpFirstWidget(page:Page){
+  const rows=page.locator('.widgetOrder li')
+  const grip=rows.first().locator('.sortGrip')
+  await grip.focus()
+  // When the next row is below the viewport midpoint the keyboard sensor
+  // can consume ArrowDown to scroll. Start with both rows in view.
+  await rows.first().evaluate(el=>el.scrollIntoView({block:'start'}))
+  await expect(rows.nth(1)).toBeInViewport({ratio:1})
+  await page.keyboard.press('Space')
+  await expect(rows.first()).toHaveAttribute('data-moving','true')
+  await expect(grip).toHaveAttribute('aria-pressed','true')
+  await expect(page.getByRole('status').filter({hasText:/^Action required, position 1 of /})).toBeAttached()
+  // KeyboardSensor.attach queues the keydown listener with setTimeout(0).
+  // The live region can update synchronously. Queue behind the listener on
+  // the same task source, with no elapsed-time assumption.
+  await page.evaluate(()=>new Promise<void>(resolve=>window.setTimeout(resolve,0)))
+}
+
 test('Work cold entry, return context, keyboard ordering and dialog semantics',async({page,browserName})=>{
   test.setTimeout(90000)
   await page.goto('/work')
@@ -50,13 +68,7 @@ test('Work cold entry, return context, keyboard ordering and dialog semantics',a
   const order=page.locator('.widgetOrder li')
   const grip=page.locator('.sortGrip').first()
   const name=await grip.getAttribute('aria-label')
-  await grip.focus()
-  await grip.scrollIntoViewIfNeeded()
-  await page.keyboard.press('Space')
-  await expect(order.first()).toHaveAttribute('data-moving','true')
-  // The moving style precedes the keyboard sensor and collision measurement.
-  // Wait for dnd-kit's first measured over-position, not the pickup announcement.
-  await expect(page.getByRole('status').filter({hasText:/^Action required, position 1 of /})).toBeAttached()
+  await pickUpFirstWidget(page)
   await page.keyboard.press('ArrowDown')
   await expect(order.nth(1)).toHaveAttribute('data-insertion','true')
   await page.keyboard.press('Space')
@@ -84,10 +96,7 @@ test('copy reflects the clipboard outcome and cancelled drag keeps the draft',as
   await button('Customize layout').click()
   const handle=page.locator('.sortGrip').first()
   const initial=await handle.getAttribute('aria-label')
-  await handle.focus()
-  await page.keyboard.press('Space')
-  await expect(handle).toHaveAttribute('aria-pressed','true')
-  await expect(page.getByRole('status').filter({hasText:/^Action required, position 1 of /})).toBeAttached()
+  await pickUpFirstWidget(page)
   await page.keyboard.press('Escape')
   await expect(page.locator('[data-moving]')).toHaveCount(0)
   await expect(handle).not.toHaveAttribute('aria-pressed','true')

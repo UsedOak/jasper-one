@@ -78,3 +78,11 @@ Local rehearsal reused installed system libraries with playwright install chromi
 ```
 
 The complete default run and successful artifact upload remain required. Consult the separate [development](https://github.com/UsedOak/jasper-one/actions/workflows/core.yml?query=branch%3Acodex%2Fci-audit) and [main](https://github.com/UsedOak/jasper-one/actions/workflows/core.yml?query=branch%3Amain) job records for post-snapshot results at the publication SHA. No workflow, dependency, application, permission, animation or deployment change. No application version bump, tag or reinstallation. Revert the test commit through normal Git review if necessary. No database recovery is involved.
+
+## Post-snapshot validation
+
+[Development #206](https://github.com/UsedOak/jasper-one/actions/runs/52831086084) on fb7f46f failed step 7, with 112 passed, 21 existing opt-in skips and one keyboard insertion failure. All 11 archive members were readable. The local full default run reproduced that failure despite 24/24 focused passes in each browser. In contrast, 19c0189 had passed all 113 default local cases. The first fix waited for the measured announcement, which was insufficient. Triggering the arrow at that announcement failed three times out of three. One trace showed ArrowDown at 3712 ms and listener registration at 3720 ms. KeyboardSensor.attach queues registration with a zero-delay timer. The updated pickup helper in roots.spec.ts places both rows in view and queues behind that registration on the same browser task source, avoiding any fixed elapsed-time delay. One press still has to produce the insertion marker. The same readiness applies to Escape.
+
+All 21 opt-in Chromium cases passed separately using fresh temporary clusters and the corresponding fixture modes. These comprised six refinement cases, one clean first sign-in, one isolated worker replacement, seven experience and persistence cases and six identity and measurement cases. Release tooling (10 tests) and built push-worker checks passed. This evidence supplements the default suite. Neither a focused pass nor the opt-in runs qualified fb7f46f for main.
+
+The updated keyboard, cancellation and handle-drop cases passed all 15 Chromium executions with five repetitions. The subsequent hosted checks remain linked above.
