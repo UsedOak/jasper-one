@@ -2,6 +2,10 @@
 
 ## Current development handoff
 
+### 1.4.0 · Visual Identity & Interaction
+
+See the [verification log](PROGRESS-1.4.md), [identity rules](DESIGN_SYSTEM.md#visual-identity-and-interaction) and [upgrade notes](INSTALLATION.md#upgrading-to-140). Build first. Use isolated PostgreSQL and a disposable copy of the compiled browser harness for captures. Set EXPERIENCE to an empty absolute output directory and IDENTITY=1 only in the dedicated demonstration run. MEASURE=1 enables the slower comparison and input tests. Never run these fixtures against the installation.
+
 ### 1.3.0 · Interface & Experience
 
 See [interface review](PROGRESS-1.3.md), [component map](DESIGN_SYSTEM.md#interface-components) and [upgrade](INSTALLATION.md#upgrading-to-130). Keep production assets and shell routes on the same revision. Run the isolated browser wrapper with EXPERIENCE pointing at an empty absolute directory for the optional comparison fixture.

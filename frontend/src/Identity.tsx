@@ -1,4 +1,4 @@
-import {createContext,useContext,useLayoutEffect,useRef,useId,type CSSProperties} from 'react'
+import {createContext,useContext,useLayoutEffect,useRef,useState,useId,type CSSProperties} from 'react'
 import {Users,Target,FolderKanban,Wrench,Folder,Globe,Server,ChartColumn,NotebookText,Workflow,KeyRound,Inbox,ShieldCheck,LayoutDashboard,Search,BriefcaseBusiness,type LucideIcon} from 'lucide-react'
 import {useStill} from './Experience'
 
@@ -42,37 +42,54 @@ export function Tile({of,size=35}:{of:string,size?:number}){
   const {icon:Icon,style}=moduleFor(of)
   return <span aria-hidden className="gem" style={{...style,'--face':size+'px'} as CSSProperties}><Icon strokeWidth={2.15}/></span>
 }
-export type Origin={seed:string,rect:DOMRect,at:number}
+export type Origin={seed:string,rect:DOMRect,progress?:DOMRect,at:number}
 export const Travel=createContext<{current:Origin|null}>({current:null})
-export function Cover({scene='ridge',seed='',travel=false}:{scene?:Scene,seed?:string,travel?:boolean}){
+export function Cover({scene='ridge',seed='',travel=false,pending=false}:{scene?:Scene,seed?:string,travel?:boolean,pending?:boolean}){
   const id=useId().replace(/[^a-z0-9]/gi,'')
   const still=useStill()
   const ref=useRef<HTMLDivElement>(null)
   const journey=useContext(Travel)
+  const [placeholder,preview]=useState('')
   useLayoutEffect(()=>{
     const el=ref.current!
     const from=journey.current
     if(!travel)return
     if(still||el.closest('[data-motion="gentle"]')){journey.current=null;return}
     journey.current=null
-    let animation:Animation|undefined
-    if(from?.seed===seed&&performance.now()-from.at<650&&from.rect.bottom>0&&from.rect.top<innerHeight){
-      const r=el.getBoundingClientRect(),old=from.rect
-      if(r.width&&r.height&&r.bottom>0&&r.top<innerHeight&&el.animate){
-        animation=el.animate([{transformOrigin:'top left',transform:'translate('+(old.x-r.x)+'px,'+(old.y-r.y)+'px) scale('+old.width/r.width+','+old.height/r.height+')'},{transformOrigin:'top left',transform:'none'}],{duration:390,easing:'cubic-bezier(.18,.78,.22,1)'})
+    // Carry only artwork and geometry while the authorized detail is loading.
+    const key=seed||(pending&&from?from.seed:'')
+    if(pending&&!seed&&key)preview(key)
+    const progress=()=>el.parentElement?.querySelector<HTMLElement>('.miniRing, .savedRing')
+    const animations:Animation[]=[]
+    function arrive(target:HTMLElement,old:DOMRect){
+      const r=target.getBoundingClientRect()
+      if(!r.width||!r.height||r.bottom<=0||r.top>=innerHeight||!target.animate)return
+      const transform='translate('+(old.x-r.x)+'px,'+(old.y-r.y)+'px) scale('+old.width/r.width+','+old.height/r.height+')'
+      animations.push(target.animate([{transformOrigin:'top left',transform},{transformOrigin:'top left',transform:'none'}],
+        {duration:390,easing:'cubic-bezier(.18,.78,.22,1)'}))
+    }
+    if(from?.seed===key&&performance.now()-from.at<650&&from.rect.bottom>0&&from.rect.top<innerHeight){
+      arrive(el,from.rect)
+      const ring=progress()
+      if(ring&&from.progress&&ring.animate){
+        // Keep progress within the summary so it never obscures the title in flight.
+        const offset=Math.min(16,Math.max(-16,from.progress.top-ring.getBoundingClientRect().top))
+        animations.push(ring.animate([{transform:'translateY('+offset+'px) scale(.85)',opacity:.5},
+          {transform:'none',opacity:1}],{duration:300,easing:'cubic-bezier(.2,.8,.35,1.4)'}))
       }
     }
-    const stop=()=>animation?.cancel()
-    const events=['pointerdown','keydown','wheel','touchmove','resize']
+    const stop=()=>animations.forEach(a=>a.cancel())
+    const events=['pointerdown','keydown','wheel','touchmove','resize','scroll']
     for(const event of events)window.addEventListener(event,stop)
     return ()=>{
+      const rect=el.getBoundingClientRect()
       stop()
       for(const event of events)window.removeEventListener(event,stop)
-      journey.current={seed,rect:el.getBoundingClientRect(),at:performance.now()}
+      journey.current=key?{seed:key,rect,progress:pending?from?.progress:progress()?.getBoundingClientRect(),at:performance.now()}:null
     }
-  },[travel,seed,still,journey])
+  },[travel,seed,still,journey,pending])
   const sea=scene==='sea',city=scene==='city'
-  const variant=Array.from(seed).reduce((n,c)=>n+c.charCodeAt(0),0)%33
+  const variant=Array.from(seed||placeholder).reduce((n,c)=>n+c.charCodeAt(0),0)%33
   const sky=sea?['#0760ce','#51d8fc','#ffd185']:city?['#24276b','#476ee7','#61edd8']:['#5135bd','#ce70cd','#ffa075']
   return <div ref={ref} className={'vista '+scene} aria-hidden>
     <svg viewBox="0 0 420 182" preserveAspectRatio="xMidYMid slice" focusable="false">

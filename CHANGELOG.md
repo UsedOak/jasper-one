@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0 · Visual Identity & Interaction
+
+- Resume a recent project in Work. See saved counts and the next item. Update the checklist in place. Confirmation follows persistence and leaves project, workflow and billing status unchanged.
+- Recognize modules by labeled tiles in navigation, Overview and search. Use the floating compact dock, desktop launcher and keyboard command highlight.
+- See drop readiness, storage verification and saved transfer counts. Enlarge photos, zoom, swipe and compare with arrow keys.
+- Compare current pipeline counts in Reports with an equivalent table.
+- Preview and save personal theme, accent and motion. Device motion limits take priority.
+- Keep action labels visible during requests. Clear stale project receipts and preserve field photo previews when adding images.
+
 ## 1.3.0 · Interface & Experience
 
 - Open Work and Inbox directly on compact screens. Return to the current search and use keyboard section navigation.

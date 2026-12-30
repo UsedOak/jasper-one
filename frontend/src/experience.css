@@ -14,7 +14,7 @@
   .app .joButton.secondary {background:var(--surface);border:1px solid var(--control)}
   .app .joButton.iconAction {padding:8px}
   .app .joButton.destructive,.app .dangerText {color:var(--failure)}
-  .app :is(button,a,summary,[role=button]) {transition:background-color .1s,border-color .1s,box-shadow .1s}
+  .app :is(button,a,summary,[role=button]) {transition:border-color .1s,box-shadow .1s}
   .app :is(button,.joButton):is(:disabled,[aria-disabled=true]) {opacity:.72;cursor:not-allowed}
   .app :is(button,.joButton)[aria-busy=true] {position:relative;cursor:progress;opacity:1}
   .pendingLabel {display:inline-flex;align-items:center;gap:.5rem}
@@ -246,15 +246,16 @@
 .app :is(.pinDeck,.workLinks,.favorites,.shortcuts,#navigation) a:is(:hover,:focus-visible) .gem {transform:translateY(-4px) scale(1.13)}
 .app .pinDeck a:has(+a:hover) .gem,.app .pinDeck a:hover+a .gem {transform:translateY(-2px) scale(1.05)}
 .app .shell a:active .gem {transform:scale(.9);transition-duration:50ms}
-.app :is(.returnCard,.joButton,.workLinks a,.pinDeck a) {transition:scale .32s cubic-bezier(.24,1.75,.4,1),background-color .1s}
+.app :is(.returnCard,.joButton,.workLinks a,.pinDeck a) {transition:scale .32s cubic-bezier(.24,1.75,.4,1),box-shadow .1s}
 .app :is(.returnCard,.joButton:enabled,.workLinks a,.pinDeck a):active {scale:.96;transition-duration:55ms}
-.app .commandResult {display:flex;gap:12px;align-items:center;padding:12px;border-radius:16px;transition:background-color .2s}
+.app .commandResult {display:flex;gap:12px;align-items:center;padding:12px;border-radius:16px}
 .commandResult>.gem+span{flex:1;min-width:0}
 .app .commandResult:is(:focus,:hover) {background:var(--soft);color:var(--accent)}
 .app .commandResult strong {font-size:.8rem;max-width:30%}
 .app .command {border-radius:26px;box-shadow:0 22px 90px #07042055}
 .reveal {position:fixed;inset:0;z-index:15;pointer-events:none;animation:reveal .46s ease-out both}
 @keyframes reveal {from{clip-path:circle(0 at var(--origin));opacity:.95}to{clip-path:circle(145vmax at var(--origin));opacity:0}}
+.projectLine .loadingShare {width:6rem;height:44px}
 .app .projectCover {background:var(--surface);box-shadow:var(--lift);border-radius:22px;margin:10px 0 16px}
 .app .projectCover .vista {height:clamp(130px,38cqi,216px);border-radius:22px 22px 0 0}
 .app .projectCover .projectHero {margin:0;border:none;background:none;box-shadow:none;padding:16px}
@@ -440,7 +441,13 @@ body:has(.imageViewer[open]) {overflow:hidden}
 .app .actionList .actionRail {border-inline-start:2px solid #a081ff69;padding-left:6px;gap:6px}
 .app .actionCard:has(.eventTag) .actionRail {border-inline-start-style:dashed}
 .app .actionCard:has(.depList) {box-shadow:inset 4px 0 #907aff}
-.app .svc .moduleHead,.app .svcHeading {background:linear-gradient(108deg,#ff714526,transparent);border-radius:18px;padding:10px}
+.app .svc .moduleHead:not(.svcHeading h1),.app .svcHeading {background:linear-gradient(108deg,#ff714526,transparent);border-radius:18px;padding:10px}
+.app .svcHeading h1.moduleHead {padding:0;margin:0;gap:8px}
+@media (max-width:450px){
+ .app .svcHeading h1.moduleHead {font-size:1.35rem}
+ .app .svcHeading .gem {--face:32px!important}
+}
+@media(max-width:365px){.app .svc .svcHeading {display:flex;flex-wrap:wrap}}
 .app .svcCard {border-block-start:3px solid #f57562}
 .app .quickPhotos li,.app .fieldState,.app .noticeRow.isRead {animation:transferIn .22s ease-out}
 .app .eqArt {background:linear-gradient(145deg,#a2b4cc,#526588 46%,#212b44);box-shadow:inset 0 1px 2px #fff8}
@@ -461,6 +468,8 @@ body:has(.imageViewer[open]) {overflow:hidden}
 .app .moduleHead .gem {flex-shrink:0;min-width:var(--face)}
 @media(forced-colors:active){
  .app .gem,.app .barTrack {border:1px solid CanvasText}
+ .app .shell .gem svg,.app .gem svg {color:CanvasText;filter:none;stroke:CanvasText}
+ .app .quickChecks input:checked:after {border-color:CanvasText}
  .app .barTrack i {background:Highlight;forced-color-adjust:none}
  .app .appearance label:has(:checked) {outline:2px solid Highlight}
 }
@@ -468,3 +477,14 @@ body:has(.imageViewer[open]) {overflow:hidden}
 .app .projectGrid a.projectCard .projectArt:has(.vista) {width:100%;height:clamp(120px,32cqi,175px)}
 
 .app .directoryEmpty .vista {height:108px;border-radius:14px}
+.app .termRail,.app .deviceDispatch {display:block;padding:10px 14px;border-left:4px solid var(--accent);background:var(--soft);border-radius:10px}
+.app .deviceDispatch progress {width:100%;height:12px;accent-color:var(--accent)}
+.app .termRail[data-due=true] {color:var(--failure);border-color:currentColor}
+.app .laneBars {display:grid;width:clamp(36px,15%,92px);margin-inline-start:auto;gap:4px}
+.app .laneBars i {display:block;border-radius:5px;height:7px;background:linear-gradient(90deg,#4666ef,#7da9ff)}
+.app .laneBars i:nth-child(2) {background:#d6882c}
+.app .laneBars i:last-child {background:#a883ff}
+@media(min-width:961px){
+ .app .command[open] {transform-origin:clamp(0%,calc(var(--trigger,50vw) - 50vw + 50%),100%) top;animation:openPalette .25s cubic-bezier(.18,.98,.37,1.15)}
+}
+@keyframes openPalette {from{transform:translateY(-12px) scale(.94);opacity:.55}}

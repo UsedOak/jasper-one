@@ -588,11 +588,14 @@ test('Admin links and provider health at phone, tablet and desktop widths', asyn
   const links=page.getByRole('navigation',{name:'Administration'})
   await expect(links.getByRole('link')).toHaveCount(7)
   await expect(links.getByRole('link',{name:'Network access'})).toHaveAttribute('href','/admin/network')
-  await expect(links.locator('svg')).toHaveCount(0)
+  await expect(links.locator('a > .gem[aria-hidden=true] > svg')).toHaveCount(7)
+  await expect(links.locator('svg:not(.gem > svg)')).toHaveCount(0)
+  for(const link of await links.getByRole('link').all())await expect(link).toHaveAccessibleName(/\S/)
   async function widths(screen:string){
     for(const width of [375,768,1440]){
       await page.setViewportSize({width,height:900})
       await page.evaluate(()=>document.fonts.ready)
+      if(screen==='links')for(const icon of await links.locator('svg').all())await expect(icon).toBeVisible()
       expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThan(2)
       if(process.env.ADMIN_SHOTS)await page.screenshot({path:process.env.ADMIN_SHOTS+'/'+screen+width+'.png'})
     }

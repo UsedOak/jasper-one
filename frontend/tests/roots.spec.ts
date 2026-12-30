@@ -152,3 +152,29 @@ test('large type, reduced motion and a handle drop only change the draft',async(
   await button('Customize layout').click()
   await expect(grips.first()).toHaveAttribute('aria-label',initial!)
 })
+
+test('First sign-in offers suggested shortcuts and an honest empty workspace',async({page})=>{
+  test.skip(!process.env.CLEAN_START||!process.env.EXPERIENCE)
+  await page.goto('/work')
+  await page.getByLabel('Username').fill('operator')
+  await page.getByLabel('Password',{exact:true}).fill(process.env.TEST_PASSWORD!)
+  await page.getByRole('button',{name:'Sign in'}).click()
+  await expect(page.locator('.workHome')).toBeVisible()
+  for(const width of [390,1440]){
+    await page.setViewportSize({width,height:width===390?844:900})
+    for(const theme of ['light','dark'] as const){
+      await page.emulateMedia({colorScheme:theme})
+      for(const route of ['work','overview']){
+        await page.goto(route==='work'?'/work':'/')
+        if(route==='work'){
+          await expect(page.getByText('Suggested shortcuts')).toBeVisible()
+          await expect(page.locator('.returnCard')).toHaveAttribute('href','/projects')
+          await expect(page.locator('.returnCard')).toContainText('Browse projects')
+          await expect(page.locator('.miniRing')).toHaveCount(0)
+        }else await expect(page.locator('.openSky')).toBeVisible()
+        await page.waitForTimeout(480)
+        await page.screenshot({path:process.env.EXPERIENCE+'/empty-'+route+'-'+theme+'-'+width+'.png'})
+      }
+    }
+  }
+})

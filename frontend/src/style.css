@@ -88,7 +88,7 @@ nav{display:flex;margin:0;gap:2px}nav a{padding:12px 10px;margin:0;font-size:14p
 h2{font-size:18px}summary{gap:8px;flex-wrap:wrap}summary div{flex:1}summary>svg{width:16px}
 dl div{flex-direction:column}.banner{font-size:13px}
 }
-@media(max-width:410px){nav a svg,summary .symbol{display:none}details>p{padding-left:0}.entry h2{font-size:30px}}
+@media(max-width:410px){nav a>svg,summary .symbol{display:none}details>p{padding-left:0}.entry h2{font-size:30px}}
 @media(max-height:600px){.intro{top:35%}.intro h1{font-size:42px}.art small{display:none}}
 
 .brand img {width:40px;height:40px;object-fit:contain}

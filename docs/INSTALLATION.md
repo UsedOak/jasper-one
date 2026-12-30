@@ -2,6 +2,12 @@
 
 Use a dedicated Ubuntu Server 26.04 x86-64 host, a non-root account with sudo, an assigned IPv4 address and access to Ubuntu and Python package repositories. Development builds also need access to npm. Reserve TCP 8443 on the trusted network. The installer configures native systemd units, PostgreSQL 18, an application virtual environment and a host-wide journald retention policy. It needs at least 2 GiB free for staging. Allow additional capacity for documents, database growth and recovery operations.
 
+## Upgrading to 1.4.0
+
+Use the 1.4.0 package and its exact source revision with the current mode and origin. Finish uploads and save drafts first. Existing accounts retain their settings. Business accent and Expressive motion are the personal defaults. New keys use existing account JSON. No schema, grant or activation change is required from 1.3.0.
+
+Refresh clients when safe. Check System details and open Work. Keep unsynced field work on the device. Retry an interruption with the same package and pin. Prefer forward repair. The installer refuses downgrades. Although the schema is unchanged, older profile saves may discard personal keys and older servers cannot accept the inline checklist operation. For authorized recovery restore the matching server, database, objects, keys, static assets and worker together. Verify migrations, ledger, health and client refresh. Never reset records to undo a visual change.
+
 ## Upgrading to 1.3.0
 
 Use the signed-in installation's existing profile and origin with the matching release package and source pin. The supported installer checks both fresh and existing installations. No new schema, grant, identity, enrollment or provider setup is required from 1.2.4. Save open work before refreshing installed tabs. The new server adds /work to shell routes and the worker includes all locally built motion chunks.

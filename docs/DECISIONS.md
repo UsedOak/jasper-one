@@ -324,3 +324,11 @@ The owner requested per-installation provider addresses with credential setup bl
 ## 2026-12-29 · 1.2 payment evidence
 
 The owner explicitly deferred only cash-based results unsupported by the authorized Inkvoice evidence. Keep dated collections, contribution, margin, hourly earnings and operating results unavailable wherever the source cannot support them. Preserve verified undated applications, reviewed assignments, costs, hours, mileage and the original Reporting Center observations. This does not authorize expanded access, backfill, posting synthetic receipts or using observation time as a cash date.
+
+## 1.4.0 · Visual Identity & Interaction
+
+Keep the existing local dependency set. Motion provides shared selection and springs. Radix Slot preserves native links. The native dialog provides top-layer photo viewing. Lucide supplies decorative destination glyphs with independent text. The custom launcher uses the Magic UI dock idea of pointer-distance lift on the visual child. Personal appearance follows the existing account service and native radios, inspired by React Toggle Dark Mode. No copied demo media or third-party network calls.
+
+The current file collector synchronously captures drag entries, drains batched directory reads and keeps one digest and revision path. React Dropzone would still require those adapters. The existing search service owns ranking, scope and pagination. A second cmdk filter could reorder authorized results. CSS and the Web Animations API cover the few local effects beyond Motion, so Anime.js has no separate role. A three-row native bar comparison with table, keyboard and focus supports the real report data. ECharts, Recharts or a separate SVG hit-testing layer would add another model for the same three targets. Reconsider modular chart libraries if a full series or multi-axis inspection becomes necessary.
+
+The release adds no dependency or third-party asset. The existing license inventory remains applicable. Account preferences reuse the version-checked dashboard field. The project checklist endpoint uses the existing transaction, lock, evidence gates and history writer. It accepts a boolean vector for the exact version and ignores no extra fields. Browser state never establishes authoritative completion.

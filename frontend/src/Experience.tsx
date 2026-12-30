@@ -1,5 +1,5 @@
-import {createContext,useContext,useEffect,useState,useSyncExternalStore,type ReactNode} from 'react'
-import {MotionConfig,motion,useReducedMotion} from 'motion/react'
+import {createContext,useContext,useEffect,useLayoutEffect,useState,useSyncExternalStore,type ReactNode} from 'react'
+import {MotionConfig,motion} from 'motion/react'
 import {Check,Clock3,Info,TriangleAlert} from 'lucide-react'
 
 const preference=matchMedia('(prefers-reduced-motion: reduce)')
@@ -11,27 +11,20 @@ function listen(sync:()=>void){
     document.removeEventListener('visibilitychange',sync)
   }
 }
-const MotionChoice=createContext('expressive')
-export function useStill(){
-  const choice=useContext(MotionChoice)
-  const initial=useReducedMotion()
-  return useSyncExternalStore(listen,()=>preference.matches||document.hidden||choice==='reduced',()=>!!initial)
-}
+const Still=createContext(false)
+export function useStill(){return useContext(Still)}
 export const settle={type:'spring',stiffness:480,damping:27,mass:.75} as const
 const ease=[.2,.7,.2,1] as const
 export function Experience({children,choice='expressive'}:{children:ReactNode,choice?:string}){
-  return <MotionChoice.Provider value={choice}><Policy>{children}</Policy></MotionChoice.Provider>
-}
-function Policy({children}:{children:ReactNode}){
-  const still=useStill()
-  const motionLevel=useContext(MotionChoice)
-  useEffect(()=>{
+  // One live OS subscription for the shell, regardless of the number of illustrated cards.
+  const still=useSyncExternalStore(listen,()=>preference.matches||document.hidden||choice==='reduced')
+  useLayoutEffect(()=>{
     document.documentElement.toggleAttribute('data-still',still)
     if(still)document.querySelectorAll('.app .track,.app .vista,.app .gem,.app .reveal').forEach(el=>el.getAnimations().forEach(a=>a.cancel()))
   },[still])
-  return <MotionConfig reducedMotion={still?"always":"user"} transition={still?{duration:0}:motionLevel==='gentle'?{duration:.13,ease}:settle}>
+  return <Still.Provider value={still}><MotionConfig reducedMotion={still?"always":"user"} transition={still?{duration:0}:choice==='gentle'?{duration:.13,ease}:settle}>
     {children}
-  </MotionConfig>
+  </MotionConfig></Still.Provider>
 }
 export function Indicator(){
   const still=useStill()

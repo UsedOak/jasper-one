@@ -224,6 +224,7 @@ test('Personal appearance drafts, failed save, system update and reduced motion'
   await page.emulateMedia({colorScheme:'light'})
   await signIn(page)
   await page.goto('/profile')
+  page.setDefaultTimeout(8000)
   const option=(name:string)=>page.getByRole('radio',{name,exact:true})
   const cancel=page.locator('form').filter({has:option('Violet')}).getByRole('button',{name:'Cancel',exact:true})
   const save=b(page,'Save profile')
@@ -236,7 +237,7 @@ test('Personal appearance drafts, failed save, system update and reduced motion'
   await option('System').check()
   await page.route('**/api/profile',r=>r.abort(),{times:1})
   await save.click()
-  await expect(page.locator('.identities [role=alert]').first()).toBeVisible()
+  await expect(page.locator('.identities').getByRole('alert')).toContainText('Changes not saved')
   await expect(option('Teal')).toBeChecked()
   await save.click()
   await expect(page.getByText('Profile saved.')).toBeVisible()
@@ -254,4 +255,142 @@ test('Personal appearance drafts, failed save, system update and reduced motion'
   await b(page,'Use light theme').click()
   await expect(page.getByText('Theme could not be saved.')).toBeVisible()
   await expect(page.locator('.app')).toHaveClass(/dark/)
+})
+
+test('Active upload progress is accessible before the server responds',async({page})=>{
+  await signIn(page)
+  await page.goto('/files')
+  let release!:()=>void
+  const gate=new Promise<void>(resolve=>{release=resolve})
+  await page.route('**/api/files/upload*',async route=>{
+    await gate
+    await route.continue()
+  },{times:1})
+  try{
+    await page.getByLabel('Choose files',{exact:true}).setInputFiles(process.env.SAMPLES+'/Lagoon.png')
+    await expect(page.getByRole('progressbar',{name:'Lagoon.png'})).toBeVisible()
+    await expect(page.locator('.fmQueue strong')).toContainText('0 of 1 saved')
+    await audit(page,'upload')
+  }finally{
+    release()
+  }
+  await expect(page.locator('.fmQueue strong')).toContainText('1 of 1 saved')
+})
+
+test('Real pointer and keyboard timings under normal and constrained conditions',async({page,browserName})=>{
+  test.skip(!process.env.MEASURE||browserName!=='chromium')
+  test.setTimeout(240000)
+  page.setDefaultTimeout(12000)
+  const cdp=await page.context().newCDPSession(page)
+  await cdp.send('Performance.enable')
+  await cdp.send('Network.enable')
+  await page.setViewportSize({width:1440,height:900})
+  await signIn(page)
+  await page.goto(project)
+  await page.locator('.quickChecks').waitFor()
+  await page.waitForTimeout(450)
+  const results:Record<string,number[]>={}
+  const snapshots:unknown[]=[]
+  async function measure(label:string,action:()=>Promise<unknown>){
+    await page.evaluate(()=>{
+      const root=document.documentElement
+      root.dataset.begin=String(performance.now())
+      root.dataset.input=''
+      const mark=()=>{
+        root.dataset.input=String(performance.now())
+        window.removeEventListener('click',mark,true)
+        window.removeEventListener('keydown',mark,true)
+      }
+      window.addEventListener('click',mark,{once:true,capture:true})
+      window.addEventListener('keydown',mark,{once:true,capture:true})
+    })
+    await action()
+    const [fromInput,total]=await page.evaluate(()=>new Promise<number[]>(resolve=>requestAnimationFrame(()=>{
+      const {input,begin}=document.documentElement.dataset
+      resolve([input?performance.now()-Number(input):-1,performance.now()-Number(begin)])
+    })))
+    if(fromInput>=0)(results[label]??=[]).push(Math.round(fromInput))
+    ;(results[label+'WithDriver']??=[]).push(Math.round(total))
+  }
+  await page.evaluate(()=>{
+    const w=window as Window & {framesMs?:number[],tasksMs?:number[]}
+    w.framesMs=[];w.tasksMs=[]
+    new PerformanceObserver(list=>w.tasksMs!.push(...list.getEntries().map(e=>e.duration))).observe({type:'longtask'})
+    let last=0
+    function record(now:number){
+      if(last)w.framesMs!.push(Math.round(now-last))
+      last=now;requestAnimationFrame(record)
+    }
+    requestAnimationFrame(record)
+  })
+  async function snapshot(phase:string){
+    await cdp.send('HeapProfiler.collectGarbage')
+    const {metrics}=await cdp.send('Performance.getMetrics')
+    const counts=Object.fromEntries(metrics.filter(m=>['JSHeapUsedSize','Nodes','Documents'].includes(m.name)).map(m=>[m.name,m.value]))
+    snapshots.push({phase,...counts,dialogs:await page.locator('dialog[open]').count()})
+  }
+  await snapshot('before')
+  for(let i=0;i<22;i++){
+    await measure('work',async()=>{
+      await page.locator('aside a[href="/work"]').click()
+      await page.locator('.returnCard[href="'+project+'"]').waitFor()
+    })
+    await measure('return',async()=>{
+      await page.locator('.returnCard').click()
+      await page.locator('.quickChecks').waitFor()
+    })
+    await measure('draft',()=>page.locator('.quickChecks input').first().click())
+    await b(page,'Cancel').first().click()
+    await measure('theme',async()=>{
+      await page.locator('.theme button').click()
+      await page.locator('.theme button:enabled').waitFor()
+    })
+  }
+  await snapshot('after reversals')
+  await page.locator('aside a[href="/"]').click()
+  await b(page,'Customize layout').click()
+  const grip=page.locator('.sortGrip').first()
+  for(let i=0;i<22;i++){
+    await grip.focus()
+    await page.keyboard.press('Space')
+    await measure('drag',async()=>{
+      await page.keyboard.press('ArrowDown')
+      await page.locator('[data-insertion]').first().waitFor()
+    })
+    await page.keyboard.press('Escape')
+  }
+  await b(page,'Cancel').first().click()
+  await page.locator('aside a[href="/files"]').click()
+  await page.getByLabel('Choose files',{exact:true}).setInputFiles(process.env.SAMPLES+'/Wave.png')
+  const photo=b(page,'Enlarge Wave.png')
+  await photo.waitFor()
+  for(let i=0;i<22;i++){
+    await measure('gallery',async()=>{
+      await photo.click()
+      await page.locator('.viewerStage img').evaluate((el:HTMLImageElement)=>el.decode())
+    })
+    await page.keyboard.press('Escape')
+    await expect(photo).toBeFocused()
+  }
+  await page.locator('aside a[href="/reports"]').click()
+  await page.locator('.pipelinePlot button').first().focus()
+  for(let i=0;i<22;i++)await measure('inspect',()=>page.keyboard.press('ArrowRight'))
+  await snapshot('after 22 viewers')
+  const pacing=await page.evaluate(()=>{
+    const w=window as Window & {framesMs?:number[],tasksMs?:number[]}
+    return {frames:w.framesMs,tasks:w.tasksMs}
+  })
+  for(const mode of ['cpu4','delay400']){
+    await cdp.send('Emulation.setCPUThrottlingRate',{rate:mode==='cpu4'?4:1})
+    await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:mode==='delay400'?400:0,downloadThroughput:-1,uploadThroughput:-1})
+    for(let i=0;i<5;i++){
+      await measure(mode+'Open',()=>page.keyboard.press('Control+k'))
+      await page.keyboard.type('Oak')
+      await page.locator('.commandResult').first().waitFor()
+      await page.keyboard.press('Escape')
+      await expect(page.locator('.command')).toBeHidden()
+    }
+  }
+  await snapshot('constrained')
+  writeFileSync(out+'/interactions.json',JSON.stringify({results,pacing,snapshots}))
 })

@@ -152,6 +152,8 @@ export function Command({ csrf }: { csrf: string }) {
   }
   function launch() {
     if (document.querySelector('dialog[open]')) return
+    const bounds=dialog.current?.previousElementSibling?.getBoundingClientRect()
+    if(bounds&&dialog.current)dialog.current.style.setProperty('--trigger',bounds.x+bounds.width/2+'px')
     dialog.current?.showModal()
     input.current?.focus()
   }
@@ -277,9 +279,9 @@ export function Command({ csrf }: { csrf: string }) {
             </Link>
           </>
         ) : error ? (
-          <p role="alert">{error}</p>
+          <p className="moduleHead" role="alert"><X aria-hidden/>{error}</p>
         ) : !groups ? (
-          <p role="status">Searching…</p>
+          <p className="moduleHead" role="status"><Tile of="/search" size={30}/>Searching…</p>
         ) : !groups.length ? (
           <p role="status" className="moduleHead"><Tile of="/search"/>No matches. Try another name or identifier.</p>
         ) : (
@@ -446,9 +448,14 @@ export function Dashboard({ data: d, session }: { data: Data; session: Session }
     }
   }
 
+  const lanes=center?[center.actionable,center.waiting,center.blocked]:[]
   const actionPanel = (
     <section key="actions" className="panel actionPrimary">
-      <h2 className="moduleHead"><Tile of="/overview"/>Action required</h2>
+      <h2 className="moduleHead"><Tile of="/overview"/>Action required
+        {lanes.some(items=>items.length>0)&&<span aria-hidden className="laneBars">
+          {lanes.map((items,i)=><i key={i} style={{width:100*items.length/Math.max(1,...lanes.map(l=>l.length))+'%'}}/>)}
+        </span>}
+      </h2>
       {alerts.length > 0 && <h3>Required alerts</h3>}
       {alerts.map((alert) => <ActionRow key={alert.key} row={alert} />)}
       {center ? (

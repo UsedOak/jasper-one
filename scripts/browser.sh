@@ -11,6 +11,7 @@ python backend/manage.py migrate --noinput >/dev/null
 python backend/manage.py migrate --noinput --check
 python backend/manage.py migrate --noinput >/dev/null
 python backend/manage.py shell -c 'import os; from django.contrib.auth.models import User; User.objects.create_superuser("operator",password=os.environ["TEST_PASSWORD"])'
+if [[ -z "${CLEAN_START:-}" ]]; then
 python backend/manage.py shell <<'PY'
 from customers.models import Customer, Location
 from service.tests import synthetic
@@ -80,6 +81,10 @@ p.save()
 import os
 if os.environ.get("IDENTITY"):
     from core.models import Account
+    from customers.models import Opportunity
+    for stage,count in [("Quote Sent",3), ("Accepted",4), ("Converted",6)]:
+        for number in range(count):
+            Opportunity.objects.create(customer=c,name=f"Studio brief {stage} {number+1}", stage=stage)
     a=Account.objects.get(user__username="operator")
     a.dashboard={"favorites":["customers","projects","service","files"]}
     a.save(update_fields=["dashboard"])
@@ -88,6 +93,7 @@ if os.environ.get("IDENTITY"):
     p.details=details({"checklist":[{"name":name,"done":i<7} for i,name in enumerate(names[:4]+["Confirm domain settings","Test contact form","Review mobile layout","Check all page links"])]},p)
     p.save(force_insert=True)
 FIXTURE
+fi
 fi
 psql -X -v ON_ERROR_STOP=1 -d jasperone -c "CREATE ROLE jasperone" -f scripts/runtime.sql
 export PGOPTIONS="-c role=jasperone"
@@ -99,6 +105,7 @@ mkdir -m 700 "$JASPER_STORAGE"
 export CREDENTIALS_DIRECTORY="$temp"
 openssl rand 32 > "$temp/vault.key"
 openssl rand 32 > "$temp/push.key"
+if [[ -z "${CLEAN_START:-}" ]]; then
 python backend/manage.py shell <<'PY'
 from core.inbox import mail_batch
 from core.models import InboxStream
@@ -110,6 +117,7 @@ mail_batch(InboxStream.objects.create(provider="gmail",account=uuid4()),
     "messagesAdded":[{"message":{"id":"a"}}]}]}],{"a":{"id":"a","threadId":"thread1",
     "raw":urlsafe_b64encode(b"From: studio@fixture.test\nSubject: Fixture correspondence\n\nPrivate").decode()}})
 PY
+fi
 export SAMPLES="$temp/samples"
 python scripts/samples.py
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj /CN=localhost -keyout "$temp/key" -out "$temp/crt"

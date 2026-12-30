@@ -84,7 +84,7 @@ export function Work({account}:{account:Account}){
     <div className="launcher">
       <section>
         <h2>{p?'Pick up where you left off':'Projects'}</h2>
-        {resume.isLoading?<div className="returnCard" role="status"><Cover/><p>Loading recent work…</p></div>:resume.isError?
+        {resume.isLoading?<div className="returnCard" role="status"><Cover travel pending/><p className="returnTitle">Loading recent work…</p></div>:resume.isError?
           <p role="alert">Recent work unavailable. <button onClick={()=>resume.refetch()}>Retry</button></p>:
           <Link className="returnCard" to={p?'/projects/'+p.id:'/projects'} state={{fromWork:true}}>
             <Cover seed={p?.id} travel={!!p}/>

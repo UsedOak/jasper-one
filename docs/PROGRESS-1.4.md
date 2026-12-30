@@ -19,3 +19,22 @@ The initial desktop review exposed Escape being consumed by a populated search f
 Verification so far with the application virtual environment on PATH, each in its own PostgreSQL 18 cluster using pg_virtualenv -v 18. bash scripts/test.sh passed 423 with no model drift. bash scripts/test-stage9-upgrade.sh previous, the fresh variant and bash scripts/test-setup.sh passed including role checks. npm --prefix frontend run build passed. Isolated Chromium dashboard, reports, accounts and search passed 9, both recorded paths passed individually and axe on project, viewer, chart and profile returned no violations. Full browser suites were interrupted before completion. Restarted as persistent isolated test runs, with the optional comparison, trust and demonstration tests separate. Next inspect integrated evidence, resolve regressions, finish measurements and qualify before main.
 
 Reran the personal checklist and core.test_accounts subset in an isolated scripts/test.sh harness after refining customer restrictions and layout-only saves. Seven passed. python3 scripts/test_release.py passed 10 and node frontend/tests/push-worker.mjs passed. No activation, subscription change or integration required.
+
+## Review after fb3b3b9
+
+Frame review caught the cover appearing in two places while the detail read was in flight. The loading view now participates in travel using only artwork geometry and the project seed. Ring travel stays local to avoid crossing text. Completing the last open row now leaves the end of the list visible. Added coverage for aborted appearance persistence, conflicting quick edits, immediate and delayed responses, rapid repeats, real re-completion, empty installations and accessible upload progress. The optional CLEAN_START fixture omits customer, inbox, schedule and work data.
+
+The phone sweep uncovered an old rule hiding the new Administration icons, a wrapping Service heading and extra accessible text on the appearance radio. Corrected all three. Updated two expectations for the new dark heading token and seven decorative Admin icons. The customer contrast test assumed light text on a dark button and could miss an actual theme change after a personal preference was saved. It now checks both polarities at 4.5:1 and selects the theme explicitly. That exposed transient low contrast during background interpolation. Text and backgrounds now change together. The palette reveal stays separate. WebKit also surfaced an in-memory file drop with a FileSystemEntry that could not be reopened. The shared collector reads the dropped Files synchronously while still walking nested directory batches. A separate regression covers mixed input, empty folders, skipped folders and unavailable files.
+
+Browser reproduction uses the compiled assets, the application virtual environment on PATH, and a fresh disposable cluster per command. Replace ENGINE with chromium or webkit. OUT is an absolute writable directory outside the tracked tree. Run the two measurement commands on an otherwise quiet host using chromium. Use a disposable copy for the worker replacement test.
+
+```sh
+npm --prefix frontend run build
+pg_virtualenv -v 18 bash scripts/browser.sh --browser=ENGINE
+EXPERIENCE="$OUT" IDENTITY=1 pg_virtualenv -v 18 bash scripts/browser.sh --browser=ENGINE identity.spec.ts trust.spec.ts
+EXPERIENCE="$OUT" CLEAN_START=1 pg_virtualenv -v 18 bash scripts/browser.sh --browser=ENGINE roots.spec.ts -g 'First sign-in'
+EXPERIENCE="$OUT" MEASURE=1 pg_virtualenv -v 18 bash scripts/browser.sh --browser=chromium experience.spec.ts
+EXPERIENCE="$OUT" IDENTITY=1 MEASURE=1 pg_virtualenv -v 18 bash scripts/browser.sh --browser=chromium identity.spec.ts -g 'Real pointer'
+```
+
+The original study remains a separately labeled design reference. The product retains the configured brand, project number, customer, milestones and health, permission-aware actions and links, and localized text. The 390px screen scrolls for the task. Completion confirms the project write and leaves the Planning lifecycle in place. The review media is local and separate from the distribution.

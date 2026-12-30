@@ -65,18 +65,18 @@ function Appearance({a}:{a:Account}){
     <h2>Appearance</h2><p className="profileWarning" role="alert" hidden>Save or cancel profile edits before switching the theme.</p>
     <fieldset><legend>Theme</legend><div className="sampleGrid">
       {['System','Light','Dark'].map(mode=><label key={mode}>
-        <input type="radio" name="theme" value={mode.toLowerCase()} defaultChecked={a.theme===mode.toLowerCase()}/>
+        <input type="radio" aria-label={mode} name="theme" value={mode.toLowerCase()} defaultChecked={a.theme===mode.toLowerCase()}/>
         <span aria-hidden className={'miniScreen '+mode}><span><Tile size={24} of="/projects"/><Tile size={24} of="/customers"/></span><i/><b/></span>
         {mode}</label>)}
     </div></fieldset>
     <fieldset><legend>Personal accent</legend><div className="swatches">
       {Object.entries(hues).map(([key,text])=><label key={key} data-tone={key}>
-        <input type="radio" name="accent" value={key} checked={key===accent} onChange={()=>choose(key)}/>
+        <input type="radio" aria-label={text} name="accent" value={key} checked={key===accent} onChange={()=>choose(key)}/>
         <i aria-hidden/>{text}</label>)}
     </div></fieldset>
     <fieldset><legend>Motion</legend><div className="swatches">
       {['Expressive','Gentle','Reduced'].map(mode=><label key={mode}>
-        <input type="radio" name="motion" value={mode.toLowerCase()} defaultChecked={(a.motion||'expressive')===mode.toLowerCase()}/>{mode}</label>)}
+        <input type="radio" aria-label={mode} name="motion" value={mode.toLowerCase()} defaultChecked={(a.motion||'expressive')===mode.toLowerCase()}/>{mode}</label>)}
     </div></fieldset>
     <small>Preview only until you save your profile. Your device’s Reduce Motion setting always takes priority.</small>
   </div>
@@ -106,7 +106,9 @@ export function Profile({session}:{session:Session}){
       cache.setQueryData(['session'],{...session,account})
       if(path==='password')node.reset()
       say(path==='profile'?'Profile saved.':'Password changed. Other sessions have been revoked.')
-    }catch(ex){fail((ex as Error).message)}finally{setBusy(false)}
+    }catch(ex){
+      fail(ex instanceof TypeError?'Changes not saved. Check your connection and try again.':(ex as Error).message)
+    }finally{setBusy(false)}
   }
   return <section className={'identities'+(a.required?' forced':'')}>
     <p className="eyebrow">{a.username}</p><h1>{a.required?'Change your password':'Your profile'}</h1>

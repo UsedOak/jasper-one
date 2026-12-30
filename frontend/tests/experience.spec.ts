@@ -170,6 +170,14 @@ for (const width of [390,1440]) test('experience '+width,async({browser,page,bro
   }
   await metrics('after saves')
   await shot('saved')
+  await b('Edit project').click()
+  await shot('edit')
+  await b('Cancel').first().click()
+  for(const route of ['work','files','profile','reports']){
+    await page.goto('/'+route)
+    await page.waitForTimeout(600)
+    await shot(route)
+  }
   await page.goto('/reports')
   await page.getByRole('tab',{name:'Profitability'}).click()
   await b('Add expense').first().click()

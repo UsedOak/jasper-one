@@ -201,7 +201,9 @@ function TestStatus({csrf,initial}:{csrf:string;initial:Proof}){
   },[csrf,initial,refresh])
   return <div className="pushProof">
     <strong>Test {proof.id.slice(0,8)} · {proof.seconds}s elapsed at last check</strong>
-    <div aria-live="polite">{proof.devices.map((d,i)=><p key={i}>{d.label} · {d.state} · {d.attempts} attempts
+    <div aria-live="polite">{proof.devices.map((d,i)=><p key={i} className="deviceDispatch">
+      {d.pending&&<progress aria-label="Awaiting delivery update"/>}
+      {d.label} · {d.state} · {d.attempts} attempts
       {!d.active&&' · Inactive'}{d.next&&d.pending&&' · Scheduled '+formatTime(d.next)}
       {d.state.includes('delayed')&&' · Ask the Administrator to check the workflow timer.'}
       {d.state.includes('signing')&&' · Check server clock, signing identity and contact.'}

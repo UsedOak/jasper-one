@@ -86,17 +86,26 @@ export const collectFromDataTransfer = async (
   const items = Array.from(dataTransfer.items ?? []).filter((item) => item.kind === "file");
   const entries = items.map((item) => item.webkitGetAsEntry?.() ?? null);
 
-  if (entries.length === 0 || entries.some((entry) => entry === null)) {
+  // WebKit may expose file entries that cannot be reopened via entry.file()
+  // for in-memory drops. Keep the real Files while the event is still live.
+  const files = items.map(item => item.getAsFile());
+  if (!entries.some(entry => entry?.isDirectory) && dataTransfer.files.length === items.length) {
     return { ...collectFromFileList(dataTransfer.files), skippedFolders: [] };
   }
+  if (!items.length) return { ...collectFromFileList(dataTransfer.files), skippedFolders: [] };
 
   const result: DataTransferUpload = { files: [], folders: [], skippedFolders: [] };
-  for (const entry of entries) {
-    if (entry!.isDirectory && !includeFolders) {
-      result.skippedFolders.push(entry!.name);
-      continue;
+  for (const [index,entry] of entries.entries()) {
+    const file = files[index];
+    if (entry?.isDirectory && !includeFolders) {
+      result.skippedFolders.push(entry.name);
+    } else if (!entry?.isDirectory && file) {
+      if (!isIgnored(file.name)) result.files.push({ file, relativePath: file.name });
+    } else if (entry) {
+      await walkEntry(entry, "", result);
+    } else {
+      throw Error("Cannot read dropped item.");
     }
-    await walkEntry(entry!, "", result);
   }
   return result;
 };

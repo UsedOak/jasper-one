@@ -73,7 +73,10 @@ for (const [width,height] of [[1440,900],[390,844],[768,1024],[1024,768],[320,64
     await save('customer')
     await button('Contacts').click()
     for(const colorScheme of ['light','dark'] as const){
-      await page.emulateMedia({colorScheme})
+      // A persistent user preference takes precedence over browser color scheme.
+      const toggle=page.getByLabel('Use '+colorScheme+' theme')
+      if(await toggle.isVisible())await toggle.click()
+      await expect(page.getByLabel('Use '+(colorScheme==='dark'?'light':'dark')+' theme')).toBeEnabled()
       const contrast=await button('Add contact').evaluate(el=>{
         const ctx=document.createElement('canvas').getContext('2d')!
         function luminance(color:string){
@@ -83,7 +86,9 @@ for (const [width,height] of [[1440,900],[390,844],[768,1024],[1024,768],[320,64
           return .2126*r+.7152*g+.0722*b
         }
         const style=getComputedStyle(el)
-        return (luminance(style.color)+.05)/(luminance(style.backgroundColor)+.05)
+        // WCAG contrast divides the lighter luminance by the darker in either theme.
+        const foreground=luminance(style.color),background=luminance(style.backgroundColor)
+        return (Math.max(foreground,background)+.05)/(Math.min(foreground,background)+.05)
       })
       expect(contrast).toBeGreaterThanOrEqual(4.5)
     }

@@ -32,11 +32,17 @@ export function Gallery({photos,photo,children}:{photos:Photo[],photo:string,chi
     return ()=>anim.current?.cancel()
   },[current,item?.photo,still])
   return <>
-    <button className={children?'photoOpen':'photoExpand'} ref={trigger} type="button" aria-label={'Enlarge '+photos.find(p=>p.photo===photo)?.name}
+    <button className={children?'photoOpen':'photoExpand'} ref={trigger} data-gallery-source={photo} type="button" aria-label={'Enlarge '+photos.find(p=>p.photo===photo)?.name}
       onClick={()=>show(photo)}>{children||<Expand/>}</button>
     {item&&<dialog ref={modal} className="imageViewer" aria-label="Photo viewer" onKeyDown={e=>{
       if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();move(e.key==='ArrowRight'?1:-1)}
-    }} onClose={()=>{show('');trigger.current?.focus({preventScroll:true})}}>
+    }} onClose={()=>{
+      show('')
+      const targets=trigger.current?.closest('.fmGrid,.fmList,.projectGrid,.eqGallery,.quickPhotos')
+      const source=Array.from(targets?.querySelectorAll<HTMLButtonElement>('[data-gallery-source]')||[])
+        .find(el=>el.dataset.gallerySource===current)
+      ;(source||trigger.current)?.focus({preventScroll:!source||source===trigger.current})
+    }}>
       <div className="viewerBar">
         <button type="button" aria-label="Close viewer" onClick={()=>modal.current?.close()}><X/></button>
         <span aria-live="polite">{index+1} / {photos.length} · {item.name}</span>

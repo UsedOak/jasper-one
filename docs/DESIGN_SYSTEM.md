@@ -1,6 +1,6 @@
 # Design charter and frontend
 
-Beautiful is the intention. Functional is the goal. Synology DSM is the primary visual inspiration, UniFi the operational sophistication, modern touchscreen POS the ease of interaction, and a professional business suite the depth. Do not mimic Twenty's spreadsheet-dominated design or copy proprietary branding/assets. Build Jasper One's own identity.
+**Beautiful & Functional** is a core product principle. Synology DSM is the primary visual inspiration, UniFi the operational sophistication, modern touchscreen POS the ease of interaction, and a professional business suite the depth. Do not mimic Twenty's spreadsheet-dominated design or copy proprietary branding/assets. Build Jasper One's own identity.
 
 Approved direction: charcoal/slate with electric-blue accents, polished intentional light and dark themes, Inter typography, coherent iconography (Lucide). Use React, TypeScript, Vite, Tailwind, shadcn components, React Router, TanStack Query/Table, Recharts where charts truly help. Use accessible semantic components; responsive design is mandatory, not a later retrofit.
 
@@ -75,3 +75,13 @@ Navigation.tsx owns the ordered destinations and current matching. Use server-pr
 Button composes cva and caller classes, defaults to natural width and accepts full or pending. Experience and experience.css supply legible status text, ring progress, native press feedback and the selection line. MotionConfig follows system preferences. Use native links for routes, pressed buttons for record section selectors and manual activation for Reports tabs. Ordering owns transforms on reorderable rows. Use the same validated move function for grips and buttons. Never attach these sensors to file transfers.
 
 Follow the [Apple design guidance](https://developer.apple.com/design/human-interface-guidelines/) on reachable destinations, visible controls, sheets, typography, materials and restrained motion. The 44 CSS pixel target and timing curve are web design decisions. Check contrast on actual composited surfaces. Keep browser zoom and native input semantics. Preserve static output with reduced motion and solid surfaces when transparency is reduced.
+
+## Visual identity and interaction
+
+**Beautiful & Functional** means that a person should recognize the workspace, understand its state and see what an action accomplished. Keep the title, count, deadline and controls on an opaque reading plane. Pair permanent color with a glyph and a written label. A glowing icon identifies a destination. Operational urgency has its own words, shape and contrast.
+
+- Identity.tsx owns the destination art and three deterministic landscapes. Cover art is decorative. Only record-authorized photos may stand for actual deliverables. Cover travel retains geometry for the immediate journey only. Never retain a copy of private content for animation.
+- Experience.tsx supplies motion policy, layout feedback and the confirmed checklist ring. Normal spring response gives way to reduced settings and hidden tabs. Keep labels visible while waiting. Never let visual completion trigger a business transition. Prefer one deliberate movement to several competing entrances.
+- Gallery.tsx uses the native modal layer and an authorized preview or an existing local blob. The uploader owns local URLs. Keep keyboard focus and native pinch zoom available. No cached record images in the service worker.
+- Keep module styling in the owning stylesheet. The shared experience layer comes last. Test inherited flex rules and SVG sizing with the selection marker both present and absent. Verify forced colors, text zoom, still mode and keyboard. Inspect actual phone and desktop renders before approval.
+- Check the Apple guidance on color, accessible contrast, motion, feedback, materials, navigation, search and charts as web design references. Preserve native links, multiple input methods, operating-system choices and readable shape or text equivalents. The browser controls the software keyboard and standalone safe areas. Confirm those on physical devices.

@@ -8,7 +8,21 @@ On a phone, **Work** opens favorites and your permitted modules. **Inbox** opens
 
 In **Overview → Customize layout**, drag by the grip, use Move up or Move down, or focus the grip and press Space, an arrow and Space. Escape cancels a drag. Undo last move changes the draft. Save layout commits it. Actions can move but remain visible. A profile conflict requires reviewing the latest preferences before saving again.
 
-**Edit project** contains the Internal checklist. The count changes after Save project succeeds. The next unchecked item appears beside the ring. Completing this list leaves project status and workflow actions independent. In Files, wait for Saved after transfer verification. In Website services, compare provider and customer dates before confirming a decision.
+### Pick up a project
+
+Open **Work**. Suggestions appear until you save favorites. Choose **Customize** to arrange them. Select a recent project’s cover. The ring shows saved work. Check or uncheck items, expand **Show all** for a longer list and choose **Save changes**. A check in the ring means the internal list is complete. Project acceptance, milestones, invoices and workflow steps remain separate. Use **Edit project** to change item names. Cancel discards your edits. If the project changed elsewhere, review the latest record before retrying.
+
+Open **Search** for filters, bookmarks and recent records. Clearing recent records also clears the project shortcut. Press Control+K or Command+K to search from the current page. Arrow keys select a result, Enter opens it and Escape closes the dialog.
+
+### Personal appearance
+
+Open **Your profile → Appearance**. System follows the device theme. Light and Dark stay fixed. The sun or moon button saves a fixed choice. Return to System in your profile. Preview a personal accent and choose Expressive for full effects, Gentle for less movement or Reduced for still feedback. Device Reduce Motion always takes priority. Choose **Save profile** to apply changes or **Cancel** to restore your saved settings. Other accounts and business branding remain unchanged.
+
+### Photos, transfers and reports
+
+In Files, drop files onto the folder or browse. A full progress bar can still mean the server is checking storage. Wait for **Saved** before leaving. Open Uploads to review failures or retry. Use **Enlarge** on a photo, swipe or use the arrows to change photos, and zoom with the viewer controls. Escape closes the viewer.
+
+Administrators can inspect **Reports → Pipeline** by tapping a bar or using arrow keys. Open includes accepted opportunities that await conversion. Do not add these counts. Expand the table for the numbers and their source. Missing amounts stay unavailable.
 
 ## Start with Overview
 

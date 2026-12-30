@@ -304,7 +304,7 @@ export function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
                   {!customer&&s.customer.name+' · '}{s.platform}
                 </small>
                 <Reachability site={s} csrf={csrf}/>
-                {s.days!==null?<strong>{s.obligation} · {s.renewer} · {s.days<0?Math.abs(s.days)+' days overdue':s.days===0?'Due today':s.days+' days left'}</strong>:<small>No deadline recorded</small>}
+                {s.days!==null?<strong className="termRail" data-due={s.days<=0}>{s.obligation} · {s.renewer} · {s.days<0?Math.abs(s.days)+' days overdue':s.days===0?'Due today':s.days+' days left'}</strong>:<small>No deadline recorded</small>}
                 {s.draft&&<strong>Review existing coverage</strong>}
                 <span className="projectState">{s.review?'Review domain':s.lifecycle||'Status unknown'}</span>
               </Link>
@@ -1307,6 +1307,8 @@ function Workspace({ csrf, p, save, reload }: { p: Detail; save: (p: Detail) => 
   const board = useProjectBoard(csrf, p.id)
   const execution = board.data?.execution
   const test = !!board.data?.test || !!execution
+  const firstOpen=d.checklist.findIndex(x=>!x.done)
+  const checkStart=Math.max(0,Math.min(firstOpen<0?d.checklist.length:firstOpen,d.checklist.length-4))
   const openTasks = (board.data?.tasks || []).filter((item) => !['Completed', 'Skipped', 'Cancelled'].includes(item.state))
   const overdueCount = openTasks.filter((item) => item.timing === 'Overdue').length
   const failedCount = board.data?.failures.length || 0
@@ -1400,8 +1402,7 @@ function Workspace({ csrf, p, save, reload }: { p: Detail; save: (p: Detail) => 
             {d.checklist.length>4&&<Button aria-expanded={expanded} onClick={()=>expand(!expanded)}>{expanded?'Show less':'Show all '+d.checklist.length}</Button>}
           </div>
           {d.checklist.map((line,i)=>{
-            const start=Math.min(Math.max(0,d.checklist.findIndex(x=>!x.done)),Math.max(0,d.checklist.length-4))
-            if(!expanded&&(i<start||i>=start+4))return null
+            if(!expanded&&(i<checkStart||i>=checkStart+4))return null
             return <label key={i}><input type="checkbox" checked={draft?.done[i]??!!line.done} disabled={task.busy}
               onChange={e=>{
                 confirmSave(undefined)
@@ -1547,6 +1548,7 @@ function useInitialCustomer(customer:string|null) {
 }
 
 export function Projects({ csrf }: Props) {
+  const location=useLocation()
   const { id } = useParams(),
     [query] = useSearchParams(),
     nav = useNavigate(),
@@ -1581,7 +1583,18 @@ export function Projects({ csrf }: Props) {
         record.data ? (
           <Workspace csrf={csrf} p={record.data} save={save} reload={()=>{void record.refetch()}} />
         ) : (
-          <div className="projectCover" role="status"><Cover seed={id}/><p>Loading project…</p></div>
+          <>
+            {location.state?.fromWork&&<div className="projectLine">
+              <Button onClick={()=>nav(-1)}>‹ Work</Button>
+              <Link to="/projects">Projects</Link>
+              <Link to={'/service?project='+id}>Service history</Link>
+              <span className="loadingShare" aria-hidden/>
+            </div>}
+            <div className="projectCover" role="status">
+              <Cover seed={id} travel={!!location.state?.fromWork} pending/>
+              <p className="returnTitle">Loading project…</p>
+            </div>
+          </>
         )
       ) : adding ? (
         customer && !owner.data ? (

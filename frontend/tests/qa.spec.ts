@@ -148,6 +148,7 @@ for(const [width,height] of [[1280,800],[390,844],[320,700],[768,1024]]){
     await page.goto(path)
     await expect(page.locator('.reach').getByText('abc')).toBeVisible()
     await expect(page.locator('a[href^="tel:"]')).toHaveCount(0)
+    await page.unrouteAll({behavior:'wait'})
   })
 }
 
