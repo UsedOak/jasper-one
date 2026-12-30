@@ -311,6 +311,19 @@ def search_library(request):
             account = Account.objects.get(user=request.user)
         except Account.DoesNotExist:
             raise NotFound("This account is unavailable.") from None
+        if request.query_params.get("resume") == "project":
+            from projects.models import Project
+            ids = [r["id"] for r in _stored(account)["recent"][:RECENT_LIMIT]
+                   if r["category"] == "Projects"]
+            projects = Project.objects.filter(pk__in=ids, archived=False).exclude(
+                customer__status__in=['Archived','Do Not Engage']).only("name", "status", "details").in_bulk()
+            for key in ids:
+                p = projects.get(UUID(str(key)))
+                if p and resolve("Projects", key):
+                    items = p.details.get("checklist", [])
+                    return Response(dict(project=dict(id=str(p.id), name=p.name,
+                        status=p.status, total=len(items), done=sum(i.get("done") is True for i in items))))
+            return Response({"project": None})
         return Response(library(account))
 
     data = request.data

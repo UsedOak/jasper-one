@@ -1,5 +1,6 @@
 import {useWebsiteDraft} from './useWebsiteDraft'
-import {LayoutGroup} from 'motion/react'
+import {Tile} from './Identity'
+import {LayoutGroup,motion} from 'motion/react'
 import {Indicator} from './Experience'
 import { useId,useState, useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -105,7 +106,7 @@ function Actions() {
       {actions.map(([name, url, Icon]) => (
         <Button key={url} asChild>
           <Link to={url}>
-            <Icon />
+            <Tile of={url} size={30}/>
             {name}
           </Link>
         </Button>
@@ -121,6 +122,7 @@ export function Command({ csrf }: { csrf: string }) {
     [error, fail] = useState('')
 
   const [composing,compose]=useState(false)
+  const [highlight,mark]=useState(-1)
   const paging = useRef<AbortController | null>(null)
   const [loading, load] = useState('')
   async function more(group: Group) {
@@ -192,6 +194,7 @@ export function Command({ csrf }: { csrf: string }) {
     }
   }, [q, csrf, composing])
   function change(value: string) {
+    mark(-1)
     paging.current?.abort()
     load('')
     set(value)
@@ -226,10 +229,18 @@ export function Command({ csrf }: { csrf: string }) {
           if (!links.length) return
           if (e.key === 'Enter' && e.target === input.current && q.trim()) {
             e.preventDefault()
-            links[0].click()
+            const link=links[highlight]||links[0]
+            if(e.metaKey||e.ctrlKey)window.open(link.href,'_blank','noopener')
+            else link.click()
           }
           if (['ArrowDown', 'ArrowUp'].includes(e.key)) {
             e.preventDefault()
+            if(q.trim()&&e.target===input.current){
+              const i=e.key==='ArrowDown'?Math.min(links.length-1,highlight+1):Math.max(-1,highlight-1)
+              mark(i)
+              links[i]?.scrollIntoView({block:'nearest'})
+              return
+            }
             const i =
               links.indexOf(document.activeElement as HTMLAnchorElement) + (e.key === 'ArrowDown' ? 1 : -1)
             if (i < 0 || i >= links.length) input.current?.focus()
@@ -237,6 +248,8 @@ export function Command({ csrf }: { csrf: string }) {
           }
         }}
       >
+        <h2>Search</h2>
+        <span className="sr-only" role="status">{groups?.flatMap(g=>g.items)[highlight]?.name}</span>
         <header>
           <Search />
           <input
@@ -269,16 +282,18 @@ export function Command({ csrf }: { csrf: string }) {
         ) : !groups.length ? (
           <p role="status">No matches. Try another name or identifier.</p>
         ) : (
-          groups.map((g) => (
+          groups.map((g,gi) => (
             <section key={g.category}>
               <h2>{g.category}</h2>
-              {g.items.map((r) => (
+              {g.items.map((r,ri) => (
                 <Link
-                  className="opRow"
+                  className="opRow commandResult"
                   key={r.id}
                   to={r.url}
                   onClick={() => rememberRecent(g.category, r.id)}
                 >
+                  {highlight===groups.slice(0,gi).reduce((n,x)=>n+x.items.length,0)+ri&&<motion.span aria-hidden className="track" layoutId="commandSelection"/>}
+                  <Tile of={r.url}/>
                   <span>
                     <b>{r.name}</b>
                     <small>{r.context}</small>

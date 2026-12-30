@@ -77,6 +77,16 @@ p=Project(customer=c,kind="Infrastructure",name="Oak Street Studio",id="11000000
 names=["Confirm scope","Review assets","Prepare workspace","Check layouts","Confirm accessibility","Check mobile navigation","Review with team","Prepare handover"]
 p.details=details({"checklist":[{"name":name,"done":i<5} for i,name in enumerate(names)]},p)
 p.save()
+import os
+if os.environ.get("IDENTITY"):
+    from core.models import Account
+    a=Account.objects.get(user__username="operator")
+    a.dashboard={"favorites":["customers","projects","service","files"]}
+    a.save(update_fields=["dashboard"])
+    p=Project(id="11000000-0000-4000-8000-000000000014",kind="Infrastructure",customer=c)
+    p.name="Oak Street Launch"
+    p.details=details({"checklist":[{"name":name,"done":i<7} for i,name in enumerate(names[:4]+["Confirm domain settings","Test contact form","Review mobile layout","Check all page links"])]},p)
+    p.save(force_insert=True)
 FIXTURE
 fi
 psql -X -v ON_ERROR_STOP=1 -d jasperone -c "CREATE ROLE jasperone" -f scripts/runtime.sql

@@ -430,14 +430,30 @@ function SessionGate(){
     }
   }, [brand.logo])
   useEffect(()=>{document.title='Jasper One · '+brand.display_name},[brand.display_name])
-  const accentStyle={'--accent':displayAccent(dark ? brand.accent_colors.dark : brand.accent_colors.light,dark)} as CSSProperties
+  const palette:Record<string,string[]>={blue:['#174ed0','#91beff'],violet:['#6533ce','#c9afff'],teal:['#006962','#6de5cc'],berry:['#a12576','#fface3'],orange:['#a44300','#ffb576']}
+  const personal=palette[session.data?.account?.accent||'business']
+  const accent=displayAccent(personal?.[dark?1:0]||(dark?brand.accent_colors.dark:brand.accent_colors.light),dark)
+  const accentStyle={'--accent':accent,'--action':dark?accent:accent,'--on-action':dark?'#070915':'white'} as CSSProperties
   async function toggleTheme(){
     const value=dark?'light':'dark'
     if(!session.data?.user){preview(value);return}
     save(true);report(false)
-    const body=new FormData();body.set('theme',value)
+    const body=new FormData();body.set('theme',value);body.set('version',String(session.data.account.version))
     try {
       const account=await accountRequest<Account>('profile',session.data.csrf,body)
+      if(cache.getQueryData(['session'])!==session.data){void session.refetch();return}
+      const target=document.querySelector('.theme button')?.getBoundingClientRect()
+      if(target&&session.data.account.motion!=='reduced'&&!matchMedia('(prefers-reduced-motion:reduce)').matches&&
+        /^\/(work|projects|search|customers|profile)?$/.test(location.pathname)){
+        const ripple=document.createElement('span')
+        ripple.className='reveal'
+        ripple.style.background=dark?'#fff':'#272044'
+        ripple.style.setProperty('--origin',(target.x+22)+'px '+(target.y+22)+'px')
+        document.querySelector('.app')?.append(ripple)
+        ripple.addEventListener('animationend',()=>ripple.remove())
+        ripple.addEventListener('animationcancel',()=>ripple.remove())
+        setTimeout(()=>ripple.remove(),550)
+      }
       cache.setQueryData(['session'],{...session.data,account})
     }catch{report(true)}finally{save(false)}
   }
@@ -452,7 +468,7 @@ function SessionGate(){
     window.addEventListener('online',update)
     return ()=>{window.removeEventListener('offline',update);window.removeEventListener('online',update)}
   },[])
-  return <div className={dark?'dark app':'app'} style={accentStyle}>
+  return <Experience choice={session.data?.account?.motion}><div data-motion={session.data?.account?.motion||'expressive'} className={dark?'dark app':'app'} style={accentStyle}>
     {session.data?.user&&<a className="skipLink" href="#main-content">Skip to main content</a>}
     {!session.data?.account?.required&&<div className="theme"><Button disabled={saving} aria-label={dark?'Use light theme':'Use dark theme'} onClick={toggleTheme}>{dark?<Sun/>:<Moon/>}</Button></div>}
     {themeError&&<p role="alert">Theme could not be saved.</p>}
@@ -461,6 +477,6 @@ function SessionGate(){
     {!offline && session.isError && session.data && <Retry session retry={()=>void session.refetch()}/>}
     {offline && session.isError?<OfflineShell accountId={getActiveAccount()}/>:session.isError&&!session.data?<Retry session retry={()=>void session.refetch()}/>:!session.data?<p role="status" className="p-10">Connecting…</p>:
       session.data.account?.required?<Profile session={session.data}/>:session.data.user && session.data.setup?<Setup session={session.data}/>:session.data.user?<Workspace key={session.data.account.id+':'+session.data.account.administrator+':'+session.data.account.vault_access} session={session.data}/>:<Login session={session.data}/>}
-  </div>
+  </div></Experience>
 }
-createRoot(document.getElementById('root')!).render(<QueryClientProvider client={cache}><BrowserRouter><BusinessProvider><Experience><App/></Experience></BusinessProvider></BrowserRouter></QueryClientProvider>)
+createRoot(document.getElementById('root')!).render(<QueryClientProvider client={cache}><BrowserRouter><BusinessProvider><App/></BusinessProvider></BrowserRouter></QueryClientProvider>)

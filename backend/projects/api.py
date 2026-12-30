@@ -741,6 +741,23 @@ def change(d, actor, action, result=None, *, synthetic=False):
             )
             return Response(read(p))
         writable(p, d)
+    if action == "checklist":
+        check(set(d) == {"action", "id", "version", "done"})
+        rows = p.details.get("checklist", [])
+        states = d["done"]
+        check(isinstance(states, list) and len(states) == len(rows) and rows
+              and all(type(v) is bool for v in states), "Review the checklist.")
+        if p.details.get("execution"):
+            from core import execution, synthetic_kickoff
+            gate = execution.enrollment(p)
+            check(p.status not in ("Completed", "On hold") and gate
+                  and synthetic_kickoff.task_current(gate.signal),
+                  "Review execution and evidence holds first.")
+        updated = [dict(row, done=value) for row, value in zip(rows, states)]
+        if updated != rows:
+            p.details = {**p.details, "checklist": updated}
+            changed(p, actor, "updated", before={"checklist": rows}, after={"checklist": updated})
+        return Response(read(p))
     if action == "edit":
         check(
             isinstance(d.get("milestones"), list)

@@ -1,4 +1,4 @@
-import {useEffect,useState,useSyncExternalStore,type ReactNode} from 'react'
+import {createContext,useContext,useEffect,useState,useSyncExternalStore,type ReactNode} from 'react'
 import {MotionConfig,motion,useReducedMotion} from 'motion/react'
 import {Check,Clock3,Info,TriangleAlert} from 'lucide-react'
 
@@ -11,13 +11,23 @@ function listen(sync:()=>void){
     document.removeEventListener('visibilitychange',sync)
   }
 }
+const MotionChoice=createContext('expressive')
 export function useStill(){
+  const choice=useContext(MotionChoice)
   const initial=useReducedMotion()
-  return useSyncExternalStore(listen,()=>preference.matches||document.hidden,()=>!!initial)
+  return useSyncExternalStore(listen,()=>preference.matches||document.hidden||choice==='reduced',()=>!!initial)
 }
 const ease=[.2,.7,.2,1] as const
-export function Experience({children}:{children:ReactNode}){
-  return <MotionConfig reducedMotion="user" transition={{duration:.17,ease}}>
+export function Experience({children,choice='expressive'}:{children:ReactNode,choice?:string}){
+  return <MotionChoice.Provider value={choice}><Policy>{children}</Policy></MotionChoice.Provider>
+}
+function Policy({children}:{children:ReactNode}){
+  const still=useStill()
+  useEffect(()=>{
+    document.documentElement.toggleAttribute('data-still',still)
+    if(still)document.querySelectorAll('.app .track,.app .vista,.app .gem,.app .reveal').forEach(el=>el.getAnimations().forEach(a=>a.cancel()))
+  },[still])
+  return <MotionConfig reducedMotion={still?"always":"user"} transition={{duration:.17,ease}}>
     {children}
   </MotionConfig>
 }
@@ -34,12 +44,12 @@ export function Status({tone,children}:{tone:'ready'|'waiting'|'attention'|'succ
 }
 
 // Magic UI circular progress, with the actual checklist total and no demo clock.
-export function Checklist({items,previous}:{items:{done?:unknown,name?:unknown}[],previous?:number}){
+export function Checklist({items,previous,finish}:{finish?:boolean,items:{done?:unknown,name?:unknown}[],previous?:number}){
   const still=useStill()
   const count=items.filter(i=>i.done===true).length
   const next=items.find(i=>!i.done)
   const total=items.length
-  const animate=!still&&previous!==undefined&&count===previous+1
+  const animate=!still&&previous!==undefined&&count!==previous
   const [from,setFrom]=useState(animate)
   useEffect(()=>{
     if(!from)return
@@ -49,6 +59,7 @@ export function Checklist({items,previous}:{items:{done?:unknown,name?:unknown}[
   if(!total)return null
   const n=animate&&from?previous:count
   return <div className="checklistSummary">
+    <span className={finish&&!still?'savedRing finish':'savedRing'}>
     <svg viewBox="0 0 48 48" fill="none" strokeWidth="4" aria-hidden="true">
       <circle cx="24" cy="24" r="21" stroke="var(--edge)"/>
       <circle cx="24" cy="24" r="21" stroke="currentColor" strokeLinecap="round"
@@ -56,6 +67,8 @@ export function Checklist({items,previous}:{items:{done?:unknown,name?:unknown}[
         style={{strokeDashoffset:100-100*n/total,transition:animate?'stroke-dashoffset .2s var(--arrival)':'none'}}/>
       {!next&&<Check x="12" y="12" width="24" height="24"/>}
     </svg>
+    {finish&&!still&&Array.from({length:12},(_,i)=><i key={i} style={{rotate:i*30+'deg'}}/>)}
+    </span>
     <div><strong>Internal checklist</strong>
       <span className="sr-only">{count} of {total} complete</span>
       <span aria-hidden="true" className="checkCount">

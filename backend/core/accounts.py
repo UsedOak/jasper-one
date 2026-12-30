@@ -148,6 +148,8 @@ def mine(a):
     return dict(
         **summary(a),
         theme=a.theme,
+        accent=(a.dashboard or {}).get("accent","business") if isinstance(a.dashboard, dict) else "business",
+        motion=(a.dashboard or {}).get("motion","expressive") if isinstance(a.dashboard, dict) else "expressive",
         landing=a.landing if any(url == a.landing for _, _, url in destinations_for(a)) else "/",
         activity=a.activity,
         dashboard=dashboard_view(a),
@@ -278,10 +280,12 @@ def password(request):
 def profile(request):
     d = request.data
     a = locked(request)
-    if set(d) == {"theme"}:
-        fields(request, "theme")
+    if set(d) in ({"theme"}, {"theme", "version"}):
+        fields(request, "theme version")
+        if "version" in d:
+            version(a, d)
     else:
-        fields(request, "version display email photo remove theme landing activity dashboard")
+        fields(request, "version display email photo remove theme landing activity dashboard accent motion")
         version(a, d)
         info(a, d)
         a.user.save(update_fields=["email"])
@@ -289,6 +293,14 @@ def profile(request):
         a.landing = d["landing"]
         if "dashboard" in d:
             layout = parse_dashboard(d.get("dashboard"), a)
+            choices = a.dashboard if isinstance(a.dashboard, dict) else {}
+            for key, allowed in (("accent", ("business","blue","violet","teal","berry","orange")),
+                                 ("motion", ("expressive","gentle","reduced"))):
+                if key in d:
+                    check(d[key] in allowed, "Choose an available appearance.")
+                    layout[key] = d[key]
+                elif key in choices:
+                    layout[key] = choices[key]
             a.dashboard = layout
             a.activity = next(w["visible"] for w in layout["widgets"] if w["key"] == "activity")
         else:

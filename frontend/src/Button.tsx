@@ -4,7 +4,7 @@ import {cva} from 'class-variance-authority'
 
 const styles = cva('joButton inline-flex items-center justify-center gap-2 rounded-xl min-h-11 px-3 font-semibold', {
   variants: {
-    variant: {primary:'bg-blue-600 text-white', ghost:'ghost', secondary:'secondary', destructive:'destructive', icon:'iconAction'},
+    variant: {primary:'primaryAction', ghost:'ghost', secondary:'secondary', destructive:'destructive', icon:'iconAction'},
     full:{true:'w-full'}
   },
   defaultVariants:{variant:'ghost'}

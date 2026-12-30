@@ -10,20 +10,20 @@
   .content :is(.panel,.projectHero,.projectCard) {border-radius:18px}
   .app :is(button,.joButton,summary) {min-height:44px;min-width:44px;overflow-wrap:anywhere}
   .app .joButton {max-width:100%;border-radius:12px;line-height:1.35;padding-block:8px}
-  .app .joButton.bg-blue-600 {background:#145bd8;color:white}
+  .app .joButton.primaryAction {background:var(--action);color:var(--on-action)}
   .app .joButton.secondary {background:var(--surface);border:1px solid var(--control)}
   .app .joButton.iconAction {padding:8px}
   .app .joButton.destructive,.app .dangerText {color:var(--failure)}
   .app :is(button,a,summary,[role=button]) {transition:background-color .1s,border-color .1s,box-shadow .1s}
   .app :is(button,.joButton):is(:disabled,[aria-disabled=true]) {opacity:.72;cursor:not-allowed}
   .app :is(button,.joButton)[aria-busy=true] {position:relative;cursor:progress;opacity:1}
-  .pendingLabel {display:inline-flex;align-items:center;gap:.5rem;opacity:0}
+  .pendingLabel {display:inline-flex;align-items:center;gap:.5rem}
   .joSpinner {width:20px;height:20px;animation:turn .85s linear infinite}
-  .joButton .joSpinner {position:absolute;inset:0;margin:auto;animation:appear .15s step-end,turn .85s linear infinite}
+  .joButton .joSpinner {position:absolute;inset:auto 12% 2px;width:76%;height:3px;background:currentColor;border-radius:4px;animation:loadBar 1s ease infinite}
   @keyframes turn {to{transform:rotate(1turn)}}
-  @keyframes appear {from{opacity:0}to{opacity:1}}
+  @keyframes loadBar {50%{scale:.4 1}}
   @media (hover:hover) {
-    .app .joButton.bg-blue-600:enabled:hover {background:#104ab5}
+    .app .joButton.primaryAction:enabled:hover {box-shadow:0 4px 14px color-mix(in srgb,var(--action) 35%,transparent)}
     .app .joButton.ghost:enabled:hover {background:var(--soft);color:var(--accent)}
   }
   .app :is(button:enabled,a[href],summary,[role=button]):active {
@@ -49,7 +49,7 @@
   .experienceStatus[data-tone=success] {color:var(--positive)}
   .projectReceipt:not(:empty) {margin-top:16px;outline-offset:4px}
   .checklistSummary {display:flex;align-items:center;gap:14px;font-size:1rem;overflow-wrap:anywhere}
-  .checklistSummary>svg {width:48px;height:48px;color:var(--accent)}
+  .savedRing>svg {width:48px;height:48px;color:inherit}
   .checklistSummary svg svg {width:24px;height:24px}
   .checklistSummary .checkCount {display:inline-block;font-variant-numeric:tabular-nums;margin-inline-start:.5rem;color:var(--accent);font-weight:600}
   .checkCount b {display:inline-block;min-width:1ch}
@@ -80,15 +80,11 @@
   .workHome h2 {margin:24px 0 12px}
   .workHome p {color:var(--muted)}
   .workHome p a {color:var(--accent);text-decoration:underline}
-  .workLinks {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:10px}
-  .workLinks a {display:flex;align-items:center;gap:12px;background:var(--surface);font-weight:600;min-height:60px;padding:12px 16px;border-radius:14px;border:1px solid var(--edge);overflow-wrap:anywhere}
-  .workLinks a svg {color:var(--accent)}
-  .workLinks a:focus-visible,.workLinks a:hover {background:var(--soft)}
   .app .shell .account {margin-bottom:16px}
   .app .shell .account .launch {margin-right:auto}
   .app .command input {font-size:1rem}
-  .app .command[open] {animation:sheetIn .18s var(--arrival)}
-  @keyframes sheetIn {from{transform:translateY(10px)}}
+  .app .command[open] {animation:sheetIn .3s var(--arrival)}
+  @keyframes sheetIn {from{transform:translateY(30%) scale(.94)} 76%{transform:translateY(-3px)}}
   .app .reportJump [aria-selected=true] {box-shadow:inset 0 -3px var(--accent)}
   .app .searchPage .searchFilterGrid {gap:16px}
   .app .searchResult {border-radius:12px}
@@ -109,22 +105,22 @@
   .app .shell aside.expanded #navigation {grid-template-columns:1fr}
   .app .shell .rootBar {
     position:fixed;display:grid;container:roots / inline-size;grid-template-columns:repeat(4,minmax(0,1fr));z-index:5;
-    inset:auto 0 0;margin:0;gap:2px;border-top:1px solid var(--edge);
-    padding:6px max(6px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));
-    background:var(--surface);box-shadow:0 -4px 18px #081b3810
+    inset:auto 10px max(10px,env(safe-area-inset-bottom));margin:0;gap:2px;border:1px solid var(--edge);border-radius:36px;
+    padding:6px max(6px,env(safe-area-inset-right)) 6px max(6px,env(safe-area-inset-left));
+    background:var(--surface);box-shadow:0 6px 24px #15153630,0 0 0 1px #fff2 inset
   }
   .app .shell .rootBar[data-keyboard] {display:none}
   .app .rootBar a {display:flex;flex-direction:column;min-height:54px;min-width:44px;
     align-items:center;justify-content:center;gap:3px;padding:5px 0;margin:0;
     font-size:.8125rem;position:relative;overflow-wrap:anywhere;line-height:1.25}
   .app .rootBar a svg {display:block;width:21px;height:21px}
-  .rootBar a[aria-current] {background:var(--soft);color:var(--accent);font-weight:720;box-shadow:inset 0 3px var(--accent)}
+  .rootBar a[aria-current] {color:var(--accent);font-weight:720}
   .app .rootBar :is(.navCount,.unreadCount) {position:absolute;top:1px;left:calc(50% + 7px);margin:0;font-size:.75rem;padding:1px 4px;min-width:18px;text-align:center}
   .app .offline {bottom:var(--root-height,0px);z-index:6}
   .app .pwaNotice {top:calc(12px + env(safe-area-inset-top))}
   .app .command {width:100%;margin:auto 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0}
 }
-@container roots (width < 19rem) {
+@container roots (width < 18rem) {
   .app .rootBar a {grid-column:span 2}
 }
 @media screen and (max-height:500px) {
@@ -198,4 +194,108 @@
 }
 @media screen and (max-width:960px) {
   .app .rootBar a {hyphens:auto}
+}
+
+/* Destination art and interaction primitives */
+.app {--lift:0 7px 21px #20215f0d,0 2px 5px #1616370b;--violet:#6832ce}
+.app.dark {--lift:0 8px 24px #04051155,0 1px 0 #ffffff0c inset;--violet:#c8abff}
+.app:has(.shell){background:radial-gradient(ellipse 100% 360px at 42% 0%,#9255ff24,transparent),var(--bg)}
+.app .gem {
+ display:inline-grid;place-items:center;position:relative;isolation:isolate;flex:none;
+ width:var(--face);height:var(--face);border-radius:30%;
+ background:linear-gradient(150deg,var(--shine),var(--depth) 95%);
+ box-shadow:inset 0 1.5px 1px #ffffff8c,inset 0 -2px 3px #1c075525,0 5px 11px color-mix(in srgb,var(--depth) 28%,transparent);
+ transition:transform .32s cubic-bezier(.2,1.7,.34,1)
+}
+.gem:before {content:"";position:absolute;inset:0;background:linear-gradient(158deg,#fff5,#ffffff18 42%,transparent 43%);border-radius:inherit}
+.app .shell .gem svg,.app .gem svg {color:white;width:56%;height:56%;filter:drop-shadow(0 1.4px 1px #20134290);margin:0;fill:none}
+.app .vista {display:block;position:relative;overflow:hidden;width:100%;height:clamp(114px,29cqi,220px);background:#6243ae;pointer-events:none}
+.app .shell .vista svg,.app .vista svg {display:block;width:100%;height:100%;max-width:none;max-height:none}
+.app .loadingArt {display:grid;place-content:center;color:white;border-radius:20px}
+.app .shell .workHome {container-type:inline-size;max-width:none}
+.workTitle,.quickChecks>div {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.app .workTitle h1 {font-size:2.15rem;margin:0}
+.workTitle a {font-weight:600;font-size:.9rem;color:var(--accent);padding:12px 2px}
+.app .workHome .suggested {font-size:.94rem;margin:8px 0;color:var(--muted)}
+.app .pinDeck {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:12px -6px 0;gap:16px 2px}
+.app .pinDeck a {display:flex;align-items:center;flex-direction:column;gap:10px;min-width:0;text-align:center;font-size:.8rem;color:var(--ink);font-weight:650;overflow-wrap:anywhere}
+@container (max-width:21rem){.app .pinDeck {grid-template-columns:repeat(2,minmax(0,1fr))}}
+.app .workLinks,.app .returnCard,.app .quickChecks {display:block;background:var(--surface);border-radius:22px;box-shadow:var(--lift);border:1px solid var(--edge);color:var(--ink)}
+.app .workLinks a,.app .returnTitle,.quickChecks label {display:flex;align-items:center;gap:14px;padding:12px 15px;min-height:58px;color:var(--ink);font-weight:610;overflow-wrap:anywhere}
+.workLinks a+a,.quickChecks label+label {border-top:1px solid var(--edge)}
+.app .workLinks a{border-radius:12px}
+.workLinks .go,.returnTitle>svg {margin-left:auto;color:var(--muted);flex:none;width:18px}
+.app .returnCard .vista {border-radius:21px 21px 0 0}
+.returnTitle small {display:block;color:var(--muted);font-weight:490;margin-top:3px}
+.returnTitle strong {font-size:1.08rem}
+.miniRing {flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%}
+.miniRing b {background:var(--surface);border-radius:50%;width:38px;height:38px;display:grid;place-items:center;font-size:.85rem;color:var(--ink)}
+@container (min-width:44rem){
+ .app .pinDeck {display:flex;gap:24px;margin:22px 0 8px;flex-wrap:wrap}
+ .app .pinDeck a {min-width:90px}
+ .launcher {display:grid;grid-template-columns:1.1fr 1fr;gap:32px}
+ .launcher>section {position:sticky;top:18px;align-self:start}
+ .app .returnCard .vista {height:25cqi}
+ .launcher>div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:0 16px}
+}
+.app .rootBar a,.app #navigation a {position:relative;isolation:isolate}
+.track {position:absolute;inset:0;border-radius:inherit;z-index:-1;background:var(--soft);pointer-events:none}
+.app .shell .rootBar a {border-radius:30px;min-height:56px}
+.app .rootBar a[aria-current] svg,.theme svg {animation:land .36s cubic-bezier(.22,1.6,.37,1)}
+@keyframes land {from{transform:translateY(4px) scale(.72) rotate(-18deg)} 65%{transform:translateY(-3px) scale(1.12)}}
+.app :is(.pinDeck,.workLinks,.favorites,.shortcuts,#navigation) a:is(:hover,:focus-visible) .gem {transform:translateY(-4px) scale(1.13)}
+.app .pinDeck a:has(+a:hover) .gem,.app .pinDeck a:hover+a .gem {transform:translateY(-2px) scale(1.05)}
+.app .shell a:active .gem {transform:scale(.9);transition-duration:50ms}
+.app :is(.returnCard,.joButton,.workLinks a,.pinDeck a) {transition:scale .32s cubic-bezier(.24,1.75,.4,1),background-color .1s}
+.app :is(.returnCard,.joButton:enabled,.workLinks a,.pinDeck a):active {scale:.96;transition-duration:55ms}
+.app .commandResult {display:flex;gap:12px;align-items:center;padding:12px;border-radius:16px;transition:background-color .2s}
+.commandResult>span:nth-child(2){flex:1;min-width:0}
+.app .commandResult:is(:focus,:hover) {background:var(--soft);color:var(--accent)}
+.app .commandResult strong {font-size:.8rem;max-width:30%}
+.app .command {border-radius:26px;box-shadow:0 22px 90px #07042055}
+.reveal {position:fixed;inset:0;z-index:15;pointer-events:none;animation:reveal .46s ease-out both}
+@keyframes reveal {from{clip-path:circle(0 at var(--origin));opacity:.95}to{clip-path:circle(145vmax at var(--origin));opacity:0}}
+.app .projectCover {background:var(--surface);box-shadow:var(--lift);border-radius:22px;margin:10px 0 16px}
+.app .projectCover .vista {height:clamp(130px,38cqi,216px);border-radius:22px 22px 0 0}
+.app .projectCover .projectHero {margin:0;border:none;background:none;box-shadow:none;padding:16px}
+.app .projectCover .projectArt:not(:has(img)) {display:none}
+.app .quickChecks {margin:16px 0;padding:8px 16px}
+.app .quickChecks h2 {font-size:1.1rem;margin:10px 0}
+.quickChecks strong {color:var(--violet)}
+.app .quickChecks label {padding:8px 2px;min-height:50px;cursor:pointer}
+.app .quickChecks label:has(:checked) {color:var(--muted)}
+.app .quickChecks input[type=checkbox] {appearance:none;flex:none;width:25px;height:25px;border-radius:50%;border:2px solid var(--control);display:grid;place-items:center}
+.app .quickChecks input:checked {background:#6f38dc;border-color:transparent;animation:land .3s ease-out}
+.quickChecks input:checked:after {content:"";width:12px;height:7px;border:solid white;border-width:0 0 3px 3px;transform:translateY(-2px) rotate(-45deg)}
+.savedRing {position:relative;display:block;flex:none;color:var(--violet)}
+.savedRing:has(svg svg) {color:var(--positive)}
+.savedRing.finish svg svg {animation:land .32s .2s both}
+.finish i {position:absolute;left:22px;top:19px;background:#13cdad;border-radius:4px;width:4px;height:10px;animation:ray .42s .22s both}
+.finish i:nth-child(3n){background:#ac70ff}
+.finish i:nth-child(3n+1){background:#ffbb29}
+@keyframes ray {0%{opacity:0;transform:translateY(-17px) scale(.2)}38%{opacity:1;transform:translateY(-32px)}100%{opacity:0;transform:translateY(-46px) scale(.35)}}
+.app[data-motion=gentle] .finish i {display:none}
+.app[data-motion=gentle] * {animation-duration:.14s!important;transition-timing-function:ease!important}
+html[data-still] *,html[data-still] *::after,html[data-still] *::before,.app[data-motion=reduced] * {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+html[data-still] .app :is(.gem,.returnCard,.joButton,.workLinks a,.pinDeck a){transform:none!important;scale:none!important}
+.app .commandResult {isolation:isolate;position:relative}
+.app .commandResult:has(.track) {color:var(--accent)}
+.app .command>h2:first-child {font-size:1.45rem;margin:2px 0 12px}
+.app .command[open] {min-height:min(500px,72dvh);overflow-y:auto}
+.app .command>header {position:sticky;top:0;background:var(--surface);z-index:1}
+.app .projectCover .projectHero:not(:has(.projectArt img)) {grid-template-columns:minmax(0,1fr) auto}
+.app .projectCover .projectHero h1 {margin:4px 0 8px}
+.app .projectHero .projectReceipt {margin-top:8px}
+.app .projectHero .projectIdentity {margin:4px 0}
+.app .quickChecks {scroll-margin-bottom:110px}
+.app .rootBar a {overflow-wrap:anywhere}
+@media screen and (max-width:680px){
+ .app .projectCover .projectHero:not(:has(.projectArt img)) {display:block}
+ .app .projectCover .projectHero .profileActions {margin-top:6px}
+ .app .projectCover.resumed .projectHero .projectMetaLine {display:none}
+ .app .projectCover.resumed .projectHero .eyebrow {margin:0}
+ .app .projectCover.resumed .projectHero h1 {font-size:1.4rem}
+ .app .projectCover.resumed .projectHero {padding:12px}
+ .app .projectCover.resumed .projectHero .profileActions {justify-content:flex-end}
+ .app .command[open] {height:min(510px,70dvh);min-height:0;max-height:calc(100dvh - 12px);border-radius:26px 26px 0 0}
 }

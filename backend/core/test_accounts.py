@@ -109,6 +109,25 @@ class Accounts(TestCase):
             self.assertEqual(attempt.status_code,code)
         verify()
 
+    def test_appearance_preferences(self):
+        u = operator(password=self.secret)
+        self.other.force_login(u)
+        def read():
+            return self.other.get("/api/session", secure=True).json()["account"]
+        account = read()
+        self.assertEqual((account["accent"],account["motion"]), ("business","expressive"))
+        payload = dict(version=1, display="Operator", email="", theme="system", landing="/",
+                       dashboard=json.dumps(dict(widgets=[dict(key=w["key"],visible=w["visible"])
+                         for w in account["dashboard"]["widgets"]], density="compact",favorites=[])),
+                       accent="teal", motion="gentle")
+        for bad in (dict(accent="red"), dict(motion="fast")):
+            self.assertEqual(self.other.post("/api/profile", {**payload,**bad}, secure=True).status_code,400)
+        self.assertEqual(self.other.post("/api/profile",payload,secure=True).status_code,200)
+        self.assertEqual(self.other.post("/api/profile",dict(theme="dark",version=1),secure=True).status_code,409)
+        self.assertEqual(self.other.post("/api/profile",dict(theme="dark",version=2),secure=True).status_code,200)
+        self.assertEqual((read()["accent"],read()["motion"]),("teal","gentle"))
+        self.assertEqual(self.client.get("/api/session",secure=True).json()["account"]["accent"],"business")
+
     def test_dashboard_layout_and_landing(self):
         u = operator(password=self.secret)
         self.other.force_login(u)

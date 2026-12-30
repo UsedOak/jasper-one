@@ -1,7 +1,7 @@
 @import "tailwindcss";
 :root{font-family:"Inter Variable",sans-serif;font-size:15px}
-.app{--bg:#f3f6fb;--surface:#fff;--ink:#122038;--muted:#53647c;--edge:#dce3ee;--accent:#155de0;--soft:#e8f0ff;min-height:100dvh;background:var(--bg);color:var(--ink)}
-.dark{color-scheme:dark;--bg:#0c121e;--surface:#141e2e;--ink:#f2f6ff;--muted:#a6b6cc;--edge:#2a384d;--accent:#86b6ff;--soft:#1a3052}
+.app{--bg:#f5f6fb;--surface:#fff;--ink:#182035;--muted:#53647c;--edge:#dce3ee;--accent:#155de0;--soft:#e8f0ff;min-height:100dvh;background:var(--bg);color:var(--ink)}
+.dark{color-scheme:dark;--bg:#10111b;--surface:#202235;--ink:#faf9ff;--muted:#a6b6cc;--edge:#2a384d;--accent:#86b6ff;--soft:#1a3052}
 button,summary{cursor:pointer}
 button:focus-visible,a:focus-visible,summary:focus-visible,.field:focus-within{outline:3px solid var(--accent);outline-offset:3px}
 svg{width:20px;height:20px;flex-shrink:0}

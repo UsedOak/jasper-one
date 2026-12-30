@@ -10,7 +10,7 @@ import './accounts.css'
 export type Account = {
   id:string, username:string, display:string, email:string, administrator:boolean, vault_access:boolean, photo:boolean,
   status:string, created:string, last:string|null, version:number, required:boolean,
-  theme:string, landing:string, activity:boolean,
+  accent?:string,motion?:string,theme:string, landing:string, activity:boolean,
   dashboard:DashboardPreference, destinations:Destination[]
 }
 export type Session = {setup?:boolean, production?:boolean, csrf:string, user:string|null, account:Account}

@@ -30,7 +30,7 @@
 .projectLine :is(h1, h2) {
   margin-right: auto;
 }
-.projectArea .projectLine a:not(.bg-blue-600),
+.projectArea .projectLine a:not(.primaryAction),
 .projectCard a {
   color: var(--accent);
   display: inline-flex;
@@ -185,7 +185,7 @@
   background: var(--soft);
   margin-block: 14px;
 }
-.projectArea :is(button, a).bg-blue-600 {
+.projectArea :is(button, a).primaryAction {
   width: fit-content;
   min-height: 46px;
   max-width: 100%;

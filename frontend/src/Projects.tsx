@@ -1,3 +1,4 @@
+import {Cover} from './Identity'
 import {Checklist,Status} from './Experience'
 import {Finance} from './Finance'
 import {useWebsiteDraft} from './useWebsiteDraft'
@@ -1261,8 +1262,33 @@ function Workspace({ csrf, p, save, reload }: { p: Detail; save: (p: Detail) => 
   type Tab = keyof typeof tabs
   const [tab, choose] = useState<Tab>('summary'),
     [edit, set] = useState(false)
-  const [receipt,confirmSave]=useState<{version:number,previous:number}>()
-  const confirmed=receipt?.version===p.version&&!edit
+  const [receipt,confirmSave]=useState<{item:Detail,previous:number,finish:boolean}>()
+  const [draft,revise]=useState<{version:number,done:boolean[]}>()
+  const nav=useNavigate(),location=useLocation()
+  const cache=useQueryClient()
+  const active=useRef(false)
+  useEffect(()=>{
+    active.current=true
+    const ctrl=new AbortController()
+    void fetch('/api/search/library',{method:'POST',signal:ctrl.signal,cache:'no-store',
+      headers:{'Content-Type':'application/json','X-CSRFToken':csrf},
+      body:JSON.stringify({action:'recent',category:'Projects',id:p.id})})
+      .then(()=>cache.invalidateQueries({queryKey:['resume']})).catch(()=>{})
+    return ()=>{active.current=false;ctrl.abort()}
+  },[p.id,csrf,cache])
+  const [expanded,expand]=useState(false)
+  useWebsiteDraft(!!draft,true)
+  function accept(item:Detail){
+    if(!active.current||item.id!==p.id)return
+    const old=p.details.checklist, now=item.details.checklist
+    const previous=old.filter(x=>x.done).length
+    const finish=old.length===now.length&&previous<old.length&&now.every((x,i)=>x.done&&x.name===old[i].name)
+    confirmSave({item,previous,finish})
+    revise(undefined)
+    save(item)
+    set(false)
+  }
+  const confirmed=receipt?.item===p&&!edit&&!draft
   const result=useRef<HTMLDivElement>(null)
   useEffect(()=>{
     if(confirmed){
@@ -1300,7 +1326,7 @@ function Workspace({ csrf, p, save, reload }: { p: Detail; save: (p: Detail) => 
   if (!p.archived && !blocked(p.customer)) {
     if (execution?.held || execution?.paused || p.status === 'On hold') primary = <Button variant="primary" onClick={() => document.getElementById('project-work')?.scrollIntoView({ block: 'start' })}>Review holds</Button>
     else if (p.status === 'Completed') primary = <Button variant="primary" onClick={() => choose('history')}>View activity</Button>
-    else if (write && !(p.details.execution && ['Completed', 'On hold'].includes(p.status))) primary = <Button variant="primary" onClick={() => set(true)}>Edit project</Button>
+    else if (write && !(p.details.execution && ['Completed', 'On hold'].includes(p.status))) primary = <Button variant="primary" disabled={!!draft} onClick={() => {confirmSave(undefined);set(true)}}>Edit project</Button>
   }
   function change(action: string, extra: object = {}) {
     task.run(async () => {
@@ -1320,17 +1346,14 @@ function Workspace({ csrf, p, save, reload }: { p: Detail; save: (p: Detail) => 
       <ProjectForm
         csrf={csrf}
         p={p}
-        saved={(item) => {
-          confirmSave({version:item.version,previous:d.checklist.filter(i=>i.done).length})
-          save(item)
-          set(false)
-        }}
-        cancel={() => set(false)}
+        saved={accept}
+        cancel={() => {confirmSave(undefined);set(false)}}
       />
     )
   return (
     <>
       <div className="projectLine">
+        {location.state?.fromWork&&<Button onClick={()=>nav(-1)}>‹ Work</Button>}
         <Link to="/projects">Projects</Link>
         <Link to={'/service?project='+p.id}>Service history</Link>
         {p.origin && (
@@ -1338,6 +1361,8 @@ function Workspace({ csrf, p, save, reload }: { p: Detail; save: (p: Detail) => 
         )}
         <ShareButton path={'/projects/' + p.id} reference={p.code}/>
       </div>
+      <div className={location.state?.fromWork?"projectCover resumed":"projectCover"}>
+      <Cover seed={p.id} travel={!!location.state?.fromWork}/>
       <RecordHeader
         style="projectHero"
         title={p.name}
@@ -1358,9 +1383,31 @@ function Workspace({ csrf, p, save, reload }: { p: Detail; save: (p: Detail) => 
         </p>
         <div ref={result} tabIndex={-1} className="projectReceipt">
           {confirmed&&<div role="status"><Status tone="success">Project saved</Status></div>}
-          <Checklist items={d.checklist} previous={confirmed?receipt?.previous:undefined}/>
+          <Checklist key={p.version} items={d.checklist} finish={confirmed&&receipt?.finish} previous={confirmed?receipt?.previous:undefined}/>
         </div>
       </RecordHeader>
+      </div>
+      {write&&!execution?.held&&!execution?.paused&&!(d.execution&&['Completed','On hold'].includes(p.status))&&d.checklist.length>0&&
+        <section className="quickChecks">
+          <div><h2>Internal checklist</h2>
+            {draft?<strong>{task.busy?'Saving…':'Unsaved changes'}</strong>:confirmed?<strong>Saved</strong>:null}
+            {d.checklist.length>4&&<Button aria-expanded={expanded} onClick={()=>expand(!expanded)}>{expanded?'Show less':'Show all '+d.checklist.length}</Button>}
+          </div>
+          {d.checklist.map((line,i)=>{
+            const start=Math.min(Math.max(0,d.checklist.findIndex(x=>!x.done)),Math.max(0,d.checklist.length-4))
+            if(!expanded&&(i<start||i>=start+4))return null
+            return <label key={i}><input type="checkbox" checked={draft?.done[i]??!!line.done} disabled={task.busy}
+              onChange={e=>{
+                confirmSave(undefined)
+                const done=d.checklist.map((x,j)=>i===j?e.target.checked:draft?.done[j]??!!x.done)
+                revise(done.some((v,k)=>v!==!!d.checklist[k].done)?{done,version:draft?.version??p.version}:undefined)
+              }}/>{line.name}</label>
+          })}
+          {draft&&<div><Button disabled={task.busy} onClick={()=>{task.fail('');revise(undefined)}}>Cancel</Button>
+            <Button variant="primary" pending={task.busy} onClick={()=>task.run(async()=>{
+              accept(await request<Detail>(csrf,{action:'checklist',id:p.id,...draft}))
+            })}>Save changes</Button></div>}
+        </section>}
       <RecordTabs
         items={(Object.keys(tabs) as Tab[]).filter((k) => k !== 'website' || p.website)}
         titles={tabs}
@@ -1503,6 +1550,7 @@ export function Projects({ csrf }: Props) {
     adding = query.has('new')
   const record = useQuery({
     queryKey: ['project', id],
+    structuralSharing:false,gcTime:0,
     enabled: !!id,
     queryFn: () => request<Detail>(csrf, { action: 'detail', id }),
     retry: false,
@@ -1514,7 +1562,7 @@ export function Projects({ csrf }: Props) {
     // A detail read begun before this save cannot replace its newer version.
     void cache.cancelQueries({ queryKey: ['project', p.id], exact: true })
     cache.setQueryData(['project', p.id], p)
-    for (const key of ['projects', 'overview', 'projectOptions', 'equipment', 'asset'])
+    for (const key of ['resume','projects', 'overview', 'projectOptions', 'equipment', 'asset'])
       void cache.invalidateQueries({ queryKey: [key] })
     if(p.details.execution) void cache.invalidateQueries({queryKey:['work',p.id]})
     if (!id) nav('/projects/' + p.id, { replace: true })

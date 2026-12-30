@@ -47,6 +47,21 @@ class Projects(TestCase):
         self.assertEqual(r.status_code, code, getattr(r, "data", None))
         return r.json() if code == 200 and not r.streaming else r
 
+    def test_personal_resume_and_checklist(self):
+        p = self.post(dict(self.base, action="create", checklist=[dict(name="Review",done=False)]))
+        url = "/api/search/library?resume=project"
+        self.assertIsNone(self.client.get(url, secure=True).json()["project"])
+        self.post(dict(action="recent", category="Projects", id=p["id"]), path="search/library")
+        command = dict(action="checklist", version=p["version"], id=p["id"], done=[True])
+        self.post(dict(command, name="Unexpected"), 400)
+        self.post(dict(command, done=[1]), 400)
+        result = self.post(command)
+        self.assertEqual(result["status"], "Planning")
+        self.post(command, 409)
+        self.assertEqual(self.client.get(url, secure=True).json()["project"]["done"], 1)
+        self.post(dict(action="clear_recent"), path="search/library")
+        self.assertIsNone(self.client.get(url, secure=True).json()["project"])
+
     def test_flow(self):
         o = Opportunity.objects.create(customer=self.c, name="Lab", stage="Accepted")
         d = dict(
