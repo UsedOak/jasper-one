@@ -66,8 +66,16 @@ async function expectNoOverflow(page:Page,label:string){
 }
 const controls='.theme button,.shell aside button,.shell aside nav a,.shell .menuToggle button,.content button,.content summary,.content select,.content input:not([type=checkbox]):not([type=radio]),.content textarea,.content .flowNav a,.content .back,.content .projectLine a,.content .tabs button'
 async function expectTargets(page:Page,label:string,extra=''){
+  // Preserve the press/release spring. Measure the resting target once the
+  // actual scale transition has completed, including a reversed transition.
+  await page.locator('.theme button').evaluateAll(async buttons=>{
+    for(const button of buttons){
+      getComputedStyle(button).scale
+      await Promise.allSettled(button.getAnimations().filter(a=>a instanceof CSSTransition&&a.transitionProperty==='scale').map(a=>a.finished))
+    }
+  })
   const small=await page.evaluate(({sel,extra})=>{
-    const found=[...document.querySelectorAll<HTMLElement>(sel+' '+extra)]
+    const found=[...document.querySelectorAll<HTMLElement>([sel,extra].filter(Boolean).join(','))]
     return found.flatMap(el=>{
       if(el.closest('details:not([open])')&&!el.matches('summary'))return []
       const rect=el.getBoundingClientRect(),style=getComputedStyle(el)

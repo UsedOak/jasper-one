@@ -54,6 +54,9 @@ test('Work cold entry, return context, keyboard ordering and dialog semantics',a
   await grip.scrollIntoViewIfNeeded()
   await page.keyboard.press('Space')
   await expect(order.first()).toHaveAttribute('data-moving','true')
+  // The moving style precedes the keyboard sensor and collision measurement.
+  // Wait for dnd-kit's first measured over-position, not the pickup announcement.
+  await expect(page.getByRole('status').filter({hasText:/^Action required, position 1 of /})).toBeAttached()
   await page.keyboard.press('ArrowDown')
   await expect(order.nth(1)).toHaveAttribute('data-insertion','true')
   await page.keyboard.press('Space')
@@ -63,7 +66,8 @@ test('Work cold entry, return context, keyboard ordering and dialog semantics',a
   await button('Cancel').click()
   await page.keyboard.press('Control+k')
   await shot('opening')
-  await page.waitForTimeout(210)
+  await expect(page.locator('.command')).toBeVisible()
+  await page.locator('.command').evaluate(el=>Promise.allSettled(el.getAnimations().map(a=>a.finished)).then(()=>{}))
   await audit()
   await page.keyboard.press('Escape')
   await expect(page.locator('.command')).toBeHidden()
@@ -71,7 +75,7 @@ test('Work cold entry, return context, keyboard ordering and dialog semantics',a
   await expect(search).toHaveValue('Service Fixture')
 })
 
-test('copy reflects the clipboard outcome and cancelled drag keeps the draft',async({page})=>{
+test('copy reflects the clipboard outcome and cancelled drag keeps the draft',async({page},testInfo)=>{
   await page.goto('/')
   const button=(name:string)=>page.getByRole('button',{name,exact:true})
   await page.getByLabel('Username').fill('operator')
@@ -83,14 +87,17 @@ test('copy reflects the clipboard outcome and cancelled drag keeps the draft',as
   await handle.focus()
   await page.keyboard.press('Space')
   await expect(handle).toHaveAttribute('aria-pressed','true')
+  await expect(page.getByRole('status').filter({hasText:/^Action required, position 1 of /})).toBeAttached()
   await page.keyboard.press('Escape')
+  await expect(page.locator('[data-moving]')).toHaveCount(0)
+  await expect(handle).not.toHaveAttribute('aria-pressed','true')
   await expect(handle).toHaveAttribute('aria-label',initial!)
   await expect(page.getByText('Undo last move')).toHaveCount(0)
   await button('Cancel').click()
   const {csrf}=await (await page.request.get('/api/session')).json()
   const result=await page.request.post('/api/customers',{
     headers:{'X-CSRFToken':csrf,Referer:'https://localhost:18443/'},
-    data:{data:{kind:'Business',status:'Client',name:'Contact Copy Studio',email:'contact@copy.example.test'}},
+    data:{data:{kind:'Business',status:'Client',name:'Contact Copy Studio '+testInfo.repeatEachIndex,email:'contact'+testInfo.repeatEachIndex+'@copy.example.test'}},
   })
   expect(result.ok()).toBeTruthy()
   await page.goto('/customers/'+(await result.json()).id)
@@ -148,7 +155,21 @@ test('large type, reduced motion and a handle drop only change the draft',async(
     await page.mouse.up()
   }
   await expect(grips.nth(1)).toHaveAttribute('aria-label',initial!)
+  await expect(page.locator('[data-moving]')).toHaveCount(0)
+  // After a pointer drop dnd-kit briefly captures the trailing click at document.
+  // A non-bubbling Event on <html> tests propagation outside React. It cannot
+  // activate a control. Send the single real Cancel click only once it passes.
+  await page.waitForFunction(()=>{
+    const root=document.documentElement
+    let reached=false
+    const mark=()=>{reached=true}
+    root.addEventListener('click',mark)
+    root.dispatchEvent(new Event('click'))
+    root.removeEventListener('click',mark)
+    return reached
+  })
   await button('Cancel').click()
+  await expect(page.locator('.widgetOrder')).toHaveCount(0)
   await button('Customize layout').click()
   await expect(grips.first()).toHaveAttribute('aria-label',initial!)
 })

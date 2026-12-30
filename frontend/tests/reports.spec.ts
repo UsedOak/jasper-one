@@ -334,9 +334,11 @@ test('reporting history shows range controls, events, providers and print layout
 test('reporting center shows an error and retries', async ({page}) => {
   test.setTimeout(60000)
   await page.setViewportSize({width: 1440, height: 900})
-  let unavailable = true
-  await page.route('**/api/reports?scope=*', (route) => {
-    if (unavailable) {
+  // A foreground refresh can also request this scope. Keep the outage in
+  // effect until the user actually activates Retry, even during a refetch.
+  await page.route('**/api/reports?scope=*', async route => {
+    const retried = await page.evaluate(() => document.documentElement.hasAttribute('data-retried'))
+    if (!retried) {
       return route.fulfill({status: 503, json: {detail: 'Reports unavailable.'}})
     }
     return route.fulfill({json: report})
@@ -344,8 +346,15 @@ test('reporting center shows an error and retries', async ({page}) => {
   await signIn(page)
   await page.goto('/reports')
   await expect(page.getByRole('alert')).toContainText('Reports unavailable.')
-  unavailable = false
-  await page.getByRole('button', {name: 'Retry', exact: true}).click()
+  const retry = page.getByRole('button', {name: 'Retry', exact: true})
+  await page.evaluate(() => {
+    document.addEventListener('click', event => {
+      if (event.target instanceof Element && event.target.closest('.reportsPage [role=alert] button'))
+        document.documentElement.setAttribute('data-retried', '')
+    }, {capture: true})
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await retry.click()
   await expect(page.locator('.reportCard').filter({hasText: 'Open opportunities'})).toContainText('3')
 })
 
