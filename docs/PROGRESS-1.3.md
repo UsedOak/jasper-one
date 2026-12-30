@@ -84,3 +84,82 @@ The remaining 149 core tests passed on isolated PG18 (421 backend tests total). 
 - Materials, color and accessibility. Use an opaque command surface and restrict blur to supported navigation. Icons and text convey meaning independently of hue. Keep the supplied brand mark, derive an accent fallback for contrast and never rewrite stored branding. Keyboard, axe and engine emulation cannot establish WCAG certification or physical VoiceOver behavior.
 
 At 320px and 200% text, Search had a single-letter last line. Use two columns when the bar has under 19rem. Inspected the revised dark, high-contrast images in both engines. Three roots.spec.ts tests passed per engine including reduced motion, touch pickup in Chromium, pointer movement in WebKit and cancel after dropping. The isolated Chromium turnover suite passed eight cases including field work and two tabs. Use a disposable copy under logs/13/run… and set ISOLATED_WORKER to the absolute copied frontend/dist/sw.js path to opt in. The test changes only a cache version in this copy and restores it. At 4× CPU throttling and 100ms delay, applying an update from Work preserved an expense in the other tab, retired the previous cache, kept only static files and permitted offline reload. It does not simulate a platform OS update.
+
+## Verification and reproduction
+
+- npm --prefix frontend run build (tsc --noEmit, Vite) passed. The client-only directives were ignored by the client build. The chunk warning remains advisory. No dedicated lint script is configured.
+- python3 scripts/test_release.py, node frontend/tests/push-worker.mjs and git diff --check passed. Use pg_virtualenv -v 18 bash scripts/test-stage9-upgrade.sh fresh and repeat with previous, then pg_virtualenv -v 18 bash scripts/test-setup.sh with the project environment on PATH. Both database paths verified role access and migration state. Fresh production setup had no demonstration records.
+- On isolated PG18 use python backend/manage.py test with customers files equipment foundation projects workflows service configuration notifications credentials finance core.test_accounts and the remaining core tests. 272 + 149 passed. No new migrations.
+- npm --prefix frontend test -- --list --browser=chromium reported 121 cases in 33 files. Run pg_virtualenv -v 18 bash scripts/browser.sh --browser=chromium and repeat with --browser=webkit. Set EXPERIENCE and REFINEMENT_CAPTURE to dedicated absolute output directories. The isolated cache test requires the additional opt-in above. Disjoint groups used separate clusters and ports. Overlapping passes counted once. After fixes, all 121 Chromium cases and all 120 WebKit cases applicable to that engine passed across runs. This includes the six capture-only refinement scenarios on each engine. The cache turnover case uses Chromium DevTools. WebKit field coverage is separate.
+- Inspected baseline and candidate phone and desktop images, Work at narrow widths, the command sheet during entry and at rest, dark enlarged type, readiness and workflow controls. The command background no longer bleeds through. Root checks at 320, 390, 430, 440, 576, 768, 844 landscape, 960, 961, 1024, 1280, 1440 and 2560. The existing fluid layout suite additionally swept 320 to 3420 in 50px steps plus boundaries. No critical or other tagged axe findings on the sampled Work and command surfaces. No claim of manual screen-reader certification, native-device performance, provider delivery or owner acceptance.
+
+## Built timing comparison
+
+These are local Chromium 160.0.8195.19 Playwright timings in milliseconds on an isolated fixture, with matching built assets per revision and HTTPS loopback. Use MEASURE=1 with experience.spec.ts. Exercise the original bundle separately with its known missing-class expectation and omit the new receipt test on that bundle. The initial candidate phone sample overlapped other tests. A repeat pair ran separately. The tables use that repeat. No production telemetry.
+
+Five independent contexts per profile. Cold and warm values are navigation start to sign-in input. Ready and Update are cumulative to worker readiness and completion of an update check, not a new worker install on every visit. Offline measures reload to shell content. Login and first layout are separate elapsed samples. These rows show median (range). Interaction rows use 22 trials dropping two warm-ups and show p50 / p75 / p95. They include automation overhead and two animation frames, a paint proxy rather than field INP. Resume dispatches visibilitychange. Menu compares the earlier menu with direct Work access. SearchReady includes the 150ms search delay. SaveReady includes the server round trip and visible return to the project. Request uses browser network timing. AfterResponse starts at observed completion. Drag times have no old grip equivalent.
+
+### Chromium · 390px
+
+|Task|1.2.4|Candidate|
+|---|---|---|
+|cold|183 (181–201)|197 (192–212)|
+|coldReady|230 (227–248)|257 (256–273)|
+|coldUpdate|236 (233–258)|264 (262–292)|
+|warm|128 (124–135)|134 (132–138)|
+|warmReady|131 (127–139)|137 (135–141)|
+|warmUpdate|138 (134–146)|144 (141–148)|
+|offline|46 (45–53)|48 (45–55)|
+|loginToAction|280 (278–283)|280 (275–287)|
+|firstLayout|37 (31–42)|50 (46–61)|
+|modal|29 / 32 / 38|40 / 47 / 53|
+|close|28 / 28 / 29|27 / 36 / 40|
+|resume|28 / 29 / 29|26 / 27 / 28|
+|menu|40 / 41 / 52|42 / 53 / 55|
+|move|26 / 26 / 27|44 / 44 / 45|
+|typing|28 / 29 / 30|28 / 29 / 29|
+|search|28 / 29 / 29|28 / 29 / 29|
+|searchReady|236 / 236 / 237|236 / 236 / 237|
+|section|42 / 44 / 44|44 / 45 / 57|
+|save|37 / 40 / 49|37 / 40 / 45|
+|request|42 / 49 / 52|44 / 45 / 46|
+|saveReady|96 / 104 / 116|102 / 110 / 120|
+|afterResponse|23 / 29 / 36|27 / 31 / 36|
+|finance|28 / 28 / 29|28 / 28 / 29|
+|scroll|28 / 28 / 29|28 / 28 / 29|
+|pickup|—|38 / 38 / 38|
+|drop|—|25 / 26 / 39|
+
+### Chromium · 1440px
+
+|Task|1.2.4|Candidate|
+|---|---|---|
+|cold|194 (185–196)|207 (202–227)|
+|coldReady|240 (228–253)|267 (261–304)|
+|coldUpdate|246 (237–259)|277 (267–315)|
+|warm|128 (126–131)|134 (132–150)|
+|warmReady|131 (129–137)|137 (135–156)|
+|warmUpdate|137 (134–143)|143 (141–165)|
+|offline|48 (46–50)|49 (48–66)|
+|loginToAction|267 (259–276)|267 (232–274)|
+|firstLayout|39 (37–42)|47 (46–65)|
+|modal|42 / 43 / 44|28 / 43 / 44|
+|close|28 / 29 / 30|28 / 28 / 29|
+|resume|28 / 29 / 29|28 / 28 / 29|
+|move|27 / 27 / 27|44 / 45 / 45|
+|typing|29 / 29 / 30|28 / 29 / 30|
+|search|28 / 29 / 30|28 / 29 / 43|
+|searchReady|236 / 237 / 237|236 / 237 / 250|
+|section|42 / 44 / 45|45 / 54 / 58|
+|save|41 / 44 / 49|36 / 40 / 49|
+|request|43 / 45 / 50|43 / 44 / 51|
+|saveReady|99 / 108 / 122|108 / 111 / 116|
+|afterResponse|27 / 32 / 44|30 / 32 / 36|
+|finance|28 / 28 / 30|28 / 28 / 29|
+|scroll|28 / 28 / 29|28 / 28 / 29|
+|pickup|—|24 / 37 / 39|
+|drop|—|25 / 26 / 41|
+
+No paired result crossed both the relative and absolute thresholds in G1. Search readiness over 200ms traced to the existing delay plus the request and render. The signed-in layout took 13ms more to open at 390 and 8ms more at 1440. Move p75 increased 18ms on both. Retain the grip and draft preview. Total local dist grew from 1,456,123 to 1,685,586 bytes, including files outside precache. Ready increased 27ms. No observed long task within the sampled interaction windows. After forced collection, desktop navigation had 254 listeners before and after the loop. Mobile moved from 251 to 278 with route changes and returned to 268 in project detail. The active sortable editor had 458 on phone. These samples do not establish long-term memory behavior. Keep the static-only cache and avoid speculative loading of business records.
+
+Implementation and source checks ready for publication. Confirm matching package hash, installed build and running service independently. See INSTALLATION for retry and recovery. Physical keyboards, Safari installation, screen reader output and owner acceptance remain device checks.

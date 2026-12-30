@@ -22,6 +22,24 @@ for (const width of [390,1440]) test('experience '+width,async({browser,page,bro
   await page.setViewportSize(viewport)
   await page.clock.setFixedTime(new Date('2026-12-30T14:00Z'))
   const bench=!!process.env.MEASURE
+  const diagnostics:unknown[]=[]
+  if(bench)await page.addInitScript(()=>{
+    const observations:PerformanceEntry[]=[]
+    if(PerformanceObserver.supportedEntryTypes.includes('longtask')){
+      new PerformanceObserver(list=>observations.push(...list.getEntries())).observe({type:'longtask'})
+    }
+    Object.assign(window,{observations})
+  })
+  const cdp=bench&&browserName==='chromium'?await page.context().newCDPSession(page):undefined
+  await cdp?.send('Performance.enable')
+  async function metrics(label:string){
+    if(!cdp)return
+    await cdp.send('HeapProfiler.collectGarbage')
+    const {metrics}=await cdp.send('Performance.getMetrics')
+    diagnostics.push({label,...Object.fromEntries(metrics.filter(m=>
+      ['LayoutCount','JSHeapUsedSize','JSEventListeners','Nodes','TaskDuration','LayoutDuration'].includes(m.name)
+    ).map(m=>[m.name,m.value]))})
+  }
   if(bench)for(let i=0;i<5;i++){
     const ctx=await browser.newContext({viewport,ignoreHTTPSErrors:true,serviceWorkers:'allow',hasTouch:true})
     const p=await ctx.newPage()
@@ -38,6 +56,19 @@ for (const width of [390,1440]) test('experience '+width,async({browser,page,bro
     await p.reload({waitUntil:'domcontentloaded'})
     await p.locator('#root > *').first().waitFor()
     add('offline',await p.evaluate(()=>performance.now()))
+    await ctx.setOffline(false)
+    await p.goto('https://localhost:18443/')
+    await p.getByLabel('Username').fill('operator')
+    await p.getByLabel('Password',{exact:true}).fill(process.env.TEST_PASSWORD!)
+    const login=await p.evaluate(()=>performance.now())
+    await p.getByRole('button',{name:'Sign in'}).click()
+    const layout=p.getByRole('button',{name:'Customize layout'})
+    await layout.waitFor()
+    add('loginToAction',await p.evaluate(()=>performance.now())-login)
+    const editor=await p.evaluate(()=>performance.now())
+    await layout.click()
+    await p.locator('.widgetOrder').waitFor()
+    add('firstLayout',await p.evaluate(()=>performance.now())-editor)
     await ctx.close()
   }
   await page.goto('/')
@@ -48,12 +79,23 @@ for (const width of [390,1440]) test('experience '+width,async({browser,page,bro
   await b('Sign in').click()
   await b('Customize layout').waitFor()
   await shot('overview')
+  await metrics('overview')
+  let responseAt=0
   async function sample(key:string,fn:()=>Promise<unknown>,ready?:()=>Promise<unknown>){
     const t=await start()
     await fn()
     const end=await tick()
     add(key,end-t)
-    if(ready){await ready();add(key+'Ready',await tick()-t)}
+    if(ready){
+      await ready()
+      const usable=await tick()
+      add(key+'Ready',usable-t)
+      if(key==='save'&&responseAt)add('afterResponse',usable-responseAt)
+    }
+    if(bench)diagnostics.push(await page.evaluate(({key,t,end})=>({
+      key,frames:end-t,animations:document.getAnimations().length,
+      longTasks:(window as Window & {observations:PerformanceEntry[]}).observations.filter(x=>x.startTime>=t).length,
+    }),{key,t,end}))
   }
   const times=bench?22:2
   for(let i=0;i<times;i++){
@@ -71,6 +113,7 @@ for (const width of [390,1440]) test('experience '+width,async({browser,page,bro
       }
     }
   }
+  await metrics('after navigation')
   await b('Customize layout').click()
   await page.locator('.widgetOrder').scrollIntoViewIfNeeded()
   await shot('layout')
@@ -83,6 +126,7 @@ for (const width of [390,1440]) test('experience '+width,async({browser,page,bro
       await sample('drop',()=>page.keyboard.press('Space'))
     }
   }
+  await metrics('after ordering')
   await b('Close layout editor').click()
   await page.goto('/search')
   const search=page.locator('#search-page-q')
@@ -109,11 +153,22 @@ for (const width of [390,1440]) test('experience '+width,async({browser,page,bro
     await page.locator('.repeatLine input[type=checkbox]').nth(5).click()
     await expect(b('Save project')).toBeEnabled()
     const response=page.waitForResponse(r=>r.url().endsWith('/api/projects')&&r.request().postData()?.includes('"edit"')===true)
+    const received=response.then(async result=>{
+      expect(result.ok()).toBeTruthy()
+      if(bench){
+        await result.finished()
+        responseAt=await start()
+        const {requestStart,responseEnd}=result.request().timing()
+        if(responseEnd>=requestStart&&requestStart>=0)add('request',responseEnd-requestStart)
+      }
+    })
     await sample('save',()=>b('Save project').evaluate(e=>e.click()),async()=>{
-      expect((await response).ok()).toBeTruthy()
+      await received
       await b('Edit project').waitFor()
     })
+    if(i===0)await shot('six')
   }
+  await metrics('after saves')
   await shot('saved')
   await page.goto('/reports')
   await page.getByRole('tab',{name:'Profitability'}).click()
@@ -125,7 +180,7 @@ for (const width of [390,1440]) test('experience '+width,async({browser,page,bro
   await page.getByRole('heading',{name:'Notifications',exact:true}).first().waitFor()
   await shot('inbox')
   for(let i=0;i<times;i++)await sample('scroll',()=>page.evaluate(()=>scrollBy(0,scrollY>550?-550:200)))
-  writeFileSync(file+'.json',JSON.stringify({version:browser.version(),samples,styles},null,2))
+  writeFileSync(file+'.json',JSON.stringify({version:browser.version(),samples,styles,diagnostics},null,2))
   for(const c of styles)expect(c[0]).toContain('inline-flex')
 })
 
