@@ -64,3 +64,23 @@ PG18 fresh and populated previous upgrade with scripts/test-stage9-upgrade.sh pa
 ## Integrated review
 
 The remaining 149 core tests passed on isolated PG18 (421 backend tests total). Rebuilt after correcting dialog specificity and reserving file preview space to prevent the revision action moving under a click. Customer policy and QA tests now locate the actual submit button independently of width utilities. Both engines passed all five roots and notification-center cases including result focus, keyboard pickup, move, cancel and undo, clipboard denial and notification height. No axe violations reported in the tested Work and open command views. Mid-transition images showed content bleeding through the opening command sheet. Retain travel and remove the opacity change. Extended engine runs and worker turnover still under review.
+
+### Inspection and edge cases
+
+|Area|Original behavior → reviewed result|Edge used for review|
+|---|---|---|
+|E01–03|A button lost its shared treatment when a class was supplied → consistent outlines and 44px controls, visible current page and filter memory.|Denied clipboard, cancelled reorder, Recent item duplicating a search hit, signed-out deep link.|
+|E04–06|Context lost on directory return and no prominent count after saving → session memory, a focused checklist receipt and clearer site actions.|Customer policy restrictions, 409 conflict, rapid resubmit, coverage history and HTTPS cooldown.|
+|E07–09|Movement required precise interaction, busy state was unclear → explicit reorder grips, keyboard alternatives and text for pending actions.|Dependent action, provisional intake, permission failure.|
+|E10–12|Preview load could move a button and related status text blended together → reserved preview height, native progress, distinct expense balance and notification status.|Duplicate uploads, report denial, simulated permission denial, retry and full-height phone detail.|
+|E13–15|Late clipboard events, compact control spacing and stale update action in another tab → expiry guard, grouped navigation and an independent reload action.|Session locking, restricted role, draft held across cache replacement.|
+
+### Apple guidance and web checks
+
+- Layout, iOS and type. The grouped sidebar adapts to a four-link bottom bar with measured clearance. Work was exercised from 320 through 2560 CSS pixels, including 844 × 390, a split width and both sides of 960. Check device keyboard, safe areas and actual text scaling separately.
+- Navigation, search, controls and tabs. Keep links for destinations, native forms for actions, one pressed selector for record sections and explicit activation for reporting. Keep focus on the selected search result on return.
+- Sheets and drag. Command is a compact native dialog, with Escape and visible close. A grip edits a draft. Buttons provide an independent path. No swipe-only action.
+- Feedback and motion. Show pending directly, use confirmed counts, retain static text and honor reduced motion. A clearance failure or conflict leaves the editor in place. No animation decides when a transaction completes.
+- Materials, color and accessibility. Use an opaque command surface and restrict blur to supported navigation. Icons and text convey meaning independently of hue. Keep the supplied brand mark, derive an accent fallback for contrast and never rewrite stored branding. Keyboard, axe and engine emulation cannot establish WCAG certification or physical VoiceOver behavior.
+
+At 320px and 200% text, Search had a single-letter last line. Use two columns when the bar has under 19rem. Inspected the revised dark, high-contrast images in both engines. Three roots.spec.ts tests passed per engine including reduced motion, touch pickup in Chromium, pointer movement in WebKit and cancel after dropping. The isolated Chromium turnover suite passed eight cases including field work and two tabs. Use a disposable copy under logs/13/run… and set ISOLATED_WORKER to the absolute copied frontend/dist/sw.js path to opt in. The test changes only a cache version in this copy and restores it. At 4× CPU throttling and 100ms delay, applying an update from Work preserved an expense in the other tab, retired the previous cache, kept only static files and permitted offline reload. It does not simulate a platform OS update.

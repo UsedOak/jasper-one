@@ -108,7 +108,7 @@
   .app .shell aside #navigation {margin:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));align-items:end}
   .app .shell aside.expanded #navigation {grid-template-columns:1fr}
   .app .shell .rootBar {
-    position:fixed;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));z-index:5;
+    position:fixed;display:grid;container:roots / inline-size;grid-template-columns:repeat(4,minmax(0,1fr));z-index:5;
     inset:auto 0 0;margin:0;gap:2px;border-top:1px solid var(--edge);
     padding:6px max(6px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));
     background:var(--surface);box-shadow:0 -4px 18px #081b3810
@@ -124,8 +124,8 @@
   .app .pwaNotice {top:calc(12px + env(safe-area-inset-top))}
   .app .command {width:100%;margin:auto 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0}
 }
-@media screen and (max-width:20em) {
-  .app .rootBar a {font-size:.8125rem}
+@container roots (width < 19rem) {
+  .app .rootBar a {grid-column:span 2}
 }
 @media screen and (max-height:500px) {
   .app .rootBar a {flex-direction:row;gap:6px;min-height:44px}

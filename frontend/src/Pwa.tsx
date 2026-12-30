@@ -77,8 +77,16 @@ export function usePwaUpdate() {
       if (!active || !registration) return
       if (registration.waiting && navigator.serviceWorker.controller) setWaiting(registration)
     }
+    let controlled = !!navigator.serviceWorker.controller
     const onController = () => {
-      if (reloadingRef.current) window.location.reload()
+      // A sibling tab can activate the worker. Keep this tab's draft until explicit reload.
+      if (controlled && registration) setWaiting(registration)
+      controlled = true
+      if (reloadingRef.current) {
+        reloadingRef.current = false
+        setReloading(false)
+        window.location.reload()
+      }
     }
     navigator.serviceWorker.addEventListener('controllerchange', onController)
     navigator.serviceWorker.register('/sw.js', {scope: '/'}).then(result => {
@@ -104,7 +112,11 @@ export function usePwaUpdate() {
     }
   }, [])
   function apply() {
-    if (!waiting?.waiting) return
+    if (!waiting || reloadingRef.current) return
+    if (!waiting.waiting) {
+      window.location.reload()
+      return
+    }
     reloadingRef.current = true
     setReloading(true)
     waiting.waiting.postMessage({type: 'SKIP_WAITING'})
@@ -119,7 +131,7 @@ export function PwaUpdateNotice({waiting, apply, reloading}: {
 }) {
   if (!waiting) return null
   return <div className="pwaNotice" role="status">
-    <span>A new version of Jasper One is ready.</span>
+    <span>Update ready. Save your work before reloading.</span>
     <Button onClick={apply} disabled={reloading}><RefreshCw/> {reloading ? 'Reloading…' : 'Reload to update'}</Button>
   </div>
 }

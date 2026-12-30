@@ -106,3 +106,49 @@ test('copy reflects the clipboard outcome and cancelled drag keeps the draft',as
   await copy.click()
   await expect(copy).toHaveText('Copied')
 })
+
+test('large type, reduced motion and a handle drop only change the draft',async({page,browserName})=>{
+  test.setTimeout(90000)
+  await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce',contrast:'more'})
+  await page.goto('/work')
+  await page.getByLabel('Username').fill('operator')
+  await page.getByLabel('Password',{exact:true}).fill(process.env.TEST_PASSWORD!)
+  const button=(name:string)=>page.getByRole('button',{name,exact:true})
+  await button('Sign in').click()
+  await page.locator('.workHome').waitFor()
+  await page.setViewportSize({width:320,height:720})
+  await page.evaluate(()=>document.documentElement.style.fontSize='200%')
+  await page.locator('.workHome a').last().scrollIntoViewIfNeeded()
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1)
+  const links=page.locator('.rootBar a')
+  expect((await links.nth(2).boundingBox())!.y).toBeGreaterThan((await links.first().boundingBox())!.y)
+  if(process.env.EXPERIENCE)await page.screenshot({path:process.env.EXPERIENCE+'/'+browserName+'-large.png'})
+  await page.evaluate(()=>document.documentElement.style.fontSize='')
+  await page.setViewportSize({width:390,height:844})
+  await page.locator('.rootBar').getByText('Overview').tap()
+  await button('Customize layout').click()
+  const grips=page.locator('.sortGrip')
+  const initial=await grips.first().getAttribute('aria-label')
+  await grips.first().evaluate(e=>e.scrollIntoView({block:'center'}))
+  const a=(await grips.first().boundingBox())!
+  const b=(await grips.nth(1).boundingBox())!
+  const point=(p:typeof a)=>({x:p.x+p.width/2,y:p.y+p.height/2})
+  if(browserName==='chromium'){
+    const cd=await page.context().newCDPSession(page)
+    await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point(a)]})
+    for(const p of [{...point(a),y:a.y+38},point(b)]){
+      await cd.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[p]})
+    }
+    await expect(page.locator('[data-insertion=true]')).toHaveCount(1)
+    await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+  }else{
+    await page.mouse.move(point(a).x,point(a).y)
+    await page.mouse.down()
+    await page.mouse.move(point(b).x,point(b).y,{steps:12})
+    await page.mouse.up()
+  }
+  await expect(grips.nth(1)).toHaveAttribute('aria-label',initial!)
+  await button('Cancel').click()
+  await button('Customize layout').click()
+  await expect(grips.first()).toHaveAttribute('aria-label',initial!)
+})
