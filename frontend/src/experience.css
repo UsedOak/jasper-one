@@ -1,0 +1,71 @@
+/* Shared interaction layer, after the task-specific forms and adaptive layout. */
+:root {font-size:100%;--arrival:cubic-bezier(.2,.7,.2,1)}
+.app {--control:#77859a;--positive:#08654c;--warning:#894800;--failure:#b01936}
+.app.dark {--control:#7186a3;--positive:#70e5c4;--warning:#ffca78;--failure:#ff9ba8}
+@media screen {
+  .app .content h1 {font-size:clamp(1.625rem,3cqi,2rem);text-wrap:pretty;overflow-wrap:anywhere}
+  .content h2 {font-size:1.25rem;letter-spacing:-.028em}
+  .content h3 {font-size:1.0625rem;letter-spacing:-.016em}
+  .app .eyebrow,.app .content small,.app .launch kbd {font-size:.84rem}
+  .content :is(.panel,.projectHero,.projectCard) {border-radius:18px}
+  .app :is(button,.joButton,summary) {min-height:44px;min-width:44px;overflow-wrap:anywhere}
+  .app .joButton {max-width:100%;border-radius:12px;line-height:1.35;padding-block:8px}
+  .app .joButton.bg-blue-600 {background:#145bd8;color:white}
+  .app .joButton.secondary {background:var(--surface);border:1px solid var(--control)}
+  .app .joButton.iconAction {padding:8px}
+  .app .joButton.destructive,.app .dangerText {color:var(--failure)}
+  .app :is(button,a,summary,[role=button]) {transition:background-color .1s,border-color .1s,box-shadow .1s}
+  .app :is(button,.joButton):is(:disabled,[aria-disabled=true]) {opacity:.72;cursor:not-allowed}
+  .app :is(button,.joButton)[aria-busy=true] {position:relative;cursor:progress;opacity:1}
+  .pendingLabel {display:inline-flex;align-items:center;gap:.5rem;opacity:0}
+  .joSpinner {width:20px;height:20px;animation:turn .85s linear infinite}
+  .joButton .joSpinner {position:absolute;inset:0;margin:auto;animation:appear .15s step-end,turn .85s linear infinite}
+  @keyframes turn {to{transform:rotate(1turn)}}
+  @keyframes appear {from{opacity:0}to{opacity:1}}
+  @media (hover:hover) {
+    .app .joButton.bg-blue-600:enabled:hover {background:#104ab5}
+    .app .joButton.ghost:enabled:hover {background:var(--soft);color:var(--accent)}
+  }
+  .app :is(button:enabled,a[href],summary,[role=button]):active {
+    transition:none;box-shadow:inset 0 0 0 2px currentColor,inset 0 0 0 100vmax #668af024
+  }
+  .app :is(input:not([type=checkbox],[type=radio]),select,textarea) {font-size:1rem}
+  .app :is(.field,.launch,.searchInputWrap,.joSearch,input:not([type=checkbox],[type=radio]),select,textarea) {border-color:var(--control)}
+  .app :is(input,textarea)::placeholder {color:var(--muted);opacity:1}
+  .app [role=alert]:not(:empty) {overflow-wrap:anywhere;border-inline-start:3px solid var(--failure);padding-inline-start:12px}
+  .app :is(button,a,summary,input,textarea,select,[tabindex]):focus-visible {outline:3px solid var(--accent);outline-offset:2px}
+  .app :is(.field,.searchInputWrap) input:focus-visible {outline:none}
+  .app :is(input,select,textarea,summary,button,a) {scroll-margin-block:12px}
+  .app dialog {max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overscroll-behavior:contain}
+  .art::before {content:"";position:absolute;inset:0;z-index:-2;background:radial-gradient(ellipse at 24% 84%,#08c7bc66,transparent 40%),radial-gradient(ellipse at 94% 65%,#295eff88,transparent 48%);animation:settle .24s var(--arrival)}
+  @keyframes settle {from{opacity:.4;transform:translateY(8px)}}
+  .app .entry {padding-bottom:max(32px,env(safe-area-inset-bottom))}
+  .login .field {border:1px solid var(--control)}
+  .app .login .field input {border:none}
+  .joStatus {display:inline-flex;align-items:center;gap:6px;line-height:1.45;font-size:.9rem;font-weight:620;overflow-wrap:anywhere;color:var(--muted)}
+  .joStatus svg {width:18px;height:18px}
+  .joStatus[data-tone=attention] {color:var(--warning)}
+  .joStatus[data-tone=ready] {color:var(--accent)}
+  .joStatus[data-tone=success] {color:var(--positive)}
+  .projectReceipt:not(:empty) {margin-top:16px;outline-offset:4px}
+  .checklistSummary {display:flex;align-items:center;gap:14px;font-size:1rem;overflow-wrap:anywhere}
+  .checklistSummary>svg {width:48px;height:48px;color:var(--accent)}
+  .checklistSummary svg svg {width:24px;height:24px}
+  .checklistSummary .checkCount {display:inline-block;font-variant-numeric:tabular-nums;margin-inline-start:.5rem;color:var(--accent);font-weight:600}
+  .checkCount b {display:inline-block;min-width:1ch}
+  .searchInputWrap input::-webkit-search-cancel-button {display:none}
+  .projectHero .checklistSummary p {margin:4px 0;color:var(--ink)}
+  .app .tabs button {position:relative}
+  .selectionLine {position:absolute;inset:auto 12px 0;height:3px;background:currentColor;border-radius:4px;pointer-events:none}
+  .app .content .actionRow {border-inline-start:3px solid var(--accent);padding-inline:12px}
+  .app .content .actionRow[data-lane=waiting] {border-color:var(--control);border-inline-start-style:dashed}
+  .app .content .actionRow[data-lane=blocked] {border-color:var(--warning)}
+  .app .content .actionRow[data-urgent=true] {border-color:var(--failure)}
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+@media (forced-colors:active) {
+  .app .joButton {border:1px solid ButtonText}
+  .app :is([aria-current=page],[aria-pressed=true],[aria-selected=true]) {outline:2px solid Highlight}
+}

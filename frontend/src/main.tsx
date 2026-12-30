@@ -41,6 +41,8 @@ import {syncAccountDrafts} from './field/sync'
 import './accessibility.css'
 import './field.css'
 import './adaptive.css'
+import {Experience,displayAccent} from './Experience'
+import './experience.css'
 const authChannel=new BroadcastChannel('jasper-auth')
 const cache = new QueryClient({defaultOptions:{queries:{retry:false, staleTime:0}}})
 const access = new EventTarget()
@@ -115,7 +117,7 @@ function Login({session}:{session:Session}){
         <div className="field"><KeyRound/><input autoComplete="current-password" id="password" name="password" required maxLength={1024} type={show?'text':'password'}/>
           <Button type="button" aria-label={show?'Hide password':'Show password'} onClick={()=>toggle(!show)}>{show?<EyeOff/>:<Eye/>}</Button></div>
         {error && <p role="alert">{error}</p>}
-        <Button variant="primary" disabled={busy}>{busy?'Signing in…':'Sign in'} <ArrowRight/></Button>
+        <Button full variant="primary" pending={busy}>Sign in <ArrowRight/></Button>
         <small><ShieldCheck/> Internal access{brand.version && ' · '+(brand.version.includes('-dev')?'Development Build ':brand.version.includes('-rc.')?'Release Candidate ':'Version ')+brand.version}</small>
       </form>
     </section>
@@ -440,7 +442,7 @@ function SessionGate(){
     }
   }, [brand.logo])
   useEffect(()=>{document.title='Jasper One · '+brand.display_name},[brand.display_name])
-  const accentStyle={'--accent':dark ? brand.accent_colors.dark : brand.accent_colors.light} as CSSProperties
+  const accentStyle={'--accent':displayAccent(dark ? brand.accent_colors.dark : brand.accent_colors.light,dark)} as CSSProperties
   async function toggleTheme(){
     const value=dark?'light':'dark'
     if(!session.data?.user){preview(value);return}
@@ -470,7 +472,7 @@ function SessionGate(){
     <PwaUpdateNotice waiting={pwa.waiting} apply={pwa.apply} reloading={pwa.reloading}/>
     {!offline && session.isError && session.data && <Retry session retry={()=>void session.refetch()}/>}
     {offline && session.isError?<OfflineShell accountId={getActiveAccount()}/>:session.isError&&!session.data?<Retry session retry={()=>void session.refetch()}/>:!session.data?<p role="status" className="p-10">Connecting…</p>:
-      session.data.account?.required?<Profile session={session.data}/>:session.data.user && session.data.setup?<Setup session={session.data}/>:session.data.user?<Workspace key={session.data.account.id+':'+session.data.account.administrator} session={session.data}/>:<Login session={session.data}/>}
+      session.data.account?.required?<Profile session={session.data}/>:session.data.user && session.data.setup?<Setup session={session.data}/>:session.data.user?<Workspace key={session.data.account.id+':'+session.data.account.administrator+':'+session.data.account.vault_access} session={session.data}/>:<Login session={session.data}/>}
   </div>
 }
-createRoot(document.getElementById('root')!).render(<QueryClientProvider client={cache}><BrowserRouter><BusinessProvider><App/></BusinessProvider></BrowserRouter></QueryClientProvider>)
+createRoot(document.getElementById('root')!).render(<QueryClientProvider client={cache}><BrowserRouter><BusinessProvider><Experience><App/></Experience></BusinessProvider></BrowserRouter></QueryClientProvider>)

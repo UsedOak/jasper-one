@@ -1,3 +1,4 @@
+import {Checklist,Status} from './Experience'
 import {Finance} from './Finance'
 import {useWebsiteDraft} from './useWebsiteDraft'
 import {WebsiteServices} from './WebsiteServices'
@@ -778,6 +779,7 @@ function ProjectForm({
         </>
       )}
       <h3>Optional milestones &amp; checklist</h3>
+      {p&&<small>Draft · Save project to apply checklist changes.</small>}
       {dates.render('Milestones', 'milestone', {
         name: 'Milestone name',
         expected: 'Expected date',
@@ -785,13 +787,15 @@ function ProjectForm({
       })}
       {checks.render('Internal checklist', 'checklist item', { name: 'Checklist item', done: 'Complete' })}
       <Field k="notes" title="Internal notes" type="area" v={d?.notes} />
-      {task.error && <p role="alert">{task.error}</p>}
+      {task.error && <p role="alert" tabIndex={-1} ref={node=>{node?.focus()}}>{task.error}
+        {p&&<a href={'/projects/'+p.id} target="_blank" rel="noopener"> Review saved project in a new tab</a>}</p>}
       <div className="projectLine">
-        <Button type="button" onClick={cancel}>
+        <Button type="button" disabled={task.busy} onClick={cancel}>
           Cancel
         </Button>
         <Button
           variant="primary"
+          pending={task.busy}
           disabled={
             task.busy ||
             !owner ||
@@ -1255,6 +1259,15 @@ function Workspace({ csrf, p, save, reload }: { p: Detail; save: (p: Detail) => 
   type Tab = keyof typeof tabs
   const [tab, choose] = useState<Tab>('summary'),
     [edit, set] = useState(false)
+  const [receipt,confirmSave]=useState<{version:number,previous:number}>()
+  const confirmed=receipt?.version===p.version&&!edit
+  const result=useRef<HTMLDivElement>(null)
+  useEffect(()=>{
+    if(confirmed){
+      result.current?.focus({preventScroll:true})
+      result.current?.scrollIntoView({block:'center'})
+    }
+  },[receipt])
   const task = useTask(),
     write = !p.archived && !blocked(p.customer),
     d = p.details
@@ -1306,6 +1319,7 @@ function Workspace({ csrf, p, save, reload }: { p: Detail; save: (p: Detail) => 
         csrf={csrf}
         p={p}
         saved={(item) => {
+          confirmSave({version:item.version,previous:d.checklist.filter(i=>i.done).length})
           save(item)
           set(false)
         }}
@@ -1340,6 +1354,10 @@ function Workspace({ csrf, p, save, reload }: { p: Detail; save: (p: Detail) => 
         <p className="projectMetaLine">
           {[p.place, p.domain, 'Customer · '+p.customer.status].filter(Boolean).join(' · ')}
         </p>
+        <div ref={result} tabIndex={-1} className="projectReceipt">
+          {confirmed&&<div role="status"><Status tone="success">Project saved</Status></div>}
+          <Checklist items={d.checklist} previous={confirmed?receipt?.previous:undefined}/>
+        </div>
       </RecordHeader>
       <RecordTabs
         items={(Object.keys(tabs) as Tab[]).filter((k) => k !== 'website' || p.website)}

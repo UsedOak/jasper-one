@@ -356,11 +356,11 @@ function ActionRow({ row }: { row: CenterRow }) {
     </>
   )
   return next?.url ? (
-    <Link className="opRow actionRow" to={next.url}>
+    <Link data-lane={row.lane} data-urgent={row.urgency.includes("Overdue")} className="opRow actionRow" to={next.url}>
       {body}
     </Link>
   ) : (
-    <div className="opRow actionRow">{body}</div>
+    <div data-lane={row.lane} data-urgent={row.urgency.includes("Overdue")} className="opRow actionRow">{body}</div>
   )
 }
 

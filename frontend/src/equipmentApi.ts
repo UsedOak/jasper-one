@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef,useState } from 'react'
 import type { CustomerOption } from './Selection'
 
 export type Doc = { id: string; name: string; number: number; kind: string; photo: string; download: string }
@@ -75,8 +75,10 @@ export async function post<T>(csrf: string, body: object, signal?: AbortSignal, 
 export function useTask() {
   const [error, fail] = useState(''),
     [busy, set] = useState(false)
+  const inFlight=useRef(false)
   async function run(fn: () => Promise<void>) {
-    if (busy) return
+    if (inFlight.current) return
+    inFlight.current=true
     set(true)
     fail('')
     try {
@@ -84,6 +86,7 @@ export function useTask() {
     } catch (e) {
       fail(e instanceof Error ? e.message : 'Check your connection.')
     } finally {
+      inFlight.current=false
       set(false)
     }
   }

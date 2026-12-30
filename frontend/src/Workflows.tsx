@@ -395,6 +395,7 @@ export function WorkPanel({csrf,project,version,website}:{csrf:string,project:st
  const [mode,set]=useState(''),[w,pick]=useState<Work>(),[draft,change]=useState(()=>row('','None'))
  const [review,show]=useState<Review>(),[key,id]=useState(()=>crypto.randomUUID()),[state,status]=useState(''),[adjust,toggle]=useState(false)
  const [returnTo,setReturnTo]=useState('')
+ const [outcome,notify]=useState('')
  const business=useBusiness()
  setZone(c?.timezone||business.calendar?.timezone,c?.timezoneLabel||business.calendar?.label)
  useEffect(()=>{
@@ -404,10 +405,12 @@ export function WorkPanel({csrf,project,version,website}:{csrf:string,project:st
   if(mode||!returnTo)return
   const node=document.getElementById('work-manage-'+returnTo)
   setReturnTo('')
-  node?.focus({preventScroll:true})
+  if(node)node.focus({preventScroll:true})
+  else document.querySelector<HTMLElement>('#project-work h2')?.focus()
  },[mode,returnTo])
  if(!c||!b)return <p>{failed||isError?'Actions unavailable. Reload to retry.':'Loading actions…'}</p>
  function open(m:string,item?:Work){
+  if(m)notify('')
   set(m);pick(item);change(row('','None'));toggle(false);status(item?.state||'');show(undefined);id(crypto.randomUUID())
   if(m==='apply')task.run(async()=>show(await call<Review>(csrf,{action:'review',project,signal:item?.signal,series:item?.series})))
  }
@@ -464,7 +467,9 @@ export function WorkPanel({csrf,project,version,website}:{csrf:string,project:st
  </div>)}</section>:null
  }
  const showHoldReason=projectHold?`${projectHold.kind==='automatic'?'Automatic hold':'Manual hold'} · ${projectHold.reason}`:''
- return <section className="panel projectCard flow" id="project-work"><h2>Project actions</h2>
+ return <section className="panel projectCard flow" id="project-work"><h2 tabIndex={-1}>Project actions</h2>
+ {outcome&&<p role="status">{outcome}
+   {outcome.includes('unavailable')&&<Button onClick={()=>void cache.refetchQueries({type:'active'},{throwOnError:true}).then(()=>notify('Refreshed')).catch(()=>notify(outcome))}>Refresh</Button>}</p>}
  <div className="workSummary" aria-label="Work summary">
   <p className="workHeadline"><strong>{headline}</strong></p>
   {showHoldReason&&<p className="reasonLine">{showHoldReason}</p>}
@@ -483,9 +488,14 @@ export function WorkPanel({csrf,project,version,website}:{csrf:string,project:st
  task.run(async()=>{
  const result=await call<Board>(csrf,{project,key,action:mode,id:w?.id,version:w?.version,signal:w?.signal,series:w?.series,token:review?.token,confirmed:f.has('confirmed'),reason:f.get('reason'),
  ...(mode==='add'?{spec:{...example(),rows:[draft]}}:mode==='edit'?{state,priority:f.get('priority'),...(f.has('party')?{party:f.get('party')}:{}),...(adjust?{deadline:f.get('deadline')}:{})}:{})})
+ await cache.cancelQueries({queryKey,exact:true})
  cache.setQueryData(queryKey,result)
- for(const key of ['overview','project','projects','kickoffs','workflow-active'])void cache.invalidateQueries({queryKey:[key]})
+ notify(mode==='edit'&&state==='Completed'?'Action completed':'Changes saved')
  closeForm()
+ if(!w)setReturnTo('heading')
+ const targets=['work','overview','project','projects','kickoffs','workflow-active','alerts','notificationSummary']
+ await Promise.all(targets.map(key=>cache.invalidateQueries({queryKey:[key]},{throwOnError:true})))
+   .catch(()=>notify('Saved · refresh unavailable'))
  })
  }}>
  <h3>{{add:'New project action',edit:w?.title,apply:'Review changes',retry:'Retry failed event'}[mode]}</h3>
@@ -501,7 +511,7 @@ export function WorkPanel({csrf,project,version,website}:{csrf:string,project:st
  {adjust&&<><p>Only this deadline changes. Dependent actions still wait for actual completion.</p><label>New deadline · {shortZone()} · blank removes<input type="datetime-local" name="deadline"/></label></>}</>}</>}
  <label>Reason or evidence<AuditReason maxLength={500}/></label>
  {['apply','record'].includes(mode)&&<label className="toggle"><input name="confirmed" type="checkbox" required/>I confirm this {mode==='apply'?'revision plan':'manual event'}</label>}
- </div><div className="projectLine"><Button type="button" onClick={closeForm}>Cancel</Button><Button type="submit" variant="primary" disabled={task.busy||mode==='apply'&&!review}>Save changes</Button></div></form>}
+ </div><div className="projectLine"><Button type="button" onClick={closeForm} disabled={task.busy}>Cancel</Button><Button type="submit" variant="primary" pending={task.busy} disabled={mode==='apply'&&!review}>Save changes</Button></div></form>}
  {task.error&&<p role="alert">{task.error}</p>}
  {group('Overdue',overdue,false)}
  {group('Ready work',readyNow)}

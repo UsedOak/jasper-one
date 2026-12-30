@@ -67,6 +67,18 @@ Notification.objects.filter(pk=dismissed.pk).update(
     read_at=now(), dismissed_at=now(), version=2,
 )
 PY
+if [[ -n "${EXPERIENCE:-}" ]]; then
+python backend/manage.py shell <<'FIXTURE'
+from projects.models import Project
+from projects.api import details
+from customers.models import Customer
+c=Customer.objects.create(id="11000000-0000-4000-8000-000000000001",name="Oak Street Design",kind="Business",status="Client")
+p=Project(customer=c,kind="Infrastructure",name="Oak Street Studio",id="11000000-0000-4000-8000-000000000002")
+names=["Confirm scope","Review assets","Prepare workspace","Check layouts","Confirm accessibility","Check mobile navigation","Review with team","Prepare handover"]
+p.details=details({"checklist":[{"name":name,"done":i<5} for i,name in enumerate(names)]},p)
+p.save()
+FIXTURE
+fi
 psql -X -v ON_ERROR_STOP=1 -d jasperone -c "CREATE ROLE jasperone" -f scripts/runtime.sql
 export PGOPTIONS="-c role=jasperone"
 [[ $(psql -XAt -d jasperone -c "SELECT bool_and(NOT has_table_privilege(current_user,t,'UPDATE,DELETE,TRUNCATE')) FROM unnest(ARRAY['core_networkrevision','service_event','service_delivery','service_context','files_event','files_revision','files_blob','equipment_event','equipment_backup','equipment_attachment','foundation_audit','foundation_business','workflows_log','workflows_recipe','projects_event','projects_siteevent','projects_configuration','projects_material','credentials_event']) t") == t ]]
