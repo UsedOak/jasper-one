@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.1 · Customer Intelligence
+
+- Follow linked activity across the customer workspace, with local date groups and returnable filters.
+- Pin guidance separately from notes, see revision history and distinguish named people from current responsibilities.
+- Carry customer context into seven common Search actions. Find Forms and Add Equipment by typing.
+
 ## 1.5.0 · Customer Intelligence
 
 - Reach the primary contact, view commitments and browse projects, equipment, service history and websites from a customer.

@@ -110,3 +110,11 @@ See [Apple installation](https://support.apple.com/guide/iphone/open-as-web-app-
 In Websites, choose Review renewal → Remind me later. Waiting preserves the customer decision. On hold keeps the scheduled date visible and suppresses delivery until Resume. Review older service history if an expected date was cleared by a prior version. Set a new follow-up only if still needed.
 
 Open an existing expense to review a likely match in a separate tab. For a genuinely separate bill explain the difference under Separate charge. The same renewal cannot be claimed twice. Choose website operations, a project actually linked to a covered site or an explicit unallocated remainder. Review flagged historical assignments in Reports → Profitability → Upcoming. A flag alone changes no totals.
+
+### Activity, guidance and Search
+
+Open a customer and select **All activity**. Choose a date in business time, event type or related record. **Older activity** continues from the last visible event. Use Back to return from a source. Recorded times show when Jasper One saved a change. Observed times show when an integration checked a linked record. Open the source to confirm when an event actually happened.
+
+Use **View all guidance** on Overview to add a communication preference, approval procedure, arrival instruction or technical note. Choose a responsibility to follow whoever holds it or select a person to retain that name. Save, then choose **Pin** and confirm. The two newest pinned items appear on Overview. History retains earlier wording and pin changes. Guidance never grants approval. Store secrets in Vault.
+
+Open Search with the search button or Control/Command + K. Check the customer name before continuing. At a location, Upload File carries its location tag. From a website, New Project selects the existing site. Quick Note asks for a ticket or work order unless one is already open. Check the reference before saving. Type “forms” or “equipment” for additional shortcuts.

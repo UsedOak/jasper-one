@@ -336,3 +336,7 @@ The release adds no dependency or third-party asset. The existing license invent
 ## Customer Intelligence · 1.5
 
 Maintain customer-specific responsibility and location assignments. Use the existing customer file link and audited site version for coverage. Resolve current source facts on demand. Separate customer financial evidence from operational projections before querying it. Preserve eligibility floors and withhold unsupported cash metrics.
+
+### Customer Intelligence follow-through
+
+Use bounded reads from operational history instead of a second store of customer content. Explicitly distinguish the time an event was recorded from the time a provider was checked. Separate responsibility-based guidance from named-person references and exclude inherited pins until reviewed. Search and Overview use one shortcut catalog with separate selections.

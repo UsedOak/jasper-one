@@ -39,3 +39,9 @@ Isolated Chromium at 390 × 844, ten contacts and four locations, three runs per
 ## Phone loading regression
 
 The e9cfb9b checkpoint passed hosted run 52907809571. WebKit on 1c5a797 exposed 333 px document width during a 320 px Files reload. The status badge moved when the unplaced loading label expanded the avatar column. Kept pending and retry content in the full-width relationship row. Added a held-response assertion at 320 px. The production build passed the four WebKit file widths and customer intelligence scenario with 127 ledger entries verified. Full qualification and hosted checks still gate integration.
+
+## 1.5.1 integration checkpoint
+
+The hosted 1c5a797 review sweep also flagged customer identity overflow at 320 px. af62a27 carries the measured loading correction. Its fresh qualification is running separately.
+
+The second increment combines source windows by recorded time, type and identity. A signed continuation binds the user, authorization level, business day and relationship filters. Provider observations retain their checked time. Guidance uses immutable revisions and a separate pin decision. Retired guidance stays with its original customer and is excluded from current pins. The global menu and dashboard share destinations and explicitly select their own actions. The first five Chromium palette sizes passed. Initial guidance and same-timestamp pagination tests passed. Pending checks include merged pins, mobile role changes, the new contextual note journey, full sequences, publication and installation.

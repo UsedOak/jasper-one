@@ -204,6 +204,9 @@ def listing(params):
                 }
             )
             base = base.filter(pk__in=refs.values("record_id"))
+    if params.get("notes"):
+        base = base.filter(kind__in=["ticket","order"], archived=False).exclude(
+            customer__status__in=["Archived","Do Not Engage"])
     if params.get("tickets"):
         base = (
             base.filter(kind="ticket", archived=False)
@@ -273,7 +276,7 @@ def listing(params):
     )
     offset = (int(page) - 1) * 24
     return dict(
-        counts={"All": base.count()} if params.get("orders") and name == "All"
+        counts={"All": base.count()} if (params.get("orders") or params.get("notes")) and name == "All"
         else {k: v.count() for k, v in queues.items()},
         rows=[
             summary(x)

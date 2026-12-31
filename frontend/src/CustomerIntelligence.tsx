@@ -53,7 +53,7 @@ export function IdentityFacts({c,dial}:{c:Workspace,dial:string}){
     <Link to="?tab=websites"><Shield summary={data.maintenance}/></Link>
     <small>Customer record created {when(c.created).split(',')[0]} · {data.age} {data.age===1?'day':'days'}
       {primary.length>0&&<> · <Link to={'?tab=contacts'+(primary.length===1?'#'+primary[0].id:'')}>{primary.length===1?primary[0].person?.name:'Choose primary contact'}</Link></>}
-      {c.preferences&&<> · {c.preferences}</>}</small>
+      {c.preferences&&<> · {c.preferences}</>}{data.mail&&<> · <Link to="?tab=correspondence">Latest linked mail · {when(data.mail)}</Link></>}</small>
     {!['Archived','Do Not Engage'].includes(c.status)&&<div className="ciQuick">
       {dial&&<a href={'tel:'+dial}><Phone/>Call</a>}
       {c.email&&<a href={'mailto:'+c.email}><Mail/>Email</a>}

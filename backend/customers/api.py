@@ -227,7 +227,7 @@ def directory(request):
                      "statuses": RELATIONSHIPS, "stages": STAGES, "kinds": KINDS})
 
 
-def detail(customer):
+def detail(customer, compact=False):
     customer = survivor(customer)
     from foundation.catalog import SOURCES
     data = dict(Profile(customer).data,acquisitions=SOURCES)
@@ -260,6 +260,8 @@ def detail(customer):
             rows=rows.annotate(fileCount=Count("linklocation",filter=Q(linklocation__link__customer=customer,
                 linklocation__link__node__state="active")))
         data[key] = serializer(rows, many=True).data
+    if compact:
+        return Response(dict(data,activity=[]))
     data["activity"] = History(Activity.objects.filter(customer_id__in=family).select_related("actor", "customer")
                                .order_by("-created", "-version"), many=True).data
     # Project only current links, including links made before dev.3. The protected
@@ -357,7 +359,7 @@ def customers(request, customer_id=None, group=None, child_id=None):
             return Response(status=405)
         if not customer_id:
             return directory(request)
-        return detail(get_object_or_404(Customer, pk=customer_id))
+        return detail(get_object_or_404(Customer, pk=customer_id),request.GET.get("compact")=="1")
     if (group and group not in CHILDREN) or (request.method == "PATCH") != bool(
             child_id if group else customer_id):
         return Response(status=405)

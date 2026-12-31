@@ -1,3 +1,4 @@
+import {Knowledge,Timeline} from './CustomerHistory'
 import {useAdministrator} from './business'
 import {WorkHistory,IdentityFacts,Glance,WorkSummary,People,Financials,Commitments} from './CustomerIntelligence'
 import {Responsibilities,labels as dutyLabels,type Catalog,type Duties,type Place} from './Responsibilities'
@@ -39,7 +40,7 @@ type Tab='commitments'|'financial'|'agreements'|'correspondence'|'projects'|'ser
 type Event={correspondence?:boolean,id:string,origin:string,version:number,actor:string,created:string,action:string,reason:string,subject:string,
   changes:Record<string,true|[string|null,string]>}
 type Comparison={name?:string,keep:unknown,retire:unknown}
-type Plan={reviewContracts?:string[],keep:Card,retire:Card,restricted:boolean,automatic:Record<string,string>,
+type Plan={inheritedGuidance?:number,reviewContracts?:string[],keep:Card,retire:Card,restricted:boolean,automatic:Record<string,string>,
   conflicts:Record<string,Comparison>,move:Record<string,string[]>,overlap:Record<string,Comparison>}
 type Merged={source:string,target:string,created:string,reason:string,actor:string,snapshot:Plan & {choices:Record<string,string>}}
 export type Workspace=Card & Options & {responsibilityGroups:Catalog} & Record<Group,Child[]> & {version:number,notes:string,legal_name:string,
@@ -277,7 +278,7 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
   const [editor,edit]=useState<Editor>()
   const [merging,setMerging]=useState(false)
   const nav=useNavigate()
-  const record=useQuery({queryKey:['customer',id],queryFn:()=>api<Workspace>('customers/'+id),retry:false,
+  const record=useQuery({queryKey:['customer',id],queryFn:()=>api<Workspace>('customers/'+id+'?compact=1'),retry:false,
     refetchOnWindowFocus:!editor&&!merging})
   const c=record.data
   useEffect(()=>{
@@ -310,7 +311,7 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
       <div className="summaryGrid ciOverview"><div className="sideStack"><WorkSummary c={c}/>
         <section className="panel"><h2>Recent activity</h2><Timeline c={c} limit={3}/>
           <Button onClick={()=>changeTab('activity')}>All activity <ArrowRight/></Button></section>
-      </div><div className="sideStack"><People c={c}/><section className="panel"><h2>Customer details</h2><Button asChild><Link to={'/service?customer='+c.id}>Service records</Link></Button><Reach item={c}/>
+      </div><div className="sideStack"><People c={c}/><Knowledge key={c.id} csrf={csrf} c={c} limit={2}/><section className="panel"><h2>Customer details</h2><Button asChild><Link to={'/service?customer='+c.id}>Service records</Link></Button><Reach item={c}/>
         <dl>{Object.entries({'Legal name':c.legal_name,Industry:c.industry,Website:c.website,
           Source:c.acquisition,'Source details':c.source,'Referred by':c.referredBy?.name,Preferences:c.preferences,'Business hours':c.hours,Appointments:c.appointments,Tags:c.tags,'Internal notes':c.notes,
           Created:new Date(c.created).toLocaleDateString(businessLocale)}).filter(([,v])=>v).map(([k,v])=>
@@ -323,7 +324,7 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
         {c.status!==DNE && c.status!=='Archived' && <CustomerSync key={c.id} id={c.id} csrf={csrf} version={c.version} status={c.status}/>}
       </div></div>
       <RecordExtras scope="customer" id={c.id} version={c.version} csrf={csrf} disabled={c.status===DNE||c.status==='Archived'} onSaved={()=>{void record.refetch()}}/>
-      </>:tab==='commitments'?<Commitments c={c}/>:tab==='financial'?<Financials c={c}/>:tab==='agreements'?<Agreements key={c.id} customer={c.id}/>:tab==='correspondence'?<Inbox csrf={csrf} customer={c.id}/>:tab==='service'?<CustomerOrders key={c.id} customer={c.id}/>:tab==='projects'?<ProjectList csrf={csrf} customer={c.id}/>:tab==='websites'?<SiteGallery key={c.id} csrf={csrf} customer={c.id}/>:tab==='equipment'?<Equipment key={c.id} csrf={csrf} customer={c}/>:tab==='files'?<Files key={c.id} csrf={csrf} customer={c}/>:tab==='activity'&&params.get('view')==='work'?<WorkHistory c={c}/>:tab==='activity'?<section className="panel"><h2>Activity timeline</h2><Timeline c={c}/></section>:
+      </>:tab==='commitments'?<Commitments c={c}/>:tab==='financial'?<Financials c={c}/>:tab==='agreements'?<Agreements key={c.id} customer={c.id}/>:tab==='correspondence'?<Inbox csrf={csrf} customer={c.id}/>:tab==='service'?<CustomerOrders key={c.id} customer={c.id}/>:tab==='projects'?<ProjectList csrf={csrf} customer={c.id}/>:tab==='websites'?<SiteGallery key={c.id} csrf={csrf} customer={c.id}/>:tab==='equipment'?<Equipment key={c.id} csrf={csrf} customer={c}/>:tab==='files'?<Files key={c.id} csrf={csrf} customer={c}/>:tab==='activity'&&params.get('view')==='work'?<WorkHistory c={c}/>:tab==='activity'&&params.get('view')==='knowledge'?<Knowledge key={c.id} csrf={csrf} c={c}/>:tab==='activity'?<section className="panel"><h2>Activity timeline</h2><Timeline c={c}/></section>:
       <Related catalog={c.responsibilityGroups} places={c.locations} contacts={c.contacts} csrf={csrf} version={c.version} customer={c.id} restricted={c.status===DNE||c.status==='Archived'} key={tab} group={tab} rows={c[tab]} edit={edit} reload={()=>{void record.refetch()}}/>}
     {editor&&<EditDialog options={c} csrf={csrf} customer={c} editor={editor} close={()=>edit(undefined)}/>}
   </>
@@ -398,20 +399,6 @@ function Related({catalog,places,contacts,csrf,version,customer,group,rows,edit,
         <Button onClick={()=>edit({group,row,archive:true})}>{archived?<RotateCcw/>:<Archive/>}{archived?'Restore':'Archive'}</Button></footer>
     </section>)}</div>
   </>
-}
-
-function Timeline({c,limit}:{c:Workspace,limit?:number}){
-  return <ol className="timeline">{c.activity.slice(0,limit).map(event=>{
-    const subject=groups.flatMap(g=>c[g]).find(r=>r.id===event.subject)
-    return <li key={event.id}><Tile of={event.correspondence?'/notifications':subject?.stage?'/opportunities':'/customers'} size={28}/><div><strong>{event.action}</strong>
-      {event.correspondence&&<p><Link className="mailActivity" to={'/service?inbox=linked&message='+event.subject}>View correspondence</Link></p>}
-      {subject&&<p>{subject.person?.name||subject.name}</p>}
-      {Object.entries(event.changes).map(([k,v])=>Array.isArray(v)&&v[0]!==null&&k!=='archived'?
-        <p key={k}>{k==='status'?'Relationship':k==='stage'?'Stage':k==='kind'?'Type':'Billing'} · {String(v[0])} → {String(v[1])}</p>:null)}
-      {!limit&&<p>{Object.keys(event.changes).filter(k=>event.changes[k]===true) .map(k=>k.replaceAll('_',' ')).join(', ')}</p>}
-      {event.reason&&<p>{event.reason}</p>}
-      <small>{new Date(event.created).toLocaleString(businessLocale)} · {event.actor} · {event.origin}{!event.correspondence&&' #'+event.version}</small></div></li>
-  })}</ol>
 }
 
 type Field=[string,string,string?,number?]
@@ -693,6 +680,7 @@ function MergeDialog({customer,csrf,close}:{customer:Workspace,csrf:string,close
           <p>The retired number and old links will open {customer.number}. Both profiles and histories will be preserved.</p>
           {preview.restricted&&<div className="notice restricted">Do Not Engage will remain in force.</div>}
           <p>Move {preview.move.contacts.length} contact links, {preview.move.locations.length} locations and {preview.move.opportunities.length} opportunities, including archived records. Transfer {preview.move.correspondence?.length||0} correspondence links, {preview.move.service?.length||0} service records, {preview.move.projects?.length||0} projects, {preview.move.equipment.length} equipment records, {preview.move.labels.length} customer QR labels and {preview.move.files.length} file links and keep the destination photo if both have one. Shared contacts combined · {Object.keys(preview.overlap).length}.</p>
+          {!!preview.inheritedGuidance&&<p role="alert">{preview.inheritedGuidance} guidance records will remain available as history. Pins and role assignments will need review.</p>}
           {!!preview.reviewContracts?.length&&<p role="alert">Review maintenance after merge. Recorded terms remain with the previous customer. These websites will show unverified coverage · {preview.reviewContracts.join(', ')}</p>}
           {Object.entries(preview.automatic).map(([key,value])=><p key={key}>{fieldTitle(key)} · {value}</p>)}
           {Object.entries(preview.conflicts).map(([key,conflict])=><fieldset key={key}>

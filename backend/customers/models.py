@@ -167,3 +167,29 @@ class Merge(Identity):
     class Meta:
         constraints = [models.CheckConstraint(
             condition=~models.Q(source=models.F("target")), name="merge_distinct_customers")]
+
+
+class Guidance(Identity):
+    """One append-only revision. Roles follow assignments, a named person never does."""
+    from django.contrib.postgres.fields import ArrayField
+    categories = ("Communication preference", "Approval procedure", "On-site logistics",
+                  "Technical context", "General reference")
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT)
+    note = models.UUIDField(default=uuid.uuid4)
+    revision = models.PositiveIntegerField()
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    category = choice(categories)
+    body = models.TextField(max_length=2000)
+    pinned = models.BooleanField(default=False)
+    duties = ArrayField(models.CharField(max_length=20), default=list)
+    person = models.ForeignKey(Person, null=True, on_delete=models.PROTECT)
+    location = models.ForeignKey(Location, null=True, on_delete=models.PROTECT)
+    site = models.ForeignKey("projects.Website", null=True, on_delete=models.PROTECT)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["note","revision"], name="guidance_revision"),
+            models.CheckConstraint(condition=models.Q(revision__gt=0),name="guidance_positive"),
+            models.CheckConstraint(condition=~models.Q(body=""),name="guidance_text"),
+        ]
+        indexes = [models.Index(fields=["customer","-created","id"])]

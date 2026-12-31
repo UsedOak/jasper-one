@@ -116,6 +116,7 @@ function Login({session}:{session:Session}){
 }
 
 function Releases(){return <section className="panel sectionTitle">
+      <h2>1.5.1 · Customer Intelligence</h2><p>Filter customer activity by source, business date or related record. Pin guidance with current responsibilities or specific people. Open service requests, quick notes and location uploads from Search.</p>
       <h2>1.5.0 · Customer Intelligence</h2><p>Find the right person, check maintenance and see who owes the next step. Tag customer files by location. Administrators can inspect verified invoice applications, open balances and posted costs.</p>
 
       <h2>1.4.0 · Visual Identity &amp; Interaction</h2><p>Pick up a project in Work, save checklist updates in place, browse photos, compare pipeline counts and personalize appearance in Your profile. Beautiful &amp; Functional guides the new launcher, illustrated covers, transfer queue and compact navigation.</p>

@@ -3,7 +3,7 @@ import {Tile,Cover} from './Identity'
 import {LayoutGroup,motion} from 'motion/react'
 import {Indicator} from './Experience'
 import { useId,useState, useEffect, useRef, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link,useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Search, X, Users, Server, CloudUpload, Files, ScanLine, Target, ArrowUpRight } from 'lucide-react'
 import { Button } from './Button'
@@ -90,31 +90,61 @@ export type Data = {
   recent: { id: string; action: string; at: string; customer: string; url: string }[]
 }
 
-import { FolderKanban } from 'lucide-react'
-const actions = [
-  ['New Project', '/projects?new=1', FolderKanban],
-  ['New Customer', '/customers?new=1', Users],
-  ['New Opportunity', '/opportunities?deal=1', Target],
-  ['Add Equipment', '/equipment?new=1', Server],
-  ['Upload File', '/files?upload=1', CloudUpload],
-  ['Open Forms', '/forms', Files],
-  ['Scan QR Code', '/equipment?scan=1', ScanLine],
-] as const
-function Actions() {
-  return (
-    <div className="shortcuts">
-      {actions.map(([name, url, Icon]) => (
-        <Button key={url} asChild>
-          <Link to={url}>
-            <Tile of={url} size={30}/>
-            {name}
-          </Link>
-        </Button>
-      ))}
-    </div>
-  )
+const catalog={
+  customer:['New Customer','/customers?new=1'],
+  opportunity:['New Opportunity','/opportunities?deal=1'],
+  project:['New Project','/projects?new=1'],
+  service:['New Service Request','/service/new'],
+  upload:['Upload File','/files?upload=1'],
+  scan:['Scan QR Code','/equipment?scan=1'],
+  note:['Quick Note','/service?quick=1'],
+  equipment:['Add Equipment','/equipment?new=1'],
+  forms:['Open Forms','/forms'],
+} as const
+type Shortcut=keyof typeof catalog
+const dashboard:Shortcut[]=['project','customer','opportunity','equipment','upload','forms','scan']
+const commands:Shortcut[]=['customer','opportunity','project','service','upload','scan','note']
+const searchable:Shortcut[]=['forms','equipment']
+function Actions({command=false,query=''}:{command?:boolean,query?:string}){
+  const cache=useQueryClient()
+  const route=useLocation()
+  const [,area,id]=route.pathname.split('/')
+  const params=new URLSearchParams(route.search)
+  function read<T extends {id:string}>(key:string){
+    const state=cache.getQueryState<T>([key,id])
+    return state?.status==='success'&&!state.isInvalidated&&state.data?.id===id?state.data:undefined
+  }
+  type Customer={id:string,name:string,status:string,locations?:{id:string,name:string,archived:boolean}[]}
+  const site=command&&area==='websites'&&id?read<{id:string,customer:Customer,domain:string}>('managedSite'):undefined
+  const customer=command&&area==='customers'&&id?read<Customer>('customer'):site?.customer
+  const place=params.get('tab')==='locations'?route.hash.slice(1):params.get('tab')==='files'?params.get('location'):null
+  const location=customer?.locations?.find(x=>!x.archived&&x.id===place)
+  const service=command&&area==='service'&&id?read<{id:string,kind:string,restriction:string,archived:boolean,title:string}>('service'):undefined
+  const blocked=customer&&['Archived','Do Not Engage'].includes(customer.status)
+  const urls:Partial<Record<Shortcut,string>>={}
+  if(customer&&!blocked){
+    const target='customer='+customer.id
+    urls.project='/projects?new=1&'+target+(site?'&site='+site.id:'')
+    urls.opportunity='/customers/'+customer.id+'?create=1'
+    urls.service='/service/new?'+target
+    urls.upload='/customers/'+customer.id+'?tab=files&upload=1'+(location?'&location='+location.id:'')
+    urls.note='/service?quick=1&'+target
+  }
+  if(service&&!service.restriction&&!service.archived&&['ticket','order'].includes(service.kind))urls.note='/service/'+id+'?note=1'
+  const items=query?searchable.filter(k=>catalog[k][0].toLowerCase().includes(query.toLowerCase())):command?commands:dashboard
+  if(!items.length)return null
+  return <>
+    {!query&&service&&urls.note&&<p>Quick note · {service.title}</p>}
+    {!query&&customer&&<p>{customer.name}{site&&' · '+site.domain}{location&&' · '+location.name}{blocked&&' · '+customer.status}</p>}
+    <div className="shortcuts">{items.map(key=>{
+      if(blocked&&['project','opportunity','service','upload','note'].includes(key))return null
+      const [name,base]=catalog[key]
+      return <Button key={key} asChild><Link to={urls[key]||base}><Tile of={base} size={30}/>{name}</Link></Button>
+    })}</div>
+  </>
 }
 export function Command({ csrf }: { csrf: string }) {
+  const [opened,show]=useState(false)
   const dialog = useRef<HTMLDialogElement>(null),
     input = useRef<HTMLInputElement>(null)
   const [q, set] = useState(''),
@@ -154,6 +184,7 @@ export function Command({ csrf }: { csrf: string }) {
     if (document.querySelector('dialog[open]')) return
     const bounds=dialog.current?.previousElementSibling?.getBoundingClientRect()
     if(bounds&&dialog.current)dialog.current.style.setProperty('--trigger',bounds.x+bounds.width/2+'px')
+    show(true)
     dialog.current?.showModal()
     input.current?.focus()
   }
@@ -221,7 +252,7 @@ export function Command({ csrf }: { csrf: string }) {
         ref={dialog}
         className="command"
         aria-label="Command center"
-        onClose={() => {compose(false);change('')}}
+        onClose={() => {show(false);compose(false);change('')}}
         onClick={(e) => {
           if ((e.target as HTMLElement).closest('a')) dialog.current?.close()
         }}
@@ -252,7 +283,7 @@ export function Command({ csrf }: { csrf: string }) {
         }}
       >
         <h2>Search</h2>
-        <span className="sr-only" role="status">{groups?.flatMap(g=>g.items)[highlight]?.name}</span>
+        <span className="sr-only" role="status">{dialog.current?.querySelectorAll('a')[highlight]?.textContent}</span>
         <header>
           <Search />
           <input
@@ -270,10 +301,11 @@ export function Command({ csrf }: { csrf: string }) {
             <X />
           </Button>
         </header>
+        {q.trim()&&!composing&&<Actions command query={q.trim()}/>}
         {!q.trim() ? (
           <>
             <h2>Quick actions</h2>
-            <Actions />
+            {opened&&<Actions command />}
             <Link className="commandAll" to="/search">
               Open full search with filters, saved searches and bookmarks
             </Link>

@@ -413,12 +413,14 @@ const labels: Record<string, string> = {
   link: 'Link existing ticket',
 }
 function Editor({
+  initial,
   action,
   row,
   csrf,
   query,
   close,
 }: {
+  initial?:CustomerOption
   action: string
   row?: Detail
   csrf: string
@@ -448,7 +450,7 @@ function Editor({
     defaults?.quote_validity_days != null ? `Suggested quote validity: ${defaults.quote_validity_days} days. The provider owns a quote's expiry.` : '',
   ].filter(Boolean).join(' ')
   const [key] = useState(() => crypto.randomUUID())
-  const [customer, select] = useState<CustomerOption | null>(null)
+  const [customer, select] = useState<CustomerOption | null>(initial||null)
   const [relation, choose] = useState('asset')
   const [target, selectTarget] = useState<Reference | null>(null)
   const [lines, edit] = useState(
@@ -832,6 +834,7 @@ function Workspace({
   setZone(business.calendar?.timezone, business.calendar?.label)
   const cache = useQueryClient()
   const [action, set] = useState('')
+  const [params,setParams]=useSearchParams()
   const [quickOpen, setQuickOpen] = useState(false)
   const result = useQuery({
     queryKey: ['service', id],
@@ -1145,8 +1148,11 @@ function Workspace({
       </div>
       {(ticket || order) && (
         <QuickNoteSheet
-          open={quickOpen}
-          onClose={() => setQuickOpen(false)}
+          open={(quickOpen||params.has('note'))&&!r.archived&&!r.restriction}
+          onClose={() => {
+            setQuickOpen(false)
+            if(params.has('note')){const next=new URLSearchParams(params);next.delete('note');setParams(next,{replace:true})}
+          }}
           csrf={csrf}
           accountId={accountId}
           record={quickRecord}
@@ -1157,6 +1163,32 @@ function Workspace({
     </>
   )
 }
+function ServiceStart({csrf,customer,quick}:{csrf:string,customer:string|null,quick:boolean}){
+  const navigate=useNavigate()
+  const initial=useQuery({queryKey:['serviceCustomer',customer],enabled:!!customer,gcTime:0,retry:false,
+    queryFn:async({signal})=>{
+      const r=await fetch('/api/customers/'+encodeURIComponent(customer!)+'?compact=1',{signal,cache:'no-store'})
+      if(!r.ok)throw Error()
+      const c:CustomerOption=await r.json()
+      if(c.id!==customer||['Archived','Do Not Engage'].includes(c.status))throw Error()
+      return c
+    }})
+  const search=useMemo(()=>async(q:string,page:number,signal:AbortSignal)=>{
+    const values=await load<Listing>(new URLSearchParams({q,page:String(page),notes:'1',...(customer?{customer}:{})}).toString(),signal)
+    return {items:values.rows,count:values.counts.All}
+  },[customer])
+  if(initial.isError)return <p role="alert">Customer unavailable or restricted. <Button onClick={()=>initial.refetch()}>Retry</Button></p>
+  if(customer&&!initial.data)return <p role="status">Checking customer…</p>
+  const back=customer?'/customers/'+customer+'?tab=service':'/service'
+  if(!quick)return <Editor action="new" csrf={csrf} initial={initial.data} query="" close={()=>navigate(back)}/>
+  return <section className="panel"><h1>Quick note</h1>
+    {initial.data&&<p>{initial.data.name} · <Link to="/service?quick=1">Choose from all customers</Link></p>}
+    <RelationshipPicker<Row> label="Ticket or work order" hint="Search service records" search={search} selected={null}
+      render={r=><span>{r.code} · {r.title} · {r.customer||'Unmatched'}</span>}
+      onSelect={r=>{if(r)navigate('/service/'+r.id+'?note=1'+(customer?'&fromCustomer='+customer:''))}}/>
+    <Button asChild><Link to={back}>Cancel</Link></Button></section>
+}
+
 export function Service({ csrf, user, accountId }: { csrf: string; user: string; accountId: string }) {
   const business = useBusiness()
   setZone(business.calendar?.timezone, business.calendar?.label)
@@ -1183,12 +1215,14 @@ export function Service({ csrf, user, accountId }: { csrf: string; user: string;
             <Link className="svcBack" to="/equipment?scan=1">Scan equipment QR</Link>
           </div>
           {id === 'new' ? (
+            params.has('customer')?<ServiceStart key={query} csrf={csrf} customer={params.get('customer')} quick={false}/>:
             <Editor action="new" csrf={csrf} query={query} close={() => navigate('/service' + query)} />
           ) : (
             <Workspace user={user} key={id} id={id} query={query} csrf={csrf} accountId={accountId}/>
           )}
         </>
       ) : (
+        params.has('quick')?<ServiceStart key={query} csrf={csrf} customer={params.get('customer')} quick/>:
         params.has("inbox") ? <Inbox csrf={csrf} /> : <Directory query={query} position={position} csrf={csrf} accountId={accountId}/>
       )}
     </div>

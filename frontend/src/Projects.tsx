@@ -564,12 +564,14 @@ function ProjectForm({
   csrf,
   p,
   initial,
+  initialSite,
   origin = '',
   cancel,
   saved,
 }: {
   p?: Detail
   initial?: CustomerOption
+  initialSite?:string
   origin?: string
   cancel: () => void
   saved: (d: Detail) => void
@@ -579,7 +581,7 @@ function ProjectForm({
   const [owner, set] = useState<CustomerOption | null>(p?.customer || initial || null),
     [kind, choose] = useState(p?.kind || 'Website'),
     [source, select] = useState(origin),
-    [site, associate] = useState(p?.site || ''),
+    [site, associate] = useState(p?.site || initialSite || ''),
     [platform,setPlatform] = useState('Static')
   const search = useMemo(() => customerSearch(csrf), [csrf])
   const options = useQuery({
@@ -600,6 +602,7 @@ function ProjectForm({
     <form
       className="projectForm panel assignment" onChange={()=>markDirty(true)}
       onSubmit={(e) => {
+        if(!p&&website&&site&&!options.data?.sites.some(s=>s.id===site)){e.preventDefault();return}
         const data = formData(e),
           confirmed = new FormData(e.currentTarget).has('confirmed')
         task.run(async () =>
@@ -723,6 +726,7 @@ function ProjectForm({
               Website
               <Select value={site} onChange={(e) => associate(e.target.value)}>
                 <option value="">Register website</option>
+                {site&&!options.data?.sites.some(s=>s.id===site)&&<option value={site} disabled>{options.isLoading?'Checking website…':'Website unavailable · select another'}</option>}
                 {options.data?.sites.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.siteName} · {s.domain}
@@ -1608,7 +1612,7 @@ export function Projects({ csrf }: Props) {
         ) : (
           <ProjectForm
             csrf={csrf}
-            initial={owner.data}
+            initial={owner.data} initialSite={customer&&site?site:undefined}
             origin={query.get('origin') || ''}
             cancel={() => nav('/projects')}
             saved={save}

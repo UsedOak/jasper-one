@@ -111,3 +111,7 @@ Use a distinct hostname for each service, such as `billing.example.com` and `sig
 ## Updates and interruption
 
 Save open work. Verify and extract the new archive separately. Repeat the original command with the same mode and address. Never reuse an extraction directory. Preserve /etc/jasper-one, /var/lib/jasper-one, PostgreSQL and the installed manifests. The installer rejects mismatched modes and incompatible versions. A failed verification can leave services paused. Inspect the failed phase and service journal, correct the cause and retry the same pin. Do not delete keys, reset the database or force an older schema. If recovery is necessary use a consistent independent recovery point and the [recovery guide](SECURITY_RECOVERY.md).
+
+## Upgrading to 1.5.1
+
+Use the published 1.5.1 archive and checksum with the existing mode and address. The installer applies customer migration 0008 and grants the runtime account read and insert access to the append-only guidance table. Existing notes and activity rows are untouched. Verify migrations, ledger, version and the served worker after installation. A 1.5.0 client can still read the legacy profile shape, but cannot manage guidance. For recovery preserve the database and evidence, stop writes and follow SECURITY_RECOVERY.md using a matching release and recovery set. Do not reverse a populated guidance migration or restore only an older application directory.

@@ -319,6 +319,9 @@ class WorkspaceTests(TestCase):
             contact.locations.add(place)
             if customer==target:
                 LinkLocation.objects.create(link=link,location=place)
+        from .models import Guidance
+        old=Guidance.objects.create(customer=source,actor=self.owner,revision=1,category="General reference",
+                                    body="Review the exhibit",duties=["media"],person=person,location=place,pinned=True)
         req=dict(source=source.number,action="preview",version=target.version)
         self.merge(req,409)
         LinkLocation.objects.create(link=link,location=place)
@@ -335,3 +338,8 @@ class WorkspaceTests(TestCase):
         selected=Contact.objects.get(customer=target,person=person)
         self.assertEqual(selected.duties,["media"])
         self.assertEqual(selected.locations.get().pk,places[1])
+        self.assertEqual(preview["inheritedGuidance"],1)
+        history=self.client.get(self.url+"/knowledge",secure=True).json()
+        self.assertEqual(history["items"][0]["note"],str(old.note))
+        self.assertTrue(history["items"][0]["inherited"])
+        self.assertEqual(self.client.get(self.url+"/knowledge?preview=1",secure=True).json()["items"],[])

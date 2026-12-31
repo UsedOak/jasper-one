@@ -73,3 +73,11 @@
 }
 :is(.fm,.crm) :is(.ciLocations,.ciFilters) input[type=checkbox] {width:20px;height:20px;min-height:20px;flex:0 0 20px;accent-color:var(--accent);margin:0}
 :is(.fm,.crm) .ciFilters>label,.fm .ciLocations label.check {display:flex;gap:10px;align-items:center;min-height:44px;justify-content:flex-start;flex-wrap:nowrap}
+.ciKnowledge :is(h2,.shortcuts a),.ciSource {display:flex;align-items:center;gap:8px}
+.ciSource,.ciKnowledge .shortcuts a {min-height:44px}
+.ciKnowledge svg {width:18px;vertical-align:middle;color:var(--accent)}
+.ciKnowledge article,.ciEditor {border-top:1px solid var(--edge);margin-top:14px;padding-top:14px;overflow-wrap:anywhere}
+.ciKnowledge article p {white-space:pre-wrap}
+.ciTools,.ciEditor {display:grid;gap:14px;margin-block:14px}
+.ciTools {grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));align-items:start}
+.ciTools>*,.ciEditor>* {min-width:0}

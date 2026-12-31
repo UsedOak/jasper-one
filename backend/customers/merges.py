@@ -81,8 +81,10 @@ def plan(target, source):
             "locations": [str(x) for x in source.location_set.values_list("pk", flat=True)],
             "opportunities": [str(x) for x in source.opportunity_set.values_list("pk", flat=True)]}
     from projects.maintenance import designated
+    from .knowledge import Guidance, family
+    inherited=Guidance.objects.filter(customer_id__in=family(source)).values("note").distinct().count()
     review=[s.domain for s in designated(source.sites.all()) if s.contract]
-    return {"keep": keep, "retire": retire, "conflicts": fields, "automatic": changed,"reviewContracts":review,
+    return {"keep": keep, "retire": retire, "conflicts": fields, "automatic": changed,"reviewContracts":review,"inheritedGuidance":inherited,
             "overlap": overlap, "move": move, "restricted": DNE in (source.status, target.status)}
 
 

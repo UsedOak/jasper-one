@@ -627,3 +627,7 @@ git diff --cached --check
 Passed 136 backend tests, migration consistency, populated upgrade, restricted runtime checks, two clean installation passes, TypeScript and Vite, Ruff and ShellCheck. Vite retains dependency directive and chunk size warnings. The application inbox received 10,000 deliveries across 1,000 unique messages with seed 71219, reconnecting between ten shuffled passes. Verified 200 Prospects, 400 opportunities, 200 tickets, 400 reviews and 4,400 audit entries. Only the disposable fixture loader authorizes automatic routing. No live provider endpoints or physical devices were tested.
 
 All 49 Chromium checks passed with 597 verified entries. The five focused Chromium checks passed with 36 entries and the three supplemental WebKit checks passed with 18 entries. The consent return test intercepts the code exchange and all transport tests use synthetic responses.
+
+### 1.5.1 · Customer Intelligence follow-through
+
+See PROGRESS-1.5.md and modules/CUSTOMERS.md for timeline filters, immutable guidance and command context. Run the existing release suite including customers.test_history, the populated upgrade scripts and the intelligence and foundation browser scenarios. The optional CUSTOMER_EVIDENCE directory records synthetic phone and desktop journeys.
