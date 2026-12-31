@@ -40,8 +40,14 @@ Isolated Chromium at 390 × 844, ten contacts and four locations, three runs per
 
 The e9cfb9b checkpoint passed hosted run 52907809571. WebKit on 1c5a797 exposed 333 px document width during a 320 px Files reload. The status badge moved when the unplaced loading label expanded the avatar column. Kept pending and retry content in the full-width relationship row. Added a held-response assertion at 320 px. The production build passed the four WebKit file widths and customer intelligence scenario with 127 ledger entries verified. Full qualification and hosted checks still gate integration.
 
+## Scrollbar-aware verification
+
+On af62a27 all 434 Django cases and both populated upgrade scripts passed. The six opt-in sequences passed 40 scenarios including 19 WebKit checks. Chromium locally and on GitHub (52909892317) failed one test because the new held-response check assumed a 320 px viewport always provides 320 px of usable content. Chromium reported 305 px. Assert the 320 px viewport independently and require no positive overflow of either the document or customer header. No change to the shipped interface.
+
 ## 1.5.1 integration checkpoint
 
 The hosted 1c5a797 review sweep also flagged customer identity overflow at 320 px. af62a27 carries the measured loading correction. Its fresh qualification is running separately.
 
 The second increment combines source windows by recorded time, type and identity. A signed continuation binds the user, authorization level, business day and relationship filters. Provider observations retain their checked time. Guidance uses immutable revisions and a separate pin decision. Retired guidance stays with its original customer and is excluded from current pins. The global menu and dashboard share destinations and explicitly select their own actions. The first five Chromium palette sizes passed. Initial guidance and same-timestamp pagination tests passed. Pending checks include merged pins, mobile role changes, the new contextual note journey, full sequences, publication and installation.
+
+The second increment now includes the scrollbar-aware regression. The 27 customer tests passed, including continuity after merging a shared person, file and pinned reference. A separate browser path created a ticket for the selected customer, opened the linked Quick Note sheet and cancelled. All 16 command and workspace checks passed in a separate Chromium run. After review, command context resolves on open, and service workflow entries use authorized task or signal links. The production build and 10 release harness checks passed. Full clean replay, hosted checks and release installation remain pending.

@@ -39,7 +39,11 @@ test('customer intelligence stays scoped across work, people, locations and evid
   await page.route('**/intelligence?panel=summary',async r=>{await ready;await r.continue()},{times:1})
   await page.goto('/'+path+'?tab=files')
   await expect(page.locator('.ciIdentity [role=status]')).toBeVisible()
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320)
+  // Chromium reserves a scrollbar gutter. Check both content boxes directly.
+  expect(await page.evaluate(()=>innerWidth)).toBe(320)
+  for(const element of [page.locator('html'),page.locator('.ciIdentity')]){
+    expect(await element.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(0)
+  }
   release()
   await expect(page.getByText(/2 of 3 websites covered/)).toBeVisible()
   const start=Date.now()
