@@ -1,3 +1,7 @@
+import {useAdministrator} from './business'
+import {IdentityFacts,Glance,WorkSummary,People,Financials,Commitments} from './CustomerIntelligence'
+import {Responsibilities,labels as dutyLabels,type Catalog,type Duties,type Place} from './Responsibilities'
+import './intelligence.css'
 import {Tile} from './Identity'
 import {AuditReason} from './AuditReason'
 import {Readiness} from './Readiness'
@@ -25,29 +29,29 @@ import {Equipment} from './Equipment'
 import {Files} from './files/Files'
 type Card={photo?:string,id:string,name:string,number:string,status:string,kind:string,email:string,phone:string,industry:string}
 type Person={id:string,name:string,email:string,phone:string}
-type Child={id:string,name:string,archived:boolean,person?:Person,shared?:boolean,role?:string,
-  billing?:boolean,notes:string,address?:string,city?:string,region?:string,postal?:string,country?:string,
+type Child=Duties & {fileCount?:number,id:string,name:string,archived:boolean,person?:Person,shared?:boolean,role?:string,
+  hours?:string,service_site?:boolean,arrival?:string,parking?:string,access?:string,billing?:boolean,notes:string,address?:string,city?:string,region?:string,postal?:string,country?:string,
   stage?:string,value?:string,next_step?:string,follow_up?:string}
 type Group='contacts'|'locations'|'opportunities'
 import {ProjectList,SiteGallery} from './Projects'
 import {Inbox} from './Inbox'
-type Tab='agreements'|'correspondence'|'projects'|'service'|'summary'|Group|'activity'|'files'|'equipment'|'websites'
+type Tab='commitments'|'financial'|'agreements'|'correspondence'|'projects'|'service'|'summary'|Group|'activity'|'files'|'equipment'|'websites'
 type Event={correspondence?:boolean,id:string,origin:string,version:number,actor:string,created:string,action:string,reason:string,subject:string,
   changes:Record<string,true|[string|null,string]>}
 type Comparison={name?:string,keep:unknown,retire:unknown}
 type Plan={keep:Card,retire:Card,restricted:boolean,automatic:Record<string,string>,
   conflicts:Record<string,Comparison>,move:Record<string,string[]>,overlap:Record<string,Comparison>}
 type Merged={source:string,target:string,created:string,reason:string,actor:string,snapshot:Plan & {choices:Record<string,string>}}
-type Workspace=Card & Options & Record<Group,Child[]> & {version:number,notes:string,legal_name:string,
-  preferences:string,website:string,source:string,acquisition:string,referredBy?:CustomerOption,tags:string,activity:Event[],merges:Merged[],created:string}
+export type Workspace=Card & Options & {responsibilityGroups:Catalog} & Record<Group,Child[]> & {version:number,notes:string,legal_name:string,
+  hours:string,appointments:string,preferences:string,website:string,source:string,acquisition:string,referredBy?:CustomerOption,tags:string,activity:Event[],merges:Merged[],created:string}
 type Deal=Pick<Child,'name'|'id'|'value'|'next_step'|'follow_up'> & {customer:string,client:string,number:string,stage:string,status:string}
 type Directory=Options & {sourceCounts:Record<string,number>,industries:{label:string,count:number}[],industryTotal:number,unclassified:number,relationships:Record<string,number>,phases:Record<string,number>,items:Card[],count:number,page:number,pipeline?:Deal[]}
 type Editor={group:'profile'|Group,row?:Child,archive?:boolean}
 type Issue={detail:string,id?:string,duplicate?:string}
 const DNE='Do Not Engage'
 const labels={profile:'customer',contacts:'contact',locations:'location',opportunities:'opportunity'}
-const tabs:Tab[]=['summary','contacts','locations','opportunities','projects','service','equipment','websites','files','agreements','correspondence','activity']
-const titles={agreements:'Agreements',correspondence:'Correspondence',projects:'Projects',service:'Service',websites:'Websites',summary:'Overview',contacts:'Contacts',locations:'Locations',opportunities:'Opportunities',files:'Files',equipment:'Equipment',activity:'Activity'}
+const tabs:Tab[]=['summary','contacts','locations','opportunities','projects','service','equipment','websites','files','agreements','correspondence','commitments','financial','activity']
+const titles={financial:'Financials',commitments:'Commitments',agreements:'Agreements',correspondence:'Correspondence',projects:'Projects',service:'Service',websites:'Websites',summary:'Overview',contacts:'Contacts',locations:'Locations',opportunities:'Opportunities',files:'Files',equipment:'Equipment',activity:'Activity'}
 const groups:Group[]=['contacts','locations','opportunities']
 
 function describe(data:unknown):string {
@@ -268,6 +272,7 @@ function DirectoryView({csrf}:{csrf:string}){
 
 function RecordView({id,csrf}:{id:string,csrf:string}){
   const [params,setParams]=useSearchParams()
+  const admin=useAdministrator()
   const tab=params.get('tab')==='projects'&&params.has('websites')?'websites':tabs.find(t=>t===params.get('tab'))||'summary'
   const [editor,edit]=useState<Editor>()
   const [merging,setMerging]=useState(false)
@@ -288,67 +293,93 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
   const next=c.opportunities.filter(o=>!o.archived&&o.follow_up).sort((a,b)=>a.follow_up!.localeCompare(b.follow_up!))
   return <>
     <Link className="back" to="/customers"><ArrowLeft/>Customers</Link>
-    <RecordHeader style="profile" art={<Avatar card={c}/>} reference={c.number+' · '+c.kind} title={c.name} actions={<>
+    <RecordHeader style="profile ciIdentity" art={<Avatar card={c}/>} reference={c.number+' · '+c.kind} title={c.name} actions={<>
         <Button onClick={()=>edit({group:'profile'})}><Pencil/>{c.status==='Archived'?'Restore or edit':'Edit customer'}</Button>
         <details className="customerManagement"><summary>Manage customer</summary>
           <Button onClick={()=>setMerging(true)}>Merge duplicate</Button>
         </details>
-      </>}><Badge status={c.status}/></RecordHeader>
+      </>}><Badge status={c.status}/><IdentityFacts c={c}/></RecordHeader>
     {c.status===DNE&&<div className="notice restricted" role="alert"><strong>Do Not Engage</strong>
       No automated outreach, new opportunities or new work authorization. Existing commitments and history remain available.</div>}
     {c.status==='Archived'&&<div className="notice">Relationship marked Archived. Choose Restore or edit and select a new relationship to restore.</div>}
     {c.merges.length>0&&<MergeHistory records={c.merges}/>}
     {merging&&<MergeDialog customer={c} csrf={csrf} close={()=>setMerging(false)}/>}
-    <RecordTabs items={tabs} primary={['summary','contacts','opportunities']} current={tab} choose={changeTab} titles={titles}/>
+     {tab==='summary'&&<Glance c={c}/>}
+    <RecordTabs items={tabs.filter(t=>t!=='financial'||admin)} primary={['summary','contacts','opportunities']} current={tab} choose={changeTab} titles={titles}/>
     {tab==='summary'?<>
-      <div className="metrics">{groups.map((g,i)=>{
-        const Icon=[Users,MapPin,Target][i]
-        return <button className="panel" key={g} onClick={()=>changeTab(g)}><Icon/><span>{titles[g]}</span>
-          <b>{c[g].filter(r=>!r.archived).length}</b><ChevronRight/></button>
-      })}</div>
-      <div className="summaryGrid"><section className="panel"><h2>Customer details</h2><Button asChild><Link to={'/service?customer='+c.id}>Service records</Link></Button><Reach item={c}/>
+      <div className="summaryGrid ciOverview"><div className="sideStack"><WorkSummary c={c}/>
+        <section className="panel"><h2>Recent activity</h2><Timeline c={c} limit={3}/>
+          <Button onClick={()=>changeTab('activity')}>All activity <ArrowRight/></Button></section>
+      </div><div className="sideStack"><People c={c}/><section className="panel"><h2>Customer details</h2><Button asChild><Link to={'/service?customer='+c.id}>Service records</Link></Button><Reach item={c}/>
         <dl>{Object.entries({'Legal name':c.legal_name,Industry:c.industry,Website:c.website,
-          Source:c.acquisition,'Source details':c.source,'Referred by':c.referredBy?.name,Preferences:c.preferences,Tags:c.tags,'Internal notes':c.notes,
+          Source:c.acquisition,'Source details':c.source,'Referred by':c.referredBy?.name,Preferences:c.preferences,'Business hours':c.hours,Appointments:c.appointments,Tags:c.tags,'Internal notes':c.notes,
           Created:new Date(c.created).toLocaleDateString(businessLocale)}).filter(([,v])=>v).map(([k,v])=>
           <div key={k}><dt>{k}</dt><dd>{k==='Website'?<a href={v} target="_blank" rel="noreferrer">{v}</a>:v}</dd></div>)}</dl>
       </section>
-      <div className="sideStack">
         <section className="panel"><h2>Follow-ups</h2>
           {next.length?next.map(item=><button key={item.id} className="follow" onClick={()=>edit({group:'opportunities',row:item})}>
             <CalendarDays/><span>{item.name}<small><time>{dateOnly(item.follow_up!)}</time> · {item.next_step||item.stage}</small></span></button>):<p>No follow-ups scheduled.</p>}
         </section>
         {c.status!==DNE && c.status!=='Archived' && <CustomerSync key={c.id} id={c.id} csrf={csrf} version={c.version} status={c.status}/>}
-        <section className="panel"><h2>Recent activity</h2><Timeline c={c} limit={3}/>
-          <Button onClick={()=>changeTab('activity')}>All activity <ArrowRight/></Button></section>
       </div></div>
       <RecordExtras scope="customer" id={c.id} version={c.version} csrf={csrf} disabled={c.status===DNE||c.status==='Archived'} onSaved={()=>{void record.refetch()}}/>
-      </>:tab==='agreements'?<Agreements key={c.id} customer={c.id}/>:tab==='correspondence'?<Inbox csrf={csrf} customer={c.id}/>:tab==='service'?<CustomerOrders key={c.id} customer={c.id}/>:tab==='projects'?<ProjectList csrf={csrf} customer={c.id}/>:tab==='websites'?<SiteGallery key={c.id} csrf={csrf} customer={c.id}/>:tab==='equipment'?<Equipment key={c.id} csrf={csrf} customer={c}/>:tab==='files'?<Files key={c.id} csrf={csrf} customer={c}/>:tab==='activity'?<section className="panel"><h2>Activity timeline</h2><Timeline c={c}/></section>:
-      <Related csrf={csrf} version={c.version} customer={c.id} restricted={c.status===DNE||c.status==='Archived'} key={tab} group={tab} rows={c[tab]} edit={edit} reload={()=>{void record.refetch()}}/>}
+      </>:tab==='commitments'?<Commitments c={c}/>:tab==='financial'?<Financials c={c}/>:tab==='agreements'?<Agreements key={c.id} customer={c.id}/>:tab==='correspondence'?<Inbox csrf={csrf} customer={c.id}/>:tab==='service'?<CustomerOrders key={c.id} customer={c.id}/>:tab==='projects'?<ProjectList csrf={csrf} customer={c.id}/>:tab==='websites'?<SiteGallery key={c.id} csrf={csrf} customer={c.id}/>:tab==='equipment'?<Equipment key={c.id} csrf={csrf} customer={c}/>:tab==='files'?<Files key={c.id} csrf={csrf} customer={c}/>:tab==='activity'?<section className="panel"><h2>Activity timeline</h2><Timeline c={c}/></section>:
+      <Related catalog={c.responsibilityGroups} places={c.locations} contacts={c.contacts} csrf={csrf} version={c.version} customer={c.id} restricted={c.status===DNE||c.status==='Archived'} key={tab} group={tab} rows={c[tab]} edit={edit} reload={()=>{void record.refetch()}}/>}
     {editor&&<EditDialog options={c} csrf={csrf} customer={c} editor={editor} close={()=>edit(undefined)}/>}
   </>
 }
 
-function Related({csrf,version,customer,group,rows,edit,restricted,reload}:{csrf:string,version:number,customer:string,restricted:boolean,group:Group,rows:Child[],edit:(e:Editor)=>void,reload:()=>void}){
+function Related({catalog,places,contacts,csrf,version,customer,group,rows,edit,restricted,reload}:{catalog:Catalog,places:Place[],contacts:Child[],csrf:string,version:number,customer:string,restricted:boolean,group:Group,rows:Child[],edit:(e:Editor)=>void,reload:()=>void}){
   const {hash}=useLocation()
   const [archived,show]=useState(false)
   useEffect(()=>{if(hash)show(!!rows.find(r=>'#'+r.id===hash)?.archived)},[hash,rows])
   useEffect(()=>{document.getElementById(location.hash.slice(1))?.scrollIntoView({block:'nearest'})},[hash,archived])
-  const active=rows.filter(r=>r.archived===archived)
+  const [params,setParams]=useSearchParams()
+  const titlesByKey=dutyLabels(catalog||{})
+  const filters=['duty','affiliation','location','person']
+  function select(key:string,value:string){
+    const next=new URLSearchParams(params)
+    if(value)next.set(key,value);else next.delete(key)
+    setParams(next,{replace:true})
+  }
+  const active=rows.filter(r=>r.archived===archived&&(group!=='contacts'||(
+    (!params.get('duty')||r.responsibilities?.includes(params.get('duty')!))&&
+    (!params.get('affiliation')||r.affiliation===params.get('affiliation'))&&
+    (!params.get('location')||r.locations?.includes(params.get('location')!))&&
+    [r.person?.name,r.provider,r.other,r.role,...(r.responsibilities||[]).map(k=>titlesByKey[k])].join(' ').toLowerCase().includes((params.get('person')||'').toLowerCase())
+  )))
   const Icon={contacts:Users,locations:MapPin,opportunities:Target}[group]
   return <>
     <header className="relatedHead"><h2>{titles[group]} · {active.length}</h2>
       <Button aria-pressed={archived} onClick={()=>show(!archived)}>{archived?'Show current':'Show archived'}</Button>
       <Button disabled={restricted&&group==='opportunities'} variant="primary" onClick={()=>edit({group})}><Plus/>Add {labels[group]}</Button>
     </header>
+    {group==='contacts'&&<div className="ciFilters">
+      <input type="search" placeholder="Name or responsibility" aria-label="Find contact" value={params.get('person')||''} onChange={e=>select('person',e.target.value)}/>
+      {[titlesByKey,{internal:'Internal',external:'External provider',unspecified:'Unspecified'},Object.fromEntries(places.map(l=>[l.id,l.name+(l.archived?' · Archived':'')]))].map((options,i)=>
+        <select key={i} aria-label={['Filter responsibility','Filter affiliation','Filter location'][i]} value={params.get(filters[i])||''} onChange={e=>select(filters[i],e.target.value)}>
+        <option value="">{['All responsibilities','All affiliations','All locations'][i]}</option>
+        {Object.entries(options).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>)}
+    </div>}
     {!active.length&&<div className="panel blank"><Icon/><p>No {archived?'archived ':''}{group}.</p></div>}
     <div className="gridCards">{active.map(row=><section className={'panel subcard'+(group==='opportunities'&&!restricted&&!archived&&(active.length===1||hash==='#'+row.id)?' selectedOpportunity':'')} id={row.id} key={row.id}>
       <header><span className="symbol"><Icon/></span>
-        {row.stage&&<Badge status={row.stage}/>}{row.billing&&<Badge status="Billing"/>}{row.shared&&<Badge status="Shared"/>}</header>
+        {row.stage&&<Badge status={row.stage}/>}{!row.person&&row.billing&&<Badge status="Billing"/>}{row.shared&&<Badge status="Shared"/>}</header>
       <h2>{row.person?.name||row.name}</h2>
       {group==='opportunities'&&!restricted&&!archived&&(active.length===1||hash==='#'+row.id
         ?<Readiness key={row.id} id={row.id}/>
         :<Button asChild><Link to={'?tab=opportunities#'+row.id}>View project readiness</Link></Button>)}
-      {row.person&&<><p>{row.role}</p><Reach item={row.person}/></>}
+      {row.person&&<><div className="ciChips">{row.responsibilities?.map(k=><Button key={k} onClick={()=>select('duty',k)}>{k==='other'?row.other:titlesByKey[k]}</Button>)}</div>
+        {row.role&&<small>Previous role · {row.role}</small>}
+        <p>{row.affiliation==='external'?row.provider||'External provider':row.affiliation==='internal'?'Internal':''}</p>
+        {places.filter(l=>row.locations?.includes(l.id)).map(l=><Link key={l.id} to={'?tab=locations#'+l.id}>{l.name}{l.archived?' · Archived':''}</Link>)}<Reach item={row.person}/></>}
+      {row.address&&<><div className="ciChips">
+        <Button asChild><Link to={'?tab=files&location='+row.id}>Files · {row.fileCount||0}</Link></Button>
+        <Button asChild><a rel="noreferrer" target="_blank" href={'https://maps.apple.com/?q='+encodeURIComponent([row.address,row.city,row.region,row.postal,row.country].filter(Boolean).join(', '))}>Directions</a></Button>
+        {contacts.filter(r=>!r.archived&&r.locations?.includes(row.id)).map(r=><Link key={r.id} to={'?tab=contacts#'+r.id}>{r.person?.name}</Link>)}</div></>}
+      {row.address&&<dl>{Object.entries({Use:[row.billing&&'Billing',row.service_site&&'Service'].filter(Boolean).join(' · '),
+        Hours:row.hours,Arrival:row.arrival,Parking:row.parking,Access:row.access}).filter(([,v])=>v).map(([k,v])=>
+        <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
       {row.address&&<p>{[row.address,row.city,row.region,row.postal,row.country].filter(Boolean).join(', ')}</p>}
       {group==='opportunities'&&!restricted&&!archived&&['Accepted','Converted'].includes(row.stage||'')&&<Button asChild><Link to={'/projects?new=1&customer='+customer+'&origin='+row.id}>Create project</Link></Button>}
       {row.value&&<p>Estimate · {currency.format(Number(row.value))}</p>}
@@ -381,10 +412,12 @@ const common:Field[]=[['email','Email','email',254],['phone','Phone','tel',40]]
 const fields:Record<Editor['group'],Field[]>={
   profile:[['name','Display name','required',180],['kind','Customer type','kinds'],['status','Relationship','statuses'],
     ['legal_name','Legal name','text',200],...common,['website','Website','website',200],['industry','Industry','text',120],
-    ['source','Source details','text',120],['tags','Tags','text',250],['preferences','Contact preferences','area',500]],
-  contacts:[['name','Full name','required',160],...common,['role','Role','text',100],['billing','Billing contact','check']],
+    ['source','Source details','text',120],['tags','Tags','text',250],['preferences','Contact preferences','area',500],['hours','Business hours','text',200],['appointments','Appointment preferences','text',300]],
+  contacts:[['name','Full name','required',160],...common],
   locations:[['name','Location name','required',160],['address','Street address','required',240],['city','City','text',120],
-    ['region','State or region','text',100],['postal','Postal code','text',24],['country','Country','text',100],['billing','Billing address','check']],
+    ['region','State or region','text',100],['postal','Postal code','text',24],['country','Country','text',100],['billing','Billing address','check'],
+    ['service_site','Service location','check'],['hours','Location hours','text',200],['arrival','Arrival instructions','area',500],
+    ['parking','Parking','text',200],['access','Access procedure · keep codes in Vault','area',300]],
   opportunities:[['name','Opportunity name','required',180],['stage','Stage','stages'],['value','Estimated value (USD)','number'],
     ['next_step','Next step','text',300],['follow_up','Follow-up date','date']]
 }
@@ -405,6 +438,10 @@ function EditDialog({options,csrf,customer,editor,close}:{options:Options,csrf:s
   const people=useQuery({queryKey:['people',term],queryFn:()=>api<Person[]>('people?q='+encodeURIComponent(term)),
     enabled:linking&&!!term.trim(),retry:false})
   const {row,group,archive}=editor
+  const [duties,assign]=useState<Duties>(()=>({
+    responsibilities:row?.responsibilities||[],affiliation:row?.affiliation||'unspecified',
+    provider:row?.provider||'',locations:row?.locations||[],role:row?.role,other:row?.other||undefined
+  }))
   const [acquisition,setSource]=useState(customer?.acquisition||'Unrecorded')
   const [referrer,refer]=useState<CustomerOption|null>(customer?.referredBy||null)
   const referralSearch=useMemo(()=>customerSearch(csrf),[csrf])
@@ -476,6 +513,8 @@ function EditDialog({options,csrf,customer,editor,close}:{options:Options,csrf:s
       }
       data.notes=form.get('notes')
       if(group==='contacts'){
+        const {role,...fields}=duties
+        Object.assign(data,fields)
         if(linking){
           if(!link){reject({detail:'Select an existing contact first.'});return}
           data.link=link.id
@@ -552,6 +591,7 @@ function EditDialog({options,csrf,customer,editor,close}:{options:Options,csrf:s
             {errors[key]&&<span className="fieldError" id={'error-'+key}>{errors[key]}</span>}
           </label>
         })}</div>
+        {group==='contacts'&&customer&&<Responsibilities groups={customer.responsibilityGroups} places={customer.locations} value={duties} change={assign} error={errors.other}/>}
         <label>Internal notes<textarea name="notes" maxLength={group==='profile'?4000:2000} defaultValue={String(previous.notes||'')}/></label>
         {row?.shared&&<label className="check"><input type="checkbox" name="shared"/>Apply name, email or phone changes to all linked customers</label>}
       </>}

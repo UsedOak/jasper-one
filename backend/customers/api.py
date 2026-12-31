@@ -12,7 +12,7 @@ from rest_framework.response import Response
 from .models import (Customer, Person, Location, Opportunity, Contact, Activity, Merge,
                      KINDS, RELATIONSHIPS, STAGES)
 from .policy import DNE, require_manual_change, require_new_business
-from .serializers import Profile, PersonData, ContactData, SiteData, DealData, History
+from .serializers import RESPONSIBILITIES, DUTIES, Profile, PersonData, ContactData, SiteData, DealData, History
 
 CHILDREN = {"contacts": (Contact, ContactData, "Contact"),
             "locations": (Location, SiteData, "Location"),
@@ -125,7 +125,10 @@ def directory(request):
                     "contacts__email", "contacts__phone", "location__city", "location__address",
                     "location__name","location__postal","location__region","industry","acquisition","source","referrer__name","website","contact__role"):
             match |= Q(**{key + "__icontains": q})
-        match |= Q(reference__icontains=q)
+        match |= Q(reference__icontains=q) | Q(contact__provider__icontains=q) | Q(contact__other__icontains=q)
+        for duty, label in DUTIES.items():
+            if q.casefold() in label.casefold():
+                match |= Q(contact__billing=True) if duty=="billing" else Q(contact__duties__contains=[duty])
         if re.fullmatch(r"[0-9 ()+.-]+",q) and re.search("[0-9]",q):
             from django.db.models import Func,F,Value,CharField
             def phones(model):
@@ -245,11 +248,17 @@ def detail(customer):
             data["merges"].append({"source": edge.source.number, "target": edge.target.number,
                                    "created": edge.created, "actor": edge.actor.username,
                                    "reason": edge.reason, "snapshot": edge.snapshot})
-    data.update(statuses=RELATIONSHIPS, stages=STAGES, kinds=KINDS)
+    data.update(statuses=RELATIONSHIPS, stages=STAGES, kinds=KINDS,responsibilityGroups=RESPONSIBILITIES)
     for key, (model, serializer, _) in CHILDREN.items():
         rows = model.objects.filter(customer=customer).order_by("archived", "created")
         if model is Contact:
-            rows = rows.select_related("person").prefetch_related("person__customers")
+            from django.db.models import Exists
+            peers = Contact.objects.filter(person_id=OuterRef("person_id"),customer__retirement__isnull=True).exclude(customer=customer)
+            rows = rows.annotate(is_shared=Exists(peers)).select_related("person").prefetch_related("locations")
+        if model is Location:
+            from django.db.models import Count
+            rows=rows.annotate(fileCount=Count("linklocation",filter=Q(linklocation__link__customer=customer,
+                linklocation__link__node__state="active")))
         data[key] = serializer(rows, many=True).data
     data["activity"] = History(Activity.objects.filter(customer_id__in=family).select_related("actor", "customer")
                                .order_by("-created", "-version"), many=True).data
@@ -277,6 +286,16 @@ def detail(customer):
 def contact_change(customer, record, data, request, reason):
     attributes = data.pop("person", None)
     link = data.pop("link", None)
+    locations = None
+    if "locations" in data:
+        keys = data.pop("locations")
+        if not isinstance(keys,list) or not all(isinstance(k,str) for k in keys):
+            raise ValidationError("Choose locations from this customer.")
+        prior = set(record.locations.values_list("pk",flat=True)) if record else set()
+        locations = [l for l in Location.objects.select_for_update().filter(customer=customer)
+                     if str(l.pk) in keys and (not l.archived or l.pk in prior)]
+        if len(locations)!=len(keys):
+            raise ValidationError("Choose distinct current locations for this customer.")
     form = checked(ContactData(record, data=data, partial=bool(record)))
     if link is not None:
         if record or attributes is not None:
@@ -305,7 +324,10 @@ def contact_change(customer, record, data, request, reason):
         person = record.person
     else:
         raise ValidationError("A contact name or existing link is required.")
-    return form.save(customer=customer, person=person)
+    saved = form.save(customer=customer, person=person)
+    if locations is not None:
+        saved.locations.set(locations)
+    return saved
 
 
 @api_view(["POST"])

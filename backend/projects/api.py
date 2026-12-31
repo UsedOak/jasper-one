@@ -1,4 +1,6 @@
-from foundation.policy import justified
+from foundation.policy import justified, is_owner
+from . import maintenance
+from configuration.calendar import today
 import hashlib
 import io, json, re, zipfile, ipaddress
 from datetime import date
@@ -408,7 +410,9 @@ def read(p):
         details=p.details,
         wires=wiring(p),milestones=list(milestones(p)),
         preview=p.preview,
-        website=site_data(p.site) if p.site else None,
+        website=dict(site_data(p.site),maintenance=maintenance.resolve(
+            maintenance.designated(Website.objects.filter(pk=p.site_id,customer=p.customer)).values_list(
+                "contract",flat=True).first(),today())) if p.site else None,
         assets=links,
         files=[
             dict(
@@ -495,9 +499,11 @@ def save_site(d, actor, customer, site=None, *, intent=None, fingerprint=""):
 
 
 def site_detail(site):
+    contract = site.siteevent_set.filter(customer=site.customer,action="maintenance").order_by("-version").first()
     events = site.siteevent_set.order_by("-version")[:50]
     return Response(dict(
         **site_data(site), customer=customer_info(site.customer),
+        maintenance=maintenance.resolve(contract.snapshot if contract else None,today()),
         aliases=aliases(site), lifecycle=site.lifecycle, review=site.domain_review,
         materials=[dict(**file_info(m.revision),role=m.role)
                    for m in site.sitematerial_set.filter(
@@ -507,7 +513,8 @@ def site_detail(site):
                           asset=d.asset.name if d.asset.customer_id==site.customer_id else "Transferred equipment")
                      for d in Deployment.objects.filter(project__site=site,project__customer=site.customer)
                      .select_related("asset","project").order_by("-created","pk")[:50]],
-        history=[dict(action=e.action, created=e.created, domain=e.snapshot["domain"],
+        history=[dict(action=e.action, created=e.created,
+                      maintenance=e.snapshot.get("maintenance") if e.customer_id==site.customer_id else None, domain=e.snapshot["domain"],
                       aliases=e.snapshot["aliases"], lifecycle=e.snapshot["lifecycle"])
                  for e in events],
     ))
@@ -515,6 +522,8 @@ def site_detail(site):
 
 @transaction.atomic
 def manage_site(d, actor, action):
+    if action=="maintenance" and not is_owner(actor):
+        raise PermissionDenied()
     storage.lock()
     intent = uid(d.get("intent"))
     fingerprint = hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()
@@ -529,6 +538,19 @@ def manage_site(d, actor, action):
         customer = get(Customer.objects.select_for_update(), pk=uid(d.get("customer")))
         return site_detail(save_site(d, actor, customer, intent=intent, fingerprint=fingerprint))
     site = get(Website.objects.select_for_update(), pk=uid(d.get("id")))
+    if action=="maintenance":
+        require_new_business(site.customer)
+        check(site.lifecycle not in ("Retired","Handed over"),"Review website ownership first.")
+        expect_version(site.version,d.get("siteVersion"))
+        fact=maintenance.designation(d.get("status"),d.get("through") or "",words(d,"source",180))
+        reason=words(justified(actor,d),"reason",500,True)
+        site.version += 1
+        site.save(update_fields=["version"])
+        record_history(SiteEvent,actor=actor,customer=site.customer,site=site,version=site.version,
+                       action="maintenance",intent=intent,fingerprint=fingerprint,
+                       snapshot=dict(domain=site.domain,aliases=aliases(site),lifecycle=site.lifecycle,
+                                     maintenance=fact,reason=reason))
+        return site_detail(site)
     if action == "siteMaterial":
         require_new_business(site.customer)
         expect_version(site.version, d.get("siteVersion"))
@@ -613,7 +635,7 @@ def websites(d):
         recent = GreaterThanOrEqual(Subquery(new.values("created")[:1]), Subquery(old.values("created")[:1]))
         return Case(When(recent | ~Exists(old),then=Subquery(new.values(field)[:1])),
                     default=Subquery(old.values(field)[:1]))
-    rows = rows.annotate(photo=latest("revision__node_id"),edition=latest("revision__number"))
+    rows = maintenance.designated(rows).annotate(photo=latest("revision__node_id"),edition=latest("revision__number"))
     page = d.get("page", 1)
     check(type(page) is int and 1 <= page <= 100000)
     return dict(
@@ -621,7 +643,7 @@ def websites(d):
         items=[
             dict(
                 id=s.id,
-                version=s.version, siteName=s.name, lifecycle=s.lifecycle, review=s.domain_review,
+                maintenance=maintenance.resolve(s.contract,local),version=s.version, siteName=s.name, lifecycle=s.lifecycle, review=s.domain_review,
                 draft=s.draft, days=(s.deadline-local).days if s.deadline else None,
                 obligation="Customer coverage" if s.promise else s.category,
                 renewer=s.renewer,
@@ -898,7 +920,7 @@ def projects(request):
         return foreground_check(d)
     if action == "siteDetail":
         return site_detail(get(Website.objects.select_related("customer"), pk=uid(d.get("id"))))
-    if action in ("registerSite", "updateSite", "siteMaterial"):
+    if action in ("registerSite", "updateSite", "siteMaterial", "maintenance"):
         return manage_site(d, actor, action)
     if action == "websites":
         return Response(websites(d))

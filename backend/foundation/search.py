@@ -87,6 +87,8 @@ class Provider:
                 "l.payload": "QR identifier",
                 "c.acquisition": "Acquisition",
                 "x.next_step": "Next step",
+                "array_to_string(x.duties, ' ')": "Responsibilities",
+                "CASE WHEN x.billing THEN 'Billing accounts payable' END": "Billing",
             }.get(field, field.split(".")[-1].replace("_", " ").title())
             if field.startswith("("):
                 label = "Domain alias" if "projects_sitedomain" in field else "Hardware"
@@ -235,7 +237,8 @@ register(
         "JOIN customers_customer c ON c.id=x.customer_id",
         f"""p.name,c.name||' · '||{C},concat_ws(' · ',c.status,CASE WHEN x.archived THEN 'Archived contact' END),
     '/customers/'||c.id||'?tab=contacts#'||x.id,x.id""",
-        ("p.name", "p.email", "p.phone", "x.role", "c.name"),
+        ("p.name", "p.email", "p.phone", "x.role", "x.provider", "x.other", "array_to_string(x.duties, ' ')",
+         "CASE WHEN x.billing THEN 'Billing accounts payable' END", "c.name"),
         "NOT EXISTS (SELECT FROM customers_merge m WHERE m.source_id=c.id)",
         identity="x.id",
         archived="(x.archived OR c.status='Archived')",

@@ -101,7 +101,9 @@ export function useUploads(csrf:string,scope:string,refresh:()=>void){
     skip(j:Job){pending.current=pending.current.filter(x=>x!==j);draw()},
     revise(j:Job,notes:string){
       if(!j.existing||j.abort)return
-      j.fields={...j.fields,id:j.existing.id,generation:j.existing.generation,notes,confirm:'yes'}
+      // A new revision keeps the existing node's associations.
+      const {locations,customerId,...original}=j.fields
+      j.fields={...original,id:j.existing.id,generation:j.existing.generation,notes,confirm:'yes'}
       j.existing=undefined
       j.nonce=crypto.randomUUID()
       j.status='Waiting';j.error=undefined;j.progress=0;j.loaded=j.total=undefined;pump()

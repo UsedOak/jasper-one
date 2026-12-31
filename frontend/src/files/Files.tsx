@@ -1,3 +1,4 @@
+import {Locations,type Place} from '../Responsibilities'
 import {Tile} from '../Identity'
 import {Gallery} from '../Gallery'
 import {useMemo,useState,useRef,useEffect,type FormEvent} from 'react'
@@ -14,19 +15,19 @@ import {Transfers} from './Transfers'
 import type {Job} from './queue'
 import './files.css'
 
-type Item={id:string,name:string,folder:boolean,category:string,parent:string|null,state:string,
+type Item={locations?:Place[],id:string,name:string,folder:boolean,category:string,parent:string|null,state:string,
   favorite:boolean,form:boolean,kind:string,size:number,current:number,generation:number,
   updated:string,created:string,pages:number,expires:string|null}
 type Revision=Pick<Item,'size'|'kind'|'created'|'pages'|'expires'> & {number:number,actor:string,
   digest:string,notes:string,original:string,restored:number|null}
-type Detail=Item & {links:{id:string,name:string,number:string,portrait:boolean}[],shared:boolean,history:Revision[]}
+type Detail=Item & {links:{id:string,name:string,number:string,portrait:boolean,locations:Place[]}[],shared:boolean,history:Revision[]}
 type Stats={capacity:number,free:number,disk:number,available:number,thumbnails:number,objects:number,orphan:number,
   logical:Record<string,number>,categories:Record<string,number>}
-type Props={csrf:string,administrator?:boolean,forms?:boolean,customer?:{id:string,kind:string,number:string}}
+type Props={csrf:string,administrator?:boolean,forms?:boolean,customer?:{id:string,kind:string,number:string,locations?:Place[]}}
 const fmt=(n=0)=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KiB':n<1073741824?(n/1048576).toFixed(1)+' MiB':(n/1073741824).toFixed(2)+' GiB'
 const date=(s:string)=>new Date(s).toLocaleDateString('en-US')
 type Blocker={id:string,name:string,number:string,role:string}
-const labels:Record<string,string>={duplicate:'Confirm new revision',edit:'Rename & categorize',copy:'Independent copy',folder:'New folder',
+const labels:Record<string,string>={review:'Review file locations',locations:'Edit location tags',duplicate:'Confirm new revision',edit:'Rename & categorize',copy:'Independent copy',folder:'New folder',
   existing:'Link existing',link:'Link to customer',unlink:'Remove link',archive:'Archive',trash:'Recycle',restore:'Restore',
   restoreVersion:'Restore revision',move:'Move',details:'Details',upload:'New revision',storage:'Storage',
   portrait:'Profile image',favorite:'Toggle favorite',form:'Forms library',package:'Download ZIP'}
@@ -121,6 +122,15 @@ export function Files({customer,csrf,forms,administrator}:Props){
   const [category,filter]=useState('')
   const [sort,order]=useState('Name')
   const [selected,select]=useState<Item[]>([])
+  const initialPlace=customer?new URLSearchParams(location.search).get('location'):null
+  const [site,filterSite]=useState(initialPlace||'')
+  const [include,includeGeneral]=useState(false)
+  const [linkOpen,toggleLink]=useState(false)
+  const [recipient,selectRecipient]=useState<CustomerOption|null>(null)
+  const [tags,tag]=useState<string[]>(initialPlace&&customer?.locations?.some(l=>l.id===initialPlace&&!l.archived)?[initialPlace]:[])
+  const [assign,setAssign]=useState<string[]>([])
+  const [batch,review]=useState<CollectedUpload>()
+  const [overrides,override]=useState<Record<string,string[]>>({})
   const [choice,pick]=useState<CustomerOption|null>(null)
   const lookup=useMemo(()=>customerSearch(csrf),[csrf])
   const [blocked,block]=useState<Blocker[]>([])
@@ -142,6 +152,16 @@ export function Files({customer,csrf,forms,administrator}:Props){
   const listing=useQuery<Item[]>({queryKey:['files',scope],queryFn:async()=> (await request(scope)).json()})
   const candidates=useQuery<Item[]>({queryKey:['files',''],enabled:action==='existing',
     queryFn:async()=> (await request('')).json()})
+  function usePlaces(id?:string){
+    return useQuery({queryKey:['files','places',id],enabled:!!id,queryFn:async()=>{
+      const response=await fetch('/api/customers/'+id+'/intelligence?panel=places',{cache:'no-store'})
+      if(!response.ok)throw Error('Cannot load locations.')
+      return (await response.json()).locations as Place[]
+    }})
+  }
+  const uploadPlaces=usePlaces(recipient?.id)
+  const linkPlaces=usePlaces(choice?.id)
+  const places=customer?.locations||uploadPlaces.data||[]
   const [notes,note]=useState('')
   const [expires,expire]=useState('')
   const rows=listing.data||[]
@@ -168,7 +188,9 @@ export function Files({customer,csrf,forms,administrator}:Props){
     for(const key of ['files','customer','directory'])void client.invalidateQueries({queryKey:[key]})
   }
   const queue=useUploads(csrf,scope,refresh)
-  useEffect(()=>{pick(null);block([])},[action])
+  useEffect(()=>{pick(null);block([])
+    setAssign(action==='locations'?first.locations?.map(l=>l.id)||[]:action==='existing'?tags:[])
+  },[action])
   function reset(){
     error('');show('');select([]);choose(0);turn(1)
   }
@@ -194,24 +216,36 @@ export function Files({customer,csrf,forms,administrator}:Props){
     while(node){path.unshift(node);node=byId.get(node.parent||'')}
     return path
   }
-  const flat=!global||section!=='active'||!!query||!!category
+  const flat=!!site||!global||section!=='active'||!!query||!!category
   const pool=rows.filter(r=>(!forms||r.form)&&r.state===(active?'active':section)&&
     (section!=='favorite'||r.favorite))
-  const shown=pool.filter(r=>(flat||(r.parent||'')===parent)&&(!category||r.category===category)&&
+  const shown=pool.filter(r=>(!site||(site==='company'?!r.locations?.length:
+    r.locations?.some(p=>p.id===site)||(include&&!r.locations?.length)))&&(flat||(r.parent||'')===parent)&&(!category||r.category===category)&&
     (r.name+' '+r.category+' '+r.kind).toLowerCase().includes(query.toLowerCase().trim()))
     .sort((a,b)=>Number(b.folder)-Number(a.folder)||(sort==='Modified'?b.updated.localeCompare(a.updated):
       sort==='Revision'?b.current-a.current:sort==='Size'?b.size-a.size:sort==='Type'?a.kind.localeCompare(b.kind):0)||a.name.localeCompare(b.name,'en',{numeric:true}))
   const items=Object.fromEntries(selected.map(r=>[r.id,r.generation]))
+  function enqueue(data:CollectedUpload,selected:string[]){
+    const owner=recipient?{customerId:recipient.id}:{}
+    queue.add(data,{parent,form:forms?'yes':'no',category,notes,expires,...owner,
+      ...(selected.length?{locations:JSON.stringify(selected)}:{})} as Record<string,string>)
+  }
   async function collect(data:CollectedUpload){
     error('')
     try{
+      if(site&&site!=='company'&&customer&&!places.some(p=>p.id===site&&!p.archived))
+        throw Error('Choose an active location or clear the location filter before uploading.')
+      if(recipient&&!uploadPlaces.isSuccess)throw Error('Load customer locations before uploading.')
       if(global){
         for(const path of data.folders.filter(p=>!data.files.some(f=>f.relativePath.startsWith(p+'/'))))
           await request('/change',csrf,{action:'mkdir',parent,path})
         if(data.folders.length)refresh()
       }
       if(!data.files.length&&(!data.folders.length||!global))throw Error('Choose files to upload.')
-      queue.add(data,{parent,form:forms?'yes':'no',category,notes,expires})
+      if(data.files.length>1&&(recipient||customer)&&places.length){
+        override({});review(data);open([],'review');return
+      }
+      enqueue(data,tags)
       note('');expire('')
     }catch(e){error(String(e))}
   }
@@ -220,13 +254,16 @@ export function Files({customer,csrf,forms,administrator}:Props){
     const data=new FormData(e.currentTarget)
     error('');working(true)
     try{
-      if(action==='duplicate'&&pending){
+      if(action==='review'&&batch){
+        for(const f of batch.files)enqueue({folders:[],files:[f]},overrides[f.relativePath]||tags)
+        review(undefined);note('');expire('')
+      }else if(action==='duplicate'&&pending){
         queue.revise(pending,String(data.get('notes')))
       }else if(action==='existing'&&customer){
         const target=candidates.data?.find(n=>n.id===data.get('target'))
         if(!target)throw Error('Choose a file.')
         await request('/change',csrf,{action:'link',items:{[target.id]:target.generation},
-          customerId:customer.id,confirm:true})
+          customerId:customer.id,locations:assign,confirm:true})
         refresh()
       }else if(action==='upload'){
         const file=data.get('file') as File
@@ -234,7 +271,8 @@ export function Files({customer,csrf,forms,administrator}:Props){
           notes:String(data.get('notes')),expires:String(data.get('expires')),confirm:'yes'})
       }else{
         const response=await request((action==='package'?'/package':'/change')+scope,csrf,
-          {...Object.fromEntries(data),action,items,customerId:choice?.id,confirm:true,version:revision?.number||version})
+          {...Object.fromEntries(data),action,items,
+            ...(['locations','link'].includes(action)?{locations:assign,companyWide:data.has('companyWide')}:{}),customerId:choice?.id,confirm:true,version:revision?.number||version})
         if(action==='package'){
           const a=document.createElement('a')
           a.href=URL.createObjectURL(await response.blob())
@@ -299,6 +337,25 @@ export function Files({customer,csrf,forms,administrator}:Props){
       <input hidden type="file" multiple ref={el=>{directory.current=el;el?.setAttribute('webkitdirectory','')}} aria-label="Choose folder"
         onChange={e=>{void collect(collectFromFileList(e.target.files!));e.target.value=''}}/>
     </div>
+    {!forms&&section==='active'&&<>
+      {global&&<details className="fmOptions" onToggle={e=>toggleLink(e.currentTarget.open)}><summary>Link next upload to customer{recipient?' · '+recipient.name:''}</summary>
+        {linkOpen&&<RelationshipPicker<CustomerOption> label="Upload customer" hint="Name, contact or reference" search={lookup} render={customerLabel}
+          selected={recipient} onSelect={c=>{selectRecipient(c);tag([])}}/>}
+      </details>}
+      {uploadPlaces.isError&&<Button onClick={()=>uploadPlaces.refetch()}>Retry loading locations</Button>}
+      {places.some(l=>!l.archived)&&<details className="fmOptions" open={!!initialPlace}>
+        <summary>Upload locations · {tags.length?places.filter(p=>tags.includes(p.id)).map(p=>p.name).join(', '):'Company-wide'}</summary>
+        <Locations places={places} selected={tags} change={tag}/>
+      </details>}
+    </>}
+    {!forms&&<div className="ciFilters">
+      <select value={site} aria-label="File location" onChange={e=>{filterSite(e.target.value);more(72);select([])}}>
+        <option value="">All locations</option>{customer&&<option value="company">Company-wide only</option>}
+        {Array.from(new Map((customer?.locations||rows.flatMap(r=>r.locations||[])).map(p=>[p.id,p])).values()).map(p=>
+          <option key={p.id} value={p.id}>{p.name} · {p.address}{p.archived?' · Archived':''}</option>)}
+      </select>
+      {customer&&site&&site!=='company'&&<label><input type="checkbox" checked={include} onChange={e=>includeGeneral(e.target.checked)}/> Include company-wide</label>}
+    </div>}
     {section==='active'&&<details className="fmOptions"><summary>Next upload · notes &amp; expiration</summary>
       <div className="fmRow"><label>Notes for this batch<input maxLength={800} value={notes} onChange={e=>note(e.target.value)}/></label>
       <label>Expiration<input type="date" value={expires} onChange={e=>expire(e.target.value)}/></label></div>
@@ -364,6 +421,7 @@ export function Files({customer,csrf,forms,administrator}:Props){
                 <Visual item={r} scope={scope}/>
                 <span className="fmCaption"><strong>{r.favorite&&<Star aria-label="Favorite" className="fmStar"/>}{r.name}</strong>
                   <small className="fmSummary">{r.folder?'Folder':r.kind+' · v'+r.current+' · '+fmt(r.size)}</small>
+                  {!!r.locations?.length&&<small>{r.locations.map(p=>p.name+(p.archived?' · Archived':'')).join(' · ')}</small>}
                   {r.category&&<small>{r.category}</small>}</span>
                 {list&&<><span className="fmCol">{r.kind}</span><span className="fmCol">{r.folder?'—':'v'+r.current}</span>
                   <span className="fmCol">{r.folder?'—':fmt(r.size)}</span><time dateTime={r.updated}>{date(r.updated)}</time></>}
@@ -413,7 +471,7 @@ export function Files({customer,csrf,forms,administrator}:Props){
                 {revision.expires&&<p>Expires {date(revision.expires+'T12:00:00')}</p>}
                 <details><summary>Integrity &amp; identity</summary><p>SHA-256 · {revision.digest}</p><p>Document · {detail.id}</p></details>
                 {detail.links.map(l=><Link key={l.id} className="fmLink" to={'/customers/'+l.id+'?tab=files'} onClick={reset}>
-                  {l.number} · {l.name}{l.portrait?' · Profile image':''}<ChevronRight/></Link>)}
+                  {l.number} · {l.name} · {l.locations?.length?l.locations.map(p=>p.name+(p.archived?' · Archived':'')).join(', '):'Company-wide'}{l.portrait?' · Profile image':''}<ChevronRight/></Link>)}
                 {detail.shared&&<p>Shared file. Changes affect all links. Manage in Files.</p>}
               </>}
               <div className="fmRow">
@@ -422,6 +480,7 @@ export function Files({customer,csrf,forms,administrator}:Props){
                 {active&&global&&!detail.folder&&buttons(['copy',...(detail.kind==='PDF'?['form']:[])])}
                 {active&&customer&&detail.pages>0&&detail.kind!=='PDF'&&buttons(['portrait'])}
                 {active&&global&&buttons(['move',...(!detail.folder?['link']:[]),'trash'])}
+                {active&&customer&&buttons(['locations'])}
                 {customer&&buttons(['unlink'])}
                 {buttons([active?'archive':'restore'])}
               </div></>:<>
@@ -440,8 +499,14 @@ export function Files({customer,csrf,forms,administrator}:Props){
                     <option key={n.id} value={n.id}>{n.name} · v{n.current} · {n.id.slice(0,8)}</option>)}
                 </Select></label>}</>}
             {action==='link'&&<><RelationshipPicker<CustomerOption> label="Find customer" hint="Name, contact or reference"
-              search={lookup} render={customerLabel} selected={choice} onSelect={pick}/>
+              search={lookup} render={customerLabel} selected={choice} onSelect={c=>{pick(c);setAssign([])}}/>
               <p>All revisions will be accessible from this record. Existing links stay in place.</p></>}
+            {action==='review'&&batch?.files.map(f=><details key={f.relativePath}><summary>{f.relativePath} · {(overrides[f.relativePath]||tags).length||'Company-wide'}</summary>
+              <Locations places={places} selected={overrides[f.relativePath]||tags}
+                change={ids=>override({...overrides,[f.relativePath]:ids})}/></details>)}
+            {['locations','existing','link'].includes(action)&&<Locations places={customer?.locations||linkPlaces.data||[]} selected={assign} change={setAssign}/>}
+            {action==='link'&&linkPlaces.isError&&<Button type="button" onClick={()=>linkPlaces.refetch()}>Retry locations</Button>}
+            {action==='locations'&&!!first.locations?.length&&!assign.length&&<label><input type="checkbox" required name="companyWide"/> Remove all location tags and make this file company-wide</label>}
             {action==='unlink'&&<p>Remove from {customer?.number} only. The document and revisions remain in Files.</p>}
             {action==='portrait'&&<p>{detail?.links[0].portrait?'Remove this profile image?':'Use as the '+(customer?.kind==='Business'?'business logo':'profile photograph')+'?'}</p>}
             {action==='form'&&<p>{first.form?'Remove from':'Add to'} Forms &amp; Templates? The file remains in Files.</p>}

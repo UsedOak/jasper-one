@@ -1,0 +1,47 @@
+.ciDuties,.ciLocations {display:grid;gap:12px;min-width:0}
+.ciChips,.ciFilters {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ciChips button,.ciChips a {min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere;color:var(--accent);background:var(--soft);border-radius:14px}
+.ciLocations {border:0;padding:0;margin:0}
+.ciLocations>div {max-height:15rem;overflow:auto}
+.ciLocations label.check {display:flex;align-items:center;gap:10px;min-height:44px;overflow-wrap:anywhere}
+.ciLocations small {display:block;color:var(--muted)}
+.ciFilters {margin-bottom:14px}
+.ciFilters :is(input,select),.ciLocations input[type=search] {flex:1 1 12rem;min-width:0;max-width:100%;padding:10px;border-radius:12px;min-height:44px;border:1px solid var(--edge);background:var(--surface);color:inherit}
+.ciShield {display:inline-flex;gap:8px;align-items:center;font-size:.88rem;font-weight:600;line-height:1.45;color:var(--text);text-align:left;overflow-wrap:anywhere}
+.ciShield svg {flex:none;width:21px;height:21px;color:#008476}
+.dark .ciShield svg {color:#5de9c1}
+.ciShield[data-soon=true] svg {color:#d98a19}
+.ciContract {display:grid;gap:10px;justify-items:start;min-width:0}
+.ciContract form {width:100%;text-align:left}
+.crm .ciIdentity,.crm .ciGlance {background:radial-gradient(ellipse at top left,color-mix(in srgb,#08bfa9 13%,transparent),transparent 68%),var(--surface)}
+.ciFacts {display:grid;gap:4px;margin-top:4px}
+.ciFacts>a,.ciChips a,.ciPerson a,.ciLine,.ciBalance {display:flex;align-items:center;min-height:44px}
+.ciFacts small,.ciStack small,.ciGlance small {display:block;color:var(--muted);line-height:1.45;font-size:.86rem}
+.crm .ciGlance,.ciStack {display:grid;gap:16px;min-width:0}
+.crm .ciGlance {margin-top:12px;align-items:center;padding:14px 20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr))}
+.crm .ciOverview {grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+.crm .ciStack h2 {display:flex;gap:8px;align-items:center;margin:0}
+.ciLine,.ciPerson {gap:8px;justify-content:space-between}
+.ciLine {color:var(--ink);padding-block:4px}
+.ciLine strong,.ciAmounts strong {display:block;font-size:1.05rem;font-variant-numeric:tabular-nums}
+.ciLine svg,.ciLine:hover strong {color:var(--accent);flex:none}
+.ciLine+.ciLine {border-top:1px solid var(--edge)}
+.ciBalance {flex-direction:column;align-items:stretch;gap:6px}
+.ciAmounts,.ciPerson {display:flex;flex-wrap:wrap}
+.ciAmounts {gap:10px}
+.ciAmounts>* {flex:1 1 auto}
+.ciPerson a:first-child {flex:1;min-width:6rem}
+.ciPerson a {min-width:44px;justify-content:center}
+.ciPerson a:first-child {justify-content:flex-start}
+.ciChips a {padding:6px 12px}
+.ciRing {display:grid;place-items:center;min-width:54px;aspect-ratio:1;border-radius:50%;font-size:.8rem}
+.ciRing span {display:grid;place-items:center;min-width:46px;aspect-ratio:1;background:var(--surface);border-radius:50%}
+@media(max-width:1024px){.crm .ciOverview{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.crm .ciGlance{padding:12px;gap:8px}.ciAmounts strong{font-size:.96rem}}
+.crm .profile.ciIdentity .profileActions {align-items:center;max-width:100%}
+.crm .ciIdentity details.customerManagement {border:none;padding:0;margin:0}
+@media(max-width:600px){
+ .crm .profile.ciIdentity .profileActions {flex-basis:100%;justify-content:space-between;gap:2px}
+ .crm .ciIdentity .profileActions :is(button,summary) {padding-inline:5px;font-size:.9rem}
+ .crm .ciIdentity .avatar {align-self:start}
+}

@@ -19,6 +19,7 @@ from rest_framework.response import Response
 from .activation import activate
 from .network import network
 from .models import Attempt, Event
+from customers.intelligence import intelligence
 from customers.api import customers, people, search
 from customers.merges import merge
 from files import api as files
@@ -256,6 +257,7 @@ urlpatterns = [
     path("api/customers/search", search),
     path("api/people", people), path("api/customers", customers),
     path("api/customers/<uuid:customer_id>", customers),
+    path("api/customers/<uuid:customer_id>/intelligence", intelligence),
     path("api/customers/<uuid:customer_id>/merge", merge),
     path("api/customers/<uuid:customer_id>/<str:group>", customers),
     path("api/customers/<uuid:customer_id>/<str:group>/<uuid:child_id>", customers),

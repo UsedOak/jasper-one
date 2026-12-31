@@ -406,7 +406,7 @@ def _provider_stream(provider):
     return _stream_from_payload(provider, payload)
 
 
-def _provider_records(stream, kind, purposes):
+def _provider_records(stream, kind, purposes, *, scope=None):
     from core import provider_sync
     from core.inbox import reveal
     from core.models import ProviderLink
@@ -417,6 +417,8 @@ def _provider_records(stream, kind, purposes):
     links = ProviderLink.objects.filter(stream=stream, active=True).select_related(
         "binding", "snapshot", "stream"
     ).order_by("pk")
+    if scope is not None:
+        links=links.filter(scope)
     from itertools import batched
     def checked_links():
         for batch in batched(links.iterator(chunk_size=128), 128):
@@ -436,6 +438,8 @@ def _provider_records(stream, kind, purposes):
         ):
             continue
         if not provider_sync.valid_target(job, data, targets=targets):
+            if scope is not None:
+                pending+=1
             continue
         if job.checked and (freshness is None or job.checked > freshness):
             freshness = job.checked

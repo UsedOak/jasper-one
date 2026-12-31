@@ -207,7 +207,7 @@ def _task_alerts(at, tasks):
     return alerts
 
 
-def _website_alerts():
+def _website_alerts(customer=None):
     at = now()
     rows = (
         WebsiteGate.objects.select_related("opportunity__customer__retirement")
@@ -215,6 +215,8 @@ def _website_alerts():
         .order_by("observed", "id")
     )
     alerts = []
+    if customer is not None:
+        rows=rows.filter(opportunity__customer=customer)
     for gate in rows.iterator(chunk_size=120):
         if (
             gate.state in (RELEASED, SYNTHETIC)
@@ -279,7 +281,7 @@ def _website_alerts():
     return alerts
 
 
-def _service_alerts():
+def _service_alerts(customer=None):
     rows = (
         ServiceRecord.objects.filter(
             kind="ticket",
@@ -291,6 +293,8 @@ def _service_alerts():
         .order_by("updated", "id")
     )
     alerts = []
+    if customer is not None:
+        rows=rows.filter(customer=customer)
     for record in rows.iterator(chunk_size=120):
         restricted = _customer_restriction(record.customer)
         if restricted:

@@ -1,3 +1,4 @@
+import {Maintenance,useCoverageRefresh,Shield,type Contract} from './Maintenance'
 import {Gallery} from './Gallery'
 import {Tile,Cover} from './Identity'
 import {Checklist,Status} from './Experience'
@@ -27,6 +28,7 @@ import './projects.css'
 
 type Props = { csrf: string }
 type Site = {
+  maintenance:Contract
   days: number|null
   obligation: string
   renewer: string
@@ -213,6 +215,7 @@ function Reachability({site,csrf,detail=false,saved=false}:Props & {site: Site &
 }
 
 export function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
+  useCoverageRefresh()
   const route = useLocation()
   const cache = useQueryClient()
   const key = ['siteGalleryState',route.key,customer]
@@ -303,6 +306,7 @@ export function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
                 <small>
                   {!customer&&s.customer.name+' · '}{s.platform}
                 </small>
+                <Shield fact={s.maintenance}/>
                 <Reachability site={s} csrf={csrf}/>
                 {s.days!==null?<strong className="termRail" data-due={s.days<=0}>{s.obligation} · {s.renewer} · {s.days<0?Math.abs(s.days)+' days overdue':s.days===0?'Due today':s.days+' days left'}</strong>:<small>No deadline recorded</small>}
                 {s.draft&&<strong>Review existing coverage</strong>}
@@ -1078,6 +1082,7 @@ function WebsiteView({
   write: boolean
   busy: boolean
 }) {
+  useCoverageRefresh()
   const s = p.website!,
     r = s.result
   const [edit, set] = useState(false),
@@ -1101,6 +1106,7 @@ function WebsiteView({
     <div className="projectGrid rich">
       <section className="panel projectCard">
         <h2>{s.siteName}</h2>
+        <Link to={'/websites/'+s.id}><Shield fact={s.maintenance}/></Link>
         <b>
           {s.domain} · {s.platform}
         </b>
@@ -1621,10 +1627,11 @@ type ManagedSite = Site & {
   customer: CustomerOption
   aliases: string[]
   deployments:{project:string;name:string;asset:string;created:string}[]
-  history: {created:string; domain:string; aliases:string[]; lifecycle:string; action:string}[]
+  history: {maintenance?:Contract;created:string; domain:string; aliases:string[]; lifecycle:string; action:string}[]
 }
 
 export function WebsiteWorkspace({csrf,vault}: Props & {vault?:boolean}) {
+  useCoverageRefresh()
   const {id} = useParams()
   const nav = useNavigate()
   const cache = useQueryClient()
@@ -1697,6 +1704,12 @@ export function WebsiteWorkspace({csrf,vault}: Props & {vault?:boolean}) {
         <Reachability key={s.id+s.version} detail saved={route.state?.justSaved} site={s} csrf={csrf}/></div>
       {s.aliases.length>0&&<p>Additional domains · {s.aliases.join(', ')}</p>}
     </section>
+    <Maintenance key={s.id+s.version} fact={s.maintenance} disabled={blocked(s.customer)||['Retired','Handed over'].includes(s.lifecycle)}
+      save={async fields=>{
+        const result=await request<ManagedSite>(csrf,{...fields,action:'maintenance',id:s.id,siteVersion:s.version})
+        cache.setQueryData(['managedSite',s.id],result)
+        for(const key of ['project','projects','customerIntel','projectOptions'])void cache.invalidateQueries({queryKey:[key]})
+      }}/>
     <WebsiteServices key={s.id} csrf={csrf} site={s} disabled={blocked(s.customer)}/>
     {s.review&&<p role="alert">Review the primary domain. Multiple records use this address.</p>}
     <section className="panel projectCard">
@@ -1712,7 +1725,7 @@ export function WebsiteWorkspace({csrf,vault}: Props & {vault?:boolean}) {
       {s.deployments.map((d,i)=><p key={i}>{when(d.created)} · <Link to={'/projects/'+d.project}>{d.name}</Link> · {d.asset}</p>)}
     </details>}
     <details><summary>Recent website changes</summary>
-      {s.history.map(h=><p key={h.created}>{when(h.created)} · {h.action} · {[h.domain,...h.aliases].join(', ')} · {h.lifecycle||'Status unknown'}</p>)}
+      {s.history.map(h=><p key={h.created}>{when(h.created)} · {h.action} {h.maintenance&&<Shield fact={h.maintenance}/>} · {[h.domain,...h.aliases].join(', ')} · {h.lifecycle||'Status unknown'}</p>)}
       {!s.history.length&&<p>No registry changes recorded.</p>}
     </details>
     </section>

@@ -16,15 +16,15 @@ from .models import Contact, Customer, Location, Merge, Opportunity
 from .serializers import Profile
 
 SALT = "customers.merge.v1"
-LINK_FIELDS = ("role", "billing", "notes", "archived")
+LINK_FIELDS = ("role", "duties", "other", "provider", "affiliation", "billing", "notes", "archived")
 
 
 def links(customer):
-    return {r.person_id: r for r in customer.contact_set.select_related("person")}
+    return {r.person_id: r for r in customer.contact_set.select_related("person").prefetch_related("locations")}
 
 
 def link_values(row):
-    return {field: getattr(row, field) for field in LINK_FIELDS}
+    return dict(locations=sorted(str(l.pk) for l in row.locations.all()), **{field: getattr(row, field) for field in LINK_FIELDS})
 
 
 def plan(target, source):
@@ -114,6 +114,8 @@ def merge(request, customer_id):
     if credentials and not can_use_vault(request.user):
         raise PermissionDenied("Ask the Administrator to review this customer merge.")
     binding.append([[str(entry.pk), entry.version] for entry in credentials])
+    from files.records import merge_scope
+    merge_scope(source,target)
     preview = plan(target, source)
     if data.get("action") == "preview":
         return Response({**preview, "token": signing.dumps(binding, salt=SALT)})
@@ -143,7 +145,12 @@ def merge(request, customer_id):
     checked(Profile(target, data=updates, partial=True)).save()
     for key, shared in preview["overlap"].items():
         if choices.get(key) == "retire":
-            Contact.objects.filter(pk=shared["ids"][0], customer=target).update(**shared["retire"])
+            kept = Contact.objects.get(pk=shared["ids"][0], customer=target)
+            selected = shared["retire"].copy()
+            kept.locations.set(selected.pop("locations"))
+            Contact.objects.filter(pk=kept.pk).update(**selected)
+        # The retired relationship retains its scope in the immutable merge snapshot.
+        Contact.objects.get(pk=shared["ids"][1], customer=source).locations.clear()
     for model, group in [(Contact, "contacts"), (Location, "locations"), (Opportunity, "opportunities")]:
         model.objects.filter(customer=source, pk__in=preview["move"][group]).update(customer=target)
     from files.records import transfer

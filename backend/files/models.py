@@ -59,6 +59,15 @@ class Revision(models.Model):
         constraints = [models.UniqueConstraint(fields=["node", "number"], name="file_version")]
 
 
+class LinkLocation(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    link = FK("Link", on_delete=protect, related_name="tags")
+    location = FK("customers.Location", on_delete=protect)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["link","location"],name="one_link_location")]
+
+
 class Link(models.Model):
     identity = models.UUIDField(unique=True, editable=False, db_default=RandomUUID())
     node = FK(Node, on_delete=protect)

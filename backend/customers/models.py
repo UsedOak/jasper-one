@@ -33,6 +33,8 @@ class Customer(Identity):
     name = models.CharField(max_length=180, db_index=True)
     kind = choice(KINDS)
     status = choice(RELATIONSHIPS)
+    hours = models.CharField(max_length=200,blank=True,db_default="")
+    appointments = models.CharField(max_length=300,blank=True,db_default="")
     legal_name = models.CharField(max_length=200, blank=True)
     industry = models.CharField(max_length=120, blank=True)
     website = models.URLField(blank=True)
@@ -90,6 +92,13 @@ class Related(Identity):
 
 
 class Contact(Related):
+    from django.contrib.postgres.fields import ArrayField
+    duties = ArrayField(models.CharField(max_length=20), default=list, db_default=[])
+    other = models.CharField(max_length=100, blank=True, db_default="")
+    affiliation = models.CharField(max_length=12, choices=[(k,k) for k in ("internal","external","unspecified")],
+                                   default="unspecified", db_default="unspecified")
+    provider = models.CharField(max_length=160, blank=True, db_default="")
+    locations = models.ManyToManyField("Location",through="ContactLocation",blank=True)
     person = models.ForeignKey(Person, on_delete=models.PROTECT)
     role = models.CharField(max_length=100, blank=True)
     billing = models.BooleanField(default=False)
@@ -99,6 +108,11 @@ class Contact(Related):
 
 
 class Location(Related):
+    service_site = models.BooleanField(default=False,db_default=False)
+    hours = models.CharField(max_length=200,blank=True,db_default="")
+    arrival = models.CharField(max_length=500,blank=True,db_default="")
+    parking = models.CharField(max_length=200,blank=True,db_default="")
+    access = models.CharField(max_length=300,blank=True,db_default="")
     name = models.CharField(max_length=160)
     address = models.CharField(max_length=240)
     city = models.CharField(max_length=120, blank=True)
@@ -106,6 +120,14 @@ class Location(Related):
     postal = models.CharField(max_length=24, blank=True)
     country = models.CharField(max_length=100, blank=True)
     billing = models.BooleanField(default=False)
+
+
+class ContactLocation(Identity):
+    contact = models.ForeignKey(Contact, on_delete=models.PROTECT)
+    location = models.ForeignKey(Location, on_delete=models.PROTECT)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["contact","location"], name="unique_contact_location")]
 
 
 class Opportunity(Related):

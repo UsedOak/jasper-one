@@ -66,6 +66,11 @@ def summary(node, rev=None):
                 pages=rev.blob.pages if rev else 0, expires=rev.expires if rev else None)
 
 
+def locations(link):
+    return [dict(id=t.location_id,name=t.location.name,address=t.location.address,archived=t.location.archived)
+            for t in link.tags.all()]
+
+
 def history(r):
     return dict(number=r.number, original=r.original, size=r.blob.size, kind=r.blob.kind,
                 pages=r.blob.pages, digest=r.blob_id, notes=r.notes, created=r.created,
@@ -79,18 +84,25 @@ def browse(request, key=None):
     nodes = records(customer)
     if key:
         node = get_object_or_404(nodes, pk=key)
-        links = node.link_set.select_related("customer")
+        links = node.link_set.select_related("customer").prefetch_related("tags__location")
         revisions = list(node.revision_set.select_related("actor", "blob").order_by("-number"))
         return Response({**summary(node, revisions[0] if revisions else None),
                          "shared": links.count() > 1,
                          "links": [dict(id=l.customer_id, name=l.customer.name,
-                                        number=l.customer.number, portrait=l.portrait)
+                                        number=l.customer.number, portrait=l.portrait, locations=locations(l))
                                    for l in links if not customer or l.customer_id == customer.pk],
                          "history": [history(r) for r in revisions]})
-    rows = list(nodes.order_by("name", "id"))
+    from django.db.models import Prefetch
+    from .models import Link
+    links = Link.objects.prefetch_related("tags__location")
+    if customer:
+        links = links.filter(customer=customer)
+    rows = list(nodes.order_by("name","id").prefetch_related(Prefetch("link_set",queryset=links)))
     current = {r.node_id: r for r in Revision.objects.select_related("blob").filter(
         node__in=nodes, number=F("node__current")).defer("notes", "original", "binding")}
-    return Response([summary(n, current.get(n.id)) for n in rows])
+    return Response([dict(**summary(n,current.get(n.id)),
+                          locations=[place for link in n.link_set.all() for place in locations(link)])
+                     for n in rows])
 
 
 @api_view(["GET"])
@@ -215,6 +227,18 @@ def upload(request):
                     "revision": str(prior.identity),
                     "generation": prior.node.generation,
                 })
+            from .records import tag
+            recipient = customer
+            if d.get("customerId"):
+                if customer or d.get("id") or d.get("form")=="yes":
+                    raise ValidationError("Choose one upload destination.")
+                recipient=get_object_or_404(Customer,pk=identifier(d["customerId"]),retirement__isnull=True)
+            if "locations" in d and (not recipient or d.get("id")):
+                raise ValidationError("Only new customer files can select locations.")
+            try:
+                tags=json.loads(d.get("locations","[]"))
+            except (ValueError,TypeError):
+                raise ValidationError("Invalid location selection.")
             if d.get("id"):
                 node = get_object_or_404(records(customer), pk=identifier(d["id"]),
                                          folder=False, state="active")
@@ -241,8 +265,9 @@ def upload(request):
                 node = Node.objects.create(name=name, parent=parent, form=d.get("form") == "yes",
                                            category=label(d.get("category", ""), 60))
                 log(node, request.user, "upload", parent=str(node.parent_id))
-                if customer:
-                    associate(node, customer, request.user, "link")
+                if recipient:
+                    associate(node, recipient, request.user, "link")
+                    tag(node.link_set.get(customer=recipient),tags,request.user)
             if storage.kind_of(node.name) != inspected[2] or (node.form and inspected[2] != "PDF"):
                 raise ValidationError("Keep the correct extension. Forms require PDF.")
             blob = storage.publish(*inspected)
@@ -286,7 +311,13 @@ def move(node, parent):
 
 def apply(node, action, data, user, customer):
     before = dict(parent=str(node.parent_id), state=node.state, generation=node.generation)
-    if action in ("link", "unlink", "portrait"):
+    from .records import tag
+    if action=="locations":
+        if not customer or node.state!="active":
+            raise PermissionDenied()
+        tag(get_object_or_404(node.link_set,customer=customer), data.get("locations"),user,
+            company_wide=data.get("companyWide") is True)
+    elif action in ("link", "unlink", "portrait"):
         if node.folder or node.state == "trash":
             raise Conflict("Select a document outside the recycle bin.")
         if action == "link":
@@ -301,6 +332,8 @@ def apply(node, action, data, user, customer):
             if kind not in ("JPEG", "PNG", "WEBP", "GIF") or node.state != "active":
                 raise ValidationError("Choose an active image.")
         associate(node, customer, user, action)
+        if action=="link":
+            tag(node.link_set.get(customer=customer),data.get("locations",[]),user)
     else:
         if customer and action not in ("restoreVersion", "edit", "archive", "restore"):
             raise PermissionDenied()

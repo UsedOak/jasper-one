@@ -51,7 +51,7 @@ class Profile(PhoneFields):
     class Meta:
         model = Customer
         fields = ["id", "number", "version", "created", "updated", "name", "kind", "status",
-                  "legal_name", "industry", "website", "email", "phone", "source", "acquisition", "referrer", "preferences",
+                  "legal_name", "industry", "website", "email", "phone", "source", "acquisition", "referrer", "preferences", "hours", "appointments",
                   "tags", "notes"]
 
 
@@ -61,23 +61,71 @@ class PersonData(PhoneFields):
         fields = ["id", "name", "email", "phone"]
 
 
+RESPONSIBILITIES = {
+    "Business": {"primary":"Primary point of contact", "owner":"Owner / decision maker",
+                 "office":"Office manager / administration", "billing":"Billing / accounts payable",
+                 "agreements":"Agreements / authorized signer","purchasing":"Purchasing / quote approval"},
+    "Project": {"coordinator":"Project coordinator", "approval":"Design / final approval",
+                "media":"Photos, video & brand assets", "content":"Website content / copy",
+                "marketing":"Marketing / social media"},
+    "Technical and site": {"it":"IT support / technology contact","web":"Website / domain / hosting administrator",
+                           "access":"Location manager / site access"},
+    "Other": {"other":"Other"},
+}
+DUTIES = {k:v for group in RESPONSIBILITIES.values() for k,v in group.items()}
+
+
 class ContactData(Strict):
+    responsibilities = serializers.ListField(child=serializers.ChoiceField(choices=DUTIES),
+                                               source="duties",required=False,max_length=len(DUTIES))
+    locations = serializers.PrimaryKeyRelatedField(many=True,read_only=True)
+
+    def to_representation(self, instance):
+        row = super().to_representation(instance)
+        if instance.billing:
+            row["responsibilities"].append("billing")
+        row["locations"] = sorted(map(str,row["locations"]))
+        return row
+
+    def validate(self, attrs):
+        duties = attrs.get("duties",getattr(self.instance,"duties",[]))
+        if "duties" in attrs:
+            billing = "billing" in duties
+            if len(set(duties)) != len(duties) or attrs.get("billing",billing) != billing:
+                raise serializers.ValidationError("Select each responsibility once with matching billing.")
+            attrs.update(duties=[k for k in DUTIES if k in duties and k!="billing"],billing=billing)
+        if "other" in duties:
+            if not attrs.get("other",getattr(self.instance,"other","")).strip():
+                raise serializers.ValidationError("Describe the other responsibility.")
+        elif attrs.get("other"):
+            raise serializers.ValidationError("Select Other before describing it.")
+        else:
+            attrs["other"]=""
+        if attrs.get("affiliation",getattr(self.instance,"affiliation","unspecified"))!="external":
+            if attrs.get("provider"):
+                raise serializers.ValidationError("Select External provider first.")
+            attrs["provider"]=""
+        return attrs
+
     person = PersonData(read_only=True)
     shared = serializers.SerializerMethodField()
 
     def get_shared(self, record):
+        if hasattr(record,"is_shared"):
+            return record.is_shared
         return record.person.customers.filter(retirement__isnull=True).count() > 1
 
     class Meta:
         model = Contact
-        fields = ["id", "person", "shared", "role", "billing", "archived", "notes"]
+        fields = ["id", "person", "shared", "role", "responsibilities","other","affiliation","provider","locations", "billing", "archived", "notes"]
         validators = []  # Customer is scoped by URL. The service verifies the pair.
 
 
 class SiteData(Strict):
+    fileCount = serializers.IntegerField(read_only=True)
     class Meta:
         model = Location
-        fields = ["id", "name", "address", "city", "region", "postal", "country",
+        fields = ["id", "fileCount", "hours", "service_site", "arrival", "access", "parking", "name", "address", "city", "region", "postal", "country",
                   "billing", "notes", "archived"]
 
 

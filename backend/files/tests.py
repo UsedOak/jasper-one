@@ -57,6 +57,28 @@ class Files(TestCase):
     def get(self, path=""):
         return self.client.get(BASE + path, secure=True)
 
+    def test_locations_belong_to_a_single_link(self):
+        from customers.models import Location
+        office, annex, foreign = [Location.objects.create(customer=c,name=n,address="Sample")
+                                  for c,n in [(self.a,"HQ"),(self.a,"Annex"),(self.b,"Remote")]]
+        scope = "?customer="+str(self.a.pk)
+        places = [str(office.pk),str(annex.pk)]
+        nonce = str(uuid.uuid4())
+        self.assertEqual(self.upload(scope=scope,locations=json.dumps([str(foreign.pk)])).status_code,400)
+        self.assertFalse(Node.objects.exists())
+        doc=self.create(scope=scope,locations=json.dumps(places),nonce=nonce)
+        self.assertEqual(self.upload(scope=scope,locations=json.dumps(places),nonce=nonce).status_code,200)
+        self.assertEqual(self.upload(scope=scope,locations="[]",nonce=nonce).status_code,409)
+        self.assertEqual(self.action(doc,"link",customerId=self.b.pk).status_code,200)
+        self.assertEqual(self.get("?customer="+str(self.b.pk)).json()[0]["locations"],[])
+        self.assertEqual(len(self.get(scope).json()[0]["locations"]),2)
+        office.archived=True
+        office.save()
+        self.assertEqual(self.action(doc,"locations",scope,locations=[]).status_code,409)
+        self.assertEqual(self.action(doc,"locations",scope,locations=[],companyWide=True).status_code,200)
+        self.assertEqual(self.action(doc,"locations",scope,locations=places).status_code,400)
+        self.assertFalse(self.get(scope).json()[0]["locations"])
+
     def test_rename_move_and_conflicts(self):
         doc = self.create(path="North/Field")
         folder = doc.parent

@@ -47,6 +47,31 @@ class Projects(TestCase):
         self.assertEqual(r.status_code, code, getattr(r, "data", None))
         return r.json() if code == 200 and not r.streaming else r
 
+    def test_recorded_maintenance(self):
+        from datetime import date
+        from .maintenance import summary,resolve
+        sites=[Website.objects.create(customer=self.c,name=str(i),domain=f"m{i}.example.org",platform="Static")
+               for i in range(3)]
+        today=date(2028,2,29)
+        self.assertEqual(summary(self.c,today)["unverified"],3)
+        def change(site,end):
+            return dict(action="maintenance",id=str(site.pk),siteVersion=1,intent=str(uuid4()),
+                        status="Covered" if end else "No",through=end,source="Shared terms")
+        first=change(sites[0],"2028-02-29")
+        self.post(dict(first,through=""),400)
+        self.post(first)
+        self.post(first)
+        self.post(dict(first,intent=str(uuid4())),409)
+        self.post(change(sites[1],"2028-04-03"))
+        self.post(change(sites[2],""))
+        self.assertEqual(summary(self.c,today)["covered"],2)
+        self.assertEqual(summary(self.c,today)["next"],today)
+        self.assertEqual(summary(self.c,date(2028,3,1))["expired"],1)
+        self.assertTrue(resolve(sites[0].siteevent_set.get().snapshot,today)["soon"])
+        Website.objects.filter(pk=sites[0].pk).update(customer=self.other)
+        self.assertEqual(summary(self.other,today)["one"]["status"],"Unverified")
+        self.assertEqual(self.post({"action":"websites","customer":str(self.c.pk)})["count"],2)
+
     def test_personal_resume_and_checklist(self):
         p = self.post(dict(self.base, action="create", checklist=[dict(name="Review",done=False)]))
         url = "/api/search/library?resume=project"

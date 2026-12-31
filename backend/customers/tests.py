@@ -35,6 +35,28 @@ class WorkspaceTests(TestCase):
         self.assertEqual(result.status_code, code, result.content)
         return result.json()
 
+    def test_responsibilities_are_relationship_local(self):
+        office = self.change({"name":"HQ","address":"1 Test Way"}, "/locations")["locations"][0]["id"]
+        data = dict(person={"name":"Sam"}, role="General Manager", responsibilities=["billing","media","other"],
+                    other=" Design ", locations=[office], affiliation="external", provider="Studio")
+        row = self.change(data,"/contacts")["contacts"][0]
+        self.assertTrue(row["billing"])
+        self.assertEqual(row["other"],"Design")
+        peer = self.create({**self.profile, "name":"Second"})
+        link = {"link":row["person"]["id"],"responsibilities":["it"]}
+        self.change(dict(link,locations=[office]),"/contacts",400,root=peer)
+        self.change(link,"/contacts",root=peer)
+        suffix="/contacts/"+row["id"]
+        for invalid in ({"responsibilities":["other"],"other":" "},{"responsibilities":["web"],"other":"x"},
+                        {"responsibilities":["it","it"]},{"responsibilities":["missing"]},
+                        {"billing":True,"responsibilities":[]}):
+            self.change(invalid,suffix,400)
+        row=self.change({"billing":False},suffix)["contacts"][0]
+        self.assertEqual(row["responsibilities"],["media","other"])
+        row=self.change({"responsibilities":["media"]},suffix)["contacts"][0]
+        self.assertEqual((row["other"],row["role"]),("","General Manager"))
+        self.assertEqual(self.get(peer)["contacts"][0]["responsibilities"],["it"])
+
     def test_permanent_identity(self):
         old = self.get()
         self.assertRegex(old["number"], r"^CUS-\d{6,}$")
