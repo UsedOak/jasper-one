@@ -112,5 +112,5 @@ def knowledge(request,customer_id):
     row.actor=request.user
     row.save(force_insert=True)
     action=dict(create="added",edit="edited",pin="pinned",unpin="unpinned")[op]
-    audit(customer,request.user,row.note,"Guidance "+action,{"guidance":True},reason)
+    audit(customer,request.user,row.pk,"Guidance "+action,{"guidance":True},reason)
     return Response(dict(note=row.note,version=customer.version,revision=row.revision))

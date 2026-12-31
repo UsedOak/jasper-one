@@ -143,9 +143,12 @@ def timeline(request,customer_id):
             collect("Customer",activity.exclude(action__startswith="Guidance "),lambda r:dict(History(r).data))
         if filters:
             notes=notes.filter(person=contact.person) if contact else notes.filter(site=site) if site else notes.filter(location=place)
-        collect("Guidance",Activity.objects.filter(customer_id__in=owners,action__startswith="Guidance ",
-            subject__in=notes.values("note")),
-            lambda r:dict(url=base+"?tab=activity&view=knowledge&note="+str(r.subject)))
+        # Match a specific immutable revision, then link back to the entire note.
+        original=notes.filter(pk=OuterRef("subject"),customer_id=OuterRef("customer_id"))
+        guidance=Activity.objects.filter(customer_id__in=owners,action__startswith="Guidance ").annotate(
+            note_id=Subquery(original.values("note")[:1])).filter(note_id__isnull=False)
+        collect("Guidance",guidance,
+            lambda r:dict(url=base+"?tab=activity&view=knowledge&note="+str(r.note_id)))
     if not filters:
         collect("Mail",InboxChange.objects.filter(item__customer=c,item__kind="Mail",
             item__status__in=["Linked","Routed"],version=F("item__version")),

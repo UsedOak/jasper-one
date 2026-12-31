@@ -67,3 +67,16 @@ class CustomerHistory(TestCase):
         self.c.refresh_from_db()
         self.assertEqual(self.c.notes,"Legacy")
         self.assertNotIn(b"originals",self.client.get(self.timeline,secure=True).content)
+        replacement=Contact.objects.create(customer=self.c,person=Person.objects.create(name="Lee"),duties=["media"])
+        edit=dict(data,operation="edit",version=self.c.version,note=res["note"],revision=2,
+                  person=str(replacement.person_id))
+        updated=save(edit)
+        self.assertEqual(updated.status_code,200)
+        unpin=save(dict(updated.json(),operation="unpin"))
+        self.assertEqual(unpin.status_code,200)
+        self.assertEqual(self.client.get(self.notes,dict(preview=1),secure=True).json()["items"],[])
+        for subject,expected in [(link,["Guidance pinned","Guidance added"]),
+                                 (replacement,["Guidance unpinned","Guidance edited"])]:
+            events=self.client.get(self.timeline,dict(contact=subject.pk),secure=True).json()["items"]
+            self.assertEqual([e["action"] for e in events],expected)
+            self.assertTrue(all(e["url"].endswith(res["note"]) for e in events))

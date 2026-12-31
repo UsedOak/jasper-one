@@ -23,9 +23,9 @@ function Lookup({c,type,value,set}:{c:Workspace,type:string,value:Choice|null,se
     render={x=><strong>{x.label}</strong>} selected={value} onSelect={set}/>
 }
 
-function useHistoryPanel<T>(c:Workspace,path:string){
+function useHistoryPanel<T>(c:Workspace,path:string,editingVersion?:number){
   const admin=useAdministrator()
-  return useQuery<T>({queryKey:['customerHistory',c.id,c.version,admin,path],gcTime:0,retry:false,
+  return useQuery<T>({queryKey:['customerHistory',c.id,editingVersion??c.version,admin,path],enabled:editingVersion===undefined,gcTime:0,retry:false,
     queryFn:async({signal})=>{
       const r=await fetch('/api/customers/'+c.id+'/'+path,{cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])})
       if(!r.ok)throw Error(r.status===403?'Access denied':r.status===400?'Filters changed. Reset filters to continue.':'History unavailable')
@@ -102,8 +102,8 @@ export function Knowledge({c,limit,csrf}:Props&{csrf:string}){
   const [q,set]=useSearchParams()
   const page=limit?1:Number(q.get('page')||1)
   const note=limit?'':q.get('note')||''
-  const {data,error,refetch}=useHistoryPanel<Notes>(c,'knowledge?'+new URLSearchParams({page:String(page),...(limit?{preview:'1'}:{}),...(note?{note}:{})}))
   const [edit,open]=useState<Edit>()
+  const {data,error,refetch}=useHistoryPanel<Notes>(c,'knowledge?'+new URLSearchParams({page:String(page),...(limit?{preview:'1'}:{}),...(note?{note}:{})}),edit?.version)
   useWebsiteDraft(!!edit,true)
   const [site,choose]=useState<Choice|null>(null)
   const [problem,fail]=useState('')
@@ -153,10 +153,11 @@ export function Knowledge({c,limit,csrf}:Props&{csrf:string}){
           <label>Location<select name="location" defaultValue={row?.location||''}><option value="">None</option>
             {c.locations.map(x=><option key={x.id} value={x.id} disabled={x.archived}>{x.name}{x.archived?' · Archived':''}</option>)}</select></label>
           <Lookup c={c} type="active" value={site} set={choose}/></div></>:<p>{edit.operation==='pin'?'Pin':'Unpin'} “{row?.body}”?</p>}
+        {edit.version!==c.version&&<p role="alert">Customer changed. Copy your guidance before reloading the latest version.</p>}
         <label>Reason<AuditReason maxLength={500}/></label>
         {problem&&<p role="alert">{problem}</p>}
         <div className="shortcuts"><Button disabled={busy} type="button" onClick={()=>open(undefined)}>Cancel</Button>
-          <Button type="submit" disabled={busy} variant="primary">{writing?'Save guidance':'Confirm '+edit.operation}</Button></div>
+          <Button type="submit" disabled={busy||edit.version!==c.version} variant="primary">{writing?'Save guidance':'Confirm '+edit.operation}</Button></div>
       </form>}
       {limit&&!data.items.some(x=>x.pinned)&&<p>No pinned guidance.</p>}
       {!limit&&!data.total&&!edit&&<p>No guidance recorded.</p>}
