@@ -45,3 +45,14 @@
  .crm .ciIdentity .profileActions :is(button,summary) {padding-inline:5px;font-size:.9rem}
  .crm .ciIdentity .avatar {align-self:start}
 }
+.ciTrend {width:100%;text-align:left;font-variant-numeric:tabular-nums}
+.ciTrend a {display:inline-flex;align-items:center;min-height:44px}
+.ciTrend meter {display:block;width:100%}
+.ciChips a[aria-current=page] {outline:2px solid currentColor}
+.ciPreviews {display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+.ciPreviews>a {display:grid;align-content:start;gap:5px;color:var(--ink);min-width:0}
+.ciPreviews .projectArt,.ciProject .projectArt {display:block;position:relative;overflow:hidden;aspect-ratio:16/9;border-radius:14px;margin:0}
+.ciPreviews .projectArt img,.ciProject .projectArt img {object-fit:cover;width:100%;height:100%}
+.ciProject .projectArt {flex:none;width:clamp(56px,17%,96px)}
+.ciProject>span:nth-child(2){flex:1}
+.ciPreviews a:hover strong {color:var(--accent)}

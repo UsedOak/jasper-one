@@ -325,8 +325,11 @@ class NumberedReferences(TestCase):
 
 class NumberingBackfill(TransactionTestCase):
     def test_existing_references_backfilled(self):
-        owned = {"customers", "equipment", "projects", "service", "credentials", "finance"}
+        # File location tags depend on the post-numbering customer schema.
+        # Pin both sides of the graph to the pre-reference state together.
+        owned = {"files", "customers", "equipment", "projects", "service", "credentials", "finance"}
         old = [
+            ("files", "0002_identities"),
             ("customers", "0003_acceptance"),
             ("equipment", "0002_acceptance"),
             ("projects", "0003_cancelled"),

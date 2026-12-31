@@ -302,3 +302,36 @@ class WorkspaceTests(TestCase):
         response = self.client.post(self.base, {"data":data, "reason":"Stop outreach"}, format="json", secure=True)
         self.assertEqual(response.status_code, 409)
         self.assertEqual(Customer.objects.count(), 1)
+
+    def test_merge_scoped_files_and_shared_contacts(self):
+        from files.models import Link,LinkLocation,Node
+        from .models import Customer,Location,Person,Contact
+        other=self.create(dict(self.profile,name="Duplicate"))
+        target,source=[Customer.objects.get(pk=url.split("/")[-1]) for url in (self.url,other)]
+        node=Node.objects.create(name="Floor plan",current=1)
+        person=Person.objects.create(name="Shared")
+        places=[]
+        for customer,key in ((target,"primary"),(source,"media")):
+            link=Link.objects.create(node=node,customer=customer)
+            place=Location.objects.create(customer=customer,name=key,address="Example")
+            places.append(place.pk)
+            contact=Contact.objects.create(customer=customer,person=person,duties=[key])
+            contact.locations.add(place)
+            if customer==target:
+                LinkLocation.objects.create(link=link,location=place)
+        req=dict(source=source.number,action="preview",version=target.version)
+        self.merge(req,409)
+        LinkLocation.objects.create(link=link,location=place)
+        preview=self.merge(req)
+        confirm=dict(req,action="confirm",confirmed=True,token=preview["token"],
+                     choices={"name":"keep","contact-"+str(person.id):"retire"},reason="Reviewed records")
+        node.generation+=1
+        node.save()
+        self.merge(confirm,409)
+        confirm["token"]=self.merge(req)["token"]
+        self.merge(confirm)
+        self.assertEqual(Link.objects.filter(node=node).count(),1)
+        self.assertSetEqual(set(LinkLocation.objects.filter(link__node=node).values_list("location_id",flat=True)),set(places))
+        selected=Contact.objects.get(customer=target,person=person)
+        self.assertEqual(selected.duties,["media"])
+        self.assertEqual(selected.locations.get().pk,places[1])

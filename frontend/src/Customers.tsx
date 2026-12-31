@@ -39,7 +39,7 @@ type Tab='commitments'|'financial'|'agreements'|'correspondence'|'projects'|'ser
 type Event={correspondence?:boolean,id:string,origin:string,version:number,actor:string,created:string,action:string,reason:string,subject:string,
   changes:Record<string,true|[string|null,string]>}
 type Comparison={name?:string,keep:unknown,retire:unknown}
-type Plan={keep:Card,retire:Card,restricted:boolean,automatic:Record<string,string>,
+type Plan={reviewContracts?:string[],keep:Card,retire:Card,restricted:boolean,automatic:Record<string,string>,
   conflicts:Record<string,Comparison>,move:Record<string,string[]>,overlap:Record<string,Comparison>}
 type Merged={source:string,target:string,created:string,reason:string,actor:string,snapshot:Plan & {choices:Record<string,string>}}
 export type Workspace=Card & Options & {responsibilityGroups:Catalog} & Record<Group,Child[]> & {version:number,notes:string,legal_name:string,
@@ -603,11 +603,12 @@ function EditDialog({options,csrf,customer,editor,close}:{options:Options,csrf:s
 }
 
 function fieldTitle(key:string){
+  if(key==='locationNames')return 'Locations'
   return fields.profile.find(([name])=>name===key)?.[1]||key
 }
 
 function describeValue(value:unknown):string{
-  if(value&&typeof value==='object')return Object.entries(value)
+  if(value&&typeof value==='object')return Object.entries(value).filter(([k])=>k!=='locations')
     .map(([k,v])=>fieldTitle(k)+' · '+(v===''?'None':String(v))).join(' / ')
   return String(value??'')
 }
@@ -685,6 +686,7 @@ function MergeDialog({customer,csrf,close}:{customer:Workspace,csrf:string,close
           <p>The retired number and old links will open {customer.number}. Both profiles and histories will be preserved.</p>
           {preview.restricted&&<div className="notice restricted">Do Not Engage will remain in force.</div>}
           <p>Move {preview.move.contacts.length} contact links, {preview.move.locations.length} locations and {preview.move.opportunities.length} opportunities, including archived records. Transfer {preview.move.correspondence?.length||0} correspondence links, {preview.move.service?.length||0} service records, {preview.move.projects?.length||0} projects, {preview.move.equipment.length} equipment records, {preview.move.labels.length} customer QR labels and {preview.move.files.length} file links and keep the destination photo if both have one. Shared contacts combined · {Object.keys(preview.overlap).length}.</p>
+          {!!preview.reviewContracts?.length&&<p role="alert">Review maintenance after merge. Recorded terms remain with the previous customer. These websites will show unverified coverage · {preview.reviewContracts.join(', ')}</p>}
           {Object.entries(preview.automatic).map(([key,value])=><p key={key}>{fieldTitle(key)} · {value}</p>)}
           {Object.entries(preview.conflicts).map(([key,conflict])=><fieldset key={key}>
             <legend>{conflict.name?'Contact link · '+conflict.name:fieldTitle(key)}</legend>

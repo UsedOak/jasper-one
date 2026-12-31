@@ -24,7 +24,9 @@ def links(customer):
 
 
 def link_values(row):
-    return dict(locations=sorted(str(l.pk) for l in row.locations.all()), **{field: getattr(row, field) for field in LINK_FIELDS})
+    places=sorted(row.locations.all(),key=lambda l:str(l.pk))
+    return dict(locations=[str(l.pk) for l in places],locationNames=[l.name for l in places],
+                **{field:getattr(row,field) for field in LINK_FIELDS})
 
 
 def plan(target, source):
@@ -78,7 +80,9 @@ def plan(target, source):
             "contacts": [str(row.pk) for p, row in incoming.items() if p not in existing],
             "locations": [str(x) for x in source.location_set.values_list("pk", flat=True)],
             "opportunities": [str(x) for x in source.opportunity_set.values_list("pk", flat=True)]}
-    return {"keep": keep, "retire": retire, "conflicts": fields, "automatic": changed,
+    from projects.maintenance import designated
+    review=[s.domain for s in designated(source.sites.all()) if s.contract]
+    return {"keep": keep, "retire": retire, "conflicts": fields, "automatic": changed,"reviewContracts":review,
             "overlap": overlap, "move": move, "restricted": DNE in (source.status, target.status)}
 
 
@@ -116,6 +120,13 @@ def merge(request, customer_id):
     binding.append([[str(entry.pk), entry.version] for entry in credentials])
     from files.records import merge_scope
     merge_scope(source,target)
+    from files.models import Link
+    from hashlib import sha256
+    files=Link.objects.filter(customer__in=[target,source]).order_by("identity","tags__location_id")
+    fingerprint=sha256()
+    for row in files.values_list("identity","customer_id","node__generation","tags__location_id").iterator():
+        fingerprint.update(str(row).encode())
+    binding.append(fingerprint.hexdigest())
     preview = plan(target, source)
     if data.get("action") == "preview":
         return Response({**preview, "token": signing.dumps(binding, salt=SALT)})
@@ -147,6 +158,7 @@ def merge(request, customer_id):
         if choices.get(key) == "retire":
             kept = Contact.objects.get(pk=shared["ids"][0], customer=target)
             selected = shared["retire"].copy()
+            selected.pop("locationNames")
             kept.locations.set(selected.pop("locations"))
             Contact.objects.filter(pk=kept.pk).update(**selected)
         # The retired relationship retains its scope in the immutable merge snapshot.

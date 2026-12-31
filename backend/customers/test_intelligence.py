@@ -56,6 +56,8 @@ class Intelligence(TestCase):
             Opportunity.objects.bulk_create([Opportunity(customer=customer,name=f"Approval {n}-{i}",stage="Consultation",follow_up=today()) for i in range(n)])
             with CaptureQueriesContext(connection) as queries:
                 summary=self.client.get(self.url,secure=True).json()
+                previews=self.client.get(self.url+"?panel=environment",secure=True).json()
+                self.assertEqual(len(previews["websites"]),min(n,3))
                 first=self.client.get(self.url+'?panel=commitments',secure=True).json()
             self.assertEqual(summary["projects"][0]["done"],1)
             self.assertEqual(summary["maintenance"]["total"],first["count"])
@@ -71,3 +73,44 @@ class Intelligence(TestCase):
             ids.update(row["id"] for row in result["items"])
         self.assertEqual(len(ids),100)
         print("Customer summary and commitments queries (1, 100)",small,large)
+
+    def test_customer_share_and_credit_use_current_allocations(self):
+        from projects.models import Project
+        from finance.models import Expense,Allocation
+        from configuration.calendar import today
+        other=Customer.objects.create(name="Second",kind="Business",status="Client")
+        a,b=[Project.objects.create(customer=c,name=c.name,kind="Infrastructure") for c in (self.customer,other)]
+        shared=Expense.objects.create(reference="Expense one",vendor="Shared",category="Hosting",
+                                      cents=4800,status="Posted",paid=today())
+        credit=Expense.objects.create(reference="Credit",vendor="Shared",category="Hosting",
+                                      cents=600,status="Posted",paid=today(),credit=shared)
+        for expense,project,cents in [(shared,a,3000),(shared,b,1200),(credit,a,600)]:
+            Allocation.objects.create(expense=expense,revision=1,cents=cents,project=project)
+        result=self.client.get(self.url+"?panel=financial&section=costs",secure=True).json()
+        self.assertEqual(result["allocated"],2400)
+        self.assertEqual(result["trend"][0]["cents"],2400)
+        self.assertEqual(sorted(s["amount"] for s in result["costs"]),[-600,3000])
+        self.assertNotIn("Second",str(result))
+
+    def test_eligible_provider_evidence_through_api(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace as Object
+        from uuid import uuid4
+        floor=now()-timedelta(days=100)
+        stream=Object(eligible_from=floor,pk=uuid4())
+        checked=now()
+        def source(account,kind,purposes,scope):
+            job=Object(snapshot=Object(created=checked,stream_id=account.pk),checked=checked,
+                       failures=0,problem="",identity="one",subject="project",target=uuid4())
+            binding={"customer":str(self.customer.pk)}
+            facts=dict(created=checked.isoformat(),state="paid" if kind=="invoice" else "accepted",total=500,applied={"one":500})
+            return [(binding,facts,job)]*2,None,0
+        with patch("customers.financial.configuration",return_value=(None,stream)),patch(
+                "customers.financial._provider_records",side_effect=source):
+            result=self.client.get(self.url+"?panel=financial",secure=True).json()
+            self.assertEqual((result["applied"],result["outstanding"],result["quoteCount"]),(500,0,1))
+            self.assertEqual(result["invoices"][0]["applications"],[500])
+            checked-=timedelta(hours=1)
+            result=self.client.get(self.url+"?panel=financial",secure=True).json()
+            self.assertIsNone(result["applied"])
+            self.assertEqual(result["quoteCount"],0)

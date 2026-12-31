@@ -572,6 +572,23 @@ def manage_site(d, actor, action):
     return site_detail(save_site(d, actor, site.customer, site, intent=intent, fingerprint=fingerprint))
 
 
+def site_previews(rows):
+    from django.db.models import Exists
+    def latest(field):
+        filters = dict(role="Screenshot",revision__node__state="active",
+                       revision__node__link__customer_id=OuterRef("customer_id"))
+        direct = SiteMaterial.objects.filter(site_id=OuterRef("pk"),**filters)
+        projects = Material.objects.filter(project__site_id=OuterRef("pk"),**filters)
+        from django.db.models import Case, When
+        old = projects.order_by("-created","pk")
+        new = direct.order_by("-created","pk")
+        from django.db.models.lookups import GreaterThanOrEqual
+        recent = GreaterThanOrEqual(Subquery(new.values("created")[:1]), Subquery(old.values("created")[:1]))
+        return Case(When(recent | ~Exists(old),then=Subquery(new.values(field)[:1])),
+                    default=Subquery(old.values(field)[:1]))
+    return maintenance.designated(rows).annotate(photo=latest("revision__node_id"),edition=latest("revision__number"))
+
+
 def websites(d):
     from datetime import timedelta
     from configuration.calendar import today
@@ -623,19 +640,7 @@ def websites(d):
     elif d.get("attention") == "missing":
         rows = rows.filter(Q(draft=True)|Q(incomplete=True)|Q(deadline=None)|Q(domain_review=True))
     rows = rows.order_by(F("deadline").asc(nulls_last=True),"name","pk")
-    def latest(field):
-        filters = dict(role="Screenshot",revision__node__state="active",
-                       revision__node__link__customer_id=OuterRef("customer_id"))
-        direct = SiteMaterial.objects.filter(site_id=OuterRef("pk"),**filters)
-        projects = Material.objects.filter(project__site_id=OuterRef("pk"),**filters)
-        from django.db.models import Case, When
-        old = projects.order_by("-created","pk")
-        new = direct.order_by("-created","pk")
-        from django.db.models.lookups import GreaterThanOrEqual
-        recent = GreaterThanOrEqual(Subquery(new.values("created")[:1]), Subquery(old.values("created")[:1]))
-        return Case(When(recent | ~Exists(old),then=Subquery(new.values(field)[:1])),
-                    default=Subquery(old.values(field)[:1]))
-    rows = maintenance.designated(rows).annotate(photo=latest("revision__node_id"),edition=latest("revision__number"))
+    rows = site_previews(rows)
     page = d.get("page", 1)
     check(type(page) is int and 1 <= page <= 100000)
     return dict(

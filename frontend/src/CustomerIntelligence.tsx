@@ -3,17 +3,22 @@ import {Link,useSearchParams} from 'react-router-dom'
 import {ArrowUpRight,CalendarClock,Layers,Mail,Phone} from 'lucide-react'
 import {Button} from './Button'
 import {useAdministrator,useBusinessDate} from './business'
-import {Shield,useCoverageRefresh,type Coverage} from './Maintenance'
+import {Cover} from './Identity'
+import {Shield,useCoverageRefresh,type Contract,type Coverage} from './Maintenance'
 import {labels} from './Responsibilities'
 import type {Workspace} from './Customers'
 
 type Profile={maintenance:Coverage,age:number,year:number,orders:number,active:number,completed:number,assets:number,referrals:number,mail?:string,
- projects:{id:string,name:string,state:string,next?:string,done:number,total:number}[]}
+ projects:{id:string,photo:string,workflow?:{done:number,total:number},name:string,state:string,next?:string,done:number,total:number}[]}
 type Task={id:string,kind:string,title:string,state:string,party:string,url:string,due?:string,priority:string,reason:string,held:boolean,timing:string}
 type Work={count:number,items:Task[]}
 type Money={invoiced:number|null,applied:number|null,outstanding:number|null,pastDue:number|null}
 type Finance=Money&{floor?:string,oldest?:string,count:number,excluded:number,reason:string,allocated:number,labor:{running:number,seconds:number},miles:number,
- invoices:{title:string,url:string,state:string,checked:string,total:number,applied:number,open:number}[],
+ disputed:number,quoteCount:number,quotePending:number|null,quoteTotals:{state:string,count:number,total:number}[],
+ quotes:{state:string,cents:number,title:string,url:string,checked:string}[],
+ costCount:number,costReview:boolean,costs:{expense_id:string,expense__reference:string,expense__paid:string,expense__category:string,project__name:string,site__domain:string,amount:number}[],
+ trend:{month:string,cents:number}[],
+ invoices:{applications:number[],title:string,url:string,state:string,checked:string,total:number,applied:number,open:number}[],
  pipeline:{stage:string,count:number,known:number,total:string|null}[]}
 
 function usePanel<T>(c:Workspace,panel:string,query=''){
@@ -73,7 +78,8 @@ const usd=(cents:number|null)=>cents===null?'Unavailable':(cents<0?'−':'')+'$'
 function Balances({c,compact=false}:{c:Workspace,compact?:boolean}){
   const [q]=useSearchParams(),when=useBusinessDate()
   const page=compact?1:Number(q.get('page')||1)
-  const result=usePanel<Finance>(c,'financial','&page='+page)
+  const section=compact?'invoices':q.get('section')||'invoices'
+  const result=usePanel<Finance>(c,'financial','&page='+page+'&section='+encodeURIComponent(section))
   const d=result.data
   if(!d||result.error)return <Pending name="Financials" result={result}/>
   const facts=<><small>{d.excluded?'Partial · '+d.excluded+' excluded · ':''}{d.floor?'Invoice evidence since '+when(d.floor).split(',')[0]:'No eligible invoice history'}</small>
@@ -84,9 +90,18 @@ function Balances({c,compact=false}:{c:Workspace,compact?:boolean}){
   return <div className="ciStack"><section className="panel ciStack"><h2>Financials · USD</h2>{facts}
     {d.reason&&<p>{d.reason}</p>}{d.oldest&&<small>Oldest contributing verification · {when(d.oldest)}</small>}
     <p>Outstanding is invoiced less verified applications. Due dates and credit adjustments are unavailable.</p>
+    {!!d.disputed&&<p role="alert">{d.disputed} inconsistent invoice records excluded.</p>}
+    <div className="ciChips">{[['invoices','Invoices',d.count],['quotes','Quotes',d.quoteCount],['costs','Posted shares',d.costCount]].map(([k,label,count])=>
+      <Link key={k} aria-current={section===k?'page':undefined} to={'?tab=financial&section='+k}>{label} · {count}</Link>)}</div>
+    {d.costs.map((s,i)=><Link className="ciLine" key={i} to={'/reports?expense='+s.expense_id}><span>
+      <strong>{s.expense__reference} · {usd(s.amount)}</strong>{s.project__name||s.site__domain}
+      <small>{s.expense__category} · {day(s.expense__paid)}</small></span><ArrowUpRight/></Link>)}
+    {d.quotes.map((s,i)=><Link className="ciLine" key={i} to={s.url}><span><strong>{s.title} · {usd(s.cents)}</strong>
+      <small>{s.state} · Verified {when(s.checked)}</small></span><ArrowUpRight/></Link>)}
     {d.invoices.map((i,k)=><Link key={k} className="ciLine" to={i.url}><span><strong>{i.title} · {i.state}</strong>
-      {usd(i.total)} invoiced · {usd(i.applied)} applied · {usd(i.open)} open<small>Verified {when(i.checked)}</small></span><ArrowUpRight/></Link>)}
-    <Pager page={page} count={d.count}/>
+      {usd(i.total)} invoiced · {usd(i.applied)} applied · {usd(i.open)} open<small>Verified {when(i.checked)}</small>
+      {i.applications.length>0&&<small>Applications · {i.applications.map(usd).join(' + ')}</small>}</span><ArrowUpRight/></Link>)}
+    <Pager page={page} count={section==='quotes'?d.quoteCount:section==='costs'?d.costCount:d.count}/>
     <details><summary>Collections, trends and payment speed · Unavailable</summary>
       <p>Inkvoice applications don’t establish cash receipts. Invoice dates, settlement dates, refunds, chargebacks, fees and taxes are missing. Period comparisons, payment timing and contribution need this evidence.</p></details>
   </section>
@@ -95,8 +110,19 @@ function Balances({c,compact=false}:{c:Workspace,compact?:boolean}){
       <span><small>Logged time</small><strong>{Math.floor(d.labor.seconds/3600)}h {Math.floor(d.labor.seconds%3600/60)}m {d.labor.seconds%60}s</strong>{!!d.labor.running&&'Timer running'}</span>
       <span><small>Recorded miles</small><strong>{(d.miles/100).toFixed(2)}</strong></span></div>
     <small>All recorded dates · Project and website shares less credits. Unallocated costs and projections excluded.</small>
+    {d.costReview&&<p>Partial · Conflicting allocations excluded pending ownership review.</p>}
+    {!!d.trend.length&&<details><summary>Allocated costs · Last {d.trend.length} months with entries</summary>
+      <table className="ciTrend"><thead><tr><th>Paid month</th><th>Net cost</th></tr></thead>
+        <tbody>{d.trend.map(t=><tr key={t.month}><td>{t.month.slice(0,7)}</td>
+          <td><Link to="?tab=financial&section=costs">{usd(t.cents)}</Link>
+          <meter aria-label={'Magnitude '+t.month} value={Math.abs(t.cents)} max={Math.max(1,...d.trend.map(r=>Math.abs(r.cents)))}/></td></tr>)}</tbody></table>
+    </details>}
     <Link to="?tab=projects">Review projects</Link></section>
-  <section className="panel ciStack"><h2>Open opportunities</h2>
+  <section className="panel ciStack"><h2>Quotes and open opportunities</h2>
+    {d.quotePending===null?<p>Verified quotes unavailable.</p>:<>{d.quoteTotals.map(t=>
+      <Link key={t.state} to="?tab=financial&section=quotes">{t.state==='sent'?'Pending':'Accepted'} quotes · {t.count} · {usd(t.total)}</Link>)}
+      {!d.quoteCount&&<p>No eligible open or accepted quotes.</p>}{!!d.quotePending&&<p>{d.quotePending} unverified quotes excluded.</p>}</>}
+    <small>Estimates by stage · Kept separate from invoices and applications</small>
     {d.pipeline.map(row=><Link key={row.stage} to="?tab=opportunities">{row.stage} · {row.count} · {row.known?'$'+row.total:'Unknown'} {row.known<row.count&&' · Incomplete'}</Link>)}
     {!d.pipeline.length&&<p>No open opportunities recorded.</p>}<Link to="?tab=agreements">Review agreements</Link>
   </section></div>
@@ -114,21 +140,41 @@ export function Glance({c}:{c:Workspace}){
       items.length?<Row item={items[0]}/>:<Link className="ciLine" to="?tab=commitments"><CalendarClock/>Review commitments · {result.data?.count}</Link>}
     </div>{admin&&<Balances c={c} compact/>}</section>
 }
+type Environment={
+  websites:{id:string,domain:string,name:string,photo:string,platform:string,hosting?:string,maintenance:Contract,https?:{checked:string,category:string,status:number|null}}[],
+  equipment:{id:string,name:string,model:string,photo:string,location:string,coverage:string[]}[]
+}
+function EnvironmentPreview({c}:{c:Workspace}){
+  const result=usePanel<Environment>(c,'environment'),when=useBusinessDate()
+  const d=result.data
+  if(!d||result.error)return <Pending result={result} name="Environment"/>
+  return <div className="ciPreviews">{d.websites.map(s=><Link key={s.id} to={'/websites/'+s.id}>
+    <div className="projectArt siteWindow">{s.photo?<img src={s.photo} alt="" loading="lazy"/>:<Cover seed={s.id} scene="sea"/>}</div>
+    <strong>{s.domain}</strong><small>{s.platform} · Hosting {s.hosting||'unknown'}</small>
+    <Shield fact={s.maintenance}/><small>HTTPS · {s.https?[s.https.category,s.https.status,when(s.https.checked)].filter(Boolean).join(' · '):'No current observation'}</small>
+  </Link>)}
+    {d.equipment.map(a=><Link key={a.id} to={'/equipment/'+a.id}>
+      <div className="projectArt">{a.photo?<img src={a.photo} loading="lazy" alt=""/>:<Cover seed={a.id} scene="city"/>}</div>
+      <strong>{a.name}</strong><small>{a.model} · {a.location}</small>
+      <small>{a.coverage.join(' · ')||'No coverage recorded'}</small></Link>)}</div>
+}
 export function WorkSummary({c}:{c:Workspace}){
   const result=usePanel<Profile>(c,'summary'),work=usePanel<Work>(c,'commitments'),when=useBusinessDate()
   const d=result.data
   if(!d||result.error)return <Pending name="Active work" result={result}/>
   return <>
     <section className="panel ciStack"><h2><Layers/> In progress</h2>
-      {d.projects.map(p=><Link key={p.id} className="ciLine" to={'/projects/'+p.id}><span><strong>{p.name}</strong>
-        <small>{p.state}{p.next&&' · Next milestone · '+p.next}</small></span>
+      {d.projects.map(p=><Link key={p.id} className="ciLine ciProject" to={'/projects/'+p.id}>
+        <span className="projectArt">{p.photo?<img alt="" src={p.photo}/>:<Cover seed={p.id}/>}</span><span><strong>{p.name}</strong>
+        <small>{p.state}{p.next&&' · Next milestone · '+p.next}</small>
+        {p.workflow&&<small>Workflow · {p.workflow.done} of {p.workflow.total} completed</small>}</span>
         {p.total>0&&<span className="ciRing" style={{background:'conic-gradient(var(--accent) '+100*p.done/p.total+'%,var(--edge) 0)'}}><span aria-label="Checklist">{p.done}/{p.total}</span></span>}</Link>)}
       <div className="ciChips"><Link to="?tab=projects">{d.active} active · {d.completed} completed projects</Link>
         <Link to="?tab=service">{d.orders} open service records</Link></div>
       {work.data&&!work.error&&<><Link to="?tab=commitments">All commitments · {work.data.count}</Link>
         {work.data.items.slice(1,3).map(r=><Row item={r} key={r.kind+r.id}/>)}</>}
     </section>
-    <section className="panel ciStack"><h2>Environment</h2><div className="ciChips">
+    <section className="panel ciStack"><h2>Environment</h2>{(d.assets>0||d.maintenance.total>0)&&<EnvironmentPreview c={c}/>}<div className="ciChips">
       <Link to="?tab=websites">{d.maintenance.total} managed websites</Link><Link to="?tab=equipment">{d.assets} equipment items</Link>
       <Link to="?tab=locations">{c.locations.filter(l=>!l.archived).length} locations</Link></div>
       <Link to="?tab=service">{d.year} service records opened in the last 365 days</Link>

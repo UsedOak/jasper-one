@@ -1,6 +1,6 @@
 """Customer-scoped operational reads. No scheduling or provider access on open."""
 from datetime import timedelta
-from django.db.models import Q, Count, Sum, F, OuterRef, Subquery
+from django.db.models import Q, Count, OuterRef, Subquery
 from django.db.models.expressions import RawSQL
 from django.shortcuts import get_object_or_404
 from django.utils.timezone import now
@@ -10,15 +10,15 @@ from rest_framework.exceptions import ValidationError,PermissionDenied
 from foundation.policy import BusinessAccess, is_owner
 from configuration.calendar import zone
 from projects import maintenance, renewals
-from projects.models import Project, Milestone, Coverage
+from projects.models import Material, Milestone, Coverage
 from service.models import Record
-from equipment.models import Asset, Warranty
+from equipment.models import Asset, Warranty, Attachment
 from notifications import alerts
 from workflows.models import Task
 from workflows.rules import FINAL
 from .models import Customer
 
-SERVICE_DONE=("Resolved","Closed","Cancelled","Work Order Created","Work Completed")
+SERVICE_DONE=("Routed","Linked","Dismissed","Resolved","Closed","Cancelled","Work Order Created","Work Completed")
 
 
 def commitments(c,at,tz):
@@ -74,7 +74,7 @@ def commitments(c,at,tz):
     for r in rows:
         a=r.pop("alert")
         muted=bool(a and (a["key"],a["fingerprint"]) in hidden)
-        r["held"]=muted or r["state"]=="On hold" or bool(a and a["lane"]=="blocked")
+        r["held"]=muted or r["state"] in ("On hold","On Hold") or bool(a and a["lane"]=="blocked")
         if muted:
             r["reason"]="Alert overridden"
         due=r["due"]
@@ -83,18 +83,53 @@ def commitments(c,at,tz):
         r["due"] or day.max,r["kind"],str(r["id"])))
 
 
+def thumbnail(row,c):
+    return f"/api/files/{row.photo}/{row.edition}/thumb?customer={c.pk}" if row.photo else ""
+
+
+def environment(c,day):
+    from projects.api import site_previews
+    from equipment.api import period
+    sites=site_previews(c.sites.exclude(lifecycle__in=["Retired","Handed over"])).select_related("foregroundcheck")
+    websites=[]
+    for s in sites.order_by("domain","pk")[:3]:
+        reading=getattr(s,"foregroundcheck",None)
+        websites.append(dict(id=s.pk,domain=s.domain,name=s.name,platform=s.platform,hosting=s.metadata.get("hosting"),
+            maintenance=maintenance.resolve(s.contract,day),photo=thumbnail(s,c),
+            https=dict(checked=reading.checked,category=reading.category,status=reading.status)
+                  if reading and reading.version==s.version else None))
+    image=Attachment.objects.filter(asset=OuterRef("pk"),customer=c,photo=True,revision__node__state="active",
+        revision__node__link__customer=c,revision__blob__kind__in=["JPEG","PNG","WEBP","GIF"]).order_by("-created","pk")
+    assets=Asset.objects.filter(customer=c,retired=None).select_related("location").annotate(
+        photo=Subquery(image.values("revision__node_id")[:1]),edition=Subquery(image.values("revision__number")[:1])
+        ).prefetch_related("warranty_links").order_by("location__name","name","pk")
+    equipment=[dict(id=a.pk,name=a.name,model=a.model,photo=thumbnail(a,c),
+        location=a.location.name if a.location_id else "Unassigned",
+        coverage=[w.kind+" · "+period(w,day)[0] for w in a.warranty_links.all()]) for a in assets[:3]]
+    return dict(websites=websites,equipment=equipment)
+
+
 def summary(c,at,tz):
     day=at.astimezone(tz).date()
     active=c.project_set.filter(archived=False).exclude(status__in=["Completed","Cancelled"])
     milestone=Milestone.objects.filter(project=OuterRef("pk"),actual=None,removed=False).order_by("expected","pk")
     projects=[]
-    for p in active.annotate(next_step=Subquery(milestone.values("name")[:1])).order_by("-created","pk")[:3]:
+    cover=Material.objects.filter(project=OuterRef("pk"),role__in=["Screenshot","Photo"],
+        revision__node__state="active",revision__node__link__customer=c,
+        revision__blob__kind__in=["JPEG","PNG","WEBP","GIF"]).order_by("-created","pk")
+    selection=list(active.annotate(next_step=Subquery(milestone.values("name")[:1]),
+        photo=Subquery(cover.values("revision__node_id")[:1]),edition=Subquery(cover.values("revision__number")[:1])
+        ).order_by("-created","pk")[:3])
+    progress={r["project_id"]:r for r in Task.objects.filter(project__in=selection).exclude(state__in=["Cancelled","Skipped"])
+              .values("project_id").annotate(total=Count("pk"),done=Count("pk",filter=Q(state="Completed")))}
+    for p in selection:
         checks=p.details.get("checklist") or []
-        projects.append(dict(id=p.pk,name=p.name,state=p.status,kind=p.kind,next=p.next_step,
+        projects.append(dict(id=p.pk,name=p.name,state=p.status,kind=p.kind,next=p.next_step,workflow=progress.get(p.pk),
+                             photo=thumbnail(p,c),
                              done=sum(x.get("done") is True for x in checks),total=len(checks)))
     assets=Asset.objects.filter(customer=c,retired=None)
     services=Record.objects.filter(customer=c,archived=False)
-    recent=c.inboxitem_set.filter(stream__provider="gmail").order_by("-created","pk").first()
+    recent=c.inboxitem_set.filter(stream__provider="gmail",kind="Mail",status__in=["Linked","Routed"]).order_by("-created","pk").first()
     return dict(asOf=at,day=day,zone=str(tz),age=(day-c.created.astimezone(tz).date()).days,
                 maintenance=maintenance.summary(c,day),active=active.count(),projects=projects,
                 completed=c.project_set.filter(status="Completed").count(),
@@ -119,6 +154,8 @@ def intelligence(request,customer_id):
     except ValueError:
         raise ValidationError("Choose a valid page.") from None
     at,tz=now(),zone()
+    if panel=="environment":
+        return Response(environment(c,at.astimezone(tz).date()))
     if panel=="places":
         return Response(dict(locations=list(c.location_set.order_by("name","id").values("id","name","address","archived"))))
     if panel=="summary":
@@ -131,5 +168,8 @@ def intelligence(request,customer_id):
         return Response(dict(asOf=at,count=len(items),items=items[(page-1)*20:page*20]))
     if panel=="financial":
         from .financial import metrics
-        return Response(metrics(c,at.astimezone(tz).date(),page))
+        section=request.query_params.get("section","invoices")
+        if section not in ("invoices","quotes","costs"):
+            raise ValidationError("Choose a financial source.")
+        return Response(metrics(c,at.astimezone(tz).date(),page,section))
     raise ValidationError("Unknown customer view.")
