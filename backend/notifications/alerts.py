@@ -109,9 +109,11 @@ def _urgency(task, at, timing):
     return " · ".join(reasons)
 
 
-def _open_tasks(at):
+def _open_tasks(at, customer=None):
+    from django.db.models import Q
+    scope = Q(project__customer=customer) | Q(service__customer=customer) if customer else Q()
     rows = (
-        Task.objects.filter(config__type="Action")
+        Task.objects.filter(scope, config__type="Action")
         .exclude(state__in=R.FINAL)
         .select_related(
             "project__customer__retirement", "service__customer__retirement", "signal__actor", "recipe"

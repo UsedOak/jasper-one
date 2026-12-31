@@ -144,12 +144,13 @@ const Memory=createContext<Map<string,unknown>|null>(null)
 export function Journey({children}:{children:ReactNode}){
   const travel=useRef<Origin|null>(null)
   const memory=useRef(new Map<string,unknown>())
-  const {pathname,hash}=useLocation()
+  const {pathname,hash,search}=useLocation()
+  const customerTab=pathname.startsWith('/customers/')?new URLSearchParams(search).get('tab')||'summary':''
   const navigation=useNavigationType()
   useLayoutEffect(()=>{
     if(hash)return
     const store=memory.current
-    const key='position'+pathname
+    const key='position'+pathname+customerTab
     const root=roots.some(d=>d.path===pathname)
     const restore=root||navigation==='POP'
     const saved=restore?store.get(key) as {y:number;item?:string;result:boolean}|undefined:undefined
@@ -161,7 +162,7 @@ export function Journey({children}:{children:ReactNode}){
     function anchor(e:MouseEvent){
       const link=e.target instanceof Element?e.target.closest('a'):null
       if(link&&main.contains(link)&&link.origin===location.origin){
-        item=link.pathname
+        item=customerTab?link.pathname+link.search+link.hash:link.pathname
         result=!!link.closest('.searchResult')
         remember()
       }
@@ -169,7 +170,7 @@ export function Journey({children}:{children:ReactNode}){
     function stop(){observer.disconnect();updates.disconnect()}
     function place(){
       if(saved?.item){
-        const el=Array.from(main.querySelectorAll<HTMLAnchorElement>(saved.result?'.searchResult a':'a')).find(a=>a.pathname===saved.item)
+        const el=Array.from(main.querySelectorAll<HTMLAnchorElement>(saved.result?'.searchResult a':'a')).find(a=>(customerTab?a.pathname+a.search+a.hash:a.pathname)===saved.item)
         if(!el)return
         el.focus({preventScroll:true})
       }
@@ -195,7 +196,7 @@ export function Journey({children}:{children:ReactNode}){
       document.removeEventListener('click',anchor,true)
       for(const event of ['wheel','touchstart','keydown','pointerdown'])window.removeEventListener(event,stop)
     }
-  },[pathname,hash])
+  },[pathname,hash,customerTab])
   return <Memory.Provider value={memory.current}><Travel.Provider value={travel}><LayoutGroup>{children}</LayoutGroup></Travel.Provider></Memory.Provider>
 }
 

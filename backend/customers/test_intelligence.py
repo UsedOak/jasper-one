@@ -114,3 +114,15 @@ class Intelligence(TestCase):
             result=self.client.get(self.url+"?panel=financial",secure=True).json()
             self.assertIsNone(result["applied"])
             self.assertEqual(result["quoteCount"],0)
+
+    def test_work_index_filters_before_paging(self):
+        from projects.models import Project
+        from .models import Location
+        place=Location.objects.create(customer=self.customer,name="Gallery",address="Fictional")
+        for i in range(22):
+            Project.objects.create(customer=self.customer,kind="Infrastructure",name=f"Studio {i}",
+                                   location=place if i==1 else None,status="Completed")
+        url=self.url+"?panel=work"
+        self.assertEqual(len(self.client.get(url+"&page=2",secure=True).json()["items"]),2)
+        self.assertEqual(self.client.get(url+f"&place={place.pk}",secure=True).json()["count"],1)
+        self.assertEqual(self.client.get(url+f"&place={self.customer.pk}",secure=True).status_code,400)

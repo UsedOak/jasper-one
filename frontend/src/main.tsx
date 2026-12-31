@@ -116,6 +116,8 @@ function Login({session}:{session:Session}){
 }
 
 function Releases(){return <section className="panel sectionTitle">
+      <h2>1.5.0 · Customer Intelligence</h2><p>Find the right person, check maintenance and see who owes the next step. Tag customer files by location. Administrators can inspect verified invoice applications, open balances and posted costs.</p>
+
       <h2>1.4.0 · Visual Identity &amp; Interaction</h2><p>Pick up a project in Work, save checklist updates in place, browse photos, compare pipeline counts and personalize appearance in Your profile. Beautiful &amp; Functional guides the new launcher, illustrated covers, transfer queue and compact navigation.</p>
       <h2>1.3.0 · Interface &amp; Experience</h2><p>Use Work for shortcuts and modules on phones. Return to Search with your filters intact. Reorder Overview by its handles or Move controls. Project saves show the confirmed checklist and next item.</p>
       <h2>1.2.4 · Installed logo and notification checks</h2><p>Preview your Home Screen icon in Business settings. Check registration, choose regular alerts and confirm a test for one device in Notification settings. Waiting renewals retain follow-ups. Review similar drafts separately and assign renewal costs to projects on covered sites.</p>

@@ -166,7 +166,7 @@ export function Files({customer,csrf,forms,administrator}:Props){
   const [expires,expire]=useState('')
   const rows=listing.data||[]
   const route=useLocation(),handled=useRef('')
-  const [prompt,promptUpload]=useState(false),[missing,missingRecord]=useState(false)
+  const [prompt,promptUpload]=useState(!!customer&&new URLSearchParams(route.search).has('upload')),[missing,missingRecord]=useState(false)
   useEffect(()=>{
     if(customer||!listing.data||listing.isFetching||handled.current===route.key)return
     handled.current=route.key
@@ -342,6 +342,8 @@ export function Files({customer,csrf,forms,administrator}:Props){
         {linkOpen&&<RelationshipPicker<CustomerOption> label="Upload customer" hint="Name, contact or reference" search={lookup} render={customerLabel}
           selected={recipient} onSelect={c=>{selectRecipient(c);tag([])}}/>}
       </details>}
+      {recipient&&uploadPlaces.isFetching&&<small role="status">Loading locations…</small>}
+      {site&&site!=='company'&&customer&&!places.some(p=>p.id===site&&!p.archived)&&<p role="status">Archived or unavailable location. Choose an active upload destination.</p>}
       {uploadPlaces.isError&&<Button onClick={()=>uploadPlaces.refetch()}>Retry loading locations</Button>}
       {places.some(l=>!l.archived)&&<details className="fmOptions" open={!!initialPlace}>
         <summary>Upload locations · {tags.length?places.filter(p=>tags.includes(p.id)).map(p=>p.name).join(', '):'Company-wide'}</summary>

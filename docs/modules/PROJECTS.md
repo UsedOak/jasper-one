@@ -27,3 +27,7 @@ BusinessAccess JSON POST /api/projects. Queries use list, websites, options and 
 ## Dev.2 project workspace
 
 Use [Workflows](WORKFLOWS.md) for actions, timing and historical evidence. Exceptional milestones remain optional. Archiving and six lifecycle states are separate. Select Static / Custom, WordPress or a named Other platform. Legacy descriptions remain in storage. Review unrecognized platforms manually. Preview requests are restricted to static projects and remain disconnected. Record VLAN and subnet independently from physical endpoint pairs. Each endpoint may reference customer equipment at the project location or a manually entered description. Removed links retain their history. No network commands run.
+
+## Recorded maintenance
+
+A maintenance SiteEvent holds an explicit per-site designation and optional shared source reference. The highest recorded version for that website and its current customer supplies the designation. Dates include the last day in the business zone. The 30-day warning includes today. Retired and handed-over sites stay outside the current rollup. A change of customer requires new review. A hosting term or HTTPS observation cannot confer maintenance.

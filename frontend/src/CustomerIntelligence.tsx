@@ -1,6 +1,6 @@
 import {useQuery} from '@tanstack/react-query'
 import {Link,useSearchParams} from 'react-router-dom'
-import {ArrowUpRight,CalendarClock,Layers,Mail,Phone} from 'lucide-react'
+import {ArrowUpRight,CalendarClock,Layers,Mail,Phone,MapPin} from 'lucide-react'
 import {Button} from './Button'
 import {useAdministrator,useBusinessDate} from './business'
 import {Cover} from './Identity'
@@ -11,7 +11,7 @@ import type {Workspace} from './Customers'
 type Profile={maintenance:Coverage,age:number,year:number,orders:number,active:number,completed:number,assets:number,referrals:number,mail?:string,
  projects:{id:string,photo:string,workflow?:{done:number,total:number},name:string,state:string,next?:string,done:number,total:number}[]}
 type Task={id:string,kind:string,title:string,state:string,party:string,url:string,due?:string,priority:string,reason:string,held:boolean,timing:string}
-type Work={count:number,items:Task[]}
+type Work={agreements:string,count:number,items:Task[]}
 type Money={invoiced:number|null,applied:number|null,outstanding:number|null,pastDue:number|null}
 type Finance=Money&{floor?:string,oldest?:string,count:number,excluded:number,reason:string,allocated:number,labor:{running:number,seconds:number},miles:number,
  disputed:number,quoteCount:number,quotePending:number|null,quoteTotals:{state:string,count:number,total:number}[],
@@ -41,10 +41,11 @@ function Pager({page,count}:{page:number,count:number}){
     {page} / {Math.ceil(count/20)}<Button disabled={page*20>=count} onClick={()=>go(page+1)}>Next</Button></div>:null
 }
 const day=(s:string)=>s.slice(5,7)+'/'+s.slice(8,10)+'/'+s.slice(0,4)
-export function IdentityFacts({c}:{c:Workspace}){
+export function IdentityFacts({c,dial}:{c:Workspace,dial:string}){
   useCoverageRefresh()
   const result=usePanel<Profile>(c,'summary')
   const data=result.data
+  const places=c.locations.filter(l=>!l.archived&&l.address)
   const primary=c.contacts.filter(x=>!x.archived&&x.responsibilities?.includes('primary'))
   const when=useBusinessDate()
   if(!data||result.error)return <Pending name="Maintenance and relationship" result={result}/>
@@ -53,6 +54,13 @@ export function IdentityFacts({c}:{c:Workspace}){
     <small>Customer record created {when(c.created).split(',')[0]} · {data.age} {data.age===1?'day':'days'}
       {primary.length>0&&<> · <Link to={'?tab=contacts'+(primary.length===1?'#'+primary[0].id:'')}>{primary.length===1?primary[0].person?.name:'Choose primary contact'}</Link></>}
       {c.preferences&&<> · {c.preferences}</>}</small>
+    {!['Archived','Do Not Engage'].includes(c.status)&&<div className="ciQuick">
+      {dial&&<a href={'tel:'+dial}><Phone/>Call</a>}
+      {c.email&&<a href={'mailto:'+c.email}><Mail/>Email</a>}
+      {places.length===1?<a target="_blank" rel="noreferrer" href={'https://maps.apple.com/?q='+encodeURIComponent(
+        [places[0].address,places[0].city,places[0].region,places[0].postal,places[0].country].filter(Boolean).join(', '))}><MapPin/>Directions</a>:
+        places.length>1&&<Link to="?tab=locations"><MapPin/>Choose location</Link>}
+    </div>}
   </div>
 }
 function Row({item:r}:{item:Task}){
@@ -69,8 +77,10 @@ export function Commitments({c}:{c:Workspace}){
     <div className="ciChips">{Object.entries(groups).map(([k,title])=><Button key={k} aria-pressed={party===k}
       onClick={()=>set({tab:'commitments',party:k})}>{title}</Button>)}</div>
     {!result.data||result.error?<Pending result={result} name="Commitments"/>:<>
+      {result.data.agreements!=='Current'&&<small>Signature evidence · {result.data.agreements}</small>}
       {result.data.items.map(r=><Row key={r.kind+r.id} item={r}/>)}
       {!result.data.items.length&&<p>No matching recorded commitments.</p>}
+      <small>Linked work only. Check correspondence directly for requests.</small>
       <Pager page={page} count={result.data.count}/></>}
   </section>
 }
@@ -172,11 +182,12 @@ export function WorkSummary({c}:{c:Workspace}){
       <div className="ciChips"><Link to="?tab=projects">{d.active} active · {d.completed} completed projects</Link>
         <Link to="?tab=service">{d.orders} open service records</Link></div>
       {work.data&&!work.error&&<><Link to="?tab=commitments">All commitments · {work.data.count}</Link>
-        {work.data.items.slice(1,3).map(r=><Row item={r} key={r.kind+r.id}/>)}</>}
+        {work.data.items.filter(r=>r!==work.data?.items.find(x=>!x.held)).slice(0,2).map(r=><Row item={r} key={r.kind+r.id}/>)}</>}
     </section>
     <section className="panel ciStack"><h2>Environment</h2>{(d.assets>0||d.maintenance.total>0)&&<EnvironmentPreview c={c}/>}<div className="ciChips">
       <Link to="?tab=websites">{d.maintenance.total} managed websites</Link><Link to="?tab=equipment">{d.assets} equipment items</Link>
       <Link to="?tab=locations">{c.locations.filter(l=>!l.archived).length} locations</Link></div>
+      <Link to="?tab=activity&view=work">Browse work history</Link>
       <Link to="?tab=service">{d.year} service records opened in the last 365 days</Link>
       <Link to="?tab=correspondence">{d.mail?'Latest Gmail record · '+when(d.mail):'Review correspondence'}</Link>
       {!!d.referrals&&<small>Recorded referrals · {d.referrals}</small>}
@@ -190,9 +201,36 @@ export function People({c}:{c:Workspace}){
   })).filter(r=>r.people.length)
   return <section className="panel ciStack"><h2>Who handles what</h2>
     {roles.slice(0,3).map(({key,people})=><div key={key}><small>{names[key]}</small>
-      {people.map(p=><div key={p.id} className="ciPerson"><Link to={'?tab=contacts#'+p.id}>{p.person?.name}{p.provider&&' · '+p.provider}{key==='other'&&' · '+p.other}</Link>
+      {people.length>1&&<Link to={'?tab=contacts&duty='+key}>Choose from {people.length} contacts</Link>}
+      {people.slice(0,2).map(p=><div key={p.id} className="ciPerson"><Link to={'?tab=contacts#'+p.id}>{p.person?.name}{p.provider&&' · '+p.provider}{key==='other'&&' · '+p.other}</Link>
         {!['Do Not Engage','Archived'].includes(c.status)&&<>
         {p.person?.phone&&/^[+() .0-9-]+$/.test(p.person.phone)&&<a href={'tel:'+p.person.phone.replace(/[^+0-9]/g,'')} aria-label={'Call '+p.person.name}><Phone/></a>}
         {p.person?.email&&<a href={'mailto:'+p.person.email} aria-label={'Email '+p.person.name}><Mail/></a>}</>}</div>)}</div>)}
-    <Link to="?tab=contacts">{roles.length?'View all contacts':'Assign responsibilities'}</Link></section>
+    <Link to="?tab=contacts">{roles.length?'View all contacts · '+c.contacts.filter(x=>!x.archived).length:'Assign responsibilities'}</Link></section>
+}
+
+type Archive={count:number,items:{identity:string,category:string,label:string,outcome:string,recorded:string,url:string,archived:boolean}[]}
+export function WorkHistory({c}:{c:Workspace}){
+  const [q,set]=useSearchParams(),when=useBusinessDate()
+  const page=Number(q.get('page')||1),place=q.get('place')||'',kind=q.get('kind')||''
+  const result=usePanel<Archive>(c,'work','&'+new URLSearchParams({page:String(page),kind,place}))
+  const data=result.data
+  return <section className="panel ciStack"><h2>Work history</h2>
+    <div className="ciFilters">
+      <select aria-label="Work category" value={kind} onChange={e=>set({tab:'activity',view:'work',place,kind:e.target.value})}>
+        <option value="">All work</option>
+        {['Project','Service','Equipment','Installation','Fulfilled',...(!place?['Maintenance']:[])].map(k=><option key={k}>{k}</option>)}
+      </select>
+      <select aria-label="Work location" value={place} onChange={e=>set({tab:'activity',view:'work',place:e.target.value,kind:kind==='Maintenance'?'':kind})}>
+        <option value="">All locations</option>
+        {c.locations.map(p=><option key={p.id} value={p.id}>{p.name}{p.archived?' · Archived':''}</option>)}
+      </select>
+    </div>
+    {!data||result.error?<Pending result={result} name="Work history"/>:<>
+      <small>{data.count} records · Current state by record date. Fulfilled actions use completion time.</small>
+      {data.items.map(r=><Link className="ciLine" key={r.category+r.identity} to={r.url}>
+        <span><small>{r.category} · {when(r.recorded)}</small><strong>{r.label}</strong>{r.outcome}{r.archived?' · Archived':''}</span>
+        <ArrowUpRight/></Link>)}
+      <Pager page={page} count={data.count}/></>}
+  </section>
 }

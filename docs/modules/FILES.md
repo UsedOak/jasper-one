@@ -48,3 +48,7 @@ The command center opens current document and form details by UUID. Archived res
 Universal discovery and local filtering use filename, category and type. Names of linked customers and the current revision provide context. Exclude private revision notes, file contents and configuration storage.
 
 Project links pin exact revisions and protect the customer association. Use Files & gallery to open customer uploads and then choose a role and revision. Website handovers include only selected active deliverable revisions. See PROJECTS.md.
+
+## Location tags
+
+Link remains the owner association. LinkLocation references a location on that customer, unique per pair. Tag sets apply to all revisions. Empty means company-wide. Tag changes and merges take the existing storage lock and recheck generation or the signed preview. Overlapping scopes combine only when both are location-specific. Resolve a mixed company-wide conflict before merging. Upload binding includes requested associations. Reusing the nonce with changed tags conflicts.

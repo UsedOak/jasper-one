@@ -81,7 +81,7 @@ def preflight(app, free):
     if (app / "VERSION").exists():
         prior = (app / "VERSION").read_text().strip()
         require(
-            re.fullmatch(r"0\.8\.0-dev\.17|0\.9\.0-dev\.[1-8]|0\.10\.0-dev\.[1-4]|1\.0\.0(-rc\.[123])?|1\.0\.[123]|1\.1\.0|1\.2\.[01234]|1\.[34]\.0", prior),
+            re.fullmatch(r"0\.8\.0-dev\.17|0\.9\.0-dev\.[1-8]|0\.10\.0-dev\.[1-4]|1\.0\.0(-rc\.[123])?|1\.0\.[123]|1\.1\.0|1\.2\.[01234]|1\.[345]\.0", prior),
             "Unsupported upgrade or downgrade.",
         )
 

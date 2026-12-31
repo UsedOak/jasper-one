@@ -66,3 +66,9 @@ One expense can have one active renewal claim and one active occurrence claim. P
 A single untouched suggestion follows the actual amount. Changing a split ends automatic allocation. Explicit shared mode permits multiple customers. Related links alone allocate no cost. For a renewal, allocations must belong to covered sites or their projects. Posting requires positive integer cents, payment confirmation and acknowledgement of any remainder.
 
 The report uses a signed preview bound to the project, period, timezone, complete posted sources, evidence and scoped labor and mileage identities. The CSV request recalculates those inputs before producing a file. Changed facts require a fresh preview. Pages select rows after calculation. Scope defaults to project lifetime or current business month. Internal expense references and receipts are Administrator-only.
+
+## Customer evidence
+
+Administrator only. Scope by explicit current project, order, ticket or opportunity binding before reading protected observations. Verify the active provider account, activation floor, source creation and check times. Standard freshness is five minutes, or 35 minutes for terminal states. Exclude draft, trial, voided, contested or stale invoices. Count each eligible invoice once. Subtract verified application cents from total cents, withhold inconsistent or shared identities and label known partial subtotals. No verified due dates or cash time series are present in the current contract. Quote estimates never enter the invoice total.
+
+Costs use posted current-revision project or website allocations, signed by credit link on the expense payment date. Exclude conflicting explicit customers. Overhead and unallocated remainders stay outside direct costs. Labor uses project seconds and separately identifies running entries. Mileage uses hundredths of a mile. The cost trend shows recent months with entries, with gaps left unknown.

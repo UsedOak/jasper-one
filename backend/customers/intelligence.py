@@ -15,10 +15,35 @@ from service.models import Record
 from equipment.models import Asset, Warranty, Attachment
 from notifications import alerts
 from workflows.models import Task
-from workflows.rules import FINAL
 from .models import Customer
 
 SERVICE_DONE=("Routed","Linked","Dismissed","Resolved","Closed","Cancelled","Work Order Created","Work Completed")
+
+
+def agreement_attention(c,at,add):
+    from core.provider_sync import configuration
+    from foundation.reporting import _provider_records, Unavailable
+    from .financial import eligible, scope_for, stale_check
+    if c.status in ("Archived","Do Not Engage"):
+        return "Restricted"
+    try:
+        cfg=configuration("docuseal")
+        if not cfg or not cfg[1].eligible_from:
+            return "Unavailable"
+        stream=cfg[1]
+        observations,_,pending=_provider_records(stream,"submission",("agreement","coverage"),scope=scope_for(c))
+        for binding,facts,job in observations:
+            state=facts.get("state")
+            if not eligible(facts,job,stream,at) or stale_check(job,state,at):
+                pending+=1
+                continue
+            if state in ("pending","in_progress"):
+                add("Signature",job.pk,facts.get("documentTitle") or binding.get("title") or "Agreement",
+                    "Pending signature","Unassigned",f"/customers/{c.pk}?tab=agreements",
+                    reason="Review signing parties in DocuSeal")
+        return "Incomplete" if pending else "Current"
+    except (Unavailable,ValueError,TypeError,KeyError,PermissionDenied):
+        return "Unavailable"
 
 
 def commitments(c,at,tz):
@@ -27,11 +52,8 @@ def commitments(c,at,tz):
     def add(kind,pk,title,state,party,url,due=None,priority="Standard",reason="",alert=None):
         rows.append(dict(kind=kind,id=pk,title=title,state=state,party=party or "Unassigned",url=url,due=due,
                          priority=priority,reason=reason,alert=alert))
-    tasks=Task.objects.filter(
-        Q(project__customer=c,project__archived=False)&~Q(project__status__in=["Completed","Cancelled"])|
-        Q(service__customer=c,service__archived=False)&~Q(service__status__in=SERVICE_DONE)
-    ).exclude(state__in=FINAL).select_related("project__customer__retirement","service__customer__retirement","recipe","signal__actor")
-    for t in tasks.iterator():
+    agreements=agreement_attention(c,at,add)
+    for t in alerts._open_tasks(at,customer=c):
         alert=alerts._task_row(t,at)
         party=t.config.get("party")
         add("Workflow",t.pk,t.config["title"],t.state,"Jasper" if party=="Operator" else party,
@@ -78,8 +100,11 @@ def commitments(c,at,tz):
         if muted:
             r["reason"]="Alert overridden"
         due=r["due"]
-        r["timing"]="Overdue" if due and due<day else "Today" if due==day else ""
-    return sorted(rows,key=lambda r:(r["held"],r["priority"]!="Critical",not bool(r["timing"]),
+        late=bool(due and due<day) or bool(a and a["deadline"] and a["deadline"]<at)
+        r["timing"]="Overdue" if late else "Today" if due==day else ""
+        if c.status in ("Archived","Do Not Engage"):
+            r["held"]=True
+    return agreements,sorted(rows,key=lambda r:(r["held"],r["priority"]!="Critical",not bool(r["timing"]),
         r["due"] or day.max,r["kind"],str(r["id"])))
 
 
@@ -120,7 +145,7 @@ def summary(c,at,tz):
     selection=list(active.annotate(next_step=Subquery(milestone.values("name")[:1]),
         photo=Subquery(cover.values("revision__node_id")[:1]),edition=Subquery(cover.values("revision__number")[:1])
         ).order_by("-created","pk")[:3])
-    progress={r["project_id"]:r for r in Task.objects.filter(project__in=selection).exclude(state__in=["Cancelled","Skipped"])
+    progress={r["project_id"]:r for r in Task.objects.filter(project__in=selection,config__type="Action").exclude(state__in=["Cancelled","Skipped"])
               .values("project_id").annotate(total=Count("pk"),done=Count("pk",filter=Q(state="Completed")))}
     for p in selection:
         checks=p.details.get("checklist") or []
@@ -154,6 +179,9 @@ def intelligence(request,customer_id):
     except ValueError:
         raise ValidationError("Choose a valid page.") from None
     at,tz=now(),zone()
+    if panel=="work":
+        from .work_history import index
+        return Response(index(c,request.query_params,page))
     if panel=="environment":
         return Response(environment(c,at.astimezone(tz).date()))
     if panel=="places":
@@ -161,11 +189,11 @@ def intelligence(request,customer_id):
     if panel=="summary":
         return Response(summary(c,at,tz))
     if panel=="commitments":
-        items=commitments(c,at,tz)
+        agreements,items=commitments(c,at,tz)
         group=request.query_params.get("party")
         if group:
             items=[r for r in items if (r["party"]==group if group in ["Jasper","Customer"] else r["party"] not in ["Jasper","Customer"])]
-        return Response(dict(asOf=at,count=len(items),items=items[(page-1)*20:page*20]))
+        return Response(dict(asOf=at,agreements=agreements,count=len(items),items=items[(page-1)*20:page*20]))
     if panel=="financial":
         from .financial import metrics
         section=request.query_params.get("section","invoices")

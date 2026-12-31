@@ -1,5 +1,17 @@
 # Working in Jasper One
 
+## Answer a customer call
+
+Open Customers and choose the caller. Check the relationship warning and the maintenance shield. Select the next item to review the source. Open **Commitments** to switch between work Jasper owes, decisions awaiting the customer and other responsibilities. Use **Browse work history** for completed and archived records. Use the source record to resolve work.
+
+In **Contacts**, select responsibilities one at a time. Choose **Other** for a custom responsibility. Remove its chip to discard that description. Use the affiliation and location filters to find an outside provider. Confirm who can approve work separately.
+
+Open **Locations** and choose **Upload here**. Review the upload locations before selecting files. With multiple files, review individual exceptions. A file stays in the customer's file list and appears under each selected location. Removing its final tag returns it to company-wide scope. Keep passwords and access codes in Vault.
+
+Select the shield to open Websites. On a current website an Administrator can **Record maintenance**, choose Covered and enter the last included date and agreement reference. Repeat the same reference on other covered sites as appropriate. Review expired coverage separately from hosting and renewal dates.
+
+Administrators can select **Financials** to inspect evidence and open the linked records. Applied amounts reflect payment applications to invoices. They do not establish when cash arrived. Posted cost shares include credits on the credit date. Check eligibility dates and exclusions before drawing conclusions.
+
 These workflows describe the operating workspace. Before first use, the Administrator completes [production setup](OPERATIONS.md#one-time-activation). Use fictional records in the evaluation workspace.
 
 ## Getting around

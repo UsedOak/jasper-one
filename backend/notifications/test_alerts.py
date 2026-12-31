@@ -159,6 +159,23 @@ class ActionCenter(TestCase):
             content_type="application/json",
         )
 
+    def test_customer_commitments_share_alert_state(self):
+        self._ticket()
+        url=f"/api/customers/{self.customer.pk}/intelligence?panel=commitments"
+        before=Task.objects.count()
+        rows=self.client.get(url,secure=True).json()["items"]
+        self.assertEqual(sum(r["title"]=="Synthetic critical ticket" for r in rows),1)
+        self.assertEqual(next(r for r in rows if r["title"]=="Waiting action")["party"],"Customer")
+        self.assertTrue(next(r for r in rows if r["title"]=="Held action")["held"])
+        self.assertEqual(next(r for r in rows if r["title"]=="Overdue action")["timing"],"Overdue")
+        self.assertEqual(Task.objects.count(),before)
+        alert=next(a for a in self.client.get("/api/overview",secure=True).json()["alerts"]
+                   if a["summary"]=="Critical action")
+        self.assertEqual(self._override(alert).status_code,200)
+        updated=self.client.get(url,secure=True).json()["items"]
+        self.assertTrue(next(r for r in updated if r["title"]=="Critical action")["held"])
+        self.assertFalse(Task.objects.filter(state="Completed").exists())
+
     def test_action_center_groups_and_links(self):
         from unittest.mock import patch
         from . import alerts as projection

@@ -2,6 +2,12 @@
 
 Use a dedicated Ubuntu Server 26.04 x86-64 host, a non-root account with sudo, an assigned IPv4 address and access to Ubuntu and Python package repositories. Development builds also need access to npm. Reserve TCP 8443 on the trusted network. The installer configures native systemd units, PostgreSQL 18, an application virtual environment and a host-wide journald retention policy. It needs at least 2 GiB free for staging. Allow additional capacity for documents, database growth and recovery operations.
 
+## Upgrading to 1.5.0
+
+Save drafts and let active uploads finish. Install the 1.5.0 archive using the original mode, address and matching full revision. Applies customer responsibility, logistics and location link migrations and grants. Existing linked files are company-wide. Billing and original job titles remain intact. Refresh open clients after installation. Verify grant application, pending migrations and the ledger before resuming edits.
+
+The new fields have defaults for additive upgrades. An older client cannot represent location scope or new maintenance terms. Avoid concurrent older writers, especially file deletion and customer merge. After interruption repeat the same archive and revision. Prefer forward repair. For a full rollback stop all writers and restore the matching pre-upgrade database, protected configuration, stored files and application together. Never reverse migrations against populated links or swap only the binaries.
+
 ## Upgrading to 1.4.0
 
 Use the 1.4.0 package and its exact source revision with the current mode and origin. Finish uploads and save drafts first. Existing accounts retain their settings. Business accent and Expressive motion are the personal defaults. New keys use existing account JSON. No schema, grant or activation change is required from 1.3.0.

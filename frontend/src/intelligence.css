@@ -56,3 +56,20 @@
 .ciProject .projectArt {flex:none;width:clamp(56px,17%,96px)}
 .ciProject>span:nth-child(2){flex:1}
 .ciPreviews a:hover strong {color:var(--accent)}
+.ciQuick {display:flex;flex-wrap:wrap;gap:0 14px}
+.ciQuick:empty {display:none}
+.ciQuick a {display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--accent);font-weight:600;font-size:.9rem}
+.ciQuick svg {width:17px;height:17px}
+@media(forced-colors:active){.ciRing,.ciChips a,.ciAmounts span{border:1px solid ButtonText}}
+@media print {.ciQuick,.ciIdentity .profileActions{display:none!important}.ciStack,.ciLine,.ciPreviews>a {break-inside:avoid}}
+@media(max-width:640px){
+  .crm .profile.ciIdentity {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:12px;row-gap:4px}
+  .crm .ciIdentity>.avatar {grid-row:1/4;align-self:center}
+  .crm .ciIdentity>div:not(.profileActions) {display:contents}
+  .crm .ciIdentity :is(.eyebrow,h1,.badge) {grid-column:2;margin:0;justify-self:start}
+  .crm .ciIdentity :is(.ciFacts,.profileActions) {grid-column:1/-1}
+  .crm .ciIdentity .ciFacts {gap:2px}
+  .ciQuick {justify-content:space-between}
+}
+:is(.fm,.crm) :is(.ciLocations,.ciFilters) input[type=checkbox] {width:20px;height:20px;min-height:20px;flex:0 0 20px;accent-color:var(--accent);margin:0}
+:is(.fm,.crm) .ciFilters>label,.fm .ciLocations label.check {display:flex;gap:10px;align-items:center;min-height:44px;justify-content:flex-start;flex-wrap:nowrap}

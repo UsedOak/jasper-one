@@ -1,5 +1,5 @@
 import {useAdministrator} from './business'
-import {IdentityFacts,Glance,WorkSummary,People,Financials,Commitments} from './CustomerIntelligence'
+import {WorkHistory,IdentityFacts,Glance,WorkSummary,People,Financials,Commitments} from './CustomerIntelligence'
 import {Responsibilities,labels as dutyLabels,type Catalog,type Duties,type Place} from './Responsibilities'
 import './intelligence.css'
 import {Tile} from './Identity'
@@ -287,10 +287,10 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
     }
     if(c&&c.id!==id)nav('/customers/'+c.id+location.search+location.hash,{replace:true})
   },[c,id,nav,params])
-  const changeTab=(key:Tab)=>setParams({tab:key},{replace:true})
+  const changeTab=(key:Tab)=>setParams({tab:key},{replace:key===tab})
   if(record.isError)return <><Link to="/customers">Back to customers</Link><Failure error={record.error}/></>
   if(!c)return <p role="status">Loading customer…</p>
-  const next=c.opportunities.filter(o=>!o.archived&&o.follow_up).sort((a,b)=>a.follow_up!.localeCompare(b.follow_up!))
+  const next=c.opportunities.filter(o=>!o.archived&&o.follow_up&&!['Lost','Converted'].includes(o.stage||'')).sort((a,b)=>a.follow_up!.localeCompare(b.follow_up!))
   return <>
     <Link className="back" to="/customers"><ArrowLeft/>Customers</Link>
     <RecordHeader style="profile ciIdentity" art={<Avatar card={c}/>} reference={c.number+' · '+c.kind} title={c.name} actions={<>
@@ -298,7 +298,7 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
         <details className="customerManagement"><summary>Manage customer</summary>
           <Button onClick={()=>setMerging(true)}>Merge duplicate</Button>
         </details>
-      </>}><Badge status={c.status}/><IdentityFacts c={c}/></RecordHeader>
+      </>}><Badge status={c.status}/><IdentityFacts c={c} dial={dialTarget(c.phone||'')}/></RecordHeader>
     {c.status===DNE&&<div className="notice restricted" role="alert"><strong>Do Not Engage</strong>
       No automated outreach, new opportunities or new work authorization. Existing commitments and history remain available.</div>}
     {c.status==='Archived'&&<div className="notice">Relationship marked Archived. Choose Restore or edit and select a new relationship to restore.</div>}
@@ -317,13 +317,13 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
           <div key={k}><dt>{k}</dt><dd>{k==='Website'?<a href={v} target="_blank" rel="noreferrer">{v}</a>:v}</dd></div>)}</dl>
       </section>
         <section className="panel"><h2>Follow-ups</h2>
-          {next.length?next.map(item=><button key={item.id} className="follow" onClick={()=>edit({group:'opportunities',row:item})}>
-            <CalendarDays/><span>{item.name}<small><time>{dateOnly(item.follow_up!)}</time> · {item.next_step||item.stage}</small></span></button>):<p>No follow-ups scheduled.</p>}
+          {next.length?next.slice(0,3).map(item=><button key={item.id} className="follow" onClick={()=>edit({group:'opportunities',row:item})}>
+            <CalendarDays/><span>{item.name}<small><time>{dateOnly(item.follow_up!)}</time> · {item.next_step||item.stage}</small></span></button>):<p>No follow-ups scheduled.</p>}{next.length>3&&<Link to="?tab=commitments">All commitments</Link>}
         </section>
         {c.status!==DNE && c.status!=='Archived' && <CustomerSync key={c.id} id={c.id} csrf={csrf} version={c.version} status={c.status}/>}
       </div></div>
       <RecordExtras scope="customer" id={c.id} version={c.version} csrf={csrf} disabled={c.status===DNE||c.status==='Archived'} onSaved={()=>{void record.refetch()}}/>
-      </>:tab==='commitments'?<Commitments c={c}/>:tab==='financial'?<Financials c={c}/>:tab==='agreements'?<Agreements key={c.id} customer={c.id}/>:tab==='correspondence'?<Inbox csrf={csrf} customer={c.id}/>:tab==='service'?<CustomerOrders key={c.id} customer={c.id}/>:tab==='projects'?<ProjectList csrf={csrf} customer={c.id}/>:tab==='websites'?<SiteGallery key={c.id} csrf={csrf} customer={c.id}/>:tab==='equipment'?<Equipment key={c.id} csrf={csrf} customer={c}/>:tab==='files'?<Files key={c.id} csrf={csrf} customer={c}/>:tab==='activity'?<section className="panel"><h2>Activity timeline</h2><Timeline c={c}/></section>:
+      </>:tab==='commitments'?<Commitments c={c}/>:tab==='financial'?<Financials c={c}/>:tab==='agreements'?<Agreements key={c.id} customer={c.id}/>:tab==='correspondence'?<Inbox csrf={csrf} customer={c.id}/>:tab==='service'?<CustomerOrders key={c.id} customer={c.id}/>:tab==='projects'?<ProjectList csrf={csrf} customer={c.id}/>:tab==='websites'?<SiteGallery key={c.id} csrf={csrf} customer={c.id}/>:tab==='equipment'?<Equipment key={c.id} csrf={csrf} customer={c}/>:tab==='files'?<Files key={c.id} csrf={csrf} customer={c}/>:tab==='activity'&&params.get('view')==='work'?<WorkHistory c={c}/>:tab==='activity'?<section className="panel"><h2>Activity timeline</h2><Timeline c={c}/></section>:
       <Related catalog={c.responsibilityGroups} places={c.locations} contacts={c.contacts} csrf={csrf} version={c.version} customer={c.id} restricted={c.status===DNE||c.status==='Archived'} key={tab} group={tab} rows={c[tab]} edit={edit} reload={()=>{void record.refetch()}}/>}
     {editor&&<EditDialog options={c} csrf={csrf} customer={c} editor={editor} close={()=>edit(undefined)}/>}
   </>
@@ -331,10 +331,15 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
 
 function Related({catalog,places,contacts,csrf,version,customer,group,rows,edit,restricted,reload}:{catalog:Catalog,places:Place[],contacts:Child[],csrf:string,version:number,customer:string,restricted:boolean,group:Group,rows:Child[],edit:(e:Editor)=>void,reload:()=>void}){
   const {hash}=useLocation()
-  const [archived,show]=useState(false)
-  useEffect(()=>{if(hash)show(!!rows.find(r=>'#'+r.id===hash)?.archived)},[hash,rows])
-  useEffect(()=>{document.getElementById(location.hash.slice(1))?.scrollIntoView({block:'nearest'})},[hash,archived])
   const [params,setParams]=useSearchParams()
+  const archived=hash?!!rows.find(r=>'#'+r.id===hash)?.archived:params.has('archived')
+  function show(value:boolean){
+    const next=new URLSearchParams(params)
+    if(value)next.set('archived','1')
+    else next.delete('archived')
+    setParams(next)
+  }
+  useEffect(()=>{document.getElementById(location.hash.slice(1))?.scrollIntoView({block:'nearest'})},[hash,archived])
   const titlesByKey=dutyLabels(catalog||{})
   const filters=['duty','affiliation','location','person']
   function select(key:string,value:string){
@@ -374,6 +379,8 @@ function Related({catalog,places,contacts,csrf,version,customer,group,rows,edit,
         <p>{row.affiliation==='external'?row.provider||'External provider':row.affiliation==='internal'?'Internal':''}</p>
         {places.filter(l=>row.locations?.includes(l.id)).map(l=><Link key={l.id} to={'?tab=locations#'+l.id}>{l.name}{l.archived?' · Archived':''}</Link>)}<Reach item={row.person}/></>}
       {row.address&&<><div className="ciChips">
+        {!restricted&&!archived&&<Link to={'?tab=files&upload=1&location='+row.id}>Upload here</Link>}
+        <Link to={'?tab=activity&view=work&place='+row.id}>Equipment and service history</Link>
         <Button asChild><Link to={'?tab=files&location='+row.id}>Files · {row.fileCount||0}</Link></Button>
         <Button asChild><a rel="noreferrer" target="_blank" href={'https://maps.apple.com/?q='+encodeURIComponent([row.address,row.city,row.region,row.postal,row.country].filter(Boolean).join(', '))}>Directions</a></Button>
         {contacts.filter(r=>!r.archived&&r.locations?.includes(row.id)).map(r=><Link key={r.id} to={'?tab=contacts#'+r.id}>{r.person?.name}</Link>)}</div></>}

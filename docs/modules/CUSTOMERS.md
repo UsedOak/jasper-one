@@ -52,3 +52,9 @@ Use Opportunities or the Pipeline tab. New opportunity requires explicit custome
 Source and industry counts ignore their own facet while retaining other constraints. Source options include zeroes. Industry options are derived from visible unmerged customers with case and whitespace normalized at query time. Unrecorded filters blank industry values. Original spelling remains stored. Industry and tag search terms stay in request bodies.
 
 Projects is a contextual tab. Eligible opportunities offer Create project. The project editor requires confirmation of the origin and does not change the opportunity, customer or authorization. Merge previews include project counts and bind project versions.
+
+## Customer Intelligence
+
+The relationship stores ordered duty keys from the ContactData catalog and uses the original billing flag for billing. Primary, owner, office, billing, agreements, purchasing, coordinator, approval, media, content, marketing, IT, web, access and other are routing descriptions. None confers authority or grants access. Only exact descriptions listed in migration 0007 seed roles. Preserve original titles and separate shared person edits from per-customer affiliation, provider and location changes.
+
+The customer intelligence endpoint scopes summary, commitments, work history, places and environment to a current customer under BusinessAccess. Financial reads require the protected Administrator. The business date determines urgency. Record age starts at creation. Service frequency covers the last 365 days. Gmail record time indicates local observation. The work index pages by recorded time, type and UUID. A location filter requires an explicit association. Current work state and completion time have separate labels.

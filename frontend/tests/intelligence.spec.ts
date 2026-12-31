@@ -1,9 +1,10 @@
 import {expect,test} from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
 import {randomUUID} from 'node:crypto'
 
 const baseURL='https://localhost:18443'
 test.use({baseURL,ignoreHTTPSErrors:true,hasTouch:true})
-test('customer intelligence stays scoped across work, people, locations and evidence',async({page,browserName})=>{
+test('customer intelligence stays scoped across work, people, locations and evidence',async({page,browserName,browser})=>{
   await page.goto('/')
   await page.getByLabel('Username').fill('operator')
   await page.getByLabel('Password',{exact:true}).fill(process.env.TEST_PASSWORD!)
@@ -42,6 +43,14 @@ test('customer intelligence stays scoped across work, people, locations and evid
     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),{message:String(width)}).toBeLessThanOrEqual(1)
     if(process.env.CAPTURE&&[390,1440].includes(width))await page.screenshot({path:'test-results/'+browserName+'-profile-'+width+'.png',fullPage:true})
   }
+  await expect(page.locator('.ciPreviews')).toContainText('oak-studio-0.example.org')
+  const audit=await new AxeBuilder({page}).include('.ciOverview').include('.ciIdentity').include('.ciGlance')
+    .withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()
+  expect(audit.violations.map(v=>[v.id,v.nodes.map(n=>n.target)])).toEqual([])
+  await page.emulateMedia({reducedMotion:'reduce',contrast:'more'})
+  await page.evaluate(()=>document.documentElement.style.fontSize='200%')
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1)
+  await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'))
   await page.locator('.ciBalance').click()
   await expect(page.getByText('Recorded work and costs')).toBeVisible()
   await page.goBack()
@@ -52,4 +61,47 @@ test('customer intelligence stays scoped across work, people, locations and evid
   await expect(page.getByText('Upload locations · Gallery')).toBeVisible()
   await page.goBack()
   await expect(page.getByText('Rear entrance')).toBeVisible()
+  await page.getByRole('link',{name:'Equipment and service history'}).first().click()
+  await expect(page.getByLabel('Work location')).toHaveValue(c.locations[0].id)
+  const out=process.env.CUSTOMER_EVIDENCE
+  if(!out)return
+  test.setTimeout(90000)
+  for(const width of [390,1440]){
+    const viewport={width,height:width===390?844:900}
+    const context=await browser.newContext({baseURL,viewport,hasTouch:width===390,ignoreHTTPSErrors:true,
+      storageState:await page.context().storageState(),recordVideo:{dir:out,size:viewport}})
+    const screen=await context.newPage()
+    const frame=async(name:string)=>{
+      // Dwell only during explicitly requested demonstration filming.
+      await screen.waitForTimeout(900)
+      await screen.screenshot({path:out+'/'+width+'-'+name+'.png'})
+    }
+    try{
+      await screen.goto('/'+path)
+      await screen.locator('.ciPreviews').waitFor()
+      await frame('summary')
+      await screen.locator('.ciPreviews').scrollIntoViewIfNeeded()
+      await frame('environment')
+      await screen.locator('.ciPerson a').first().click()
+      await screen.getByRole('button',{name:'Add contact'}).click()
+      const chooser=screen.getByRole('dialog').getByRole('combobox',{name:'Responsibilities',exact:true})
+      await chooser.selectOption('it')
+      await chooser.selectOption('other')
+      await screen.getByLabel('Describe other responsibility').fill('Studio liaison')
+      await frame('roles')
+      await screen.getByRole('button',{name:'Remove Other'}).click()
+      await expect(screen.getByLabel('Describe other responsibility')).toHaveCount(0)
+      await screen.getByRole('dialog').getByRole('button',{name:'Cancel'}).click()
+      await screen.getByRole('link',{name:'Gallery',exact:true}).click()
+      await screen.getByRole('link',{name:'Upload here'}).first().click()
+      await screen.getByText('Upload locations · Gallery').scrollIntoViewIfNeeded()
+      await frame('files')
+      await screen.goto('/'+path+'?tab=financial')
+      await screen.getByText('Financials · USD').scrollIntoViewIfNeeded()
+      await frame('finance')
+    }finally{
+      await context.close()
+      await screen.video()!.saveAs(out+'/'+width+'.webm')
+    }
+  }
 })

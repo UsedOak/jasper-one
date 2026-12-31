@@ -48,7 +48,7 @@ Inkvoice and DocuSeal are optional. Each needs its own approved HTTPS hostname i
 
 ## Getting started
 
-Download the [v1.4.0 release](https://github.com/UsedOak/jasper-one/releases/tag/v1.4.0) and follow the [installation guide](docs/INSTALLATION.md). On a new production host, review Business settings and open **Admin → Activate Jasper One**. An independent backup is recommended. The Administrator can explicitly accept the risk of proceeding without one. See [first activation](docs/OPERATIONS.md#one-time-activation).
+Download the [v1.5.0 release](https://github.com/UsedOak/jasper-one/releases/tag/v1.5.0) and follow the [installation guide](docs/INSTALLATION.md). On a new production host, review Business settings and open **Admin → Activate Jasper One**. An independent backup is recommended. The Administrator can explicitly accept the risk of proceeding without one. See [first activation](docs/OPERATIONS.md#one-time-activation).
 
 | I want to… | Guide |
 |---|---|

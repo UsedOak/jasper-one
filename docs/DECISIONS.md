@@ -332,3 +332,7 @@ Keep the existing local dependency set. Motion provides shared selection and spr
 The current file collector synchronously captures drag entries, drains batched directory reads and keeps one digest and revision path. React Dropzone would still require those adapters. The existing search service owns ranking, scope and pagination. A second cmdk filter could reorder authorized results. CSS and the Web Animations API cover the few local effects beyond Motion, so Anime.js has no separate role. A three-row native bar comparison with table, keyboard and focus supports the real report data. ECharts, Recharts or a separate SVG hit-testing layer would add another model for the same three targets. Reconsider modular chart libraries if a full series or multi-axis inspection becomes necessary.
 
 The release adds no dependency or third-party asset. The existing license inventory remains applicable. Account preferences reuse the version-checked dashboard field. The project checklist endpoint uses the existing transaction, lock, evidence gates and history writer. It accepts a boolean vector for the exact version and ignores no extra fields. Browser state never establishes authoritative completion.
+
+## Customer Intelligence · 1.5
+
+Maintain customer-specific responsibility and location assignments. Use the existing customer file link and audited site version for coverage. Resolve current source facts on demand. Separate customer financial evidence from operational projections before querying it. Preserve eligibility floors and withhold unsupported cash metrics.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0 · Customer Intelligence
+
+- Reach the primary contact, view commitments and browse projects, equipment, service history and websites from a customer.
+- Assign multiple responsibilities, record outside providers and connect people and files to one or more locations.
+- Record website maintenance independently of hosting. Review current, expired and unverified sites together.
+- Inspect linked invoice and quote evidence, cost allocations, labor and mileage as Administrator. Unsupported measures show their evidence gaps.
+
 ## 1.4.0 · Visual Identity & Interaction
 
 - Resume a recent project in Work. See saved counts and the next item. Update the checklist in place. Confirmation follows persistence and leaves project, workflow and billing status unchanged.

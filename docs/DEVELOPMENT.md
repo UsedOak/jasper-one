@@ -2,6 +2,10 @@
 
 ## Current development handoff
 
+### 1.5.0 · Customer Intelligence
+
+See [customer verification](PROGRESS-1.5.md) and [upgrade notes](INSTALLATION.md#upgrading-to-150). Run scripts/test-customer-upgrade.sh in a fresh PostgreSQL 18 pg_virtualenv after the service upgrade test. The browser fixture uses a separate cluster and synthetic records. CUSTOMER_EVIDENCE selects a local directory for filming the mixed profile.
+
 ### 1.4.0 · Visual Identity & Interaction
 
 See the [verification log](PROGRESS-1.4.md), [identity rules](DESIGN_SYSTEM.md#visual-identity-and-interaction) and [upgrade notes](INSTALLATION.md#upgrading-to-140). Build first. Use isolated PostgreSQL and a disposable copy of the compiled browser harness for captures. Set EXPERIENCE to an empty absolute output directory and IDENTITY=1 only in the dedicated demonstration run. MEASURE=1 enables the slower comparison and input tests. Never run these fixtures against the installation.
