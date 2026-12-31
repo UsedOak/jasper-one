@@ -39,3 +39,7 @@ Isolated Chromium at 390 × 844, ten contacts and four locations, three runs per
 ## Phone loading regression
 
 The e9cfb9b checkpoint passed hosted run 52907809571. WebKit on 1c5a797 exposed 333 px document width during a 320 px Files reload. The status badge moved when the unplaced loading label expanded the avatar column. Kept pending and retry content in the full-width relationship row. Added a held-response assertion at 320 px. The production build passed the four WebKit file widths and customer intelligence scenario with 127 ledger entries verified. Full qualification and hosted checks still gate integration.
+
+## Scrollbar-aware verification
+
+On af62a27 all 434 Django cases and both populated upgrade scripts passed. The six opt-in sequences passed 40 scenarios including 19 WebKit checks. Chromium locally and on GitHub (52909892317) failed one test because the new held-response check assumed a 320 px viewport always provides 320 px of usable content. Chromium reported 305 px. Assert the 320 px viewport independently and require no positive overflow of either the document or customer header. No change to the shipped interface.
