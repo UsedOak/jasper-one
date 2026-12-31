@@ -32,6 +32,16 @@ test('customer intelligence stays scoped across work, people, locations and evid
       subdomain:'oak'+i,domain:'oak-studio-'+i+'.example.org',aliases:[],lifecycle:'Planned'})
     if(i<2)await post('projects',{action:'maintenance',id:site.id,siteVersion:site.version,intent:randomUUID(),status:'Covered',through:'2037-06-30',source:'Studio terms'})
   }
+  // Hold the coverage response so even fast browsers exercise the phone skeleton.
+  await page.setViewportSize({width:320,height:700})
+  let release!:()=>void
+  const ready=new Promise<void>(resolve=>{release=resolve})
+  await page.route('**/intelligence?panel=summary',async r=>{await ready;await r.continue()},{times:1})
+  await page.goto('/'+path+'?tab=files')
+  await expect(page.locator('.ciIdentity [role=status]')).toBeVisible()
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320)
+  release()
+  await expect(page.getByText(/2 of 3 websites covered/)).toBeVisible()
   const start=Date.now()
   await page.goto('/'+path)
   await expect(page.getByText(/2 of 3 websites covered/)).toBeVisible()

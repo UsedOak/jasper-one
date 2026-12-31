@@ -48,7 +48,7 @@ export function IdentityFacts({c,dial}:{c:Workspace,dial:string}){
   const places=c.locations.filter(l=>!l.archived&&l.address)
   const primary=c.contacts.filter(x=>!x.archived&&x.responsibilities?.includes('primary'))
   const when=useBusinessDate()
-  if(!data||result.error)return <Pending name="Maintenance and relationship" result={result}/>
+  if(!data||result.error)return <div className="ciFacts"><Pending name="Maintenance and relationship" result={result}/></div>
   return <div className="ciFacts">
     <Link to="?tab=websites"><Shield summary={data.maintenance}/></Link>
     <small>Customer record created {when(c.created).split(',')[0]} · {data.age} {data.age===1?'day':'days'}
