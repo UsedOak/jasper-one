@@ -2,6 +2,12 @@
 
 ## Current development handoff
 
+### 1.5.3 · Correspondence
+
+Gmail sync previously required an existing linked conversation and emitted no mail notifications. Keep the first-message rule limited to unambiguous active contacts. Sent form submissions lack trusted structured intake data, so creation uses explicit review, a locked message and the customer opportunity serializer and audit writer. The shared notification sender rechecks the message version before delivery. No retrospective matching or alert replay.
+
+Run core.test_mail_sync, core.test_connections and notifications preference, center and push tests on isolated PostgreSQL. Exercise integrations.spec.ts and notification-settings.spec.ts with scripts/browser.sh, including the old Service URL and mobile review flow. See [upgrade and recovery](INSTALLATION.md#upgrading-to-153).
+
 ### 1.5.2 · Automated Website Previews
 
 See [installation and sandbox checks](INSTALLATION.md#upgrading-to-152). Run the existing PostgreSQL suite and scripts/test-site-upgrade.sh in separate pg_virtualenv clusters. Exercise tests/website-registry.spec.ts with Chromium and WebKit. Use scripts/test-preview.py through the installer to check the real isolated renderer offline. Keep the Playwright lock, browser revision, binary digest and AppArmor path synchronized when updating Chromium.

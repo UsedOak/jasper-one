@@ -1,5 +1,5 @@
 import {createContext,useContext,useLayoutEffect,useRef,useState,useId,type CSSProperties} from 'react'
-import {Users,Target,FolderKanban,Wrench,Folder,Globe,Server,ChartColumn,NotebookText,Workflow,KeyRound,Inbox,ShieldCheck,LayoutDashboard,Search,BriefcaseBusiness,type LucideIcon} from 'lucide-react'
+import {Users,Target,FolderKanban,Wrench,Folder,Globe,Server,ChartColumn,NotebookText,Workflow,KeyRound,Mail,Inbox,ShieldCheck,LayoutDashboard,Search,BriefcaseBusiness,type LucideIcon} from 'lucide-react'
 import {useStill} from './Experience'
 
 type Scene='ridge'|'sea'|'city'
@@ -13,6 +13,7 @@ export const identities={
   customers:identity('Customers',Users,'#28CDBF','#007F92','sea'),
   opportunities:identity('Opportunities',Target,'#FFD56A','#AB6504','sea'),
   projects:identity('Projects',FolderKanban,'#AD89FF','#6930DE','ridge'),
+  correspondence:identity('Correspondence',Mail,'#549CFF','#4240CA','sea'),
   service:identity('Service',Wrench,'#FF996B','#E13E6B'),
   files:identity('Files',Folder,'#FFBD47','#F3750F'),
   websites:identity('Websites',Globe,'#36CAFA','#1463DE','sea'),

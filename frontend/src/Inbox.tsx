@@ -3,8 +3,7 @@ import {useBusinessDate} from './business'
 import {AuditReason} from './AuditReason'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { RelationshipPicker, customerLabel, customerSearch, type CustomerOption } from './Selection'
 import { Button } from './Button'
 import './accounts.css'
@@ -19,6 +18,7 @@ type Item = {
   customerId: string | null
   kind: string
   created: string
+  opportunity: string | null
   editable: boolean
   record: string | null
   customer: string | null
@@ -28,6 +28,8 @@ const groups = { open: 'Needs review', linked: 'Linked', dismissed: 'Dismissed' 
 
 function Review({ item, csrf, reload }: { item: Item; csrf: string; reload: () => void }) {
   const businessTime = useBusinessDate()
+  const navigate=useNavigate()
+  const cache=useQueryClient()
   const [action, set] = useState('')
   const [customer, choose] = useState<CustomerOption | null>(null)
   const [error, fail] = useState('')
@@ -36,7 +38,8 @@ function Review({ item, csrf, reload }: { item: Item; csrf: string; reload: () =
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
-    const reason = new FormData(event.currentTarget).get('reason')
+    const fields = new FormData(event.currentTarget)
+    const reason = fields.get('reason')
     wait(true)
     fail('')
     try {
@@ -46,7 +49,8 @@ function Review({ item, csrf, reload }: { item: Item; csrf: string; reload: () =
         body: JSON.stringify({
           action,
           reason,
-          customer: customer?.id || null,
+          customer: customer?.id || (action==='opportunity' ? item.customerId : null),
+          ...(action==='opportunity'?{name:fields.get('name')}:{}),
           id: item.id,
           version: item.version,
         }),
@@ -55,8 +59,13 @@ function Review({ item, csrf, reload }: { item: Item; csrf: string; reload: () =
         fail((await r.json()).detail || 'Check your selection or reload the queue.')
         return
       }
+      const saved:Item=await r.json()
+      for(const key of ['customerIntel','customer','directory','opportunities','inbox','notifications'])
+        void cache.invalidateQueries({queryKey:[key]})
       set('')
-      reload()
+      if(saved.opportunity){
+        navigate('/customers/'+saved.customerId+'?tab=opportunities#'+saved.opportunity)
+      }else reload()
     } catch {
       fail('Unable to confirm the update. Reload before trying again.')
     } finally {
@@ -75,7 +84,7 @@ function Review({ item, csrf, reload }: { item: Item; csrf: string; reload: () =
       {item.kind === 'Mail' && item.status !== 'Dismissed' && (
         <div className="idLine">
           <span>{item.direction}</span>
-          <Link to={'/service?inbox=' + (item.customerId ? 'linked' : 'open') + '&thread=' + item.id}>
+          <Link to={'/correspondence?inbox=' + (item.customerId ? 'linked' : 'open') + '&thread=' + item.id}>
             View conversation
           </Link>
           {item.customerId && (
@@ -86,6 +95,7 @@ function Review({ item, csrf, reload }: { item: Item; csrf: string; reload: () =
         </div>
       )}
       {item.customer && <p>Linked to {item.customer}</p>}
+      {item.opportunity&&<Link to={'/customers/'+item.customerId+'?tab=opportunities#'+item.opportunity}>Open opportunity</Link>}
       {item.record && <Link to={'/service/' + item.record}>Open service record</Link>}
       {!item.editable && item.status === 'Review' && (
         <p>Held for verification. This item cannot authorize work or change billing.</p>
@@ -108,6 +118,7 @@ function Review({ item, csrf, reload }: { item: Item; csrf: string; reload: () =
                 <Button variant="primary" onClick={() => set('link')}>
                   {item.customer ? 'Correct match' : 'Link customer'}
                 </Button>
+                <Button onClick={()=>set('opportunity')}>Create opportunity</Button>
                 <Button onClick={() => set(item.customer ? 'unlink' : 'dismiss')}>
                   {item.customer ? 'Remove link' : 'Dismiss'}
                 </Button>
@@ -116,7 +127,10 @@ function Review({ item, csrf, reload }: { item: Item; csrf: string; reload: () =
           </div>
         ) : (
           <form onSubmit={submit}>
-            {action === 'link' && (
+            {action==='opportunity'&&<label>Opportunity name
+              <input name="name" required maxLength={180} defaultValue={/\[GENERAL INQUIRY\]/i.test(item.title)?'General inquiry':''}/>
+            </label>}
+            {(action === 'link'||(action==='opportunity'&&!item.customerId)) && (
               <RelationshipPicker
                 compact
                 label="Customer"
@@ -128,7 +142,7 @@ function Review({ item, csrf, reload }: { item: Item; csrf: string; reload: () =
               />
             )}
             <label>
-              Reason to {action} this message
+              {action==='opportunity'?'Reason for creating the opportunity':'Reason to '+action+' this message'}
               <AuditReason maxLength={300}
                 placeholder="Do not include message content"
               />
@@ -146,8 +160,8 @@ function Review({ item, csrf, reload }: { item: Item; csrf: string; reload: () =
               >
                 Cancel
               </Button>
-              <Button variant="primary" disabled={busy || (action === 'link' && !customer)}>
-                {busy ? 'Saving…' : 'Save review'}
+              <Button variant="primary" disabled={busy || ((action === 'link'||(action==='opportunity'&&!item.customerId)) && !customer)}>
+                {busy ? 'Saving…' : action==='opportunity'?'Save new inquiry':'Save review'}
               </Button>
             </div>
           </form>
@@ -183,20 +197,13 @@ export function Inbox({ csrf, customer = '' }: { csrf: string; customer?: string
   })
   return (
     <section className="identities reviewList">
-      {!customer && (
-        <Link to="/service">
-          <ArrowLeft size={16} />
-          Service queues
-        </Link>
-      )}
       {customer ? (
         <h2>Customer correspondence</h2>
       ) : (
-        <h1 className="moduleHead"><Tile of="/notifications" size={43}/><span>{thread ? 'Conversation' : 'Correspondence'}</span></h1>
+        <h1 className="moduleHead"><Tile of="/correspondence" size={43}/><span>{thread ? 'Conversation' : 'Correspondence'}</span></h1>
       )}
       <p>
-        Review the sender and subject before linking. Matching replies may follow the link. No reply is
-        sent.
+        Review matches or create an opportunity. No reply is sent.
       </p>
       <div className="idLine">
         {!customer &&

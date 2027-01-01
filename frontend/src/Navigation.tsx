@@ -1,6 +1,6 @@
 import {createContext,useContext,useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react'
 import {Link,useLocation,useNavigationType} from 'react-router-dom'
-import {LayoutDashboard,Search,Bell,Users,Target,FolderKanban,Wrench,Globe,Server,FolderOpen,
+import {LayoutDashboard,Search,Bell,Mail,Users,Target,FolderKanban,Wrench,Globe,Server,FolderOpen,
   Files,KeyRound,Workflow,BarChart3,SlidersHorizontal,ShieldCheck,BriefcaseBusiness,ArrowUpRight,type LucideIcon} from 'lucide-react'
 import {Cover,Tile,Travel,type Origin} from './Identity'
 import {motion,LayoutGroup} from 'motion/react'
@@ -22,6 +22,7 @@ const destinations:Destination[]=[
   {path:'/opportunities',label:'Opportunities',icon:Target,group:'Customers and work'},
   {path:'/projects',label:'Projects',icon:FolderKanban,group:'Customers and work'},
   {path:'/service',label:'Service',icon:Wrench,group:'Customers and work'},
+  {path:'/correspondence',label:'Correspondence',icon:Mail,group:'Customers and work'},
   {path:'/websites',label:'Websites',icon:Globe,group:'Managed assets'},
   {path:'/equipment',label:'Equipment',icon:Server,group:'Managed assets'},
   {path:'/files',label:'Files',icon:FolderOpen,group:'Managed assets'},

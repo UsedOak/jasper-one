@@ -207,7 +207,7 @@ export function Integrations({ csrf }: { csrf: string }) {
         <p>
           Test accounts and fictional records only. Gmail checks require opt-in. Sending, financial transactions and work authorization stay off.
         </p>
-        <Link to="/service?inbox=open">
+        <Link to="/correspondence?inbox=open">
           Review correspondence <ArrowLeft size={16} style={{ transform: 'rotate(180deg)' }} />
         </Link>
       </div>

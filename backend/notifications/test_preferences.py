@@ -30,6 +30,7 @@ DEFAULTS = {
         "overdue": False,
         "escalations": True,
         "service_followups": False,
+        "correspondence": False,
     },
     "priorities": {
         "Critical": True,

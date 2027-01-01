@@ -28,6 +28,7 @@ CATEGORIES = (
     "overdue",
     "escalations",
     "service_followups",
+    "correspondence",
 )
 PRIORITY_NAMES = ("Critical", "High", "Standard", "Informational")
 KIND_CATEGORY = {
@@ -36,6 +37,7 @@ KIND_CATEGORY = {
     "overdue": "overdue",
     "work_escalated": "escalations",
     "service_followup": "service_followups",
+    "correspondence": "correspondence",
     "vault_expiry": "reminders",
     "backup_health": "reminders",
 }
@@ -56,6 +58,7 @@ def _defaults():
             "overdue": False,
             "escalations": True,
             "service_followups": False,
+            "correspondence": False,
         },
         "priorities": {name: True for name in PRIORITY_NAMES},
         "reminders": [1440, 60],

@@ -37,6 +37,7 @@ KIND_LABELS = {
     "overdue": "Overdue",
     "work_escalated": "Work escalated",
     "service_followup": "Service follow-up",
+    "correspondence": "New correspondence",
     "vault_expiry": "Credential expiry",
     "backup_health": "Backup health",
     "test": "Test notification",
@@ -72,6 +73,7 @@ FAILURE_GUIDANCE = {
 ALLOWED_PATH = re.compile(
     r"^/(?:projects/[0-9a-f-]{36}|service/[0-9a-f-]{36}"
     r"|(?:projects/)?websites/[0-9a-f-]{36}\?decision=[0-9a-f-]{36}"
+    r"|correspondence\?inbox=(?:linked|open)&message=[0-9a-f-]{36}"
     r"|vault|admin/recovery"
     r"|customers/[0-9a-f-]{36}\?tab=opportunities#[0-9a-f-]{36})$"
 )
@@ -399,6 +401,7 @@ def restrict_customer(customer, actor=None):
         state="Resolved").update(next_check=today())
     rows = Notification.objects.filter(resolved_at__isnull=True).filter(
         Q(source_type="renewal", source_id__in=renewals)
+        | Q(source_type="correspondence", source_id__in=customer.inboxitem_set.values("pk"))
         | Q(source_type="task", source_id__in=tasks)
         | Q(source_type="service", source_id__in=services)
         | Q(source_type="website", source_id__in=opportunities)
@@ -832,6 +835,9 @@ def _valid_path(value):
 def source_state(notification, at=None):
     """Current shared source projection for one notification. Never mutates."""
     at = at or now()
+    if notification.source_type == "correspondence":
+        from core.correspondence import notification_state
+        return notification_state(notification)
     if notification.source_type == "renewal":
         from projects.renewals import delivery_state
         return delivery_state(notification, at)

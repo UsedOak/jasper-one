@@ -3,6 +3,7 @@ import {Journey,Roots,Sidebar,Work} from './Navigation'
 import {NetworkAccess} from './Network'
 import {System,Audit,AdminAttention,Maintenance,Recovery,Development} from './Platform'
 import {Integrations} from './Integrations'
+import {Inbox} from './Inbox'
 import {Service} from "./Service"
 import {Wrench} from "lucide-react"
 import {Business} from './Workflows'
@@ -116,6 +117,7 @@ function Login({session}:{session:Session}){
 }
 
 function Releases(){return <section className="panel sectionTitle">
+      <h2>1.5.3 · Correspondence</h2><p>Open Correspondence under Client work, create an opportunity from a message and receive new mail notices. Unique active contacts can start a linked conversation.</p>
       <h2>1.5.2 · Automated Website Previews</h2><p>Live websites get a local preview every 30 days. Enlarge the image, request a refresh or give a linked screenshot priority in website details.</p>
       <h2>1.5.1 · Customer Intelligence</h2><p>Filter customer activity by source, business date or related record. Pin guidance with current responsibilities or specific people. Open service requests, quick notes and location uploads from Search.</p>
       <h2>1.5.0 · Customer Intelligence</h2><p>Find the right person, check maintenance and see who owes the next step. Tag customer files by location. Administrators can inspect verified invoice applications, open balances and posted costs.</p>
@@ -352,6 +354,7 @@ function Workspace({session}:{session:Session}){
         <Route path="/websites/new" element={<WebsiteWorkspace key="new" csrf={session.csrf}/>}/>
         <Route path="/websites/:id" element={<WebsiteWorkspace vault={session.account.vault_access} csrf={session.csrf}/>}/>
         <Route path="/projects/:id?" element={<Projects csrf={session.csrf}/>}/>
+        <Route path="/correspondence" element={<Inbox csrf={session.csrf}/>}/>
         <Route path="/service/:id?" element={<Service csrf={session.csrf} user={session.user!} accountId={accountId}/>}/>
         <Route path="/equipment" element={<Equipment csrf={session.csrf}/>}/>
         <Route path="/equipment/:id" element={<Equipment csrf={session.csrf}/>}/>

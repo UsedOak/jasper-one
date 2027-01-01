@@ -73,6 +73,7 @@ const kinds = [
   ['reminder', 'Reminder'],
   ['overdue', 'Overdue'],
   ['work_escalated', 'Work escalated'],
+  ['correspondence', 'New correspondence'],
   ['service_followup', 'Service follow-up'],
   ['vault_expiry', 'Credential expiry'],
 ]

@@ -31,7 +31,7 @@ from service.models import Record
 
 from .accounts import locked
 from .connections import MailException
-from .correspondence import envelope, thread_customer
+from .correspondence import envelope, thread_customer, notify_mail
 from .models import InboxChange, InboxItem, InboxStream
 from .provider_contracts import (
     MAIL_LIMIT,
@@ -69,6 +69,7 @@ def change(item, actor, action, reason):
             "customer": str(item.customer_id or ""),
             "status": item.status,
             "fingerprint": item.fingerprint,
+            "opportunity": str(item.opportunity_id or ""),
         },
         item.version,
     )
@@ -93,6 +94,7 @@ def store(
     record=None,
     customer=None,
     source_action="received",
+    match_reason="",
 ):
     identity = digest(source)
     fingerprint = digest(json.dumps([thread, kind, data], sort_keys=True))
@@ -125,7 +127,7 @@ def store(
         item,
         actor,
         source_action,
-        "Matched existing conversation" if customer and kind == "Mail" else status,
+        match_reason or ("Matched existing conversation" if customer and kind == "Mail" else status),
     )
     return item
 
@@ -176,7 +178,7 @@ def mail_batch(
             raise ReviewRequired("Invalid message labels.")
         flags = set(labels)
         sent = "SENT" in flags
-        _, address, automatic = envelope(raw, sent)
+        title, address, automatic = envelope(raw, sent)
         data = {"raw": base64.b64encode(raw).decode()}
         if sent:
             data["sent"] = True
@@ -195,7 +197,7 @@ def mail_batch(
             and message.get("threadId")
             and flags.intersection({"SENT", "INBOX"})
         ):
-            customer = thread_customer(stream, thread, address)
+            customer = thread_customer(stream, thread, address, incoming=not sent and "INBOX" in flags)
             if customer:
                 status = "Linked"
         item = store(
@@ -208,10 +210,14 @@ def mail_batch(
             status,
             customer=customer,
             source_action="scheduled" if scheduled else "received",
+            match_reason="Matched unique participant" if customer else "",
         )
         imported += int(not previous and not suppressed)
         if suppressed:
             continue
+        if not fixtures and not previous and not automatic and item.kind == "Mail":
+            if (not sent and "INBOX" in flags) or (sent and " · [GENERAL INQUIRY]" in title.upper()):
+                notify_mail(item)
         if (
             fixtures
             and mid in fixtures
@@ -361,7 +367,8 @@ def project(item):
         "history": history,
         "customer": item.customer.name if item.customer else None,
         "record": item.record_id,
-        "editable": item.kind == "Mail" and not item.record_id,
+        "opportunity": item.opportunity_id,
+        "editable": item.kind == "Mail" and not item.record_id and not item.opportunity_id,
     }
 
 
@@ -427,7 +434,8 @@ def inbox(request):
     if not can_operate(actor):
         raise PermissionDenied()
     data = justified(request.user, request.data)
-    if not isinstance(data, dict) or set(data) != {
+    creating = isinstance(data, dict) and data.get("action") == "opportunity"
+    if not isinstance(data, dict) or set(data) - ({"name"} if creating else set()) != {
         "id",
         "version",
         "action",
@@ -442,12 +450,12 @@ def inbox(request):
         or not reason.strip()
         or len(reason) > 300
         or not reason.isprintable()
-        or action not in ("link", "unlink", "dismiss", "reopen")
+        or action not in ("link", "unlink", "dismiss", "reopen", "opportunity")
     ):
         raise ValidationError("Supply an action and a reason.")
     try:
         key = UUID(str(data["id"]))
-        target = UUID(str(data["customer"])) if action == "link" else None
+        target = UUID(str(data["customer"])) if action in ("link", "opportunity") else None
     except ValueError:
         raise ValidationError("Invalid selection.") from None
     lock()
@@ -458,9 +466,11 @@ def inbox(request):
     if (
         item.kind != "Mail"
         or item.record_id
+        or item.opportunity_id
         or item.status
         not in {
             "link": ("Unmatched", "Linked"),
+            "opportunity": ("Unmatched", "Linked"),
             "unlink": ("Linked",),
             "dismiss": ("Unmatched",),
             "reopen": ("Dismissed",),
@@ -472,12 +482,22 @@ def inbox(request):
     if target:
         customer = get_object_or_404(Customer.objects.select_for_update(), pk=target)
         require_new_business(customer)
-        if customer.status == "Former Client" or customer.pk == item.customer_id:
+        if creating and item.customer_id and customer.pk != item.customer_id:
+            raise ValidationError({"detail": "Correct the customer link first."})
+        if customer.status == "Former Client" or (not creating and customer.pk == item.customer_id):
             raise ValidationError({"detail": "Choose a different active customer."})
+    if creating:
+        from customers.api import DealData, audit, checked, delta
+        name = data.get("name")
+        if not isinstance(name, str) or not name.strip() or len(name) > 180 or not name.isprintable():
+            raise ValidationError({"detail": "Enter an opportunity name up to 180 characters."})
+        deal = checked(DealData(data={"name": name.strip(), "stage": "New Inquiry"})).save(customer=customer)
+        audit(customer, actor, deal.pk, "Opportunity added", delta({}, DealData(deal).data), reason.strip())
+        item.opportunity = deal
     item.customer = customer
-    item.status = {"link": "Linked", "dismiss": "Dismissed"}.get(action, "Unmatched")
+    item.status = {"opportunity": "Linked", "link": "Linked", "dismiss": "Dismissed"}.get(action, "Unmatched")
     item.version += 1
-    item.save(update_fields=["customer", "status", "version"])
+    item.save(update_fields=["customer", "opportunity", "status", "version"])
     change(item, actor, action, reason.strip())
     return Response(project(item))
 

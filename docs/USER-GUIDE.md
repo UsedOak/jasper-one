@@ -44,7 +44,11 @@ Use Ctrl+K or ⌘K to search. Enter a name, serial number or reference, choose a
 
 ## From inquiry to project
 
-1. Review correspondence in Service. Confirm the sender, customer, contact and site. Search for existing records before creating another. Respect Do Not Engage restrictions.
+Open **Client work → Correspondence**. Under **Needs review**, select **Create opportunity**, choose the customer, check the opportunity name and select **Save new inquiry**. For linked mail, correct any mistaken customer association first. Saving creates one New Inquiry and locks the message to that opportunity. No email is sent. Existing messages remain available without replaying alerts.
+
+New customer mail appears in Notifications. Unmatched mail alerts go to the Administrator. For device banners, enable push, check **Correspondence** under Push categories and save. Check that this device is registered and Standard priority is enabled.
+
+1. Review correspondence in Client work. Confirm the sender, customer, contact and site. Search for existing records before creating another. Respect Do Not Engage restrictions.
 2. Open the opportunity. Check the proposed scope, current stage and next action. Link the relevant quote, agreement and invoice. Resolve ambiguous matches in the review queue.
 3. Confirm the accepted quote revision, agreement coverage, required signers and designated payment evidence. Inkvoice is authoritative for billing and DocuSeal for execution. A planning record alone never authorizes work.
 4. Review the project workspace. Check outstanding prerequisites, due dates and holds. Complete actions with evidence. Reschedule deliberately and review dependent commitments.

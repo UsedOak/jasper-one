@@ -192,6 +192,7 @@ urlpatterns = [
     path("admin/audit", index),
     path("api/admin/platform", platform_api.diagnostics),
     path("api/admin/audit", platform_api.audit),
+    path("correspondence", index),
     path("service", index),
     path("service/new", index),
     path("service/<uuid:record_id>", lambda request, record_id: index(request)),

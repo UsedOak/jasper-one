@@ -70,6 +70,7 @@ def default_prefs(**changes):
             "overdue": True,
             "escalations": True,
             "service_followups": True,
+            "correspondence": True,
         },
         "priorities": {
             "Critical": True,

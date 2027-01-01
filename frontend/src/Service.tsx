@@ -1,10 +1,9 @@
 import {Tile} from './Identity'
 import {AuditReason} from './AuditReason'
 import {ProviderLinks} from './ProviderLinks'
-import { Inbox } from './Inbox'
 import { useEffect, useMemo, useState, useRef, type FormEvent, type RefObject } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Plus, Clock3, ShieldCheck } from 'lucide-react'
 import {
   RelationshipPicker,
@@ -299,7 +298,6 @@ function Directory({ query, position, csrf, accountId }: { query: string; positi
     <>
       <div className="svcLine svcHeading">
         <h1 className="moduleHead"><Tile of="/service" size={43}/><span>Service</span></h1>
-        <Button asChild><Link to="/service?inbox=open">Correspondence</Link></Button>
         <Button asChild><Link to="/equipment?scan=1">Scan equipment QR</Link></Button>
         <Button variant="primary" asChild>
           <Link to={'/service/new' + query}>
@@ -1223,7 +1221,7 @@ export function Service({ csrf, user, accountId }: { csrf: string; user: string;
         </>
       ) : (
         params.has('quick')?<ServiceStart key={query} csrf={csrf} customer={params.get('customer')} quick/>:
-        params.has("inbox") ? <Inbox csrf={csrf} /> : <Directory query={query} position={position} csrf={csrf} accountId={accountId}/>
+        params.has("inbox") ? <Navigate replace to={"/correspondence"+query} /> : <Directory query={query} position={position} csrf={csrf} accountId={accountId}/>
       )}
     </div>
   )

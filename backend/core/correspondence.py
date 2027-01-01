@@ -45,7 +45,7 @@ def envelope(raw, sent=False):
         return "Unreadable headers", "", False
 
 
-def thread_customer(stream, thread, address):
+def thread_customer(stream, thread, address, *, incoming=False):
     from .inbox import digest, reveal
 
     if not address:
@@ -57,18 +57,23 @@ def thread_customer(stream, thread, address):
         status__in=["Linked", "Routed"],
     )
     ids = list(previous.values_list("customer_id", flat=True).distinct()[:2])
-    if len(ids) != 1 or not ids[0]:
+    # A new inbound conversation may start from a unique active contact.
+    # Never reattach a removed link or override an existing review decision.
+    first = incoming and not ids and not InboxItem.objects.filter(
+        stream=stream, thread=digest(thread), kind="Mail"
+    ).exists()
+    if not first and (len(ids) != 1 or not ids[0]):
         return None
     matches = list(
         Customer.objects.filter(
             Q(email__iexact=address) | Q(contact__person__email__iexact=address)
         ).distinct()[:2]
     )
-    if len(matches) != 1 or matches[0].pk != ids[0]:
+    if len(matches) != 1 or (not first and matches[0].pk != ids[0]):
         return None
     customer = matches[0]
     if customer.status == "Former Client" or (
-        customer.email.casefold() != address
+        (first or customer.email.casefold() != address)
         and not customer.contact_set.filter(
             person__email__iexact=address, archived=False
         ).exists()
@@ -78,9 +83,47 @@ def thread_customer(stream, thread, address):
         require_new_business(customer)
     except PermissionDenied:
         return None
+    if first:
+        return customer
     latest = previous.order_by("-created").first()
     original = reveal(latest, latest.original)
     _, peer, _ = envelope(
         base64.b64decode(original["raw"]), original.get("sent", False)
     )
     return customer if peer == address else None
+
+
+def mail_url(item):
+    group = "linked" if item.customer_id else "open"
+    return f"/correspondence?inbox={group}&message={item.pk}"
+
+
+def notify_mail(item):
+    """One redacted event per new inbound message. Unmatched mail stays with the owner."""
+    from notifications.center import eligible_accounts, emit
+
+    recipients = eligible_accounts()
+    if not item.customer_id:
+        recipients = recipients.filter(user__is_superuser=True)
+    emit(kind="correspondence", priority="Standard", source_type="correspondence",
+         source_id=item.pk, source_version=item.version, accounts=recipients,
+         subject="New customer message" if item.customer_id else "New correspondence for review",
+         target=mail_url(item), dedupe_key=f"mail:{item.pk}")
+
+
+def notification_state(notification):
+    from foundation.policy import is_owner
+    item = InboxItem.objects.select_related("customer").defer("original").filter(
+        pk=notification.source_id, version=notification.source_version,
+        kind="Mail", status__in=["Linked", "Unmatched"]).first()
+    if not item:
+        return {"resolution":"source_closed"}
+    if item.customer_id:
+        try:
+            require_new_business(item.customer)
+        except PermissionDenied:
+            return {"resolution":"restricted"}
+    elif not is_owner(notification.account.user):
+        return {"resolution":"restricted"}
+    return dict(resolution="", reason="", state=item.status, timing="", urgency="",
+                nextAction=dict(label="Open correspondence", url=mail_url(item), blocked=False, reason=""))

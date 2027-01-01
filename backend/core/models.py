@@ -118,6 +118,7 @@ class InboxItem(models.Model):
     customer = models.ForeignKey(
         "customers.Customer", null=True, on_delete=models.PROTECT
     )
+    opportunity = models.OneToOneField("customers.Opportunity", null=True, on_delete=models.PROTECT)
     record = models.ForeignKey("service.Record", null=True, on_delete=models.PROTECT)
 
     class Meta:

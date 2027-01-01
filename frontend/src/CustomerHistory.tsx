@@ -77,7 +77,7 @@ export function Timeline({c,limit}:Props){
         return <li key={event.kind+event.id}><Tile of={glyph[event.kind]||(subject?.stage?'/opportunities':'/customers')} size={28}/><div>
           {!limit&&day!==data.items[i-1]?.local.slice(0,10)&&<h3>{new Date(day+'T12:00:00').toLocaleDateString('en-US',{dateStyle:'full'})}</h3>}
           <strong>{event.action}</strong>
-          {event.correspondence&&<p><Link className="mailActivity" to={'/service?inbox=linked&message='+event.subject}>View correspondence</Link></p>}
+          {event.correspondence&&<p><Link className="mailActivity" to={'/correspondence?inbox=linked&message='+event.subject}>View correspondence</Link></p>}
           {subject&&<p>{subject.person?.name||subject.name}</p>}
           {Object.entries(event.changes).map(([k,v])=>Array.isArray(v)&&v[0]!==null&&k!=='archived'?
             <p key={k}>{k==='status'?'Relationship':k==='stage'?'Stage':k==='kind'?'Type':'Billing'} · {String(v[0])} → {String(v[1])}</p>:null)}

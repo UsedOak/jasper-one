@@ -2,6 +2,10 @@
 
 Use a dedicated Ubuntu Server 26.04 x86-64 host, a non-root account with sudo, an assigned IPv4 address and access to Ubuntu and Python package repositories. Development builds also need access to npm. Reserve TCP 8443 on the trusted network. The installer configures native systemd units, PostgreSQL 18, an application virtual environment and a host-wide journald retention policy. It needs at least 2 GiB free for staging. Allow additional capacity for documents, database growth and recovery operations.
 
+## Upgrading to 1.5.3
+
+Use the matching archive and existing install profile. Core 0020 adds a nullable protected opportunity link. Notifications 0008 expands the kind and source constraints. Reapply the runtime grants through the installer. Existing messages, sync checkpoints and push preferences remain in place. Confirm migration status and verify the ledger. Prefer forward repair. Older code cannot interpret new notification kinds. Reverting requires a coordinated pre-upgrade database and application restore and reconciliation of intervening mail and opportunity changes.
+
 ## Upgrading to 1.5.2
 
 Use the matching 1.5.2 archive, checksum, profile and origin. Projects migration 0012 seeds one replaceable preview job per website, including installations upgrading from 1.5.0. Only eligible live sites are fetched. No change to original files or maintenance records. Retain a matching recovery set, and resume an interruption with the same package. Prefer forward repair. Older versions do not manage the new jobs. Stop the preview socket if restoring an older installation and restore matching database and application versions together.

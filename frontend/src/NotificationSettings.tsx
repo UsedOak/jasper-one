@@ -13,6 +13,7 @@ type Preferences = {
     overdue: boolean
     escalations: boolean
     service_followups: boolean
+    correspondence: boolean
   }
   priorities: Record<string, boolean>
   reminders: number[]
@@ -73,6 +74,7 @@ const categoryFields: [keyof Preferences['categories'], string, string][] = [
   ['reminders', 'Reminders', 'Scheduled reminders before a deadline, by account offsets.'],
   ['overdue', 'Overdue', 'One overdue notice for each missed deadline.'],
   ['escalations', 'Work escalations', 'Push for an escalated task when escalation notices are enabled.'],
+  ['correspondence', 'Correspondence', 'New customer mail and messages awaiting your review.'],
   ['service_followups', 'Service follow-ups', 'Manual Service follow-ups also create in-app ready, reminder and overdue notices.'],
 ]
 const priorityFields: [string, string][] = [
@@ -824,7 +826,7 @@ export function NotificationSettings({csrf}: {csrf: string}) {
           <h2>Choose alerts · all my devices</h2>
           <p>Select regular alerts to enable push for all categories and priorities, including escalation notices. Save to apply to future events. Quiet hours stay unchanged. Website renewals use Reminders and Overdue on the business calendar.</p>
           <Button type="button" onClick={()=>update(p=>({...p,push_enabled:true,escalations:true,
-            categories:{task_ready:true,reminders:true,overdue:true,escalations:true,service_followups:true},
+            categories:{task_ready:true,reminders:true,overdue:true,escalations:true,service_followups:true,correspondence:true},
             priorities:Object.fromEntries(priorityFields.map(([name])=>[name,true]))}))}>Select regular alerts</Button>
           {JSON.stringify(prefs)!==JSON.stringify(data.preferences)&&<strong>Unsaved changes · Save notification settings to apply on all devices.</strong>}
           {deliveryIssue(prefs)&&<p>{deliveryIssue(prefs)}</p>}

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.3 · Correspondence
+
+- Open Correspondence directly under Client work. Existing Service inbox bookmarks still work.
+- Create a New Inquiry for a selected customer from an unmatched or linked message. The message retains a link to the opportunity.
+- Match new incoming conversations from unique active contacts, including billing contacts. Review ambiguous senders manually.
+- Receive in-app mail notices and optionally enable Correspondence in push settings.
+
 ## 1.5.2 · Automated Website Previews
 
 - Capture eligible live homepages in a sandboxed desktop browser and refresh every 30 days.

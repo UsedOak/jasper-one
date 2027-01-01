@@ -229,6 +229,89 @@ class Scheduled(fixtures.Protected):
 
 
 class Threads(fixtures.Protected):
+    def test_new_billing_contact_and_notice(self):
+        from customers.models import Contact, Person
+        from notifications.models import Notification
+        from notifications.center import source_state
+        stream = InboxStream.objects.create(provider="gmail", account=uuid4())
+        c = Customer.objects.create(name="Studio", kind="Business", status="Client")
+        person = Person.objects.create(name="Operator", email="Studio@fixture.test")
+        contact = Contact.objects.create(customer=c, person=person, billing=True)
+
+        def deliver(n, flags=("INBOX",), raw=None):
+            mid = str(n)
+            msg = fixtures.message(mid, raw) if raw else fixtures.message(mid)
+            msg.update(labelIds=list(flags), threadId=mid)
+            mail_batch(stream,self.owner,str(n-1),[fixtures.page(n,mid)],{mid:msg})
+            return InboxItem.objects.latest("created")
+
+        item = deliver(1)
+        self.assertEqual(item.customer_id,c.pk)
+        notice = Notification.objects.get(source_id=item.pk)
+        self.assertIn(str(item.pk),source_state(notice)["nextAction"]["url"])
+        self.assertNotIn("studio",notice.subject.lower())
+        self.assertEqual(notice.push_gate, "Account push disabled")
+        from notifications.preferences import push_gate
+        prefs = {"push_enabled": True}
+        notice.account.notifications = prefs
+        self.assertEqual(push_gate(notice.account, notice.kind, notice.priority), "Category filtered")
+        prefs["categories"] = {"correspondence": True}
+        self.assertEqual(push_gate(notice.account, notice.kind, notice.priority), "Eligible")
+        self.assertIsNone(deliver(2,["SPAM","INBOX"]).customer_id)
+        self.assertIsNone(deliver(3,["SENT"]).customer_id)
+        self.assertIsNone(deliver(4,raw=b"From: studio@fixture.test\nAuto-Submitted: auto-generated\n\n").customer_id)
+        self.assertEqual(Notification.objects.filter(kind="correspondence").count(),1)
+        contact.archived=True
+        contact.save()
+        self.assertIsNone(deliver(5).customer_id)
+        contact.archived=False
+        contact.save()
+        other=Customer.objects.create(name="Another",kind="Business",status="Client")
+        Contact.objects.create(customer=other,person=person)
+        self.assertIsNone(deliver(6).customer_id)
+        c.status="Do Not Engage"
+        c.save()
+        self.assertEqual(source_state(notice)["resolution"],"restricted")
+        from notifications.center import restrict_customer
+        restrict_customer(c, self.owner)
+        notice.refresh_from_db()
+        self.assertEqual(notice.resolution, "restricted")
+        verify()
+
+    def test_review_inquiry_once(self):
+        from customers.models import Opportunity
+        from notifications.models import Notification
+        from notifications.center import source_state
+        stream=InboxStream.objects.create(provider="gmail",account=uuid4())
+        c=Customer.objects.create(name="Studio",kind="Business",status="Client")
+        msg=fixtures.message("a",b"To: studio@fixture.test\nSubject: [GENERAL INQUIRY] - Example\n\nPrivate")
+        msg["labelIds"]=["SENT","INBOX"]
+        for n in (1,2):
+            mail_batch(stream,self.owner,str(n-1),[fixtures.page(n,"a")],{"a":msg})
+        item=InboxItem.objects.get()
+        self.assertIsNone(item.customer_id)
+        self.assertFalse(Opportunity.objects.exists())
+        notice=Notification.objects.get(source_id=item.pk)
+        payload=dict(action="opportunity",id=str(item.pk),version=1,customer=str(c.pk),reason="Checked",name="Website inquiry")
+        def post(d):
+            return self.client.post("/api/inbox",d,content_type="application/json",secure=True)
+        self.assertEqual(post(dict(payload,name=" ")).status_code,400)
+        c.status="Do Not Engage"
+        c.save()
+        self.assertEqual(post(payload).status_code,403)
+        c.status="Client"
+        c.save()
+        result=post(payload)
+        self.assertEqual(result.status_code,200)
+        self.assertEqual(post(payload).status_code,409)
+        item.refresh_from_db()
+        deal=Opportunity.objects.get()
+        self.assertEqual((deal.customer,deal.stage,item.opportunity,item.customer),(c,"New Inquiry",deal,c))
+        self.assertEqual(result.json()["opportunity"],str(deal.pk))
+        self.assertNotIn("Private",str(result.json()))
+        self.assertTrue(source_state(notice)["resolution"])
+        verify()
+
     def test_conversation_and_restrictions(self):
         stream = InboxStream.objects.create(provider="gmail", account=uuid4())
         customer = Customer.objects.create(

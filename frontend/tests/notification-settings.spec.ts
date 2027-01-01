@@ -22,6 +22,7 @@ async function restoreDefaults(page: Page) {
         overdue: false,
         escalations: true,
         service_followups: false,
+        correspondence: false,
       },
       priorities: {Critical: true, High: true, Standard: true, Informational: true},
       reminders: [1440, 60],

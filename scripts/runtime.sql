@@ -51,7 +51,7 @@ GRANT UPDATE (opportunity_id) ON service_record TO jasperone;
 GRANT SELECT, INSERT, UPDATE (version, sealed, updated) ON core_integrationsetting TO jasperone;
 GRANT SELECT, INSERT ON core_integrationchange TO jasperone;
 GRANT SELECT, INSERT, UPDATE (checkpoint) ON core_inboxstream TO jasperone;
-GRANT SELECT, INSERT, UPDATE (status, customer_id, record_id, version) ON core_inboxitem TO jasperone;
+GRANT SELECT, INSERT, UPDATE (status, customer_id, record_id, opportunity_id, version) ON core_inboxitem TO jasperone;
 GRANT SELECT, INSERT ON core_inboxchange TO jasperone;
 GRANT SELECT, INSERT, UPDATE (actor_id, enabled, due, lease, checked, failures, problem, imported)
     ON core_mailschedule TO jasperone;
