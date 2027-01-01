@@ -79,3 +79,15 @@
 .connectionHealth[data-health="healthy"]::before {background:#159558}
 .connectionHealth[data-health="warning"]::before {background:#d9960b}
 .connectionHealth[data-health="offline"]::before {background:#e64747}
+
+.reviewList .mailText {
+  background: var(--bg);
+  border-radius: 14px;
+  padding: clamp(.85rem, 3vw, 1.35rem);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  max-height: 60dvh;
+  overflow: auto;
+  user-select: text;
+}

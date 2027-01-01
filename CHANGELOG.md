@@ -2,6 +2,7 @@
 
 ## 1.5.3 · Correspondence
 
+- Read message text in the Administrator conversation view without loading remote content.
 - Open Correspondence directly under Client work. Existing Service inbox bookmarks still work.
 - Create a New Inquiry for a selected customer from an unmatched or linked message. The message retains a link to the opportunity.
 - Match new incoming conversations from unique active contacts, including billing contacts. Review ambiguous senders manually.

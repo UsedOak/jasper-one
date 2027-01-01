@@ -31,7 +31,7 @@ from service.models import Record
 
 from .accounts import locked
 from .connections import MailException
-from .correspondence import envelope, thread_customer, notify_mail
+from .correspondence import envelope, message_text, notify_mail, thread_customer
 from .models import InboxChange, InboxItem, InboxStream
 from .provider_contracts import (
     MAIL_LIMIT,
@@ -332,16 +332,19 @@ def reconcile(
     )
 
 
-def project(item):
+def project(item, *, conversation=False):
     history = []
     try:
         data = reveal(item, item.original)
         sent = data.get("sent", False)
-        title = (
-            envelope(base64.b64decode(data["raw"]), sent)[0]
-            if item.kind == "Mail"
-            else data["summary"]
-        )
+        details = {}
+        if item.kind == "Mail":
+            raw = base64.b64decode(data["raw"])
+            title = envelope(raw, sent)[0]
+            if conversation:
+                details["messageText"] = message_text(raw)
+        else:
+            title = data["summary"]
         for event in item.inboxchange_set.order_by("-version")[:10]:
             data = reveal(item, event.evidence, event.version)
             history.append(
@@ -359,6 +362,7 @@ def project(item):
         "id": item.pk,
         "version": item.version,
         "title": title,
+        **details,
         "direction": "Sent" if sent else "Received",
         "customerId": item.customer_id,
         "kind": item.kind,
@@ -427,8 +431,9 @@ def inbox(request):
                 offset : offset + 13
             ]
         )
+        conversation = bool(request.GET.get("thread")) and is_owner(request.user)
         return Response(
-            {"items": [project(row) for row in rows[:12]], "more": len(rows) > 12}
+            {"items": [project(row, conversation=conversation) for row in rows[:12]], "more": len(rows) > 12}
         )
     actor = locked(request).user
     if not can_operate(actor):

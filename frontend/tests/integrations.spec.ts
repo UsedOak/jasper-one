@@ -95,7 +95,7 @@ test('Administrator can stage and clear encrypted profiles without connecting', 
   expect(outside).toEqual([])
 })
 
-test('Review a message without exposing its body or sending mail', async ({ page }) => {
+test('Review a message and read its text only inside the conversation', async ({ page }) => {
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await page.goto('/')
   await page.getByLabel('Username', { exact: true }).fill('operator')
@@ -107,6 +107,14 @@ test('Review a message without exposing its body or sending mail', async ({ page
   await expect(page).toHaveURL(/\/correspondence\?inbox=open$/)
   await expect(page.getByText(/Fixture correspondence/)).toBeVisible()
   await expect(page.getByText('Private', { exact: true })).toHaveCount(0)
+  const conversation = page.getByRole('link', {name:'View conversation'})
+  await conversation.click()
+  await expect(page.getByRole('region',{name:'Message',exact:true})).toHaveText('Private')
+  await expect(conversation).toHaveCount(0)
+  if(process.env.MAIL_CAPTURE) await page.screenshot({path:process.env.MAIL_CAPTURE+'/thread.png'})
+  await button('Back to Needs review').click()
+  await expect(conversation).toBeVisible()
+  await expect(page.getByText('Private', {exact:true})).toHaveCount(0)
   await button("Create opportunity").click()
   await expect(page.getByLabel("Opportunity name")).toBeVisible()
   if(process.env.MAIL_CAPTURE) await page.screenshot({path:process.env.MAIL_CAPTURE+"/phone.png",fullPage:true})
@@ -177,6 +185,7 @@ test('Review a message without exposing its body or sending mail', async ({ page
   await page.getByRole('link', { name: 'View conversation' }).click()
   await expect(page.getByRole('heading', { name: 'Conversation', exact: true })).toBeVisible()
   await expect(page.getByText(/Fixture correspondence/)).toBeVisible()
+  await expect(page.getByRole('region',{name:'Message',exact:true})).toHaveText('Private')
   await button('Create opportunity').click()
   await page.getByLabel('Opportunity name').fill('Website inquiry from mail')
   await button('Save new inquiry').click()

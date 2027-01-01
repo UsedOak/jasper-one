@@ -14,6 +14,7 @@ type Item = {
   version: number
   status: string
   title: string
+  messageText?: string
   direction: string
   customerId: string | null
   kind: string
@@ -26,7 +27,7 @@ type Item = {
 }
 const groups = { open: 'Needs review', linked: 'Linked', dismissed: 'Dismissed' }
 
-function Review({ item, csrf, reload }: { item: Item; csrf: string; reload: () => void }) {
+function Review({ item, csrf, reload, conversation }: { conversation: boolean; item: Item; csrf: string; reload: () => void }) {
   const businessTime = useBusinessDate()
   const navigate=useNavigate()
   const cache=useQueryClient()
@@ -84,14 +85,21 @@ function Review({ item, csrf, reload }: { item: Item; csrf: string; reload: () =
       {item.kind === 'Mail' && item.status !== 'Dismissed' && (
         <div className="idLine">
           <span>{item.direction}</span>
-          <Link to={'/correspondence?inbox=' + (item.customerId ? 'linked' : 'open') + '&thread=' + item.id}>
+          {!conversation && <Link to={'/correspondence?inbox=' + (item.customerId ? 'linked' : 'open') + '&thread=' + item.id}>
             View conversation
-          </Link>
+          </Link>}
           {item.customerId && (
             <Link to={'/customers/' + item.customerId + '?tab=correspondence'}>
               Customer correspondence
             </Link>
           )}
+        </div>
+      )}
+      {conversation && (
+        <div className="mailText" role="region" aria-label="Message" dir="auto">
+          {item.messageText === undefined
+            ? 'Message text is restricted to the Administrator.'
+            : item.messageText || 'No readable message text. Attachments are not displayed.'}
         </div>
       )}
       {item.customer && <p>Linked to {item.customer}</p>}
@@ -203,10 +211,15 @@ export function Inbox({ csrf, customer = '' }: { csrf: string; customer?: string
         <h1 className="moduleHead"><Tile of="/correspondence" size={43}/><span>{thread ? 'Conversation' : 'Correspondence'}</span></h1>
       )}
       <p>
-        Review matches or create an opportunity. No reply is sent.
+        {thread
+          ? result.data?.items.length === 1 && !page && !result.data.more
+            ? 'One message in this conversation.'
+            : 'Newest messages first.'
+          : 'Review matches or create an opportunity. No reply is sent.'}
       </p>
       <div className="idLine">
-        {!customer &&
+        {thread && <Button onClick={() => update({ inbox: group })}>Back to {groups[group as keyof typeof groups]}</Button>}
+        {!customer && !thread &&
           Object.entries(groups).map(([key, title]) => (
             <Button
               key={key}
@@ -229,7 +242,7 @@ export function Inbox({ csrf, customer = '' }: { csrf: string; customer?: string
           Reload
         </Button>
       </div>
-      {(message || thread) && <Button onClick={() => update({ inbox: group })}>Show full queue</Button>}
+      {message && !thread && <Button onClick={() => update({ inbox: group })}>Show full queue</Button>}
       {notice && <p role="status">{notice}</p>}
       {result.isError ? (
         <p role="alert">{result.error.message}</p>
@@ -242,6 +255,7 @@ export function Inbox({ csrf, customer = '' }: { csrf: string; customer?: string
           <Review
             key={item.id + ':' + item.version}
             item={item}
+            conversation={Boolean(thread)}
             csrf={csrf}
             reload={() => {
               void cache.invalidateQueries({ queryKey: ['customer'] })

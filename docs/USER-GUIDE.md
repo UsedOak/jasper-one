@@ -44,7 +44,7 @@ Use Ctrl+K or ⌘K to search. Enter a name, serial number or reference, choose a
 
 ## From inquiry to project
 
-Open **Client work → Correspondence**. Under **Needs review**, select **Create opportunity**, choose the customer, check the opportunity name and select **Save new inquiry**. For linked mail, correct any mistaken customer association first. Saving creates one New Inquiry and locks the message to that opportunity. No email is sent. Existing messages remain available without replaying alerts.
+Open **Client work → Correspondence**. Select **View conversation** to read messages for the same customer in that thread, newest first. The Administrator can read the message text. Power Users see linked summaries. Under **Needs review**, select **Create opportunity**, choose the customer, check the opportunity name and select **Save new inquiry**. For linked mail, correct any mistaken customer association first. Saving creates one New Inquiry and locks the message to that opportunity. No email is sent. Existing messages remain available without replaying alerts.
 
 New customer mail appears in Notifications. Unmatched mail alerts go to the Administrator. For device banners, enable push, check **Correspondence** under Push categories and save. Check that this device is registered and Standard priority is enabled.
 

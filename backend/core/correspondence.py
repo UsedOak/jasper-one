@@ -2,6 +2,8 @@
 
 import base64
 from email import policy
+from email.errors import MessageError
+from html.parser import HTMLParser
 from email.parser import BytesParser
 
 from customers.models import Customer
@@ -127,3 +129,53 @@ def notification_state(notification):
         return {"resolution":"restricted"}
     return dict(resolution="", reason="", state=item.status, timing="", urgency="",
                 nextAction=dict(label="Open correspondence", url=mail_url(item), blocked=False, reason=""))
+
+
+class _ReadableHTML(HTMLParser):
+    """Extract text only. Never resolve resources or return markup to a renderer."""
+
+    def __init__(self):
+        super().__init__()
+        self.parts = []
+        self.skip = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in {"head", "script", "style", "template", "svg", "iframe", "object"}:
+            self.skip.append(tag)
+        elif not self.skip and tag in {"p", "div", "li", "br", "tr", "blockquote", "h1", "h2", "h3"}:
+            self.parts.append("\n")
+        elif not self.skip and tag in {"td", "th"}:
+            self.parts.append(" ")
+
+    def handle_endtag(self, tag):
+        if self.skip and tag == self.skip[-1]:
+            self.skip.pop()
+
+    def handle_data(self, data):
+        if not self.skip:
+            self.parts.append(data)
+
+
+def message_text(raw):
+    """Bound the displayed text independently of the protected original."""
+    try:
+        mail = BytesParser(policy=policy.default).parsebytes(raw)
+        for subtype in ("plain", "html"):
+            part = mail.get_body(preferencelist=(subtype,))
+            if part is None or part.get_filename() is not None:
+                continue
+            try:
+                text = part.get_content()
+            except LookupError:
+                text = (part.get_payload(decode=True) or b"").decode("utf-8", "replace")
+            if subtype == "html":
+                parser = _ReadableHTML()
+                parser.feed(text)
+                parser.close()
+                text = "\n".join(line.strip() for line in "".join(parser.parts).splitlines() if line.strip())
+            text = text.strip()
+            if text:
+                return text[:64000] + ("\n… Message truncated" if len(text) > 64000 else "")
+    except (ValueError, AttributeError, TypeError, IndexError, RecursionError, MessageError):
+        pass
+    return ""

@@ -229,6 +229,33 @@ class Scheduled(fixtures.Protected):
 
 
 class Threads(fixtures.Protected):
+    def test_read_message_only_in_owner_conversation(self):
+        from django.contrib.auth.models import User
+        from core.models import Account
+        stream = InboxStream.objects.create(provider="gmail", account=uuid4())
+        mail_batch(stream, self.owner, "0", [fixtures.page(1, "a")], {"a": fixtures.message("a")})
+        item = InboxItem.objects.get()
+        query = {"group": "open", "thread": str(item.pk)}
+        def read(**params):
+            response = self.client.get("/api/inbox", params, secure=True)
+            self.assertEqual(response["Cache-Control"], "no-store")
+            return response.json()["items"][0]
+        self.assertNotIn("messageText", read(group="open"))
+        self.assertNotIn("messageText", read(group="open", message=str(item.pk)))
+        self.assertEqual(read(**query)["messageText"], "Private body")
+        customer = Customer.objects.create(name="Studio", kind="Business", status="Client")
+        result = self.client.post("/api/inbox", {
+            "action": "link", "id": str(item.pk), "version": item.version,
+            "reason": "Confirmed sender", "customer": str(customer.pk),
+        }, content_type="application/json", secure=True)
+        self.assertEqual(result.status_code, 200)
+        user = User.objects.create_user("viewer")
+        Account.objects.create(user=user, display="Test")
+        self.client.force_login(user)
+        row = read(group="linked", thread=str(item.pk))
+        self.assertNotIn("messageText", row)
+        self.assertNotIn("Private body", str(row))
+
     def test_new_billing_contact_and_notice(self):
         from customers.models import Contact, Person
         from notifications.models import Notification
@@ -312,6 +339,18 @@ class Threads(fixtures.Protected):
         self.assertTrue(source_state(notice)["resolution"])
         verify()
 
+    def test_conversation_text(self):
+        from .correspondence import message_text
+        from email.message import EmailMessage
+        mail = EmailMessage()
+        mail.set_content("<style>private</style><p>General &amp; sales</p><script>secret</script>"
+                         "<div>Details<img src='https://example.test/track'></div>", subtype="html")
+        mail.add_attachment("Attached content", filename="notes.txt")
+        self.assertEqual(message_text(mail.as_bytes()), "General & sales\nDetails")
+        self.assertEqual(message_text(b"Content-Disposition: attachment; filename=a.txt\n\nHidden"), "")
+        self.assertEqual(message_text(b"Subject: Empty\n\n"), "")
+        self.assertLess(len(message_text(b"Subject: Long\n\n" + b"a"*90000)), 64100)
+
     def test_conversation_and_restrictions(self):
         stream = InboxStream.objects.create(provider="gmail", account=uuid4())
         customer = Customer.objects.create(
@@ -360,6 +399,7 @@ class Threads(fixtures.Protected):
         ).json()["items"]
         self.assertEqual(len(rows), 3)
         self.assertEqual(rows[0]["direction"], "Sent")
+        self.assertEqual([r["messageText"] for r in rows], ["Sent", "Private body", "Private body"])
         customer.status = "Do Not Engage"
         customer.save()
         self.assertIsNone(deliver(7).customer_id)
