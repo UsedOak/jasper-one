@@ -918,7 +918,7 @@ def claim(stream):
 
 @transaction.atomic
 def commit(cfg, claimed, facts, problem, retry):
-    row, _stream, actor, _ = cfg
+    row, stream, actor, _ = cfg
     actor = User.objects.select_for_update().get(pk=actor.pk)
     current = IntegrationSetting.objects.select_for_update().get(pk=row.pk)
     lock()
@@ -953,12 +953,9 @@ def commit(cfg, claimed, facts, problem, retry):
     ):
         problem = "Provider identity or revision changed unexpectedly. Review the link."
     if problem:
-        job.failures += 1
-        job.due = (
-            now() + timedelta(seconds=max(120, retry))
-            if retry is not None and job.failures < 2
-            else None
-        )
+        job.failures = min(job.failures + 1, 32767)
+        delay = connections.read_retry_delay(stream.provider, job.failures, retry)
+        job.due = now() + timedelta(seconds=delay) if delay is not None else None
         job.version += 1
         job.problem = problem
         note(job, actor, "sync.review", problem)

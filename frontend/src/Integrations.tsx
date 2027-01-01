@@ -50,7 +50,7 @@ type Profile = {
     utc?: boolean
     discovery?: {
       reviews: number
-      scans: { kind: string; checked: string | null; problem: string; due: string | null }[]
+      scans: { failures: number; kind: string; checked: string | null; problem: string; due: string | null }[]
     } | null
     since: string
     count: number
@@ -342,6 +342,9 @@ export function Integrations({ csrf }: { csrf: string }) {
                                     (scan.checked
                                       ? businessTime(scan.checked)
                                       : 'Scheduled')}
+                                  {scan.due && scan.failures > 0 && (
+                                    <> · Automatic retry {businessTime(scan.due)}</>
+                                  )}
                                   {!scan.due && ' · Stopped'}
                                 </small>
                               ))}

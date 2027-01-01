@@ -4,6 +4,10 @@ See [opportunity progress and verified website workflows](../STAGE-7-WORKFLOWS.m
 
 For Inkvoice and DocuSeal see [automatic discovery and review](../STAGE-7-LINKS.md). Start discovery separately on each synthetic account after reviewing the Inkvoice quote expiry warning. Enable each provider before creating the fictional records to monitor.
 
+## Inkvoice recovery
+
+In **Admin → Integrations**, **Automatic retry** shows when the scheduler can next check that document type. Temporary connection errors, rate limits and provider outages recover automatically once reads succeed. The wait grows from two minutes to an hour, or longer when requested by Inkvoice. **Stopped** requires review. Check credentials, certificate, account and provider response before choosing **Retry discovery**. Existing stopped scans stay stopped until explicitly resumed. **Pause automatic sync** suspends checks. This policy also covers linked document reads. It never resubmits a customer change.
+
 ## First connection
 
 For Inkvoice and DocuSeal, first approve each service in **Admin → Network access → Provider addresses**. Leave unused services unconfigured. The setup form and server both require an approved destination before accepting a credential. See [provider addresses](../OPERATIONS.md#provider-addresses).

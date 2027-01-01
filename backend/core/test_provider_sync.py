@@ -301,7 +301,8 @@ class Monitoring(fixtures.Protected):
         ):
             call_command("process_workflows")
         job.refresh_from_db()
-        self.assertIsNone(job.due)
+        self.assertGreater(job.due, now() + timedelta(seconds=230))
+        self.assertEqual(job.failures, 2)
         self.assertEqual(
             ProviderLink.objects.get(stream__provider="docuseal").version, 2
         )
@@ -368,6 +369,16 @@ class Monitoring(fixtures.Protected):
         failed = poll(connections.RetryLater("Unavailable"))
         self.assertEqual(failed["state"], "accepted")
         self.assertTrue(failed["stale"])
+        poll(connections.RetryLater("Unavailable"))
+        job = ProviderLink.objects.get()
+        self.assertIsNotNone(job.due)
+        with patch("core.provider_sync.now", return_value=job.due), patch(
+            "core.connections.exchange", side_effect=[self.me, source]
+        ):
+            self.assertTrue(sync.tick("inkvoice"))
+        job.refresh_from_db()
+        self.assertEqual((job.failures, job.problem), (0, ""))
+        self.assertEqual(job.due, job.checked + timedelta(minutes=1))
         self.record["customer_id"] = "Different"
         self.assertIn("identity", poll(source)["problem"])
         self.assertFalse(Signal.objects.exists())

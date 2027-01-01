@@ -303,6 +303,47 @@ class Discovery(test_connections.Protected):
         self.assertEqual(transport.call_count, 3)
         self.assertEqual(sync.binding(ProviderLink.objects.get())["key"], "42")
 
+    def test_inkvoice_outage_recovers_without_resetting_discovery(self):
+        from unittest.mock import patch
+
+        from . import connections, discovery_jobs as jobs
+        from .models import DiscoveryScan
+
+        self.enable()
+        self.send("inkvoice", "discover", 3)
+        start = now()
+        invoice_due = start + timedelta(days=2)
+        DiscoveryScan.objects.filter(kind="invoice").update(due=invoice_due)
+        scan = DiscoveryScan.objects.get(kind="quote")
+        with patch("core.discovery_jobs.now", return_value=start) as clock, patch(
+            "core.discovery_jobs.fetch_batch", return_value=([], "", [], set())
+        ) as fetch:
+            jobs.run("inkvoice")
+            scan.refresh_from_db()
+            self.assertEqual(scan.checked, start)
+            for count, minutes in enumerate([2, 4, 8, 16, 32, 60, 60, 120], 1):
+                clock.return_value = scan.due
+                fetch.side_effect = connections.RetryLater("Busy", 7200 if count == 8 else 0)
+                jobs.run("inkvoice")
+                scan.refresh_from_db()
+                self.assertEqual(scan.checked, start)
+                self.assertEqual(scan.failures, count)
+                self.assertEqual(scan.due, clock() + timedelta(minutes=minutes))
+                jobs.run("inkvoice")
+                self.assertEqual(fetch.call_count, count + 1)
+            clock.return_value = scan.due
+            fetch.side_effect = None
+            jobs.run("inkvoice")
+            scan.refresh_from_db()
+            self.assertEqual((scan.problem, scan.failures, scan.checked), ("", 0, clock()))
+            self.assertEqual(scan.due, clock() + timedelta(minutes=2))
+            clock.return_value = scan.due
+            fetch.side_effect = connections.Unavailable("Access denied")
+            jobs.run("inkvoice")
+            scan.refresh_from_db()
+            self.assertIsNone(scan.due)
+            self.assertEqual(DiscoveryScan.objects.get(kind="invoice").due, invoice_due)
+
     def test_failed_discovery_is_bounded(self):
         from unittest.mock import patch
 

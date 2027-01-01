@@ -112,7 +112,7 @@ def health(monitor):
         "reviews": pending([stream]).count(),
         "scans": list(
             DiscoveryScan.objects.filter(stream_id=stream).values(
-                "kind", "checked", "problem", "due"
+                "kind", "checked", "problem", "due", "failures"
             )
         ),
     }
@@ -677,12 +677,14 @@ def finish(cfg, scan, found, problem, retry=None, visible=None, seen=None):
     task.lease = None
     task.available = visible or []
     task.problem = problem
-    task.failures = task.failures + 1 if retry is not None else 0
-    task.due = now() + timedelta(seconds=120 if retry is None else max(120, retry))
-    if retry is not None and (retry < 0 or task.failures >= 2):
-        task.due = None
     if retry is None:
         task.checked = now()
+        task.failures = 0
+        delay = 120
+    else:
+        task.failures = min(task.failures + 1, 32767)
+        delay = connections.read_retry_delay(stream.provider, task.failures, retry)
+    task.due = now() + timedelta(seconds=delay) if delay is not None else None
     task.save(
         update_fields=["available", "due", "lease", "checked", "failures", "problem"]
     )

@@ -2,6 +2,7 @@
 
 ## 1.5.3 · Correspondence
 
+- Automatically retry temporary Inkvoice discovery and linked document failures. Admin shows the next discovery retry time.
 - Power Users can manage all business modules, including Reports, expenses, receipts, Business settings, Vault and equipment archives. Admin and system controls remain restricted.
 - Read message text in the conversation view without loading remote content.
 - Open Correspondence directly under Client work. Existing Service inbox bookmarks still work.

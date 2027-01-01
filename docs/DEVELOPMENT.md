@@ -4,6 +4,8 @@
 
 ### 1.5.3 · Correspondence
 
+Inkvoice recovery uses the existing scheduler, leases, due times and failure counters. Isolated tests reproduced the previous second-failure stop for discovery and linked reads. Test the recovery schedule with core.test_provider_discovery, core.test_provider_sync and core.test_connections plus the integration card in integrations.spec.ts. See [retry policy](STAGE-7-LINKS.md). No migration or automatic restart of manually stopped work. To suspend reads, pause provider sync. A code rollback to the previous 1.5.3 build restores the two-failure cutoff.
+
 Gmail sync previously required an existing linked conversation and emitted no mail notifications. Keep the first-message rule limited to unambiguous active contacts. Sent form submissions lack trusted structured intake data, so creation uses explicit review, a locked message and the customer opportunity serializer and audit writer. The shared notification sender rechecks the message version before delivery. No retrospective matching or alert replay.
 
 Both roles can access all non-Admin business modules. Legacy vault grant flags remain in storage for compatibility. Vault still requires session unlock. See [Accounts](modules/ACCOUNTS.md) for the access model. Test accounts.spec.ts in both browsers, core.test_qualification for the Admin boundary, and receipt, settings, report and vault tests for business access.

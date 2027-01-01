@@ -4,6 +4,7 @@ import base64
 import hashlib
 import json
 import secrets
+import ssl
 import time
 from http.client import HTTPException, HTTPSConnection
 from urllib.parse import urlencode
@@ -29,6 +30,17 @@ class RetryLater(Unavailable):
     def __init__(self, message, retry_after=0):
         super().__init__(message)
         self.retry_after = retry_after
+
+
+def read_retry_delay(provider, failures, retry_after):
+    """Delay in seconds for scheduled reads only. None means operator review."""
+    if retry_after is None or retry_after < 0:
+        return None
+    if provider != "inkvoice":
+        return max(120, retry_after) if failures < 2 else None
+    # Bound the exponent as well as the delay during extended outages.
+    delay = min(3600, 120 * 2 ** min(failures - 1, 5))
+    return max(delay, retry_after)
 
 
 class Missing(Unavailable):
@@ -122,7 +134,7 @@ def exchange(host, path, headers=None, form=None, *, customer=None):
                 "Provider rate limit reached."
                 if response.status == 429
                 else "Provider temporarily unavailable.",
-                seconds,
+                max(0, seconds),
             )
         if response.status == 404:
             raise Missing(
@@ -146,6 +158,8 @@ def exchange(host, path, headers=None, form=None, *, customer=None):
         if not isinstance(payload, dict):
             raise TypeError
         return payload
+    except ssl.SSLCertVerificationError:
+        raise Unavailable("Provider certificate verification failed.") from None
     except (HTTPException, OSError):
         raise RetryLater("Provider connection failed.") from None
     except (ValueError, TypeError, RecursionError):

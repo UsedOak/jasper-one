@@ -117,6 +117,31 @@ class Connections(Protected):
         self.assertFalse(InboxItem.objects.exists())
         self.assertGreater(verify()[0], 0)
 
+    def test_inkvoice_read_failure_classification(self):
+        import ssl
+
+        from .connections import RetryLater, read_retry_delay
+
+        connection = self.transport.return_value
+        response = connection.getresponse.return_value
+        for status, header, expected in (
+            (503, "", 3600),
+            (429, "7200", 7200),
+            (503, "Sun, 06 Nov 1994 08:49:37 GMT", 3600),
+            (429, "invalid", None),
+            (403, "", None),
+        ):
+            response.status = status
+            response.getheader.return_value = header
+            with self.assertRaises(Unavailable) as caught:
+                exchange(HOSTS["inkvoice"], "/api/v1/auth/me")
+            retry = getattr(caught.exception, "retry_after", None)
+            self.assertEqual(read_retry_delay("inkvoice", 32767, retry), expected)
+        connection.request.side_effect = ssl.SSLCertVerificationError()
+        with self.assertRaises(Unavailable) as caught:
+            exchange(HOSTS["inkvoice"], "/api/v1/auth/me")
+        self.assertNotIsInstance(caught.exception, RetryLater)
+
     def test_redirects_and_wrong_hosts(self):
         with self.assertRaises(Unavailable):
             exchange("unknown.fixture.test", "/")

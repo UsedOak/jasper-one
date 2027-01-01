@@ -486,7 +486,13 @@ test('Administrator opts into each provider independently', async ({ page }) => 
       monitor: enabled.has(provider)
         ? {
             utc,
-            discovery: discovering.has(provider) ? { reviews: 1, scans: [] } : null,
+            discovery: discovering.has(provider) ? {
+              reviews: 1,
+              scans: provider === 'inkvoice' ? [{
+                kind: 'quote', checked: null, problem: 'Provider temporarily unavailable.',
+                failures: 3, due: '2027-01-01T18:40:00Z',
+              }] : [],
+            } : null,
             count: 1,
             since: new Date().toISOString(),
             issues: 0,
@@ -543,6 +549,11 @@ test('Administrator opts into each provider independently', async ({ page }) => 
       expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(3)
       await dialog.getByRole('button', { name }).click()
       await expect(dialog).toBeHidden()
+      if (name === 'Start discovery' && provider === 'Inkvoice') {
+        await expect(card).toContainText('Automatic retry')
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThan(3)
+        if (process.env.CAPTURE) await page.screenshot({path:'test-results/qa-discovery.png',fullPage:true})
+      }
       await expect(card).toContainText(
         name.startsWith('Enable') || name === 'Pause customer sync'
           ? '1 linked'
