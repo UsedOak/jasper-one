@@ -2,6 +2,14 @@
 
 Use a dedicated Ubuntu Server 26.04 x86-64 host, a non-root account with sudo, an assigned IPv4 address and access to Ubuntu and Python package repositories. Development builds also need access to npm. Reserve TCP 8443 on the trusted network. The installer configures native systemd units, PostgreSQL 18, an application virtual environment and a host-wide journald retention policy. It needs at least 2 GiB free for staging. Allow additional capacity for documents, database growth and recovery operations.
 
+## Upgrading to 1.5.2
+
+Use the matching 1.5.2 archive, checksum, profile and origin. Projects migration 0012 seeds one replaceable preview job per website, including installations upgrading from 1.5.0. Only eligible live sites are fetched. No change to original files or maintenance records. Retain a matching recovery set, and resume an interruption with the same package. Prefer forward repair. Older versions do not manage the new jobs. Stop the preview socket if restoring an older installation and restore matching database and application versions together.
+
+Both profiles require Ubuntu Node.js, AppArmor and Chromium libraries. The archive includes the locked Playwright Core runtime. First installation needs access to the Playwright browser CDN for the pinned Linux x64 headless shell. The installer verifies the executable digest, installs a path-specific user namespace profile and tests the renderer using a synthetic HTML document and PNG without external traffic. Keep the browser sandbox enabled. A failure of this check requires remediation before activation.
+
+The existing workflow timer claims one due job per cycle. Check `systemctl is-active jasper-workflows.timer jasper-preview.socket`. The socket allows one temporary renderer at a time, with a private network namespace, no application credentials, 768 MiB memory limit, 125% CPU quota and 42-second lifetime. Only the separate broker connects, using certificate-verified HTTPS on public IPv4 port 443. Each anonymous GET and redirect is validated and pinned. Administrative and provider hosts are excluded. The broker has a 38-second deadline, 96 requests, 4 MiB per response and 18 MiB total. Oversized assets, authenticated content, IPv6-only sites and challenge pages can be unavailable. The renderer retains no profile. PostgreSQL stores one WebP up to 1 MiB per website, included in database backups.
+
 ## Upgrading to 1.5.0
 
 Save drafts and let active uploads finish. Install the 1.5.0 archive using the original mode, address and matching full revision. Applies customer responsibility, logistics and location link migrations and grants. Existing linked files are company-wide. Billing and original job titles remain intact. Refresh open clients after installation. Verify grant application, pending migrations and the ledger before resuming edits.
@@ -60,8 +68,8 @@ After interruption retry the identical package and revision. Verify the recorded
 
 | Package command | Installed behavior |
 |---|---|
-| `bash install.sh --production` | Uses compiled browser assets. Installs the runtime without Node.js, npm or backend test suites. Opens in Setup Mode. |
-| `bash install.sh --development` | Adds Node.js 22.12+ within major 22 and npm, installs locked frontend dependencies and rebuilds assets. Retains backend tests. Use fictional data. |
+| `bash install.sh --production` | Uses compiled browser assets. Uses Node.js for previews and excludes npm and backend test suites. Opens in Setup Mode. |
+| `bash install.sh --development` | Uses Node.js 22.12+ within major 22 and adds npm, installs locked frontend dependencies and rebuilds assets. Retains backend tests. Use fictional data. |
 
 **Release 1.2.3** — Production opens in Setup Mode. The protected Administrator can activate the local workspace once. Never switch profiles or import a development database. Use a clean host with new keys. Keep evaluation hosts isolated from real providers and use fictional data during qualification.
 

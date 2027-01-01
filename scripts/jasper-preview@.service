@@ -1,0 +1,28 @@
+[Unit]
+Description=Render one public homepage
+[Service]
+DynamicUser=yes
+User=jasperpreview
+StandardInput=socket
+StandardOutput=socket
+StandardError=null
+ExecStart=/usr/bin/node /opt/jasper-preview/render.cjs
+Environment=HOME=/tmp PLAYWRIGHT_BROWSERS_PATH=/opt/jasper-preview/browsers
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectProc=invisible
+TemporaryFileSystem=/run /tmp:size=128M /dev/shm:size=96M
+InaccessiblePaths=-/opt/jasper-one -/etc/jasper-one -/var/lib/jasper-one
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+MemoryMax=768M
+MemorySwapMax=0
+CPUQuota=125%
+TasksMax=128
+RuntimeMaxSec=42
+TimeoutStopSec=2
+UMask=0077

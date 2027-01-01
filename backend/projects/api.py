@@ -1,5 +1,5 @@
 from foundation.policy import justified, is_owner
-from . import maintenance
+from . import maintenance, previews
 from configuration.calendar import today
 import hashlib
 import io, json, re, zipfile, ipaddress
@@ -410,7 +410,7 @@ def read(p):
         details=p.details,
         wires=wiring(p),milestones=list(milestones(p)),
         preview=p.preview,
-        website=dict(site_data(p.site),maintenance=maintenance.resolve(
+        website=dict(site_data(p.site),preview=current_preview(p.site) if p.site.customer_id == p.customer_id else None,maintenance=maintenance.resolve(
             maintenance.designated(Website.objects.filter(pk=p.site_id,customer=p.customer)).values_list(
                 "contract",flat=True).first(),today())) if p.site else None,
         assets=links,
@@ -482,6 +482,7 @@ def save_site(d, actor, customer, site=None, *, intent=None, fingerprint=""):
         action = "registered"
     site.lifecycle = lifecycle
     site.save()
+    previews.register(site)
     for claim in site.sitedomain_set.filter(ended=None):
         if hosts.get(claim.host) == claim.primary:
             del hosts[claim.host]
@@ -498,11 +499,15 @@ def save_site(d, actor, customer, site=None, *, intent=None, fingerprint=""):
     return site
 
 
+def current_preview(site):
+    return previews.describe(site_previews(Website.objects.select_related("customer")).get(pk=site.pk))
+
+
 def site_detail(site):
     contract = site.siteevent_set.filter(customer=site.customer,action="maintenance").order_by("-version").first()
     events = site.siteevent_set.order_by("-version")[:50]
     return Response(dict(
-        **site_data(site), customer=customer_info(site.customer),
+        **site_data(site), customer=customer_info(site.customer), preview=current_preview(site),
         maintenance=maintenance.resolve(contract.snapshot if contract else None,today()),
         aliases=aliases(site), lifecycle=site.lifecycle, review=site.domain_review,
         materials=[dict(**file_info(m.revision),role=m.role)
@@ -538,6 +543,20 @@ def manage_site(d, actor, action):
         customer = get(Customer.objects.select_for_update(), pk=uid(d.get("customer")))
         return site_detail(save_site(d, actor, customer, intent=intent, fingerprint=fingerprint))
     site = get(Website.objects.select_for_update(), pk=uid(d.get("id")))
+    if action == "previewPreference":
+        require_new_business(site.customer)
+        expect_version(site.version, d.get("siteVersion"))
+        manual = d.get("manual")
+        check(type(manual) is bool)
+        previews.register(site)
+        check(not manual or current_preview(site)["supplied"], "Link a screenshot first.")
+        previews.SitePreview.objects.filter(pk=site.pk).update(manual=manual)
+        site.version += 1
+        site.save(update_fields=["version"])
+        record_history(SiteEvent, actor=actor, customer=site.customer, site=site, version=site.version,
+                       action="preview preference", intent=intent, fingerprint=fingerprint,
+                       snapshot=dict(domain=site.domain, aliases=aliases(site), lifecycle=site.lifecycle, manual=manual))
+        return site_detail(site)
     if action=="maintenance":
         require_new_business(site.customer)
         check(site.lifecycle not in ("Retired","Handed over"),"Review website ownership first.")
@@ -574,8 +593,12 @@ def manage_site(d, actor, action):
 
 def site_previews(rows):
     from django.db.models import Exists
+    from django.db.models.functions import Coalesce
+    from datetime import datetime, timezone as utc
+    rows = rows.select_related("capture", "customer__retirement").defer("capture__image").annotate(
+        earliest=Coalesce("capture__changed_domain", datetime(1970,1,1,tzinfo=utc.utc)))
     def latest(field):
-        filters = dict(role="Screenshot",revision__node__state="active",
+        filters = dict(role="Screenshot", created__gte=OuterRef("earliest"),revision__node__state="active",
                        revision__node__link__customer_id=OuterRef("customer_id"))
         direct = SiteMaterial.objects.filter(site_id=OuterRef("pk"),**filters)
         projects = Material.objects.filter(project__site_id=OuterRef("pk"),**filters)
@@ -655,11 +678,16 @@ def websites(d):
                 domain=s.domain,
                 platform=s.platform,
                 customer=customer_info(s.customer),
-                photo=f"/api/files/{s.photo}/{s.edition}/thumb" if s.photo else "",
+                preview=(preview := previews.describe(s)), photo=preview["photo"],
             )
             for s in rows[(page - 1) * 24 : page * 24]
         ],
     )
+
+
+def project_covers(batch):
+    sites = site_previews(Website.objects.filter(pk__in=[p.site_id for p in batch if p.site_id]))
+    return {(site.pk,site.customer_id):previews.describe(site)["photo"] for site in sites}
 
 
 def listing(d):
@@ -708,14 +736,17 @@ def listing(d):
     )
     page = d.get("page", 1)
     check(type(page) is int and 1 <= page <= 100000)
+    batch = list(rows[(page - 1) * 24 : page * 24])
+    covers = project_covers(batch)
     return dict(
         exists=exists,count=rows.count(),
         items=[
             dict(
                 **summary(p),
-                photo=f"/api/files/{p.photo}/{p.edition}/thumb" if p.photo else "",
+                photo=covers.get((p.site_id,p.customer_id),"") if p.site_id else
+                      f"/api/files/{p.photo}/{p.edition}/thumb" if p.photo else "",
             )
-            for p in rows[(page - 1) * 24 : page * 24]
+            for p in batch
         ],
     )
 
@@ -925,7 +956,13 @@ def projects(request):
         return foreground_check(d)
     if action == "siteDetail":
         return site_detail(get(Website.objects.select_related("customer"), pk=uid(d.get("id"))))
-    if action in ("registerSite", "updateSite", "siteMaterial", "maintenance"):
+    if action == "refreshPreview":
+        with transaction.atomic():
+            site = get(Website.objects.select_for_update(), pk=uid(d.get("id")))
+            expect_version(site.version, d.get("siteVersion"))
+            previews.request_refresh(site)
+            return Response(current_preview(site))
+    if action in ("previewPreference", "registerSite", "updateSite", "siteMaterial", "maintenance"):
         return manage_site(d, actor, action)
     if action == "websites":
         return Response(websites(d))

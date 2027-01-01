@@ -168,6 +168,7 @@ def overview(request):
 
 
 from projects.api import projects
+from projects.previews import image as website_preview
 
 from workflows.api import endpoint
 from service.api import endpoint as service_endpoint
@@ -235,6 +236,7 @@ urlpatterns = [
     path("api/brand", configuration.brand),
     path("api/brand/logo", configuration.brand_logo),
     path("api/projects",projects),
+    path("api/projects/preview/<uuid:key>/<int:revision>", website_preview),
     path("projects",index),
     path("websites", index),
     path("websites/new", index),

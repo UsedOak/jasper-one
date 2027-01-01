@@ -54,6 +54,8 @@ class Command(BaseCommand):
         from core.activation import pending
         if not pending():
             self.cycle()
+            from projects import previews
+            previews.tick()
         maintenance.run()
         health.check()
         recovery.tick()

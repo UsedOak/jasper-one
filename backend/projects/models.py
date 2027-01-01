@@ -282,3 +282,16 @@ class ForegroundCheck(m.Model):
     checked = m.DateTimeField()
     category = m.CharField(max_length=24)
     status = m.PositiveSmallIntegerField(null=True)
+
+
+class SitePreview(m.Model):
+    """One replaceable derivative and one coalescing job per website."""
+    site = m.OneToOneField(Website, on_delete=m.CASCADE, primary_key=True, related_name="capture")
+    domain = m.CharField(max_length=253)
+    due = m.DateTimeField(db_index=True)
+    attempted = m.DateTimeField(null=True)
+    captured = m.DateTimeField(null=True)
+    failed = m.BooleanField(default=False)
+    manual = m.BooleanField(default=False)
+    changed_domain = m.DateTimeField(null=True)
+    image = m.BinaryField(null=True)

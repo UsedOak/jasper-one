@@ -63,6 +63,14 @@ Open a customer and choose **Service** (under **More sections** on small screens
 * In Upcoming, review recurring expenses. Pausing holds the schedule. Resume places missed periods in review on the next workflow pass. Confirm actual payments individually. After a Jasper-paid renewal open Dates and coverage to record or link an expense. Use **Link existing expense** if the same bill was already recorded from Upcoming. One shared bill needs only one payment. Save a draft to reserve a source, then follow its reference to **Resume draft** or **Discard draft**. A reversal leaves a reference for review and allows a replacement. Open **Posted costs** to trace the monthly or project figure to each expense.
 * Review missing evidence shows verified undated Inkvoice applications. Review project shares there. A missing payment date, gross basis or adjustment record can leave collections, contribution, margin, earnings per hour and monthly operating results unavailable. The CSV rechecks the preview before downloading. Refresh changed reports.
 
+## Website previews
+
+Open **Websites** or the customer’s **Websites** tab. A live site with a confirmed primary domain enters the preview queue automatically. Archived, merged and Do Not Engage customers are excluded. Select the expand icon to inspect the last image. The capture time uses business time. A screenshot does not establish reachability or maintenance coverage.
+
+Use **Refresh preview** on the card or in website details. Requests coalesce and the button becomes available 15 minutes after an attempt. Successful previews refresh after 30 days. Failed attempts keep the previous image and retry after one day. A site without an image shows the illustration.
+
+To choose your own image, link a **Screenshot** in **Documents and screenshots** and enable **Prefer manually supplied screenshot**. This selects the latest available screenshot across the site and linked projects. Automatic refresh continues in the background. Changing the primary domain clears the automatic image and selection. Previous screenshots stay in the file history.
+
 ## Websites and renewals
 
 1. Open **Websites** beside **Equipment** in the sidebar. To see one customer’s sites, open their **Websites** tab. On smaller screens choose **More sections** if needed. Registering a website there preselects the customer. Search by name or alias, or choose **Overdue**, **Due within 90 days** or **Missing setup**. Register an existing website without a project. For a redesign, select the existing website when creating the project.

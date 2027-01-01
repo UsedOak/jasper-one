@@ -96,10 +96,10 @@
 }
 
 /* Keep photographs and illustrated covers at the same scale. */
-.projectArea .projectGrid:has(> a.projectCard) {
+.projectArea .projectGrid:has(> :is(a.projectCard,.websiteCard)) {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
 }
-.projectGrid > a.projectCard:only-child { max-inline-size: 38rem }
+.projectGrid > :is(a.projectCard,.websiteCard):only-child { max-inline-size: 38rem }
 .projectGrid > a.projectCard > small:empty { display: none }
 /* Sparse directories get room for names without turning one record into a banner. */
 .content .crm .gridCards:has(> .customerCard),
@@ -110,7 +110,7 @@
 .content :is(.gridCards > .customerCard, .svcCards > *, .eqGrid > .eqCard):only-child {
   max-inline-size: 38rem;
 }
-.content :is(.gridCards:has(> .customerCard), .svcCards, .eqGrid:has(> .eqCard), .projectGrid:has(> a.projectCard)):has(> :nth-child(2):last-child) {
+.content :is(.gridCards:has(> .customerCard), .svcCards, .eqGrid:has(> .eqCard), .projectGrid:has(> :is(a.projectCard,.websiteCard))):has(> :nth-child(2):last-child) {
   max-inline-size: 78rem;
 }
 

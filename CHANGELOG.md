@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.2 · Automated Website Previews
+
+- Capture eligible live homepages in a sandboxed desktop browser and refresh every 30 days.
+- Enlarge or refresh a preview from Websites, see its capture time and prefer an uploaded screenshot in details.
+- Share one local WebP across customer, project and website views. Keep the last success on failure and invalidate it on a domain change.
+
 ## 1.5.1 · Customer Intelligence
 
 - Follow linked activity across the customer workspace, with local date groups and returnable filters.

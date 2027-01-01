@@ -11,6 +11,7 @@ python3 -I scripts/release.py check "$pin" > "$stage/jasper-one/publication.json
 git archive "$pin" VERSION backend frontend scripts install.sh docs/licenses docs/INSTALLATION.md docs/SECURITY_RECOVERY.md docs/USER-GUIDE.md docs/OPERATIONS.md docs/modules/WORKFLOWS.md | tar xf - -C "$stage/jasper-one"
 cd "$stage/jasper-one"
 (cd frontend && npm ci --ignore-scripts --no-fund --no-audit && npm run build)
+cp -R frontend/node_modules/playwright-core preview-runtime
 file="jasper-one-$(cat VERSION)-$pin.tar.gz"
 tar --exclude=frontend/node_modules --exclude="deploy-*.sh" --exclude=extra-hosts --exclude=recovery-check.sh --exclude=.git --owner=0 --group=0 -czf "$out/$file" .
 cd "$out"

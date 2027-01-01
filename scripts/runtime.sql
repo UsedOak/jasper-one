@@ -84,3 +84,4 @@ GRANT SELECT, INSERT ON finance_paymentreview, finance_paymentshare TO jasperone
 GRANT SELECT, INSERT, UPDATE ON projects_foregroundcheck TO jasperone;
 GRANT SELECT, INSERT, DELETE ON customers_contactlocation TO jasperone;
 GRANT SELECT, INSERT, UPDATE (link_id), DELETE ON files_linklocation TO jasperone;
+GRANT SELECT, INSERT, UPDATE ON projects_sitepreview TO jasperone;

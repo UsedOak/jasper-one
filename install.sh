@@ -167,6 +167,7 @@ fi
 sudo test -s "$etc/push.key"
 sudo install -d -m 755 "$app" "$app/frontend" "$etc"
 sudo install -d -o jasperone -g jasperone -m 700 /var/lib/jasper-one /var/lib/jasper-one/objects
+bash scripts/install-preview.sh
 phase prepared
 if [[ -f /etc/systemd/system/jasper-workflows.timer ]]; then
     sudo systemctl stop jasper-workflows.timer
@@ -184,6 +185,7 @@ phase paused
 sudo python3.14 -m venv "$app/venv"
 sudo "$app/venv/bin/pip" install --only-binary=:all: -r backend/requirements.txt
 sudo "$app/venv/bin/pip" check
+sudo -u jasperone "$app/venv/bin/python" -I - < scripts/test-preview.py
 if ! sudo test -f "$etc/secret"; then
     sudo bash -c 'umask 077; openssl rand -hex 48 > /etc/jasper-one/secret'
 fi

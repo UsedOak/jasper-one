@@ -1,0 +1,6 @@
+# Grant Chromium its own user namespace only at the root-owned installation path.
+abi <abi/5.0>,
+include <tunables/global>
+profile jasper-preview /opt/jasper-preview/browsers/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell flags=(unconfined) {
+  userns,
+}

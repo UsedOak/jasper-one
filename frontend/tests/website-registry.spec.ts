@@ -142,3 +142,44 @@ test('register and retrieve a website without a project',async({page,browserName
   await page.locator('.joResults button').filter({hasText:'Meadow studio'}).click()
   await expect(page.getByLabel('Find service',{exact:true})).toBeVisible()
 })
+
+test('website preview stays visible during refresh and opens in the gallery',async({page,browserName})=>{
+  await page.goto('/')
+  await page.getByLabel('Username').fill('operator')
+  await page.getByLabel('Password',{exact:true}).fill(process.env.TEST_PASSWORD!)
+  await page.getByRole('button',{name:'Sign in'}).click()
+  await page.getByText('Recent activity').waitFor()
+  const id='03030303-aaaa-4444-bbbb-010101010101'
+  const preview={eligible:true,photo:'/api/projects/preview/'+id+'/10',pending:false,captured:'2026-12-20T13:30:00Z'}
+  const site={id,customer:{name:'Studio',status:'Client'},siteName:'Meadow example',
+    platform:'Static',domain:'meadow.example.test',lifecycle:'Live',maintenance:{status:'Unknown'},version:2,
+    days:null,preview}
+  await page.route('**/api/projects/preview/**',r=>r.fulfill({contentType:'image/svg+xml',
+    body:'<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900"><rect width="1440" height="900" fill="#116d77"/><text x="110" y="220" font-size="90" fill="white">Meadow</text></svg>'}))
+  await page.route('**/api/projects',async route=>{
+    const d=route.request().postDataJSON()
+    if(d.action==='websites')return route.fulfill({json:{items:[site],count:1,exists:true}})
+    if(d.action==='refreshPreview'&&d.id===id&&d.siteVersion===2){
+      preview.pending=true
+      return route.fulfill({json:preview})
+    }
+    await route.continue()
+  })
+  await page.goto('/websites')
+  const art=page.locator('.websiteCard .siteWindow img')
+  await expect(art).toHaveJSProperty('naturalWidth',1440)
+  for(const width of [320,390,820,1440]){
+    await page.setViewportSize({width,height:844})
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1)
+    await expect(art).toHaveCSS('object-fit','cover')
+    if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+'/'+browserName+'-preview-'+width+'.png',fullPage:true})
+  }
+  await page.getByRole('button',{name:'Enlarge meadow.example.test preview'}).click()
+  await expect(page.getByRole('dialog',{name:'Photo viewer'}).locator('img')).toHaveJSProperty('naturalWidth',1440)
+  await page.keyboard.press('Escape')
+  const refresh=page.getByRole('button',{name:'Refresh preview'})
+  await refresh.click()
+  await expect(page.getByText('Refreshing preview…')).toBeVisible()
+  await expect(refresh).toBeDisabled()
+  await expect(art).toHaveJSProperty('naturalWidth',1440)
+})

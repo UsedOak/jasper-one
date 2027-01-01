@@ -1,0 +1,11 @@
+[Unit]
+Description=Jasper One isolated preview renderer
+[Socket]
+ListenStream=/run/jasper-preview.sock
+SocketUser=root
+SocketGroup=jasperone
+SocketMode=0660
+Accept=yes
+MaxConnections=1
+[Install]
+WantedBy=sockets.target

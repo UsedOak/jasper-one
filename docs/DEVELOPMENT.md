@@ -2,6 +2,10 @@
 
 ## Current development handoff
 
+### 1.5.2 · Automated Website Previews
+
+See [installation and sandbox checks](INSTALLATION.md#upgrading-to-152). Run the existing PostgreSQL suite and scripts/test-site-upgrade.sh in separate pg_virtualenv clusters. Exercise tests/website-registry.spec.ts with Chromium and WebKit. Use scripts/test-preview.py through the installer to check the real isolated renderer offline. Keep the Playwright lock, browser revision, binary digest and AppArmor path synchronized when updating Chromium.
+
 ### 1.5.0 · Customer Intelligence
 
 See [customer verification](PROGRESS-1.5.md) and [upgrade notes](INSTALLATION.md#upgrading-to-150). Run scripts/test-customer-upgrade.sh in a fresh PostgreSQL 18 pg_virtualenv after the service upgrade test. The browser fixture uses a separate cluster and synthetic records. CUSTOMER_EVIDENCE selects a local directory for filming the mixed profile.

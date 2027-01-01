@@ -26,7 +26,8 @@ PY
 python backend/manage.py migrate --noinput >/dev/null
 python backend/manage.py migrate --noinput >/dev/null
 python backend/manage.py shell <<'PY'
-from projects.models import SiteDomain, Website
+from projects.models import SiteDomain, Website, SitePreview
+assert SitePreview.objects.filter(image=None,captured=None).count() == 3
 assert Website.objects.filter(domain_review=True).count() == 2
 assert SiteDomain.objects.get().host == "unique.example.org"
 from projects.models import ProviderService, RenewalDecision

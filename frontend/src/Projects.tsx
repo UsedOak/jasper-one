@@ -1,5 +1,6 @@
 import {Maintenance,useCoverageRefresh,Shield,type Contract} from './Maintenance'
 import {Gallery} from './Gallery'
+import {useBusinessDate} from './business'
 import {Tile,Cover} from './Identity'
 import {Checklist,Status} from './Experience'
 import {Finance} from './Finance'
@@ -12,7 +13,7 @@ import {requirementStatus} from './Readiness'
 import { useEffect, useRef, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Globe, Network, Plus, ArrowLeft, FileText, ArrowUpRight } from 'lucide-react'
+import { RefreshCw, Globe, Network, Plus, ArrowLeft, FileText, ArrowUpRight } from 'lucide-react'
 import { Suggest } from './Suggest'
 import { Button } from './Button'
 import { RelationshipPicker, customerLabel, customerSearch, Select, type CustomerOption } from './Selection'
@@ -28,6 +29,7 @@ import './projects.css'
 
 type Props = { csrf: string }
 type Site = {
+  preview?: Preview
   maintenance:Contract
   days: number|null
   obligation: string
@@ -161,6 +163,58 @@ const checkLabels:Record<string,string>={
   tls:'TLS check failed', timeout:'Timed out', unavailable:'Check unavailable',
   skipped:'Not checked', busy:'Already checking',
 }
+type Preview = {
+  photo:string; captured:string|null; failed:boolean; pending:boolean
+  retryAt:string|null; manual:boolean; supplied:boolean; eligible:boolean
+}
+
+function PreviewArt({site}:{site:Site}) {
+  const photo=site.preview?.photo
+  const [broken,fail]=useState('')
+  return <div className="projectArt siteWindow">{photo&&photo!==broken
+    ? <img src={photo} alt="" loading="lazy" onError={()=>fail(photo)}/>
+    : <Cover scene="sea" seed={site.id}/>}</div>
+}
+
+function PreviewControls({site,csrf,detail=false}:Props & {site:Site & {customer:CustomerOption};detail?:boolean}) {
+  const cache=useQueryClient()
+  const task=useTask()
+  const p=site.preview
+  const local=useBusinessDate()
+  const [now,tick]=useState(Date.now)
+  const retry=p?.retryAt ? Date.parse(p.retryAt) : 0
+  useEffect(()=>{
+    if(retry<=now)return
+    const timer=setTimeout(()=>tick(Date.now()),Math.max(0,retry-Date.now())+50)
+    return ()=>clearTimeout(timer)
+  },[retry,now])
+  if(!p)return null
+  const photo=p.photo.replace('/thumb?', '/preview?')
+  const manual=p.photo.startsWith('/api/files/')
+  const change=(preference=false)=>task.run(async()=>{
+    await request(csrf,{id:site.id,siteVersion:site.version,...(preference
+      ? {action:'previewPreference',intent:crypto.randomUUID(),manual:!p.manual}
+      : {action:'refreshPreview'})})
+    await Promise.all(['managedSite','projects','project','customerIntel'].map(key=>cache.invalidateQueries({queryKey:[key]})))
+  })
+  return <div className="previewControls">
+    <div>
+      {manual&&<small>Manual screenshot</small>}
+      {p.captured&&<small>Captured {local(p.captured)}</small>}
+      {p.pending?<small role="status">{p.captured?'Refreshing preview…':'Preview queued'}</small>:
+        p.failed&&<small>Capture unavailable{p.eligible?' · Retrying automatically':''}</small>}
+      {p.eligible&&!p.pending&&retry>now&&<small>Refresh after {local(p.retryAt!)}</small>}
+      {task.error&&<small role="alert">{task.error}</small>}
+    </div>
+    {photo&&<Gallery photo={photo} photos={[{photo,name:site.domain+' preview'}]}/>}
+    {p.eligible&&<Button type="button" disabled={task.busy||p.pending||retry>now} onClick={()=>change()}>
+      <RefreshCw size={16}/> Refresh preview</Button>}
+    {detail&&!blocked(site.customer)&&(p.supplied||p.manual)&&
+      <label><input type="checkbox" checked={p.manual} disabled={task.busy} onChange={()=>change(true)}/>
+        Prefer manually supplied screenshot</label>}
+  </div>
+}
+
 function Reachability({site,csrf,detail=false,saved=false}:Props & {site: Site & {customer:CustomerOption};detail?:boolean;saved?:boolean}) {
   const node=useRef<HTMLSpanElement>(null)
   const [visible,show]=useState(false)
@@ -233,6 +287,7 @@ export function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
   const args = { action: 'websites', q, customer, page, all, lifecycle, attention, responsibility }
   const list = useQuery({
     queryKey: ['projects', args],
+    refetchInterval:q=>q.state.data?.items.some(s=>s.preview?.pending)?30000:false,
     queryFn: () =>
       request<{ exists:boolean; count: number; items: (Site & { customer: CustomerOption; photo: string })[] }>(csrf, args),
   })
@@ -298,9 +353,10 @@ export function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
           )}
           <div className="projectGrid">
             {list.data.items.map((s) => (
-              <Link className="panel projectCard" key={s.id} id={'site-'+s.id}
+              <article className="panel projectCard websiteCard" key={s.id}>
+              <Link id={'site-'+s.id}
                 state={{gallery:true}} onClick={()=>remember(s.id)} to={'/websites/' + s.id}>
-                <div className="projectArt siteWindow">{s.photo ? <img src={s.photo} alt="" /> : <Cover scene="sea" seed={s.id}/>}</div>
+                <PreviewArt site={s}/>
                 <h2>{s.siteName}</h2>
                 <b>{s.domain}</b>
                 <small>
@@ -312,6 +368,8 @@ export function SiteGallery({ csrf, customer }: { customer?: string } & Props) {
                 {s.draft&&<strong>Review existing coverage</strong>}
                 <span className="projectState">{s.review?'Review domain':s.lifecycle||'Status unknown'}</span>
               </Link>
+              <PreviewControls site={s} csrf={csrf}/>
+              </article>
             ))}
           </div>
           {(page > 1 || list.data.count > 24) && (
@@ -1385,7 +1443,7 @@ function Workspace({ csrf, p, save, reload }: { p: Detail; save: (p: Detail) => 
         title={p.name}
         reference={p.code + ' · ' + p.kind}
         art={
-          <Art p={{ ...p, photo: p.files.find((f) => ['Screenshot', 'Photo'].includes(f.role))?.photo }} />
+          <Art p={{ ...p, photo: p.website ? p.website.preview?.photo : p.files.find((f) => ['Screenshot', 'Photo'].includes(f.role))?.photo }} />
         }
         actions={primary}
       >
@@ -1650,6 +1708,7 @@ export function WebsiteWorkspace({csrf,vault}: Props & {vault?:boolean}) {
   const search = useMemo(()=>customerSearch(csrf),[csrf])
   const record = useQuery({
     queryKey:['managedSite',id], enabled:!!id, retry:false,
+    refetchInterval:q=>q.state.data?.preview?.pending?30000:false,
     queryFn:()=>request<ManagedSite>(csrf,{action:'siteDetail',id}),
   })
   const s = record.data
@@ -1706,6 +1765,8 @@ export function WebsiteWorkspace({csrf,vault}: Props & {vault?:boolean}) {
       {s.siteName!==s.customer.name&&s.siteName!==s.domain&&<h2>{s.siteName}</h2>}
       <div className="projectLine"><span>{s.platform} · {s.lifecycle||'Status unknown'}</span>
         <Reachability key={s.id+s.version} detail saved={route.state?.justSaved} site={s} csrf={csrf}/></div>
+      {s.preview?.photo&&<PreviewArt site={s}/>}
+      <PreviewControls site={s} csrf={csrf} detail/>
       {s.aliases.length>0&&<p>Additional domains · {s.aliases.join(', ')}</p>}
     </section>
     <Maintenance key={s.id+s.version} fact={s.maintenance} disabled={blocked(s.customer)||['Retired','Handed over'].includes(s.lifecycle)}

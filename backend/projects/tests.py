@@ -386,6 +386,90 @@ class Projects(TestCase):
         self.assertEqual(ProviderService.objects.count(),3)
         self.assertEqual(Website.objects.count(),1)
 
+    def test_preview_cycle(self):
+        from datetime import timedelta
+        from PIL import Image
+        from django.utils.timezone import now
+        from . import previews
+        from .models import SitePreview
+        data = dict(self.site, action="registerSite", intent=str(uuid4()), lifecycle="Live")
+        site = self.post(data)
+        key = site["id"]
+        self.assertTrue(site["preview"]["pending"])
+        self.assertFalse(site["preview"]["photo"])
+        output = io.BytesIO()
+        Image.new("RGB",(1440,900),"teal").save(output,format="WEBP")
+        with patch("projects.previews.render",return_value=output.getvalue()) as render:
+            previews.tick()
+            previews.tick()
+            render.assert_called_once_with(site["domain"])
+        row = SitePreview.objects.get()
+        self.assertEqual(row.due-row.captured,timedelta(days=30))
+        refresh = dict(action="refreshPreview",id=key,siteVersion=1)
+        info = self.post(refresh)
+        self.assertFalse(info["pending"])
+        url = info["photo"]
+        self.assertEqual(self.client.get(url,secure=True).content,output.getvalue())
+        self.assertEqual(self.post(dict(action="websites"))["items"][0]["photo"],url)
+        row.attempted = now()-timedelta(minutes=16)
+        row.save()
+        self.assertTrue(self.post(refresh)["pending"])
+        with patch("projects.previews.render",side_effect=TimeoutError):
+            previews.tick()
+        failed = self.post(refresh)
+        self.assertTrue(failed["failed"])
+        self.assertEqual(failed["photo"],url)
+        self.assertEqual(failed["captured"],info["captured"])
+        self.c.status = "Do Not Engage"
+        self.c.save()
+        self.post(refresh,403)
+        SitePreview.objects.update(due=now())
+        with patch("projects.previews.render") as render:
+            previews.tick()
+            render.assert_not_called()
+        self.c.status = "Client"
+        self.c.save()
+        def supersede(host):
+            updated = self.post(dict(data,action="updateSite",domain="new.example.org",id=key,
+                                     siteVersion=1,intent=str(uuid4())))
+            self.assertFalse(updated["preview"]["photo"])
+            return output.getvalue()
+        with patch("projects.previews.render",side_effect=supersede):
+            previews.tick()
+        self.assertIsNone(SitePreview.objects.get().image)
+        self.assertEqual(self.client.get(url,secure=True).status_code,404)
+        self.client.logout()
+        self.assertIn(self.client.get(url,secure=True).status_code,(401,403))
+        self.post(refresh,403)
+
+    def test_preview_broker(self):
+        from .preview_fetch import destination, Broker
+        with self.assertRaises(ValueError):
+            destination("https://admin.example.org/", ["admin.example.org"])
+        with patch("projects.preview_fetch.resolve",return_value="168.63.129.16"):
+            with self.assertRaises(ValueError):
+                destination("https://example.com/")
+        for url in ("http://example.com","https://localhost","https://127.0.0.1","file:///etc/hosts",
+                    "https://[::1]/","https://x:y@example.org/","https://example.org:8080/","https://a.internal"):
+            with self.assertRaises((ValueError,ValidationError)):
+                destination(url)
+        with patch("projects.checks_https.subprocess.run",return_value=Mock(stdout="1.1.1.1 STREAM\n10.0.0.1 STREAM")):
+            with self.assertRaises(ValueError):
+                destination("https://cdn.example.com/logo.png")
+        from unittest.mock import MagicMock
+        broker = Broker()
+        broker.context = MagicMock()
+        with patch("projects.preview_fetch.resolve",return_value="1.1.1.1"), \
+             patch("projects.preview_fetch.socket.socket") as sock, \
+             patch("projects.preview_fetch.http.client.HTTPResponse") as response:
+            redirect = response.return_value.__enter__.return_value
+            redirect.status = 302
+            redirect.headers = {"Location":"https://169.254.169.254/"}
+            with self.assertRaises(ValidationError):
+                broker.fetch("https://example.org/")
+            sock.return_value.__enter__.return_value.connect.assert_called_once_with(("1.1.1.1",443))
+            self.assertEqual(broker.context.wrap_socket.call_args.kwargs["server_hostname"],"example.org")
+
     def test_standalone_screenshot(self):
         site = self.post(dict(self.site,action="registerSite",intent=str(uuid4())))
         node = Node.objects.create(name="Screenshot",current=1)
@@ -398,8 +482,17 @@ class Projects(TestCase):
         self.assertEqual(self.post(data)["materials"][0]["number"],1)
         self.assertEqual(self.post(data)["version"],2)
         self.assertIn(str(node.pk), self.post(dict(action="websites"))["items"][0]["photo"])
+        from .models import SitePreview
+        from django.utils.timezone import now
+        SitePreview.objects.update(captured=now(), image=b"mock")
+        pref = dict(action="previewPreference", id=site["id"], siteVersion=2, manual=True, intent=str(uuid4()))
+        self.assertIn(str(node.pk), self.post(pref)["preview"]["photo"])
+        self.assertTrue(self.post(pref)["preview"]["manual"])
+        self.post(dict(pref,intent=str(uuid4())),409)
         node.state = "trash"
         node.save()
+        self.assertIn("/api/projects/preview/", self.post(dict(action="websites"))["items"][0]["photo"])
+        SitePreview.objects.update(captured=None,image=None)
         self.assertFalse(self.post(dict(action="websites"))["items"][0]["photo"])
 
     def test_handover(self):

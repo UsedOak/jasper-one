@@ -114,13 +114,14 @@ def thumbnail(row,c):
 
 def environment(c,day):
     from projects.api import site_previews
+    from projects.previews import describe
     from equipment.api import period
     sites=site_previews(c.sites.exclude(lifecycle__in=["Retired","Handed over"])).select_related("foregroundcheck")
     websites=[]
     for s in sites.order_by("domain","pk")[:3]:
         reading=getattr(s,"foregroundcheck",None)
         websites.append(dict(id=s.pk,domain=s.domain,name=s.name,platform=s.platform,hosting=s.metadata.get("hosting"),
-            maintenance=maintenance.resolve(s.contract,day),photo=thumbnail(s,c),
+            maintenance=maintenance.resolve(s.contract,day),photo=describe(s)["photo"],
             https=dict(checked=reading.checked,category=reading.category,status=reading.status)
                   if reading and reading.version==s.version else None))
     image=Attachment.objects.filter(asset=OuterRef("pk"),customer=c,photo=True,revision__node__state="active",
@@ -147,10 +148,12 @@ def summary(c,at,tz):
         ).order_by("-created","pk")[:3])
     progress={r["project_id"]:r for r in Task.objects.filter(project__in=selection,config__type="Action").exclude(state__in=["Cancelled","Skipped"])
               .values("project_id").annotate(total=Count("pk"),done=Count("pk",filter=Q(state="Completed")))}
+    from projects.api import project_covers
+    covers=project_covers(selection)
     for p in selection:
         checks=p.details.get("checklist") or []
         projects.append(dict(id=p.pk,name=p.name,state=p.status,kind=p.kind,next=p.next_step,workflow=progress.get(p.pk),
-                             photo=thumbnail(p,c),
+                             photo=covers.get((p.site_id,c.pk),"") if p.site_id else thumbnail(p,c),
                              done=sum(x.get("done") is True for x in checks),total=len(checks)))
     assets=Asset.objects.filter(customer=c,retired=None)
     services=Record.objects.filter(customer=c,archived=False)

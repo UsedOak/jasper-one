@@ -288,3 +288,21 @@
 .siteReach[data-ok=true] { color: #047453; }
 .dark .siteReach[data-ok=true] { color: #5ce4ba; }
 .siteReach[data-ok=true]::before { content: '● '; }
+
+.projectArea .websiteCard > a {
+  display:flex; flex-direction:column; align-items:flex-start; gap:12px; min-width:0;
+  color:inherit; text-decoration:none; overflow-wrap:anywhere;
+}
+.projectArea .websiteCard:has(> a:hover) {border-color:var(--accent)}
+.app .projectArt.siteWindow img {object-fit:cover;object-position:top;display:block}
+.app .websiteCard .siteWindow {height:auto;aspect-ratio:16/10;max-height:290px}
+.websiteCard .previewControls {border-top:1px solid var(--line);padding-top:8px;margin-top:auto}
+.websiteCard > a > small:empty {display:none}
+.projectArea .siteIdentity .siteWindow {height:auto;aspect-ratio:16/10;margin-top:8px}
+.previewControls {display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.previewControls:not(:has(button,label,small)) {display:none}
+.previewControls > div:not(:empty) {flex:1 1 10rem}
+.previewControls small {display:block;overflow-wrap:anywhere}
+.previewControls .photoExpand {display:grid;place-items:center;width:44px;height:44px;color:var(--accent);border-radius:12px;background:var(--soft)}
+.previewControls label {display:flex;align-items:center;gap:10px;min-height:44px;flex-basis:100%}
+.previewControls input[type=checkbox] {width:20px;height:20px;flex:none}
