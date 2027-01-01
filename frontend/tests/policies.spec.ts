@@ -39,11 +39,24 @@ for(const width of [390,1280]){
     await expect(page.locator('dd a')).toHaveAttribute('href','https://www.example.com/services?sort=Z#info')
     const source=await number()
     const legacy=page.url()
+    const sourceId=new URL(legacy).pathname.split('/').at(-1)
     await click('Opportunities')
     await click('Add opportunity')
     await field('name').fill('Existing commitment')
     await field('stage').selectOption('Accepted')
-    await save()
+    await expect(field('name')).toHaveValue('Existing commitment')
+    await expect(field('stage')).toHaveValue('Accepted')
+    const submit=dialog.getByRole('button',{name:'Save opportunity',exact:true})
+    await submit.focus()
+    await expect(submit).toBeInViewport({ratio:1})
+    const [created]=await Promise.all([
+      page.waitForResponse(r=>new URL(r.url()).pathname==='/api/customers/'+sourceId+'/opportunities'
+        && r.request().method()==='POST'),
+      submit.click(),
+    ])
+    expect(created.ok(), 'Opportunity save returned '+created.status()).toBe(true)
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByRole('heading',{name:'Existing commitment',exact:true})).toBeVisible()
     await click('Edit customer')
     await field('status').selectOption('Do Not Engage')
     await expect(field('reason')).not.toHaveAttribute('required','')
