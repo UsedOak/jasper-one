@@ -278,6 +278,7 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
   const [editor,edit]=useState<Editor>()
   const [merging,setMerging]=useState(false)
   const nav=useNavigate()
+  const cache=useQueryClient()
   const record=useQuery({queryKey:['customer',id],queryFn:()=>api<Workspace>('customers/'+id+'?compact=1'),retry:false,
     refetchOnWindowFocus:!editor&&!merging})
   const c=record.data
@@ -286,11 +287,17 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
       if(![DNE,'Archived'].includes(c.status))edit({group:'opportunities'})
       setParams({tab:'opportunities'},{replace:true})
     }
-    if(c&&c.id!==id)nav('/customers/'+c.id+location.search+location.hash,{replace:true})
-  },[c,id,nav,params])
+    if(c&&c.id!==id){
+      // The authorized lookup already resolved the merge. Keep that response
+      // through the route change rather than mounting all panels twice.
+      cache.setQueryData<Workspace>(['customer',c.id],current=>
+        current&&current.version>c.version?current:c)
+      nav('/customers/'+c.id+location.search+location.hash,{replace:true})
+    }
+  },[c,id,nav,params,cache])
   const changeTab=(key:Tab)=>setParams({tab:key},{replace:key===tab})
   if(record.isError)return <><Link to="/customers">Back to customers</Link><Failure error={record.error}/></>
-  if(!c)return <p role="status">Loading customer…</p>
+  if(!c||c.id!==id)return <p role="status">Loading customer…</p>
   const next=c.opportunities.filter(o=>!o.archived&&o.follow_up&&!['Lost','Converted'].includes(o.stage||'')).sort((a,b)=>a.follow_up!.localeCompare(b.follow_up!))
   return <>
     <Link className="back" to="/customers"><ArrowLeft/>Customers</Link>

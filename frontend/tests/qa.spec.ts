@@ -141,7 +141,8 @@ for(const [width,height] of [[1280,800],[390,844],[320,700],[768,1024]]){
     await expect(button(page,'Directory')).toHaveAttribute('aria-pressed','true')
     await expect(page.getByText('1 customer · Development data only')).toBeVisible()
     // Simulate old bad data without inserting invalid records.
-    await page.route('**/api/customers/'+path.split('/').pop(),async route=>{
+    const profilePath='/api'+new URL(path).pathname
+    await page.route(url=>url.pathname===profilePath,async route=>{
       const response=await route.fetch()
       await route.fulfill({response,json:{...await response.json(),phone:'abc'}})
     })

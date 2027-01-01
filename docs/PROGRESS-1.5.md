@@ -55,3 +55,9 @@ The second increment now includes the scrollbar-aware regression. The 27 custome
 ## Revision-specific relationships
 
 A reassignment test demonstrated that matching a whole note included later edits against the former person. Activity now identifies the exact saved guidance revision and resolves the stable note for drill-down. Editing holds the displayed revision so a background refresh cannot replace the form. The before test returned four entries for the original person. After repair, the original and subsequent person each received the correct two. All 27 customer tests and three Chromium intelligence journeys passed on the production build, including location upload, website reuse and clearing command context. Repeat complete validation on this revision.
+
+## Release qualification
+
+1.5.0 eb94b6df4ffbeba2b8b94ee6bbca373391562fdd passed GitHub Actions 52989972488, 434 backend tests, both populated upgrades, 114 Chromium scenarios with 21 gated cases, and all 40 opt-in and WebKit scenarios. The clean browser database verified 826 audit entries. Confirmed remote main and tag point to this commit. Installation and main and tag checks remain separate.
+
+On be1902b the 436 backend cases and both upgrades passed. The malformed phone fixture missed the compact profile query at all four widths locally and remotely. Hosted run 52990517583 also timed out after navigating through a retired customer URL. Match the exact profile pathname independently of query parameters, preserving the phone and link assertions. Carry the already authorized survivor profile across the redirect and defer mounting panels until the route matches. Eight Chromium QA and policy cases passed, with 44 ledger entries verified. Clean requalification follows.
