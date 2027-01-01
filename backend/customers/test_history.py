@@ -40,7 +40,7 @@ class CustomerHistory(TestCase):
         self.assertEqual(self.client.get(self.timeline,dict(after=token,kind="Mail"),secure=True).status_code,400)
         self.client.force_login(operator("power"))
         self.assertEqual(self.client.get(self.timeline,dict(after=token),secure=True).status_code,400)
-        self.assertNotIn(b"Expense",self.client.get(self.timeline,secure=True).content)
+        self.assertIn(b"Expense",self.client.get(self.timeline,secure=True).content)
 
     def test_guidance(self):
         p=Person.objects.create(name="Casey")

@@ -13,10 +13,9 @@ from files import storage
 from files.api import filename
 from foundation.ledger import record_history
 from foundation.policy import (
-    Administration,
     BusinessAccess,
     Conflict,
-    is_owner,
+    can_operate,
     audit_reason,
     expect_version,
 )
@@ -83,11 +82,11 @@ def finance(request):
     if action == "intentStatus":
         payload=d.get("request")
         check(isinstance(payload,dict))
-        if payload.get("action") not in LABOR and not is_owner(actor):
+        if payload.get("action") not in LABOR and not can_operate(actor):
             raise PermissionDenied()
         prior,_,_=begin(actor,payload)
         return Response(dict(committed=bool(prior),result=prior.result if prior else None))
-    if action not in LABOR and not is_owner(actor):
+    if action not in LABOR and not can_operate(actor):
         raise PermissionDenied()
     prior, intent, digest = begin(actor, d)
     if prior:
@@ -118,7 +117,7 @@ def finance(request):
 
 
 @api_view(["POST"])
-@permission_classes([Administration])
+@permission_classes([BusinessAccess])
 @parser_classes([MultiPartParser])
 @transaction.atomic
 def upload(request):
@@ -146,7 +145,7 @@ def upload(request):
 
 
 @api_view(["GET"])
-@permission_classes([Administration])
+@permission_classes([BusinessAccess])
 def receipt(request, revision):
     row = get(Receipt.objects.select_related("blob"), pk=revision)
     try:

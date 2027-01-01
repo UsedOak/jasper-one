@@ -148,7 +148,8 @@ class Accounts(TestCase):
         self.assertEqual(
             [item["url"] for item in session["destinations"]],
             ["/", "/search", "/customers", "/opportunities", "/projects", "/service",
-             "/equipment", "/websites", "/files", "/forms", "/business", "/notifications"],
+             "/correspondence", "/equipment", "/websites", "/vault", "/files", "/forms", "/business",
+             "/business/settings", "/reports", "/notifications"],
         )
         base = dict(version=1, display="Test operator", email="", theme="light", landing="/service")
         widgets = [
@@ -218,11 +219,11 @@ class Accounts(TestCase):
         legacy = self.other.post(
             "/api/profile", dict(base, version=2, landing="/business/settings"), secure=True
         )
-        self.assertEqual(legacy.status_code, 400)
+        self.assertEqual(legacy.status_code, 200)
         a.refresh_from_db()
-        self.assertEqual((a.landing, a.dashboard), ("/service", saved))
+        self.assertEqual((a.landing, a.dashboard), ("/business/settings", saved))
         notified = self.other.post(
-            "/api/profile", dict(base, version=2, landing="/notifications"), secure=True
+            "/api/profile", dict(base, version=3, landing="/notifications"), secure=True
         )
         self.assertEqual(notified.status_code, 200)
         self.assertEqual(notified.json()["landing"], "/notifications")
@@ -247,7 +248,7 @@ class Accounts(TestCase):
             with self.assertRaises(DatabaseError), transaction.atomic():
                 write()
         self.other.force_login(u)
-        for path in ("/admin","/system","/api/admin/accounts","/api/files/storage","/api/admin/history/"+str(a.id),"/api/photo/"+str(a.id)):
+        for path in ("/admin","/system","/api/admin/accounts","/api/admin/history/"+str(a.id),"/api/photo/"+str(a.id)):
             self.assertEqual(self.other.get(path,secure=True).status_code,403)
         self.assertEqual(self.other.post("/api/admin/manage",{"action":"create"},secure=True).status_code,403)
         self.assertEqual(self.other.post("/api/profile",{"theme":"dark","is_superuser":"yes"},secure=True).status_code,400)

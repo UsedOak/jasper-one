@@ -11,7 +11,7 @@ from configuration.calendar import zone, today
 from customers.models import Customer
 from equipment.api import uid, words
 from files import storage
-from foundation.policy import Conflict, expect_version, is_owner, require_new_business
+from foundation.policy import Conflict, expect_version, can_operate, require_new_business
 from projects.models import Website, Project, Coverage, RenewalDecision, TermRevision
 from .models import Allocation, Expense, Work, Mileage, Schedule, Occurrence
 from .calculations import occurrence, local_time
@@ -362,7 +362,7 @@ def labor(d, actor, reason):
     if action in ("stop", "switch", "adjust"):
         query = (
             Work.objects.all()
-            if is_owner(actor) and action == "stop"
+            if can_operate(actor) and action == "stop"
             else Work.objects.filter(actor=actor)
         )
         row = get(query, pk=uid(d.get("id")))

@@ -20,7 +20,6 @@ from foundation.policy import (
     Conflict,
     can_operate,
     expect_version,
-    is_owner,
     require_new_business,
 )
 from rest_framework.decorators import api_view, permission_classes
@@ -397,8 +396,6 @@ def inbox(request):
             raise ValidationError("Invalid queue.")
         offset = int(page) * 12
         items = InboxItem.objects.select_related("customer")
-        if not is_owner(request.user):
-            items = items.exclude(customer=None, stream__provider="gmail")
         try:
             if request.GET.get("customer"):
                 items = items.filter(
@@ -431,7 +428,7 @@ def inbox(request):
                 offset : offset + 13
             ]
         )
-        conversation = bool(request.GET.get("thread")) and is_owner(request.user)
+        conversation = bool(request.GET.get("thread"))
         return Response(
             {"items": [project(row, conversation=conversation) for row in rows[:12]], "more": len(rows) > 12}
         )
@@ -465,8 +462,6 @@ def inbox(request):
         raise ValidationError("Invalid selection.") from None
     lock()
     item = get_object_or_404(InboxItem.objects.select_for_update(), pk=key)
-    if not item.customer_id and item.stream.provider == "gmail" and not is_owner(actor):
-        raise PermissionDenied()
     expect_version(item.version, data["version"])
     if (
         item.kind != "Mail"

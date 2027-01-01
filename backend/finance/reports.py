@@ -16,7 +16,7 @@ from configuration.calendar import zone, today
 from customers.models import Customer
 from equipment.api import uid, words
 from files import storage
-from foundation.policy import Conflict, is_owner
+from foundation.policy import Conflict, can_operate
 from foundation.ledger import record_audit_event
 from projects.models import Project, Website, Coverage
 from .writes import check, CATEGORIES
@@ -426,11 +426,11 @@ def review(d):
 def summary(actor, d, project, first, until):
     at = timezone.now()
     tz = zone()
-    owner = is_owner(actor)
+    owner = can_operate(actor)
     labor, hours, names = labor_data(actor, owner, project, first, until, tz, at, d)
     result = dict(
         labor=labor,
-        administrator=owner,
+        administrator=actor.is_superuser, canManageFinances=owner,
         asOf=at,
         zone=str(tz),
         first=first,
@@ -641,7 +641,7 @@ def download(result):
 
 
 def read(actor, d):
-    owner = is_owner(actor)
+    owner = can_operate(actor)
     action = d["action"]
     if action == "choices":
         return Response(choices(d, owner))

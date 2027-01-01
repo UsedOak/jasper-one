@@ -1,5 +1,4 @@
 import {Knowledge,Timeline} from './CustomerHistory'
-import {useAdministrator} from './business'
 import {WorkHistory,IdentityFacts,Glance,WorkSummary,People,Financials,Commitments} from './CustomerIntelligence'
 import {Responsibilities,labels as dutyLabels,type Catalog,type Duties,type Place} from './Responsibilities'
 import './intelligence.css'
@@ -273,7 +272,6 @@ function DirectoryView({csrf}:{csrf:string}){
 
 function RecordView({id,csrf}:{id:string,csrf:string}){
   const [params,setParams]=useSearchParams()
-  const admin=useAdministrator()
   const tab=params.get('tab')==='projects'&&params.has('websites')?'websites':tabs.find(t=>t===params.get('tab'))||'summary'
   const [editor,edit]=useState<Editor>()
   const [merging,setMerging]=useState(false)
@@ -313,7 +311,7 @@ function RecordView({id,csrf}:{id:string,csrf:string}){
     {c.merges.length>0&&<MergeHistory records={c.merges}/>}
     {merging&&<MergeDialog customer={c} csrf={csrf} close={()=>setMerging(false)}/>}
      {tab==='summary'&&<Glance c={c}/>}
-    <RecordTabs items={tabs.filter(t=>t!=='financial'||admin)} primary={['summary','contacts','opportunities']} current={tab} choose={changeTab} titles={titles}/>
+    <RecordTabs items={tabs} primary={['summary','contacts','opportunities']} current={tab} choose={changeTab} titles={titles}/>
     {tab==='summary'?<>
       <div className="summaryGrid ciOverview"><div className="sideStack"><WorkSummary c={c}/>
         <section className="panel"><h2>Recent activity</h2><Timeline c={c} limit={3}/>

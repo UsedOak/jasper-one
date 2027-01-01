@@ -582,9 +582,8 @@ export function Integrations({ csrf }: { csrf: string }) {
             ) : edit.action === 'sync' ? (
               <p>
                 Import up to ten new messages (1 MiB each, larger mail goes to review) from your
-                dedicated test mailbox since the last checkpoint. Operators can see linked
-                mail. Only the Administrator sees unassigned mail. No tickets or opportunities will
-                be created.
+                dedicated test mailbox since the last checkpoint. Both roles can read and review imported messages.
+                This import does not create tickets or opportunities.
               </p>
             ) : edit.action === 'connect' || edit.action === 'check' ? (
               <p>

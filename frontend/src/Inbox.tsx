@@ -97,9 +97,7 @@ function Review({ item, csrf, reload, conversation }: { conversation: boolean; i
       )}
       {conversation && (
         <div className="mailText" role="region" aria-label="Message" dir="auto">
-          {item.messageText === undefined
-            ? 'Message text is restricted to the Administrator.'
-            : item.messageText || 'No readable message text. Attachments are not displayed.'}
+          {item.messageText || 'No readable message text. Attachments are not displayed.'}
         </div>
       )}
       {item.customer && <p>Linked to {item.customer}</p>}

@@ -34,7 +34,7 @@ class Intelligence(TestCase):
         self.assertEqual(result.status_code,200)
         self.assertIsNone(result.json()["invoiced"])
         self.client.force_login(operator("power"))
-        self.assertEqual(self.client.get(self.url+'?panel=financial',secure=True).status_code,403)
+        self.assertEqual(self.client.get(self.url+'?panel=financial',secure=True).status_code,200)
         result=self.client.get(self.url,secure=True)
         self.assertEqual(result.status_code,200)
         for key in (b"invoiced",b"applied",b"financial",b"expense"):

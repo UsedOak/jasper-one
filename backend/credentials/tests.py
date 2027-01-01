@@ -437,7 +437,19 @@ class CredentialVaultTests(TestCase):
             fields=[{"label": "Secret", "kind": "secret", "value": self.secret}],
         ).json()
         restricted = Client()
-        restricted.force_login(operator("NoVault"))
+        worker = operator("OperatorWithVault")
+        restricted.force_login(worker)
+        planned = restricted.post(
+            f"/api/customers/{target.id}/merge",
+            {"source": customer.number, "version": target.version, "action": "preview"},
+            secure=True, content_type="application/json",
+        )
+        self.assertEqual(planned.status_code, 200)
+        self.assertIn(owner_entry["id"], planned.json()["move"]["credentials"])
+        self.assertNotIn(self.secret, planned.content.decode())
+        worker.is_active = False
+        worker.save()
+
         for action in ("preview", "confirm"):
             denied = restricted.post(
                 f"/api/customers/{target.id}/merge",
@@ -764,56 +776,32 @@ class CredentialVaultTests(TestCase):
         self.assertEqual(restrict_customer(restricted_customer, actor=self.owner), 0)
         self.assertTrue(verify_ledger()[0] > 0)
 
-    def test_individual_grant_revocation_and_private_reminders(self):
-        from core.models import Event
+    def test_power_access_requires_unlock_and_active_session(self):
         from notifications.models import Notification
         from notifications.schedule import run_notification_pass
-
         user = operator("Default", password=self.password)
         account = user.account
         client = Client()
         self.assertTrue(client.login(username=user.username, password=self.password))
-        self.post("unlock", client=client, status=403, password=self.password)
-        self.assertEqual(client.get("/api/credentials/options", secure=True).status_code, 403)
-        self.assertEqual(client.get("/vault", secure=True).status_code, 302)
+        self.assertEqual(client.get("/vault", secure=True).status_code, 200)
+        self.post("list", client=client, status=403)
+        self.unlock(client)
+        self.post("list", client=client)
         self.create(expiry=(now().date() + timedelta(days=10)).isoformat())
         run_notification_pass()
         rows = Notification.objects.filter(account=account, source_type="credential")
-        self.assertFalse(rows.exists())
-
-        def change(action, version, status=200, actor=self.client):
-            result = actor.post("/api/admin/manage", dict(
-                action=action, id=str(account.pk), version=version, confirm="yes"
-            ), secure=True)
-            self.assertEqual(result.status_code, status)
-
-        change("grant_vault", 1, 403, client)
-        change("grant_vault", 1)
-        change("remove_vault", 1, 409)
-        self.assertTrue(client.login(username=user.username, password=self.password))
-        self.unlock(client)
-        self.post("list", client=client)
-        run_notification_pass()
         self.assertEqual(rows.count(), 1)
         self.assertContains(client.get("/api/notifications", secure=True), "Credential expiry")
-        change("remove_vault", 2)
+        def change(action, status, actor=self.client):
+            result = actor.post("/api/admin/manage", dict(
+                action=action, id=str(account.pk), version=1, confirm="yes"
+            ), secure=True)
+            self.assertEqual(result.status_code, status)
+        change("grant_vault", 403, client)
+        change("grant_vault", 400)
+        change("remove_vault", 400)
+        change("disable", 200)
         self.post("list", client=client, status=403)
-        self.assertTrue(client.login(username=user.username, password=self.password))
-        self.assertNotContains(client.get("/api/notifications", secure=True), "Credential expiry")
+        self.assertEqual(client.get("/api/notifications", secure=True).status_code, 403)
         self.assertEqual(rows.count(), 1)
-        notice = rows.get()
-        self.assertEqual(client.post(
-            "/api/notifications", {"action": "read", "id": str(notice.pk), "version": notice.version},
-            secure=True, content_type="application/json",
-        ).status_code, 404)
-        self.assertEqual(client.post(
-            "/api/notifications", {"action": "read_all"},
-            secure=True, content_type="application/json",
-        ).status_code, 200)
-        notice.refresh_from_db()
-        self.assertIsNone(notice.read_at)
-        change("grant_vault", 3)
-        self.assertTrue(client.login(username=user.username, password=self.password))
-        self.post("list", client=client, status=403)
-        self.assertEqual(Event.objects.filter(target=account.pk, actor=self.owner.pk,
-                                             action="account.grant_vault").count(), 2)
+        verify_ledger()

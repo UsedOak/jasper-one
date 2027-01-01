@@ -117,7 +117,7 @@ function Login({session}:{session:Session}){
 }
 
 function Releases(){return <section className="panel sectionTitle">
-      <h2>1.5.3 · Correspondence</h2><p>Open Correspondence under Client work, create an opportunity from a message and receive new mail notices. Unique active contacts can start a linked conversation.</p>
+      <h2>1.5.3 · Correspondence</h2><p>Open Correspondence under Client work, create an opportunity from a message and receive new mail notices. Unique active contacts can start a linked conversation. Power Users can use all business modules, including Reports, Business settings and Vault.</p>
       <h2>1.5.2 · Automated Website Previews</h2><p>Live websites get a local preview every 30 days. Enlarge the image, request a refresh or give a linked screenshot priority in website details.</p>
       <h2>1.5.1 · Customer Intelligence</h2><p>Filter customer activity by source, business date or related record. Pin guidance with current responsibilities or specific people. Open service requests, quick notes and location uploads from Search.</p>
       <h2>1.5.0 · Customer Intelligence</h2><p>Find the right person, check maintenance and see who owes the next step. Tag customer files by location. Administrators can inspect verified invoice applications, open balances and posted costs.</p>
@@ -359,12 +359,12 @@ function Workspace({session}:{session:Session}){
         <Route path="/equipment" element={<Equipment csrf={session.csrf}/>}/>
         <Route path="/equipment/:id" element={<Equipment csrf={session.csrf}/>}/>
         <Route path="/vault" element={session.account.vault_access?<Credentials key={window.location.search} csrf={session.csrf}/>:<Navigate to="/" replace/>}/>
-        <Route path="/files" element={<Files administrator={session.account.administrator} key="files" csrf={session.csrf}/>}/>
+        <Route path="/files" element={<Files key="files" csrf={session.csrf}/>}/>
         <Route path="/forms" element={<Files key="forms" forms csrf={session.csrf}/>}/>
         <Route path="/business" element={<Business csrf={session.csrf}/>}/>
-        <Route path="/business/settings" element={admin?<BusinessSettings csrf={session.csrf}/>:<Navigate to="/" replace/>}/>
+        <Route path="/business/settings" element={<BusinessSettings csrf={session.csrf}/>}/>
         <Route path="/search" element={<Search csrf={session.csrf}/>}/>
-        <Route path="/reports" element={admin?<Reports csrf={session.csrf}/>:<Navigate to="/" replace/>}/>
+        <Route path="/reports" element={<Reports csrf={session.csrf}/>}/>
         <Route path="/notifications" element={<Notifications csrf={session.csrf} onChanged={notificationsChanged}/>}/>
         <Route path="/notifications/settings" element={<NotificationSettings csrf={session.csrf}/>}/>
         <Route path="/profile" element={<Profile session={session}/>}/>

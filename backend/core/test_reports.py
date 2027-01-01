@@ -212,7 +212,7 @@ class Reports(TestCase):
     def test_access_and_metric_metadata(self):
         anonymous = Client()
         self.assertEqual(anonymous.get("/api/reports", secure=True).status_code, 403)
-        for client in (self.client,):
+        for client in (self.client, self.staff_client):
             data = self.get_report(client)
             self.assertEqual(data["timezone"], "America/New_York")
             self.assertTrue(data["businessDate"])
@@ -613,7 +613,7 @@ class Reports(TestCase):
         self.assertEqual(
             anonymous.get("/api/reports/history", secure=True).status_code, 403
         )
-        for client in (self.client,):
+        for client in (self.client, self.staff_client):
             data = self.history(client=client)
             self.assertEqual(
                 [section["key"] for section in data["sections"]],

@@ -101,12 +101,10 @@ def mail_url(item):
 
 
 def notify_mail(item):
-    """One redacted event per new inbound message. Unmatched mail stays with the owner."""
+    """One redacted event per new inbound message."""
     from notifications.center import eligible_accounts, emit
 
     recipients = eligible_accounts()
-    if not item.customer_id:
-        recipients = recipients.filter(user__is_superuser=True)
     emit(kind="correspondence", priority="Standard", source_type="correspondence",
          source_id=item.pk, source_version=item.version, accounts=recipients,
          subject="New customer message" if item.customer_id else "New correspondence for review",
@@ -114,7 +112,9 @@ def notify_mail(item):
 
 
 def notification_state(notification):
-    from foundation.policy import is_owner
+    from foundation.policy import can_operate
+    if not can_operate(notification.account.user):
+        return {"resolution":"restricted"}
     item = InboxItem.objects.select_related("customer").defer("original").filter(
         pk=notification.source_id, version=notification.source_version,
         kind="Mail", status__in=["Linked", "Unmatched"]).first()
@@ -125,8 +125,6 @@ def notification_state(notification):
             require_new_business(item.customer)
         except PermissionDenied:
             return {"resolution":"restricted"}
-    elif not is_owner(notification.account.user):
-        return {"resolution":"restricted"}
     return dict(resolution="", reason="", state=item.status, timing="", urgency="",
                 nextAction=dict(label="Open correspondence", url=mail_url(item), blocked=False, reason=""))
 

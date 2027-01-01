@@ -254,15 +254,12 @@ class TermsTests(TestCase):
 
     def test_power_user_projection_and_mass_assignment(self):
         from core.test_accounts import operator
-        from rest_framework.exceptions import PermissionDenied
         power = operator()
-        endpoint(dict(self.data, notes="private", agreement="private"),self.actor)
-        with self.assertRaises(PermissionDenied):
-            endpoint(dict(self.data,intent=str(uuid4()),reason="New terms"),power)
+        endpoint(dict(self.data, notes="private", agreement="private", reason="Confirmed service terms"),power)
         data = dict(action="terms",site=str(self.site.pk))
         item = endpoint(data,power).data["items"][0]
         for key in ("expected_cents","notes","agreement","sites","history"):
-            self.assertNotIn(key,item)
+            self.assertIn(key,item)
         provider = RenewalDecision.objects.get(coverage=None)
         endpoint(dict(data,action="reviewRenewal",service=str(provider.service_id),version=1,
                       intent=str(uuid4()),decision=str(provider.pk),outcome="Waiting for customer",

@@ -8,9 +8,9 @@ In **Contacts**, select responsibilities one at a time. Choose **Other** for a c
 
 Open **Locations** and choose **Upload here**. Review the upload locations before selecting files. With multiple files, review individual exceptions. A file stays in the customer's file list and appears under each selected location. Removing its final tag returns it to company-wide scope. Keep passwords and access codes in Vault.
 
-Select the shield to open Websites. On a current website an Administrator can **Record maintenance**, choose Covered and enter the last included date and agreement reference. Repeat the same reference on other covered sites as appropriate. Review expired coverage separately from hosting and renewal dates.
+Select the shield to open Websites. On a current website either role can **Record maintenance**, choose Covered and enter the last included date and agreement reference. Repeat the same reference on other covered sites as appropriate. Review expired coverage separately from hosting and renewal dates.
 
-Administrators can select **Financials** to inspect evidence and open the linked records. Applied amounts reflect payment applications to invoices. They do not establish when cash arrived. Posted cost shares include credits on the credit date. Check eligibility dates and exclusions before drawing conclusions.
+Both roles can select **Financials** to inspect evidence and open the linked records. Applied amounts reflect payment applications to invoices. They do not establish when cash arrived. Posted cost shares include credits on the credit date. Check eligibility dates and exclusions before drawing conclusions.
 
 These workflows describe the operating workspace. Before first use, the Administrator completes [production setup](OPERATIONS.md#one-time-activation). Use fictional records in the evaluation workspace.
 
@@ -34,7 +34,7 @@ Open **Your profile → Appearance**. System follows the device theme. Light and
 
 In Files, drop files onto the folder or browse. A full progress bar can still mean the server is checking storage. Wait for **Saved** before leaving. Open Uploads to review failures or retry. Use **Enlarge** on a photo, swipe or use the arrows to change photos, and zoom with the viewer controls. Escape closes the viewer.
 
-Administrators can inspect **Reports → Pipeline** by tapping a bar or using arrow keys. Open includes accepted opportunities that await conversion. Do not add these counts. Expand the table for the numbers and their source. Missing amounts stay unavailable.
+Both roles can inspect **Reports → Pipeline** by tapping a bar or using arrow keys. Open includes accepted opportunities that await conversion. Do not add these counts. Expand the table for the numbers and their source. Missing amounts stay unavailable.
 
 ## Start with Overview
 
@@ -44,9 +44,9 @@ Use Ctrl+K or ⌘K to search. Enter a name, serial number or reference, choose a
 
 ## From inquiry to project
 
-Open **Client work → Correspondence**. Select **View conversation** to read messages for the same customer in that thread, newest first. The Administrator can read the message text. Power Users see linked summaries. Under **Needs review**, select **Create opportunity**, choose the customer, check the opportunity name and select **Save new inquiry**. For linked mail, correct any mistaken customer association first. Saving creates one New Inquiry and locks the message to that opportunity. No email is sent. Existing messages remain available without replaying alerts.
+Open **Client work → Correspondence**. Select **View conversation** to read messages for the same customer in that thread, newest first. Both roles can read message text, link customers and create opportunities. Under **Needs review**, select **Create opportunity**, choose the customer, check the opportunity name and select **Save new inquiry**. For linked mail, correct any mistaken customer association first. Saving creates one New Inquiry and locks the message to that opportunity. No email is sent. Existing messages remain available without replaying alerts.
 
-New customer mail appears in Notifications. Unmatched mail alerts go to the Administrator. For device banners, enable push, check **Correspondence** under Push categories and save. Check that this device is registered and Standard priority is enabled.
+New customer mail appears in Notifications. Both roles receive unmatched mail alerts. For device banners, enable push, check **Correspondence** under Push categories and save. Check that this device is registered and Standard priority is enabled.
 
 1. Review correspondence in Client work. Confirm the sender, customer, contact and site. Search for existing records before creating another. Respect Do Not Engage restrictions.
 2. Open the opportunity. Check the proposed scope, current stage and next action. Link the relevant quote, agreement and invoice. Resolve ambiguous matches in the review queue.
@@ -61,9 +61,9 @@ Open a customer and choose **Service** (under **More sections** on small screens
 ## Expenses, time and mileage
 
 * Open a project summary to log time, start a timer or record mileage. Stop and switch closes the previous interval. For a repeated local hour choose the first or second occurrence. The monthly report counts the actual time worked in the month. Mileage never creates an expense.
-* Administrators can open Reports → Profitability and choose a business month. Project summaries default to lifetime. Costs include posted amounts less credits. Contribution is before overhead, owner labor and income taxes. Operating results are internal measures only.
+* Both roles can open Reports → Profitability and choose a business month. Project summaries default to lifetime. Costs include posted amounts less credits. Contribution is before overhead, owner labor and income taxes. Operating results are internal measures only.
 * Choose Add expense and enter what Jasper actually paid. Use **Find customer** to link a cost to the customer as a whole. **Find website** also accepts a domain, then offers a service selector. These links provide context. Check **Charged to**. A project or single website suggests the entire amount. The suggestion follows the actual amount until you edit or remove it. Choose **Split cost** for several shares. Confirm any intentional remainder. For a shared plan choose the destinations yourself. A 48.00 expense split into 30.00 and 12.00 leaves 6.00 unallocated. Assigning that remainder changes the breakdown only.
-* Open Expenses, then Private receipts to attach a file or take a photo where supported. Older receipt revisions remain accessible to the Administrator. Correct errors with a reason. For real money returned later, record a credit with its own date.
+* Open Expenses, then Private receipts to attach a file or take a photo where supported. Older receipt revisions remain accessible to both roles. Correct errors with a reason. For real money returned later, record a credit with its own date.
 * In Upcoming, review recurring expenses. Pausing holds the schedule. Resume places missed periods in review on the next workflow pass. Confirm actual payments individually. After a Jasper-paid renewal open Dates and coverage to record or link an expense. Use **Link existing expense** if the same bill was already recorded from Upcoming. One shared bill needs only one payment. Save a draft to reserve a source, then follow its reference to **Resume draft** or **Discard draft**. A reversal leaves a reference for review and allows a replacement. Open **Posted costs** to trace the monthly or project figure to each expense.
 * Review missing evidence shows verified undated Inkvoice applications. Review project shares there. A missing payment date, gross basis or adjustment record can leave collections, contribution, margin, earnings per hour and monthly operating results unavailable. The CSV rechecks the preview before downloading. Refresh changed reports.
 
@@ -79,7 +79,7 @@ To choose your own image, link a **Screenshot** in **Documents and screenshots**
 
 1. Open **Websites** beside **Equipment** in the sidebar. To see one customer’s sites, open their **Websites** tab. On smaller screens choose **More sections** if needed. Registering a website there preselects the customer. Search by name or alias, or choose **Overdue**, **Due within 90 days** or **Missing setup**. Register an existing website without a project. For a redesign, select the existing website when creating the project.
 2. Live sites in the gallery and detail view show a quick public HTTPS result. Green **Responding** means the primary domain returned a 2xx response to HEAD. A redirect has its own label. Check the observation time or choose **Check again** after the cooldown. Redirect destinations and page contents are unchecked. A failed check can reflect DNS, TLS or a site blocking HEAD requests. Results may be reused for a minute. Verify the customer, primary domain, aliases and operational status. A domain change clears the previous HTTPS result. It does not change hosting, DNS or live deployments. Use the project’s manual test only with authorization.
-3. An Administrator can **Review existing coverage** or **Add service**. Enter each provider commitment once. For shared hosting add each covered site to the same service and record each customer’s included-through date. Leave unknown dates blank. Check who pays, who renews and who decides separately. Store credentials in the vault. Ordinary attachments must be suitable for business users.
+3. Either role can **Review existing coverage** or **Add service**. Enter each provider commitment once. For shared hosting add each covered site to the same service and record each customer’s included-through date. Leave unknown dates blank. Check who pays, who renews and who decides separately. Store credentials in the vault. Ordinary attachments must be suitable for business users.
 4. Compare the earliest provider decision with promised coverage. A January 8 cancellation deadline can require a decision before a January 15 expiration. A customer covered through January 31 has 16 days at risk. None of these dates establishes a customer payment obligation.
 5. Choose **Review renewal** on the provider or customer row as appropriate. Use **Remind me later** for a follow-up and give a reason. The contractual deadline and escalations stay in effect. Use **Correct dates** with evidence for a mistake. Waiting and holds leave the decision open. Verify actual renewal evidence, including auto-renewals. Enter the next verified dates, preview the reminders and confirm. Customer coverage stays independent. No purchases, DNS updates, customer messages or payments occur.
 6. To end a shared association, resolve that site's remaining customer promise first. Use **End site coverage** for the departing website. Confirm any remaining provider decision before ending the final association. Resolve responsibilities before retirement or customer archival.
@@ -94,7 +94,7 @@ When offline, check the field draft status. Reconnect and confirm the saved reco
 
 Open Files from the relevant workspace and verify the owner and revision before downloading. Keep credentials in the Vault. Unlock with your current password for a fixed 30-minute window, reveal only the field you need and lock again after use.
 
-Administrators can open Reports, choose a scope and check its date basis and source freshness. An unavailable value is unknown. Confirm filters and export scope before generating a file. Store downloads in controlled storage.
+Both roles can open Reports, choose a scope and check its date basis and source freshness. An unavailable value is unknown. Confirm filters and export scope before generating a file. Store downloads in controlled storage.
 
 ## Workflow changes
 
@@ -104,7 +104,7 @@ Review the trigger, scope, prerequisites, deadlines and resulting actions before
 
 ## Install the business icon and check notifications
 
-The Administrator can preview the square icon under **Business settings → Branding → Business logo**. A compact mark is easiest to read. Reopen the installed app after updating. A phone can retain the old icon. If it does, save work and verify access to sign in again. In Safari visit the same trusted HTTPS address, open Share (under More if needed) and choose Add to Home Screen. Confirm the correct preview before removing the old app. Removal may clear local app data, sign-in and permission. Enable Open as Web App, tap Add and launch from the new icon. Leave other devices and Safari data alone. Check enrollment again.
+Both roles can preview the square icon under **Business settings → Branding → Business logo**. A compact mark is easiest to read. Reopen the installed app after updating. A phone can retain the old icon. If it does, save work and verify access to sign in again. In Safari visit the same trusted HTTPS address, open Share (under More if needed) and choose Add to Home Screen. Confirm the correct preview before removing the old app. Removal may clear local app data, sign-in and permission. Enable Open as Web App, tap Add and launch from the new icon. Leave other devices and Safari data alone. Check enrollment again.
 
 ### Register a device
 

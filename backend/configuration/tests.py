@@ -112,14 +112,13 @@ class SettingsFoundation(TestCase):
 
     def test_personal_and_admin_separation(self):
         self.assertEqual(
-            self.other.get("/api/business/settings", secure=True).status_code, 403
+            self.other.get("/api/business/settings", secure=True).status_code, 200
         )
         for path in (
             "/admin",
             "/system",
             "/api/admin/accounts",
             "/api/admin/integrations",
-            "/api/files/storage",
         ):
             self.assertEqual(self.other.get(path, secure=True).status_code, 403)
         self.assertEqual(
@@ -128,7 +127,9 @@ class SettingsFoundation(TestCase):
         before = Account.objects.get(user=self.employee)
         document = self.current_document()
         document["business"]["display_name"] = "Changed Name"
-        for client in (self.other, Client()):
+        for path in ("/api/business/settings/history", "/api/business/settings/export"):
+            self.assertEqual(self.other.get(path, secure=True).status_code, 200)
+        for client in (Client(),):
             for path in ("/api/business/settings", "/api/business/settings/history", "/api/business/settings/export"):
                 self.assertEqual(client.get(path, secure=True).status_code, 403)
             for action in ("preview", "save", "restore_preview", "restore", "import_preview", "import_apply"):
@@ -281,7 +282,7 @@ class SettingsFoundation(TestCase):
             token=reviewed["token"],
             confirmed=True,
             reason="Reason",
-            code=403,
+            code=400,
         )
         self.assertEqual(SettingsRevision.objects.count(), 1)
         # Two previews at the same base: the first save wins, the second is stale.

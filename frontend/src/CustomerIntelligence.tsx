@@ -2,7 +2,7 @@ import {useQuery} from '@tanstack/react-query'
 import {Link,useSearchParams} from 'react-router-dom'
 import {ArrowUpRight,CalendarClock,Layers,Mail,Phone,MapPin} from 'lucide-react'
 import {Button} from './Button'
-import {useAdministrator,useBusinessDate} from './business'
+import {useBusinessDate} from './business'
 import {Cover} from './Identity'
 import {Shield,useCoverageRefresh,type Contract,type Coverage} from './Maintenance'
 import {labels} from './Responsibilities'
@@ -138,17 +138,15 @@ function Balances({c,compact=false}:{c:Workspace,compact?:boolean}){
   </section></div>
 }
 export function Financials({c}:{c:Workspace}){
-  const admin=useAdministrator()
-  return admin?<Balances c={c}/>:<p role="alert">Access denied</p>
+  return <Balances c={c}/>
 }
 export function Glance({c}:{c:Workspace}){
-  const admin=useAdministrator()
   const result=usePanel<Work>(c,'commitments')
   const items=result.data?.items.filter(x=>!x.held)
   return <section className="panel ciGlance"><div>
     {!items||result.error?<Pending result={result} name="Priorities"/>:
       items.length?<Row item={items[0]}/>:<Link className="ciLine" to="?tab=commitments"><CalendarClock/>Review commitments · {result.data?.count}</Link>}
-    </div>{admin&&<Balances c={c} compact/>}</section>
+    </div><Balances c={c} compact/></section>
 }
 type Environment={
   websites:{id:string,domain:string,name:string,photo:string,platform:string,hosting?:string,maintenance:Contract,https?:{checked:string,category:string,status:number|null}}[],

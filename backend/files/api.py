@@ -16,7 +16,7 @@ from rest_framework.exceptions import ValidationError, PermissionDenied
 from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.response import Response
 
-from foundation.policy import Conflict, BusinessAccess, Administration, expect_version
+from foundation.policy import Conflict, BusinessAccess, expect_version
 from customers.models import Customer
 from . import storage
 from .models import Node, Revision
@@ -446,7 +446,7 @@ def change(request):
 
 
 @api_view(["GET"])
-@permission_classes([Administration])
+@permission_classes([BusinessAccess])
 @transaction.atomic
 def stats(request):
     storage.lock()

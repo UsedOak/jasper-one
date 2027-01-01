@@ -229,7 +229,7 @@ class Scheduled(fixtures.Protected):
 
 
 class Threads(fixtures.Protected):
-    def test_read_message_only_in_owner_conversation(self):
+    def test_read_message_only_in_business_conversation(self):
         from django.contrib.auth.models import User
         from core.models import Account
         stream = InboxStream.objects.create(provider="gmail", account=uuid4())
@@ -243,18 +243,21 @@ class Threads(fixtures.Protected):
         self.assertNotIn("messageText", read(group="open"))
         self.assertNotIn("messageText", read(group="open", message=str(item.pk)))
         self.assertEqual(read(**query)["messageText"], "Private body")
+        user = User.objects.create_user("viewer")
+        Account.objects.create(user=user, display="Test")
+        self.client.force_login(user)
+        self.assertEqual(read(**query)["messageText"], "Private body")
         customer = Customer.objects.create(name="Studio", kind="Business", status="Client")
         result = self.client.post("/api/inbox", {
             "action": "link", "id": str(item.pk), "version": item.version,
             "reason": "Confirmed sender", "customer": str(customer.pk),
         }, content_type="application/json", secure=True)
         self.assertEqual(result.status_code, 200)
-        user = User.objects.create_user("viewer")
-        Account.objects.create(user=user, display="Test")
-        self.client.force_login(user)
         row = read(group="linked", thread=str(item.pk))
-        self.assertNotIn("messageText", row)
-        self.assertNotIn("Private body", str(row))
+        self.assertEqual(row["messageText"], "Private body")
+        user.is_active = False
+        user.save()
+        self.assertEqual(self.client.get("/api/inbox", query, secure=True).status_code, 403)
 
     def test_new_billing_contact_and_notice(self):
         from customers.models import Contact, Person
@@ -311,6 +314,9 @@ class Threads(fixtures.Protected):
         from notifications.center import source_state
         stream=InboxStream.objects.create(provider="gmail",account=uuid4())
         c=Customer.objects.create(name="Studio",kind="Business",status="Client")
+        from core.test_accounts import operator
+        worker = operator()
+        self.client.force_login(worker)
         msg=fixtures.message("a",b"To: studio@fixture.test\nSubject: [GENERAL INQUIRY] - Example\n\nPrivate")
         msg["labelIds"]=["SENT","INBOX"]
         for n in (1,2):
@@ -318,11 +324,13 @@ class Threads(fixtures.Protected):
         item=InboxItem.objects.get()
         self.assertIsNone(item.customer_id)
         self.assertFalse(Opportunity.objects.exists())
-        notice=Notification.objects.get(source_id=item.pk)
+        notice=Notification.objects.get(source_id=item.pk, account=worker.account)
+        self.assertFalse(source_state(notice)["resolution"])
         payload=dict(action="opportunity",id=str(item.pk),version=1,customer=str(c.pk),reason="Checked",name="Website inquiry")
         def post(d):
             return self.client.post("/api/inbox",d,content_type="application/json",secure=True)
         self.assertEqual(post(dict(payload,name=" ")).status_code,400)
+        self.assertEqual(post(dict(payload,reason="")).status_code,400)
         c.status="Do Not Engage"
         c.save()
         self.assertEqual(post(payload).status_code,403)

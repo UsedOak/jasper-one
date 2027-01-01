@@ -28,7 +28,7 @@ from workflows import rules as R
 from workflows.models import Task
 
 from foundation.models import Business
-from foundation.policy import DNE, Administration, is_owner
+from foundation.policy import DNE, BusinessAccess, is_owner
 
 EXCLUDED_CUSTOMERS = ("Archived", DNE)
 OPEN_TICKET_EXCLUDED = ("Resolved", "Closed", "Cancelled")
@@ -1729,13 +1729,13 @@ def build_history(from_value=None, to_value=None):
 
 
 @api_view(["GET"])
-@permission_classes([Administration])
+@permission_classes([BusinessAccess])
 def report_endpoint(request):
     return Response(build_report(request.query_params.get("scope")))
 
 
 @api_view(["GET"])
-@permission_classes([Administration])
+@permission_classes([BusinessAccess])
 def report_history_endpoint(request):
     return Response(
         build_history(request.query_params.get("from"), request.query_params.get("to"))

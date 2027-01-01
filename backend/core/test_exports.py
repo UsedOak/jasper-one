@@ -139,7 +139,7 @@ class Exports(TestCase):
         for path in ("/api/exports/preview", "/api/exports/download"):
             method = anonymous.get if path.endswith("preview") else anonymous.post
             self.assertEqual(method(path, secure=True).status_code, 403)
-        for denied in (Client(), self.staff_client):
+        for denied in (Client(),):
             for path in ("/api/reports", "/api/reports/history", "/api/exports/preview?scope=handover"):
                 self.assertEqual(denied.get(path, secure=True).status_code, 403)
             for scope in ("internal", "handover"):
@@ -154,7 +154,7 @@ class Exports(TestCase):
             ).status_code,
             403,
         )
-        for client in (self.client,):
+        for client in (self.client, self.staff_client):
             debug_response = self.preview(
                 {"scope": "internal", "fileFormat": "pdf"}, client
             )

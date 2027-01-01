@@ -89,3 +89,7 @@ Use the shared shell size for the task as described in docs/DESIGN_SYSTEM.md. Ce
 ## Publication visibility · 2026-12-28
 
 Owner authorizes public source and release publication to UsedOak/jasper-one, superseding the private publication requirement in D04. Keep all existing safeguards for credentials, customer data, machine permissions and release review.
+
+## Business access · 2027-01-01
+
+The owner authorizes all active provisioned Power Users to use every non-Admin business module. This supersedes earlier Administrator-only business rules and individual Vault grants. Include linked and unmatched correspondence, opportunities, financial records and receipts, team labor, website services, Reports, exports, Business settings and branding, file storage information, credentials and equipment archives. Use BusinessAccess for business work. Keep VaultAccess and archive authorization with existing session unlock and audit requirements. Preserve Power User justification rules. Keep Admin, system diagnostics, integration configuration, platform secrets, account administration, global audit and recovery under Administration. Personal settings, devices and profile changes stay scoped to the authenticated account.

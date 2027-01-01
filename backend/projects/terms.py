@@ -14,7 +14,7 @@ from rest_framework.response import Response
 
 from files import storage
 from foundation.ledger import record_history
-from foundation.policy import Conflict, can_operate, expect_version, is_owner, justified, require_new_business
+from foundation.policy import Conflict, can_operate, expect_version, justified, require_new_business
 from notifications.center import _resolve_rows
 from notifications.models import Notification
 from .api import check, day, uid, words
@@ -39,7 +39,7 @@ def parse_date(data, key):
 
 def view(site, actor, page=1, focus=None):
     check(type(page) is int and 1 <= page <= 100000)
-    owner = is_owner(actor)
+    owner = can_operate(actor)
     links = Coverage.objects.filter(site=site, ended=None).select_related("service")
     if owner:
         links = links.prefetch_related(Prefetch("service__termrevision_set",
@@ -89,7 +89,7 @@ def view(site, actor, page=1, focus=None):
         for item in sources:
             if item["id"] in linked:
                 item["expense"] = linked[item["id"]]
-    return Response(dict(items=rows, more=len(page_links)>25, administrator=owner,
+    return Response(dict(items=rows, more=len(page_links)>25, administrator=actor.is_superuser, canManageServices=owner,
                          today=timezone.now().astimezone(zone()).date(), bands=BANDS))
 
 
@@ -203,7 +203,7 @@ def endpoint(d, actor):
         if prior.actor_id != actor.pk or prior.fingerprint != digest:
             raise Conflict("This submission has changed. Reload the service.")
         return view(site,actor)
-    owner = is_owner(actor)
+    owner = can_operate(actor)
     reason = words(justified(actor,d),"reason",500,True)
     evidence = words(d,"evidence",1000) if owner else ""
     moved = False

@@ -34,6 +34,8 @@ class RestrictedRoutes(TestCase):
         cutoff = now()
         for role, client in (("anonymous", Client()), ("operator", staff)):
             for path in paths:
+                if role == "operator" and not path.startswith("/api/admin/"):
+                    continue
                 with self.subTest(role=role, path=path):
                     self.assertNotIn("<", path)
                     self.assertEqual(client.get(path, secure=True).status_code, 403)

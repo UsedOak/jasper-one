@@ -1,4 +1,4 @@
-"""Administrator-only linked observations. No sync, cash inference or customer matching."""
+"""Business workspace linked observations. No sync, cash inference or customer matching."""
 from datetime import datetime, timedelta
 from django.db.models import Q, F, Sum, Case, When, Count
 from django.utils import timezone

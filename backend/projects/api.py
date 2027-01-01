@@ -1,4 +1,4 @@
-from foundation.policy import justified, is_owner
+from foundation.policy import justified, can_operate
 from . import maintenance, previews
 from configuration.calendar import today
 import hashlib
@@ -527,7 +527,7 @@ def site_detail(site):
 
 @transaction.atomic
 def manage_site(d, actor, action):
-    if action=="maintenance" and not is_owner(actor):
+    if action=="maintenance" and not can_operate(actor):
         raise PermissionDenied()
     storage.lock()
     intent = uid(d.get("intent"))

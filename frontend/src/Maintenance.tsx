@@ -3,7 +3,7 @@ import {useQueryClient} from '@tanstack/react-query'
 import {useState,useEffect} from 'react'
 import {Button} from './Button'
 import {AuditReason} from './AuditReason'
-import {useAdministrator,useBusiness} from './business'
+import {useBusiness} from './business'
 
 export type Contract={status:string,through?:string,soon?:boolean,source?:string}
 export type Coverage={total:number,one?:Contract,covered:number,expired:number,unverified:number,next?:string}
@@ -19,7 +19,6 @@ export function Shield({fact,summary}:{fact?:Contract,summary?:Coverage}){
   return <span className="ciShield" data-soon={item?.soon||item?.status==='Expired'}><Icon aria-hidden/><span>Maintenance Contract: {label}{item?.soon?' · Expiring soon':''}</span></span>
 }
 export function Maintenance({fact,disabled,save}:{fact:Contract,disabled:boolean,save:(data:object)=>Promise<void>}){
-  const admin=useAdministrator()
   const [editing,edit]=useState(false),[busy,setBusy]=useState(false),[error,fail]=useState('')
   const current=fact?.status==='Expired'?'Covered':fact?.status||'Unverified'
   const [status,change]=useState(current)
@@ -27,7 +26,7 @@ export function Maintenance({fact,disabled,save}:{fact:Contract,disabled:boolean
   return <div className="ciContract">
     <Shield fact={fact}/>
     {fact?.source&&<small>Recorded manually · {fact.source}</small>}
-    {admin&&!disabled&&!editing&&<Button onClick={()=>{change(current);edit(true)}}>Record maintenance</Button>}
+    {!disabled&&!editing&&<Button onClick={()=>{change(current);edit(true)}}>Record maintenance</Button>}
     {editing&&<form className="projectForm" onSubmit={async e=>{
       e.preventDefault()
       if(busy)return

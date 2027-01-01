@@ -27,7 +27,7 @@ from rest_framework.response import Response
 
 from foundation.ledger import record_audit_event
 from foundation.pdf import render_report_pdf
-from foundation.policy import Administration, Conflict
+from foundation.policy import BusinessAccess, Conflict
 from foundation.reporting import build_history, build_report
 
 MAX_HANDOVER_FILES = 500
@@ -766,7 +766,7 @@ def _recovery_preview(cal, today):
 
 
 @api_view(["GET"])
-@permission_classes([Administration])
+@permission_classes([BusinessAccess])
 def export_preview_endpoint(request):
     params = request.query_params
     _reject_unknown(
@@ -879,7 +879,7 @@ def _handover_download(customer, actor, reviewed):
 
 
 @api_view(["POST"])
-@permission_classes([Administration])
+@permission_classes([BusinessAccess])
 @parser_classes([JSONParser])
 def export_download_endpoint(request):
     data = request.data

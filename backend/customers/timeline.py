@@ -12,7 +12,7 @@ from configuration.calendar import zone
 from core.models import InboxChange
 from equipment.models import Event as Installation
 from finance.models import Expense, Revision
-from foundation.policy import BusinessAccess, is_owner
+from foundation.policy import BusinessAccess, can_operate
 from projects.models import Event as Step, SiteEvent, TermRevision, Coverage
 from service.models import Event as Visit, Context
 from workflows.models import Log, Task, Signal
@@ -77,7 +77,7 @@ def timeline(request,customer_id):
         return Response(dict(count=rows.count(),items=[
             dict(id=x.pk,label=x.name+" · "+(x.domain if sites else x.reference))
             for x in rows[(page-1)*24:page*24]]))
-    admin=is_owner(request.user)
+    admin=can_operate(request.user)
     params=request.query_params
     tz=zone()
     kinds=["Customer","Guidance","Mail","Project","Website","Renewal","Service","Equipment",

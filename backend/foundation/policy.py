@@ -114,7 +114,7 @@ def justified(actor, data):
 
 
 def can_use_vault(user):
-    return can_operate(user) and (user.is_superuser or user.account.vault_access)
+    return can_operate(user)
 
 
 class VaultAccess(BasePermission):

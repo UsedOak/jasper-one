@@ -7,7 +7,7 @@ from django.utils.timezone import now
 from rest_framework.response import Response
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.exceptions import ValidationError,PermissionDenied
-from foundation.policy import BusinessAccess, is_owner
+from foundation.policy import BusinessAccess, can_operate
 from configuration.calendar import zone
 from projects import maintenance, renewals
 from projects.models import Material, Milestone, Coverage
@@ -172,7 +172,7 @@ def summary(c,at,tz):
 @permission_classes([BusinessAccess])
 def intelligence(request,customer_id):
     panel=request.query_params.get("panel","summary")
-    if panel=="financial" and not is_owner(request.user):
+    if panel=="financial" and not can_operate(request.user):
         raise PermissionDenied()
     c=get_object_or_404(Customer,pk=customer_id,retirement__isnull=True)
     try:

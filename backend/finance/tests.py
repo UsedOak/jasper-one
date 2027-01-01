@@ -353,25 +353,19 @@ class Register(TestCase):
                 items={response.json()["id"]:1},version=1,confirm=True,name="copy.txt",
                 customerId=str(self.customer.pk)),content_type="application/json",secure=True)
             self.assertEqual(denied.status_code,404)
-        self.call("intentStatus",403,request=dict(action="expense",intent=nonce))
-        self.assertEqual(upload().status_code, 403)
-        self.assertEqual(self.client.get(url, secure=True).status_code, 403)
-        for action in (
-            "expense",
-            "register",
-            "history",
-            "download",
-            "review",
-            "credit",
-            "pause",
-            "schedule",
-        ):
-            self.call(action, 403, **row)
+        # Idempotency keys still belong to the originating account.
+        self.call("intentStatus",409,request=dict(action="expense",intent=nonce))
+        self.assertEqual(upload().status_code, 409)
+        nonce = token()
+        self.assertEqual(upload().status_code, 200)
+        self.assertEqual(self.client.get(url, secure=True).content, data)
+        self.call("register", project=self.a)
         result = self.call("summary", project=self.a)
-        for key in ("costs", "evidence", "categories", "overhead", "source", "preview"):
-            self.assertNotIn(key, result)
+        self.assertEqual(result["costs"], 3000)
         self.client.logout()
         self.assertEqual(self.client.get(url, secure=True).status_code, 403)
+        for action in ("expense","register","history","download","review","credit","pause","schedule"):
+            self.call(action, 403, **row)
 
     def test_timer_and_time(self):
         self.client.force_login(self.power)
@@ -552,7 +546,7 @@ class Register(TestCase):
         self.assertEqual(Expense.objects.get(pk=second["id"]).version,1)
         self.assertEqual(self.call("summary")["costs"],0)
         self.client.force_login(self.power)
-        self.call("choices",403,kind="project",renewal=b)
+        self.call("choices",kind="project",renewal=b)
 
     def test_renewal_source_is_unique_and_independent(self):
         from projects.models import Website, RenewalDecision
@@ -657,8 +651,8 @@ class Register(TestCase):
             with self.assertRaises(DatabaseError), transaction.atomic():
                 operation()
         self.client.force_login(self.power)
-        self.call("choices", 400, kind="expense")
-        self.call("link", 403, **row)
+        self.assertEqual(self.call("choices", kind="expense")["items"][0]["id"], row["id"])
+        self.call("link", 400, **row)
         self.power.is_active = False
         self.power.save()
         self.call("summary", 403)

@@ -4,7 +4,7 @@ Use a dedicated Ubuntu Server 26.04 x86-64 host, a non-root account with sudo, a
 
 ## Upgrading to 1.5.3
 
-Use the matching archive and existing install profile. Core 0020 adds a nullable protected opportunity link. Notifications 0008 expands the kind and source constraints. Reapply the runtime grants through the installer. Existing messages, sync checkpoints and push preferences remain in place. Confirm migration status and verify the ledger. Prefer forward repair. Older code cannot interpret new notification kinds. Reverting requires a coordinated pre-upgrade database and application restore and reconciliation of intervening mail and opportunity changes.
+Use the matching archive and existing install profile. Review existing Power User accounts before upgrading. Every enabled business account gains access to unassigned mail, financial records, settings, customer credentials and archives. Vault still requires an unlock. No role conversion or individual grant migration is needed. Core 0020 adds a nullable protected opportunity link. Notifications 0008 expands the kind and source constraints. Reapply the runtime grants through the installer. Existing messages, sync checkpoints and push preferences remain in place. Confirm migration status and verify the ledger. Prefer forward repair. Older code cannot interpret new notification kinds. Reverting requires a coordinated pre-upgrade database and application restore and reconciliation of intervening mail and opportunity changes.
 
 ## Upgrading to 1.5.2
 

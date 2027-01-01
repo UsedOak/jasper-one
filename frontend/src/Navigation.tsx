@@ -29,8 +29,8 @@ const destinations:Destination[]=[
   {path:'/forms',label:'Forms',icon:Files,group:'Managed assets'},
   {path:'/vault',label:'Vault',icon:KeyRound,group:'Managed assets',visible:a=>a.vault_access},
   {path:'/business',label:'Workflows',icon:Workflow,group:'Business',match:p=>p==='/business'},
-  {path:'/reports',label:'Reports',icon:BarChart3,group:'Business',visible:admin},
-  {path:'/business/settings',label:'Business settings',icon:SlidersHorizontal,group:'Business',visible:admin},
+  {path:'/reports',label:'Reports',icon:BarChart3,group:'Business'},
+  {path:'/business/settings',label:'Business settings',icon:SlidersHorizontal,group:'Business'},
   {path:'/admin',label:'Admin',icon:ShieldCheck,group:'Administration',visible:admin,
     match:p=>p==='/system'||p==='/admin'||p.startsWith('/admin/')},
 ]

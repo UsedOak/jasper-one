@@ -164,18 +164,18 @@ export function AlertBanner({
           <Button disabled={page*100>=total} onClick={()=>turn(page+1)}>Next alerts</Button>
         </div>}
         <p>Overrides hide this condition for everyone. Work stays open. Personal dismissals are in Notifications.</p>
-        {admin && <div className="alertBannerHead">
-          <label>Bulk reason (optional)<input maxLength={500} value={bulkReason} disabled={busy}
+        <div className="alertBannerHead">
+          <label>Bulk reason{admin?" (optional)":""}<input maxLength={500} value={bulkReason} disabled={busy}
             onChange={e=>setBulkReason(e.target.value)}/></label>
-          <Button disabled={busy||!picked.length} onClick={()=>{if(confirm(`Override ${picked.length} selected alerts for everyone?`))void dismiss(picked,bulkReason.trim())}}>Override selected ({picked.length})</Button>
-          <Button disabled={busy} onClick={()=>{if(confirm(`Override all ${alerts.length} current alerts for everyone?`))void dismiss(alerts,bulkReason.trim())}}>{total>100?'Override page':'Override all'} ({alerts.length})</Button>
-        </div>}
+          <Button disabled={busy||!picked.length||(!admin&&!bulkReason.trim())} onClick={()=>{if(confirm(`Override ${picked.length} selected alerts for everyone?`))void dismiss(picked,bulkReason.trim())}}>Override selected ({picked.length})</Button>
+          <Button disabled={busy||(!admin&&!bulkReason.trim())} onClick={()=>{if(confirm(`Override all ${alerts.length} current alerts for everyone?`))void dismiss(alerts,bulkReason.trim())}}>{total>100?'Override page':'Override all'} ({alerts.length})</Button>
+        </div>
       <ul className="alertBannerList">
         {alerts.map((alert) => (
           <li key={alert.key} className={'alertBannerRow ' + alert.lane}>
             <div className="alertBannerText">
-              {admin && <input type="checkbox" aria-label={'Select '+alert.summary} checked={selected.includes(identity(alert))}
-                onChange={e=>select(e.target.checked?[...selected,identity(alert)]:selected.filter(x=>x!==identity(alert)))}/>}
+              <input type="checkbox" aria-label={'Select '+alert.summary} checked={selected.includes(identity(alert))}
+                onChange={e=>select(e.target.checked?[...selected,identity(alert)]:selected.filter(x=>x!==identity(alert)))}/>
               <b>{alert.summary}</b>
               <small>{alertFacts(alert)}</small>
             </div>

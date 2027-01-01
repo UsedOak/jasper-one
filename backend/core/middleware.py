@@ -122,13 +122,10 @@ class Access:
                 "/api/session", "/api/logout", "/api/password"
             ):
                 return JsonResponse({"detail": "Change your password first."}, status=403)
-        if user.is_authenticated and (
-            (path in ("/reports", "/business/settings") and not is_owner(user))
-            or (path == "/vault" and not can_use_vault(user))
-        ):
+        if user.is_authenticated and path == "/vault" and not can_use_vault(user):
             from django.http import HttpResponseRedirect
             return HttpResponseRedirect("/")
-        if path.startswith(("/admin", "/system", "/api/admin", "/api/files/storage")) and not is_owner(user):
+        if path.startswith(("/admin", "/system", "/api/admin")) and not is_owner(user):
             if user.is_authenticated:
                 record_history(Event, actor=user.pk, target=user.account.pk, action="admin.denied")
             return JsonResponse({"detail": "Access denied."}, status=403)

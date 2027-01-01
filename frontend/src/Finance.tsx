@@ -6,7 +6,7 @@ import { Button } from './Button'
 import { RepeatRows } from './RepeatRows'
 import { RelationshipPicker, Select } from './Selection'
 import { useTask } from './equipmentApi'
-import { useAdministrator, useBusinessDate } from './business'
+import { useBusinessDate } from './business'
 import './finance.css'
 
 type Option = { id: string; name: string; version?: number; customer?: string }
@@ -75,7 +75,7 @@ type Application = {
   remainder: number
 }
 type Summary = {
-  administrator: boolean
+  canManageFinances: boolean
   first: string
   asOf: string
   zone: string
@@ -720,7 +720,6 @@ function ExpenseLink({claim}:{claim?:Claim}){
 
 export function RenewalExpense({ csrf, site, domain, renewal }: { csrf: string; site: string; domain:string; renewal: Renewal }) {
   const [action, choose] = useState('')
-  if (!useAdministrator()) return null
   if (renewal.expense && ['Posted','Draft'].includes(renewal.expense.status)) return <ExpenseLink claim={renewal.expense}/>
   return (
     <div className="finance">
@@ -1063,7 +1062,6 @@ function Timer({ timer, stop }: { timer: Job; stop: () => void }) {
 }
 
 export function Finance({ csrf, project }: Props) {
-  const admin = useAdministrator()
   const cache = useQueryClient()
   const task = useTask()
   const when = useBusinessDate()
@@ -1080,8 +1078,8 @@ export function Finance({ csrf, project }: Props) {
   const [draft, edit] = useState<Draft>()
   const [saved,setSaved]=useState<Claim>()
   const requested=params.get('finance')||'Summary'
-  const tab=!project && admin && params.has('expense')?'Expenses':
-    (['Summary','Labor and mileage',...(admin?['Expenses','Evidence',...(!project?['Upcoming']:[])]:[])].includes(requested)?requested:'Summary')
+  const tab=!project && params.has('expense')?'Expenses':
+    (['Summary','Labor and mileage','Expenses','Evidence',...(!project?['Upcoming']:[])].includes(requested)?requested:'Summary')
   const sourcePage=pageNumber(params,'costPage')
   const sourceGo=(n:number)=>view('costPage',String(n))
   const [workPage,workGo]=useState(1)
@@ -1089,7 +1087,7 @@ export function Finance({ csrf, project }: Props) {
   const [page, go] = useState(1)
   const scope = { project: project?.id, month, page, sourcePage,workPage,tripPage }
   const q = useQuery({
-    queryKey: ['finance', 'summary', admin, scope],
+    queryKey: ['finance', 'summary', scope],
     queryFn: ({ signal }) => call<Summary>(csrf, { action: 'summary', ...scope }, signal),
     refetchInterval: 30000,
     retry: false,
@@ -1115,7 +1113,7 @@ export function Finance({ csrf, project }: Props) {
   if (!q.data) return <p role="status">Loading activity…</p>
   const r = q.data
   const labor = r.labor
-  const owner = admin && r.administrator
+  const owner = r.canManageFinances
   const timer = labor.timer
   const tabs = [
     'Summary',

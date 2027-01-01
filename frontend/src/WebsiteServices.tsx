@@ -20,7 +20,7 @@ type Term = {
   effective:string;renewal:string;expires:string;cancellation:string;included_through:string
   notes:string;agreement:string
 }
-type List = {more:boolean;administrator:boolean;items:Term[];today:string;bands:number[]}
+type List = {more:boolean;canManageServices:boolean;items:Term[];today:string;bands:number[]}
 type Props = {csrf:string;site:Site;disabled:boolean}
 type Edit = {setup?:string;ending?:boolean;term?:Term;decision?:Decision}
 const roles = ['Unknown','Jasper','Customer','Other','Not applicable']
@@ -55,11 +55,11 @@ export function WebsiteServices({csrf,site,disabled}:Props) {
     queryFn:()=>request<List>(csrf,{action:'terms',site:site.id,page,focus}), retry:false})
   if(query.isError&&!query.data)return <p role="alert">Services unavailable. <Button onClick={()=>query.refetch()}>Retry</Button></p>
   if(!query.data)return <p role="status">Loading services…</p>
-  const {items,administrator} = query.data
-  if(editing)return <ServiceForm timing={query.data} {...editing} site={site} csrf={csrf} administrator={administrator} close={()=>{open(editing.term?.id||"");edit(undefined)}}/>
+  const {items,canManageServices} = query.data
+  if(editing)return <ServiceForm timing={query.data} {...editing} site={site} csrf={csrf} canManageServices={canManageServices} close={()=>{open(editing.term?.id||"");edit(undefined)}}/>
   return <section className="websiteServices">
     <div className="projectLine"><h2>Hosting and services</h2>
-      {administrator&&!disabled&&<Button onClick={()=>edit({setup})}>{setup?'Add '+setup.toLowerCase()+' service':'Add service'}</Button>}
+      {canManageServices&&!disabled&&<Button onClick={()=>edit({setup})}>{setup?'Add '+setup.toLowerCase()+' service':'Add service'}</Button>}
     </div>
     {!items.length&&<p>No services recorded.</p>}
     {focus&&page===1&&!items.some(t=>t.decisions.some(r=>r.id===focus))&&<p role="status">This decision is no longer open.</p>}
@@ -76,7 +76,7 @@ export function WebsiteServices({csrf,site,disabled}:Props) {
       {[...t.decisions].sort((a,b)=>a.due.localeCompare(b.due)).map(r=><div className="projectLine" key={r.id}>
         <strong>{r.id===focus?'Selected · ':''}{r.purpose} · {readable(r.due)} · {r.state}{r.follow_up && r.follow_up<=query.data!.today && r.state==='On hold'?' · Follow-up due · on hold':
           r.follow_up?' · Follow-up '+readable(r.follow_up):r.followed_on===query.data!.today?' · Follow up today':''}</strong>
-        {!disabled&&(administrator||t.providerReview||r.purpose==='Coverage')&&
+        {!disabled&&(canManageServices||t.providerReview||r.purpose==='Coverage')&&
           <Button variant="primary" onClick={()=>edit({term:t,decision:r})}>Review renewal</Button>}
       </div>)}
       <details open={opened===t.id||(opened===null&&t.decisions.some(r=>r.id===focus))}
@@ -88,12 +88,12 @@ export function WebsiteServices({csrf,site,disabled}:Props) {
         {Object.entries(providerDates).map(([k,label])=><p key={k}>{label} · {readable(t[k as keyof typeof providerDates])}</p>)}
         <p>Customer included through · {readable(t.included_through)}</p>
         <p>Auto-renew · {t.auto_renew}</p>
-        {administrator&&t.expected_cents!=null&&<p>Expected provider cost · ${money(t.expected_cents)}</p>}
+        {canManageServices&&t.expected_cents!=null&&<p>Expected provider cost · ${money(t.expected_cents)}</p>}
         {t.history?.map(h=><div key={h.version}><p>{when(h.created)} · {h.action} {h.evidence}</p>{h.renewal&&<RenewalExpense domain={site.domain} csrf={csrf} site={site.id} renewal={h.renewal}/>}</div>)}
       </details>
-      {administrator&&!disabled&&['Draft','Active'].includes(t.state)&&<Button onClick={()=>edit({term:t})}>
+      {canManageServices&&!disabled&&['Draft','Active'].includes(t.state)&&<Button onClick={()=>edit({term:t})}>
         {t.state==='Draft'?'Review existing coverage':'Edit service'}</Button>}
-      {administrator&&!disabled&&!t.included_through&&['Draft','Active'].includes(t.state)&&
+      {canManageServices&&!disabled&&!t.included_through&&['Draft','Active'].includes(t.state)&&
         <Button onClick={()=>edit({term:t,ending:true})}>End site coverage</Button>}
     </article>)}
     <div className="projectLine">
@@ -103,7 +103,7 @@ export function WebsiteServices({csrf,site,disabled}:Props) {
   </section>
 }
 
-function ServiceForm({csrf,site,term:t,decision,administrator,close,ending,setup,timing}:Omit<Props,'disabled'>&Edit&{administrator:boolean;close:()=>void;timing:List}) {
+function ServiceForm({csrf,site,term:t,decision,canManageServices,close,ending,setup,timing}:Omit<Props,'disabled'>&Edit&{canManageServices:boolean;close:()=>void;timing:List}) {
   const cache = useQueryClient()
   const task = useTask()
   const [intent] = useState(()=>crypto.randomUUID())
@@ -136,7 +136,7 @@ function ServiceForm({csrf,site,term:t,decision,administrator,close,ending,setup
     </>:decision?<><p>{t?.provider} · {decision.purpose} · {readable(decision.due)}</p>
       <label>Outcome<Select required name="outcome" value={outcome} onChange={e=>setOutcome(e.target.value)}>
         <option value="">Choose outcome</option>
-        {['Waiting for customer','On hold','Resume','Remind me later',...(administrator?['Renewed','Corrected','Transferred','Discontinued']:[])].map(x=><option key={x} value={x}>{x==='Renewed'?'Confirm renewal':x==='Corrected'?'Correct dates':x}</option>)}
+        {['Waiting for customer','On hold','Resume','Remind me later',...(canManageServices?['Renewed','Corrected','Transferred','Discontinued']:[])].map(x=><option key={x} value={x}>{x==='Renewed'?'Confirm renewal':x==='Corrected'?'Correct dates':x}</option>)}
       </Select></label>
       {outcome==='Remind me later'&&<label>Follow-up date<input required type="date" name="follow_up" min={new Date(Date.parse(timing.today)+86400000).toISOString().slice(0,10)}/></label>}
       {next&&(decision.purpose==='Coverage'?<label>Updated customer coverage through<input type="date" name="included_through" required/></label>:

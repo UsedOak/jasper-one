@@ -1,5 +1,5 @@
 from django.http import HttpResponse
-from foundation.policy import BusinessAccess, Administration, Conflict
+from foundation.policy import BusinessAccess, Conflict
 from rest_framework.decorators import (
     api_view,
     authentication_classes,
@@ -22,7 +22,7 @@ def _failure(exc):
 
 
 @api_view(["GET", "POST"])
-@permission_classes([Administration])
+@permission_classes([BusinessAccess])
 @parser_classes([JSONParser])
 def settings_endpoint(request):
     if request.method == "GET":
@@ -64,13 +64,13 @@ def settings_endpoint(request):
 
 
 @api_view(["GET"])
-@permission_classes([Administration])
+@permission_classes([BusinessAccess])
 def history(request):
     return Response(services.history())
 
 
 @api_view(["GET"])
-@permission_classes([Administration])
+@permission_classes([BusinessAccess])
 def export(request):
     head = services.current()
     response = HttpResponse(
@@ -93,7 +93,7 @@ def brand(request):
 
 
 @api_view(["POST"])
-@permission_classes([Administration])
+@permission_classes([BusinessAccess])
 @parser_classes([MultiPartParser])
 def logo_upload(request):
     """Dedicated multipart logo upload. JSON settings mutations never include image bytes."""
@@ -155,7 +155,7 @@ def brand_logo(request):
 
 
 @api_view(["GET"])
-@permission_classes([Administration])
+@permission_classes([BusinessAccess])
 def logo_version(request, key):
     logo = services.logo_for(key)
     if logo is None:
